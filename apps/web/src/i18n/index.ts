@@ -1,20 +1,32 @@
+import { DEFAULT_LOCALE, LOCALE_TAGS, LOCALES, type Locale } from '@taplens/shared/i18n';
+import { de } from './de';
 import { en } from './en';
+import { es } from './es';
+import { fr } from './fr';
 import { it } from './it';
-import type { Dictionary, Locale } from './types';
+import type { Dictionary } from './types';
 
-export type { Dictionary, Faq, Feature, Locale, Plan } from './types';
+export type { Dictionary, Faq, Feature, LegalDocument, Locale, Plan } from './types';
 
-const dictionaries: Record<Locale, Dictionary> = { it, en };
+/** Landing dictionaries, checked against the English master at build time (astro.config.ts). */
+export const dictionaries: Readonly<Record<Locale, Dictionary>> = { en, it, de, es, fr };
 
-export const locales = ['it', 'en'] as const satisfies readonly Locale[];
-export const defaultLocale: Locale = 'it';
+export const locales = LOCALES;
+export const defaultLocale: Locale = DEFAULT_LOCALE;
 
 export const t = (locale: Locale): Dictionary => dictionaries[locale];
 
-/** Path for a locale; the default locale is served without prefix. */
+/** Path for a locale; English (default) is served without prefix: "/", "/it", "/de/privacy". */
 export const localePath = (locale: Locale, path = '/'): string => {
   const clean = path === '/' ? '' : path;
   return locale === defaultLocale ? clean || '/' : `/${locale}${clean}`;
 };
 
-export const htmlLang: Record<Locale, string> = { it: 'it-IT', en: 'en-US' };
+/** Locale-less path of a URL path ("/de/privacy" → "/privacy", "/fr" → "/"). */
+export const unlocalizedPath = (pathname: string): string => {
+  const [, first = '', ...rest] = pathname.split('/');
+  if ((locales as readonly string[]).includes(first) && first !== defaultLocale) return `/${rest.join('/')}`;
+  return pathname || '/';
+};
+
+export const htmlLang: Readonly<Record<Locale, string>> = LOCALE_TAGS;

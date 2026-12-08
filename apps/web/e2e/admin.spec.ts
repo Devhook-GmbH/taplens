@@ -1,5 +1,11 @@
-import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route, test } from '@playwright/test';
+import { LOCALE_TAGS, LOCALES } from '@taplens/shared/i18n';
+import {
+  expectNoAxeViolations,
+  expectNoHorizontalOverflow,
+  isMobileViewport,
+  touchTargetProblems,
+} from './helpers';
 
 /**
  * Admin dashboard flows against a simulated Supabase backend (page.route): tests never reach a real
@@ -99,7 +105,7 @@ const signIn = async (page: Page, password = 'correct horse') => {
   await page.getByRole('button', { name: 'Accedi' }).click();
 };
 
-test.use({ locale: 'it-IT' });
+test.use({ locale: 'it-IT' }); // the original flows assert Italian copy
 
 test.describe('admin dashboard', () => {
   test('is a noindex page whose static HTML carries no data', async ({ request }) => {
@@ -129,9 +135,7 @@ test.describe('admin dashboard', () => {
     await page.locator('summary', { hasText: 'Overlay froze after game 2' }).click();
     await expect(page.getByRole('cell', { name: 'storage.quota-exceeded' })).toBeVisible();
 
-    const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag22aa']).analyze();
-    const serious = axe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
-    expect(serious.map((v) => [v.id, v.nodes.map((n) => n.target)])).toEqual([]);
+    await expectNoAxeViolations(page);
 
     await page.getByRole('button', { name: 'Segna come risolto' }).click();
     await expect(page.getByText('Nessuna segnalazione in questa vista.')).toBeVisible();
@@ -164,4 +168,31 @@ test.describe('admin dashboard', () => {
     await expect(page.getByRole('alert')).toHaveText('Dati non disponibili al momento.');
     await expect(page.getByRole('button', { name: 'Riprova' })).toBeVisible();
   });
+
+  for (const locale of LOCALES) {
+    test.describe(`in ${locale}`, () => {
+      test.use({ locale: LOCALE_TAGS[locale] });
+
+      test('sign-in and dashboard are accessible, translated and touch friendly', async ({
+        page,
+        viewport,
+      }) => {
+        await fakeSupabase(page);
+        await page.goto('/admin');
+        await expect(page.locator('html')).toHaveAttribute('lang', LOCALE_TAGS[locale]);
+        await expectNoAxeViolations(page);
+        await page.locator('input[type="email"]').fill('ops@example.test');
+        await page.locator('input[type="password"]').fill('correct horse');
+        await page.locator('form button[type="submit"]').click();
+        await expect(page.locator('#overview-title')).toBeVisible();
+        await expect(page.locator('dl dd').first()).toBeVisible();
+        await page.locator('summary', { hasText: 'Overlay froze after game 2' }).click();
+        await expectNoAxeViolations(page);
+        if (isMobileViewport(viewport)) {
+          await expectNoHorizontalOverflow(page);
+          expect(await touchTargetProblems(page)).toEqual([]);
+        }
+      });
+    });
+  }
 });

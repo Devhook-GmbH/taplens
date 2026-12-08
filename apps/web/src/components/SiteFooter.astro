@@ -19,10 +19,10 @@ const year = new Date().getFullYear();
     </div>
     <nav aria-label={dict.footer.legal}>
       <h2 class="text-xs font-semibold tracking-[0.12em] text-ink-400 uppercase">{dict.footer.legal}</h2>
-      <ul class="mt-4 space-y-2 text-sm">
-        <li><a class="text-ink-200 transition hover:text-ink-50" href="/privacy">{dict.footer.privacy}</a></li>
-        <li><a class="text-ink-200 transition hover:text-ink-50" href="/cookie">{dict.footer.cookies}</a></li>
-        <li><a class="text-ink-200 transition hover:text-ink-50" href={`mailto:${env.PUBLIC_CONTACT_EMAIL}`}>{env.PUBLIC_CONTACT_EMAIL}</a></li>
+      <ul class="mt-2 text-sm">
+        <li><a class="inline-flex min-h-11 items-center text-ink-200 transition hover:text-ink-50" href={localePath(locale, '/privacy')}>{dict.footer.privacy}</a></li>
+        <li><a class="inline-flex min-h-11 items-center text-ink-200 transition hover:text-ink-50" href={localePath(locale, '/cookie')}>{dict.footer.cookies}</a></li>
+        <li><a class="inline-flex min-h-11 items-center break-all text-ink-200 transition hover:text-ink-50" href={`mailto:${env.PUBLIC_CONTACT_EMAIL}`}>{env.PUBLIC_CONTACT_EMAIL}</a></li>
       </ul>
     </nav>
     <address class="text-sm leading-relaxed text-ink-400 not-italic" data-testid="company-legal">

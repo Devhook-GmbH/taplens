@@ -24,13 +24,15 @@ describe('structured data', () => {
     const types = graph.map((node) => node['@type']);
     expect(types).toEqual(['Organization', 'WebSite', 'SoftwareApplication', 'FAQPage']);
     const app = graph[2] as Record<string, unknown>;
-    expect(app.url).toBe('https://example.test/en');
+    expect(app.url).toBe('https://example.test');
     expect((graph[3]?.mainEntity as unknown[] | undefined)?.length).toBe(en.faq.items.length);
   });
 
-  it('uses the bare site URL for the default locale', () => {
+  it('localises URL and language for non-default locales', () => {
     const graph = homeJsonLd(env, itDict, 'it')['@graph'] as Array<Record<string, unknown>>;
-    expect(graph[2]?.url).toBe('https://example.test');
+    expect(graph[2]?.url).toBe('https://example.test/it');
+    expect(graph[2]?.inLanguage).toBe('it-IT');
+    expect(graph[2]?.description).toBe(itDict.meta.description);
   });
 
   it('escapes </script> breakouts', () => {
@@ -44,5 +46,13 @@ describe('llms.txt', () => {
     expect(txt.startsWith('# TapLens\n')).toBe(true);
     expect(txt).toContain('not affiliated with Endstep');
     for (const item of en.faq.items) expect(txt).toContain(`### ${item.q}`);
+  });
+
+  it('lists every language version with its privacy policy', () => {
+    const txt = buildLlmsTxt(env, en);
+    expect(txt).toContain('## Languages');
+    for (const path of ['https://example.test ·', '/it', '/de/privacy', '/es', '/fr/privacy'])
+      expect(txt).toContain(path);
+    expect(txt).toContain('- [Home](https://example.test)');
   });
 });

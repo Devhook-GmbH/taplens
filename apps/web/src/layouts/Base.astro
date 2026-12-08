@@ -1,7 +1,10 @@
 ---
 import '../styles/global.css';
+// Only the display face (h1/LCP) in its latin subset is preloaded; other faces/subsets load on demand.
+import displayFont from '@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2?url';
 import { env } from '../config/env';
-import { htmlLang, type Locale, localePath } from '../i18n';
+import { defaultLocale, htmlLang, type Locale, localePath, locales, t } from '../i18n';
+import { localeRedirectScript } from '../lib/locale-redirect';
 
 interface Props {
   title: string;
@@ -9,7 +12,7 @@ interface Props {
   locale: Locale;
   /** Path without locale prefix, e.g. "/" or "/privacy". */
   path: string;
-  /** Only pages that exist in both locales declare alternates. */
+  /** Pages that exist in every locale declare hreflang alternates (+ x-default) and auto-detection. */
   alternates?: boolean;
   jsonLd?: string;
   noindex?: boolean;
@@ -18,6 +21,11 @@ interface Props {
 const { title, description, locale, path, alternates = false, jsonLd, noindex = false } = Astro.props;
 const canonical = new URL(localePath(locale, path), env.PUBLIC_SITE_URL).toString().replace(/\/$/, '');
 const ogImage = new URL('/og.png', env.PUBLIC_SITE_URL).toString();
+const absolute = (l: Locale) =>
+  new URL(localePath(l, path), env.PUBLIC_SITE_URL).toString().replace(/\/$/, '');
+const dict = t(locale);
+// Same script on every page (path-independent) ⇒ one CSP hash; runs before first paint.
+const redirectScript = localeRedirectScript(locales, defaultLocale);
 ---
 
 <!doctype html>
@@ -29,15 +37,16 @@ const ogImage = new URL('/og.png', env.PUBLIC_SITE_URL).toString();
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
     {noindex && <meta name="robots" content="noindex" />}
+    {alternates && <script is:inline set:html={redirectScript} />}
     {
       alternates && (
         <>
-          <link rel="alternate" hreflang="it" href={new URL(localePath('it', path), env.PUBLIC_SITE_URL).toString().replace(/\/$/, '')} />
-          <link rel="alternate" hreflang="en" href={new URL(localePath('en', path), env.PUBLIC_SITE_URL).toString()} />
-          <link rel="alternate" hreflang="x-default" href={new URL(localePath('en', path), env.PUBLIC_SITE_URL).toString()} />
+          {locales.map((l) => <link rel="alternate" hreflang={htmlLang[l]} href={absolute(l)} />)}
+          <link rel="alternate" hreflang="x-default" href={absolute(defaultLocale)} />
         </>
       )
     }
+    <link rel="preload" href={displayFont} as="font" type="font/woff2" crossorigin />
     <meta name="theme-color" content="#07090c" />
     <meta name="color-scheme" content="dark" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
@@ -51,13 +60,14 @@ const ogImage = new URL('/og.png', env.PUBLIC_SITE_URL).toString();
     <meta property="og:url" content={canonical} />
     <meta property="og:image" content={ogImage} />
     <meta property="og:locale" content={htmlLang[locale].replace('-', '_')} />
+    {alternates && locales.filter((l) => l !== locale).map((l) => <meta property="og:locale:alternate" content={htmlLang[l].replace('-', '_')} />)}
     <meta name="twitter:card" content="summary_large_image" />
 
     {jsonLd && <script is:inline type="application/ld+json" set:html={jsonLd} />}
   </head>
   <body class="min-h-dvh overflow-x-clip">
     <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-full focus:bg-lens-400 focus:px-4 focus:py-2 focus:text-ink-950">
-      {locale === 'it' ? 'Vai al contenuto' : 'Skip to content'}
+      {dict.skipLink}
     </a>
     <div aria-hidden="true" class="grain pointer-events-none fixed inset-0 z-0 opacity-[0.035] mix-blend-overlay"></div>
     <div class="relative z-10">

@@ -1,24 +1,4 @@
 ---
-import { env } from '../config/env';
 import Legal from '../layouts/Legal.astro';
 ---
-
-<Legal title="Cookie Policy" description="Informativa sull’uso di cookie e tecnologie simili su TapLens." path="/cookie" updated="2026-12-08">
-  <h2>Nessun cookie, nessun banner</h2>
-  <p>
-    Questo sito non installa cookie di profilazione, di analisi o di terze parti e non utilizza strumenti di
-    tracciamento. Per questo non ti chiediamo alcun consenso: non c’è nulla da accettare.
-  </p>
-  <h2>Font e risorse</h2>
-  <p>
-    Tutte le risorse (inclusi i font) sono servite dal nostro dominio: nessuna richiesta viene inviata a servizi esterni
-    come Google Fonts durante la navigazione.
-  </p>
-  <h2>Estensione</h2>
-  <p>
-    L’estensione salva le tue preferenze (ad esempio lo stato dell’overlay o l’opt-out dalle statistiche) in
-    <code>chrome.storage</code> sul tuo dispositivo. Non si tratta di cookie e queste informazioni non vengono condivise.
-  </p>
-  <h2>Contatti</h2>
-  <p>Per domande scrivi a <a href={`mailto:${env.PUBLIC_PRIVACY_EMAIL}`}>{env.PUBLIC_PRIVACY_EMAIL}</a>.</p>
-</Legal>
+<Legal locale="en" document="cookie" />

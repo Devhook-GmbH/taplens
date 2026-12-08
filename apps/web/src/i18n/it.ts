@@ -7,7 +7,8 @@ export const it: Dictionary = {
       'Estensione gratuita per Chrome, Edge e Brave: traccia in automatico le tue partite di Magic: The Gathering, mostra le carte avversarie, stima l’archetipo e calcola le probabilità di pescata in tempo reale.',
     ogAlt: 'Overlay di TapLens con archetipo avversario e probabilità di pescata',
   },
-  nav: { features: 'Funzioni', pricing: 'Prezzi', faq: 'FAQ', cta: 'Aggiungi a Chrome' },
+  skipLink: 'Vai al contenuto',
+  nav: { label: 'Principale', features: 'Funzioni', pricing: 'Prezzi', faq: 'FAQ', cta: 'Aggiungi a Chrome' },
   hero: {
     eyebrow: 'Estensione browser · Gratis',
     title: ['Gioca la partita.', 'Al resto pensa TapLens.'],
@@ -136,5 +137,112 @@ export const it: Dictionary = {
       'TapLens è un progetto indipendente, non affiliato, sponsorizzato o approvato da Endstep o da Wizards of the Coast. Magic: The Gathering è un marchio di Wizards of the Coast LLC.',
     madeBy: 'Un prodotto',
   },
-  langSwitch: { label: 'English', target: 'en' },
+  langSwitch: { label: 'Lingua' },
+  notFound: {
+    meta: 'Pagina non trovata.',
+    title: 'Fuori fuoco.',
+    body: 'La pagina che cerchi non esiste.',
+    home: 'Torna alla home',
+  },
+  legal: {
+    updated: 'Ultimo aggiornamento',
+    reviewNote:
+      'Bozza in attesa di revisione legale. Le traduzioni sono fornite per comodità: in caso di discrepanze prevale la versione italiana.',
+    privacy: {
+      title: 'Privacy Policy',
+      description: 'Come TapLens tratta i dati personali, ai sensi del Regolamento (UE) 2016/679 (GDPR).',
+      sections: [
+        {
+          heading: '1. Titolare del trattamento',
+          paragraphs: [
+            '**{company}**, {address}, P.IVA {vatId}. Contatto privacy: [{privacyEmail}](mailto:{privacyEmail}).',
+          ],
+          items: [],
+        },
+        {
+          heading: '2. Principio generale: i tuoi dati restano sul tuo dispositivo',
+          paragraphs: [
+            'L’estensione TapLens salva lo storico delle partite, i mazzi e le statistiche esclusivamente nel tuo browser (IndexedDB e `chrome.storage`). Questi dati non vengono inviati ai nostri server, salvo che tu attivi la sincronizzazione cloud del piano Pro.',
+          ],
+          items: [],
+        },
+        {
+          heading: '3. Dati trattati, finalità e basi giuridiche',
+          paragraphs: [],
+          items: [
+            '**Statistiche anonime sulle sidate** (attive di default, disattivabili in qualsiasi momento): carte inserite/rimosse, archetipi, numero del game, mano/pesca, esito e settimana ISO. Non contengono nome utente, indirizzo IP, identificativi di dispositivo o di sessione. Sono dati anonimi e servono a calcolare i suggerimenti aggregati della community. L’indirizzo IP necessario al trasporto della richiesta non viene registrato.',
+            '**Segnalazione bug** (solo su tua iniziativa): versione dell’estensione, tipo e versione del browser, eventi diagnostici ripuliti da email, URL con parametri, IP e token, e la descrizione che scrivi. Puoi rivedere lo snapshot prima dell’invio. Base giuridica: tua richiesta di assistenza (art. 6.1.b GDPR).',
+            '**Account Pro e pagamenti**: indirizzo email e stato dell’abbonamento; i dati di pagamento sono trattati direttamente da Stripe e non transitano dai nostri sistemi. Base giuridica: esecuzione del contratto (art. 6.1.b) e obblighi fiscali (art. 6.1.c).',
+            '**Email di aggiornamento**: indirizzo email, solo previo tuo consenso, revocabile in ogni momento tramite il link presente in ogni email (art. 6.1.a).',
+            '**Sito web**: il sito è statico, non usa cookie di profilazione né strumenti di analisi. Il fornitore di hosting può trattare log tecnici di sicurezza (indirizzo IP, user agent) per il tempo strettamente necessario (art. 6.1.f, legittimo interesse alla sicurezza del servizio).',
+          ],
+        },
+        {
+          heading: '4. Responsabili del trattamento e trasferimenti',
+          paragraphs: [
+            'Ci avvaliamo di fornitori nominati responsabili ex art. 28 GDPR: Cloudflare (hosting del sito), Supabase (autenticazione, sincronizzazione Pro e segnalazioni bug, region UE), Stripe (pagamenti), Resend (invio email). Eventuali trasferimenti extra-UE avvengono sulla base del Data Privacy Framework UE-USA o di Clausole Contrattuali Standard.',
+          ],
+          items: [],
+        },
+        {
+          heading: '5. Conservazione',
+          paragraphs: [
+            'I dati locali restano sul tuo dispositivo finché non disinstalli l’estensione o li cancelli dalle impostazioni. I dati dell’account Pro sono conservati per la durata dell’abbonamento e poi per i tempi imposti dalla legge. Le segnalazioni bug sono cancellate entro 12 mesi dalla chiusura.',
+          ],
+          items: [],
+        },
+        {
+          heading: '6. I tuoi diritti',
+          paragraphs: [
+            'Puoi esercitare i diritti di accesso, rettifica, cancellazione, limitazione, portabilità e opposizione (artt. 15–22 GDPR) scrivendo a [{privacyEmail}](mailto:{privacyEmail}). Hai inoltre diritto di proporre reclamo al Garante per la protezione dei dati personali ([garanteprivacy.it](https://www.garanteprivacy.it)) o all’autorità di controllo del tuo Paese.',
+          ],
+          items: [],
+        },
+        {
+          heading: '7. Minori',
+          paragraphs: ['Il servizio Pro non è destinato a minori di 14 anni.'],
+          items: [],
+        },
+      ],
+    },
+    cookie: {
+      title: 'Cookie Policy',
+      description: 'Informativa sull’uso di cookie e tecnologie simili su TapLens.',
+      sections: [
+        {
+          heading: 'Nessun cookie, nessun banner',
+          paragraphs: [
+            'Questo sito non installa cookie di profilazione, di analisi o di terze parti e non utilizza strumenti di tracciamento. Per questo non ti chiediamo alcun consenso: non c’è nulla da accettare.',
+          ],
+          items: [],
+        },
+        {
+          heading: 'Preferenza di lingua',
+          paragraphs: [
+            'Se scegli una lingua con il selettore, il sito la ricorda nella memoria locale del browser (`taplens.locale.v1`). Non è un cookie, non viene mai inviata a noi e serve solo alla funzione che hai richiesto; puoi eliminarla cancellando i dati del sito.',
+          ],
+          items: [],
+        },
+        {
+          heading: 'Font e risorse',
+          paragraphs: [
+            'Tutte le risorse (inclusi i font) sono servite dal nostro dominio: nessuna richiesta viene inviata a servizi esterni come Google Fonts durante la navigazione.',
+          ],
+          items: [],
+        },
+        {
+          heading: 'Estensione',
+          paragraphs: [
+            'L’estensione salva le tue preferenze (ad esempio lo stato dell’overlay, la lingua o l’opt-out dalle statistiche) in `chrome.storage` sul tuo dispositivo. Non si tratta di cookie e queste informazioni non vengono condivise.',
+          ],
+          items: [],
+        },
+        {
+          heading: 'Contatti',
+          paragraphs: ['Per domande scrivi a [{privacyEmail}](mailto:{privacyEmail}).'],
+          items: [],
+        },
+      ],
+    },
+  },
 };

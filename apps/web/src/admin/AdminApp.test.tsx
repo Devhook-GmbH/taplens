@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { AdminApp, type AdminAuth } from './AdminApp';
 import type { AdminApi, ApiResult } from './admin-api';
 import { fixtureOverview, fixtureReport } from './fixtures';
-import { adminStrings, pickLocale } from './i18n';
+import { adminStrings } from './i18n';
 
 const strings = adminStrings.en;
 
@@ -205,16 +205,5 @@ describe('<AdminApp />', () => {
     await openReport(user, 'Overlay froze after game 2');
     await user.click(screen.getByRole('button', { name: 'Mark as resolved' }));
     expect(await screen.findByRole('heading', { name: 'Account not authorised' })).toBeInTheDocument();
-  });
-});
-
-describe('admin i18n', () => {
-  it('defaults to Italian and ships the same keys in both languages', () => {
-    expect(pickLocale(undefined)).toBe('it');
-    expect(pickLocale('it-IT')).toBe('it');
-    expect(pickLocale('en-US')).toBe('en');
-    expect(Object.keys(adminStrings.it).sort()).toEqual(Object.keys(adminStrings.en).sort());
-    expect(adminStrings.it.eventsTitle('3')).toBe('Eventi diagnostici (3)');
-    expect(adminStrings.en.copies('2')).toBe('2 copies');
   });
 });

@@ -1,3 +1,4 @@
+import { interpolate } from '@taplens/shared/i18n';
 import { useCallback } from 'react';
 import type { AdminApi } from './admin-api';
 import type { Formatters } from './format';
@@ -26,7 +27,9 @@ export const OverviewPanel = ({ api, strings, fmt, refreshKey, onAuthFailure }: 
           {strings.overviewTitle}
         </h2>
         {state.status === 'ready' && (
-          <p className="text-xs text-ink-400">{strings.updatedAt(fmt.dateTime(state.data.generatedAt))}</p>
+          <p className="text-xs text-ink-400">
+            {interpolate(strings.updatedAt, { when: fmt.dateTime(state.data.generatedAt) })}
+          </p>
         )}
       </div>
 
@@ -40,15 +43,15 @@ export const OverviewPanel = ({ api, strings, fmt, refreshKey, onAuthFailure }: 
             <StatTile
               label={strings.accountsActive7d}
               value={fmt.number(state.data.accounts.active7d)}
-              hint={`${strings.accountsActive30d(fmt.number(state.data.accounts.active30d))} · ${strings.accountsTotal(fmt.number(state.data.accounts.total))}`}
+              hint={`${interpolate(strings.accountsActive30d, { n: fmt.number(state.data.accounts.active30d) })} · ${interpolate(strings.accountsTotal, { n: fmt.number(state.data.accounts.total) })}`}
             />
             <StatTile
               label={strings.activePro}
               value={fmt.number(state.data.plans.activePro)}
-              hint={strings.activeProHint(
-                fmt.number(state.data.plans.proMonthly),
-                fmt.number(state.data.plans.proLifetime),
-              )}
+              hint={interpolate(strings.activeProHint, {
+                monthly: fmt.number(state.data.plans.proMonthly),
+                lifetime: fmt.number(state.data.plans.proLifetime),
+              })}
             />
             <StatTile
               label={strings.conversion}
@@ -73,7 +76,10 @@ export const OverviewPanel = ({ api, strings, fmt, refreshKey, onAuthFailure }: 
                 label: a.archetypeId,
                 value: a.games,
                 display: fmt.number(a.games),
-                detail: strings.archetypeDetail(fmt.number(a.games), fmt.number(a.wins)),
+                detail: interpolate(strings.archetypeDetail, {
+                  games: fmt.number(a.games),
+                  wins: fmt.number(a.wins),
+                }),
               }))}
             />
             <BarList
@@ -94,7 +100,7 @@ export const OverviewPanel = ({ api, strings, fmt, refreshKey, onAuthFailure }: 
                 label: c.name,
                 value: c.copies,
                 display: fmt.number(c.copies),
-                detail: strings.copies(fmt.number(c.copies)),
+                detail: interpolate(strings.copies, { n: fmt.number(c.copies) }),
               }))}
             />
           </div>

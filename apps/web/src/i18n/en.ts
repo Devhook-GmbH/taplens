@@ -1,13 +1,17 @@
-import type { Dictionary } from './types';
-
-export const en: Dictionary = {
+/**
+ * English master dictionary for the landing page. Its shape and `{placeholders}` define the
+ * contract every other language must satisfy (`Messages<typeof en>`, checked at build time).
+ * Legal strings support a tiny markup rendered by lib/rich-text.ts: **bold**, `code`, [text](href).
+ */
+export const en = {
   meta: {
     title: 'TapLens — Automatic Magic match tracker for your browser',
     description:
       'Free extension for Chrome, Edge and Brave: automatically tracks your Magic: The Gathering matches, shows opponent cards, estimates their archetype and computes your draw odds in real time.',
     ogAlt: 'TapLens overlay with opponent archetype and draw probabilities',
   },
-  nav: { features: 'Features', pricing: 'Pricing', faq: 'FAQ', cta: 'Add to Chrome' },
+  skipLink: 'Skip to content',
+  nav: { label: 'Main', features: 'Features', pricing: 'Pricing', faq: 'FAQ', cta: 'Add to Chrome' },
   hero: {
     eyebrow: 'Browser extension · Free',
     title: ['Play the game.', 'TapLens keeps the notes.'],
@@ -128,5 +132,112 @@ export const en: Dictionary = {
       'TapLens is an independent project, not affiliated with, sponsored or endorsed by Endstep or Wizards of the Coast. Magic: The Gathering is a trademark of Wizards of the Coast LLC.',
     madeBy: 'A product by',
   },
-  langSwitch: { label: 'Italiano', target: 'it' },
-};
+  langSwitch: { label: 'Language' },
+  notFound: {
+    meta: 'Page not found.',
+    title: 'Out of focus.',
+    body: 'The page you are looking for does not exist.',
+    home: 'Back to the home page',
+  },
+  legal: {
+    updated: 'Last updated',
+    reviewNote:
+      'Draft pending review by legal counsel. Translations are provided for convenience: in case of discrepancies, the Italian version prevails.',
+    privacy: {
+      title: 'Privacy Policy',
+      description: 'How TapLens processes personal data under Regulation (EU) 2016/679 (GDPR).',
+      sections: [
+        {
+          heading: '1. Data controller',
+          paragraphs: [
+            '**{company}**, {address}, VAT {vatId}. Privacy contact: [{privacyEmail}](mailto:{privacyEmail}).',
+          ],
+          items: [],
+        },
+        {
+          heading: '2. General principle: your data stays on your device',
+          paragraphs: [
+            'The TapLens extension stores match history, decks and statistics only in your browser (IndexedDB and `chrome.storage`). This data is not sent to our servers unless you enable cloud sync on the Pro plan.',
+          ],
+          items: [],
+        },
+        {
+          heading: '3. Data processed, purposes and legal bases',
+          paragraphs: [],
+          items: [
+            '**Anonymous sideboard statistics** (on by default, can be turned off at any time): cards sided in/out, archetypes, game number, play/draw, result and ISO week. They contain no username, IP address, device or session identifier. They are anonymous data used to compute the community’s aggregated suggestions. The IP address needed to transport the request is not recorded.',
+            '**Bug reports** (only on your initiative): extension version, browser type and version, diagnostic events scrubbed of e-mails, URLs with parameters, IPs and tokens, and the description you write. You can review the snapshot before sending it. Legal basis: your support request (Art. 6(1)(b) GDPR).',
+            '**Pro account and payments**: e-mail address and subscription status; payment data is processed directly by Stripe and never passes through our systems. Legal basis: performance of the contract (Art. 6(1)(b)) and tax obligations (Art. 6(1)(c)).',
+            '**Update e-mails**: e-mail address, only with your consent, which you can withdraw at any time through the link in every e-mail (Art. 6(1)(a)).',
+            '**Website**: the site is static and uses no profiling cookies or analytics tools. The hosting provider may process technical security logs (IP address, user agent) for the strictly necessary time (Art. 6(1)(f), legitimate interest in the security of the service).',
+          ],
+        },
+        {
+          heading: '4. Processors and transfers',
+          paragraphs: [
+            'We use providers appointed as processors under Art. 28 GDPR: Cloudflare (website hosting), Supabase (authentication, Pro sync and bug reports, EU region), Stripe (payments), Resend (e-mail delivery). Any transfer outside the EU relies on the EU-US Data Privacy Framework or Standard Contractual Clauses.',
+          ],
+          items: [],
+        },
+        {
+          heading: '5. Retention',
+          paragraphs: [
+            'Local data stays on your device until you uninstall the extension or delete it in the settings. Pro account data is kept for the duration of the subscription and then for the periods required by law. Bug reports are deleted within 12 months of being closed.',
+          ],
+          items: [],
+        },
+        {
+          heading: '6. Your rights',
+          paragraphs: [
+            'You can exercise your rights of access, rectification, erasure, restriction, portability and objection (Arts. 15–22 GDPR) by writing to [{privacyEmail}](mailto:{privacyEmail}). You also have the right to lodge a complaint with the Italian Data Protection Authority ([garanteprivacy.it](https://www.garanteprivacy.it)) or with the supervisory authority of your country.',
+          ],
+          items: [],
+        },
+        {
+          heading: '7. Children',
+          paragraphs: ['The Pro service is not intended for children under 14.'],
+          items: [],
+        },
+      ],
+    },
+    cookie: {
+      title: 'Cookie Policy',
+      description: 'How TapLens uses cookies and similar technologies.',
+      sections: [
+        {
+          heading: 'No cookies, no banner',
+          paragraphs: [
+            'This site sets no profiling, analytics or third-party cookies and uses no tracking tools. That is why we do not ask for any consent: there is nothing to accept.',
+          ],
+          items: [],
+        },
+        {
+          heading: 'Language preference',
+          paragraphs: [
+            'If you pick a language with the selector, the site remembers it in your browser’s local storage (`taplens.locale.v1`). It is not a cookie, it is never sent to us and it only serves the feature you asked for; you can delete it by clearing the site data.',
+          ],
+          items: [],
+        },
+        {
+          heading: 'Fonts and resources',
+          paragraphs: [
+            'All resources, fonts included, are served from our own domain: no request is sent to external services such as Google Fonts while you browse.',
+          ],
+          items: [],
+        },
+        {
+          heading: 'Extension',
+          paragraphs: [
+            'The extension stores your preferences (for example the overlay state, the language or the statistics opt-out) in `chrome.storage` on your device. They are not cookies and are not shared.',
+          ],
+          items: [],
+        },
+        {
+          heading: 'Contact',
+          paragraphs: ['For any question write to [{privacyEmail}](mailto:{privacyEmail}).'],
+          items: [],
+        },
+      ],
+    },
+  },
+} as const;

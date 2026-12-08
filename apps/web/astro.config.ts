@@ -3,7 +3,12 @@ import react from '@astrojs/react';
 import sitemap from '@astrojs/sitemap';
 import tailwindcss from '@tailwindcss/vite';
 import { parseEnv, WebEnvSchema } from '@taplens/shared/env';
+import { DEFAULT_LOCALE, LOCALE_TAGS, LOCALES } from '@taplens/shared/i18n';
+import { assertCompleteTranslations } from '@taplens/shared/i18n/schema';
+import { overlayLabels } from '@taplens/ui/i18n';
 import { defineConfig } from 'astro/config';
+import { adminStrings } from './src/admin/i18n';
+import { dictionaries } from './src/i18n';
 import { adminHeadersRule } from './src/lib/security-headers';
 
 // Fail the build early (before any page renders) if configuration is missing or invalid.
@@ -11,6 +16,10 @@ import { adminHeadersRule } from './src/lib/security-headers';
 // Local dev: an untracked .env is loaded; variables already set (CI) always take precedence.
 if (existsSync('.env')) process.loadEnvFile('.env');
 const env = parseEnv(WebEnvSchema, process.env, 'web');
+// Zero missing keys/placeholders in any of the 5 languages, or the build stops here.
+assertCompleteTranslations('web', dictionaries);
+assertCompleteTranslations('admin', adminStrings);
+assertCompleteTranslations('overlay', overlayLabels);
 
 export default defineConfig({
   site: env.PUBLIC_SITE_URL,
@@ -22,8 +31,8 @@ export default defineConfig({
   markdown: { syntaxHighlight: false },
   prefetch: { prefetchAll: false, defaultStrategy: 'viewport' },
   i18n: {
-    locales: ['it', 'en'],
-    defaultLocale: 'it',
+    locales: [...LOCALES],
+    defaultLocale: DEFAULT_LOCALE,
     routing: { prefixDefaultLocale: false },
   },
   security: {
@@ -33,7 +42,7 @@ export default defineConfig({
   integrations: [
     react(),
     sitemap({
-      i18n: { defaultLocale: 'it', locales: { it: 'it-IT', en: 'en-US' } },
+      i18n: { defaultLocale: DEFAULT_LOCALE, locales: { ...LOCALE_TAGS } },
       filter: (page) => !page.includes('/404') && !page.includes('/admin'),
     }),
     {

@@ -1,4 +1,5 @@
 import type { BugReport, BugReportFilter, BugReportStatus } from '@taplens/shared';
+import { interpolate } from '@taplens/shared/i18n';
 import { useCallback, useId, useState } from 'react';
 import type { AdminApi } from './admin-api';
 import type { Formatters } from './format';
@@ -120,10 +121,15 @@ const ReportItem = ({
                 ))}
               </dl>
               {snapshot.events.length > 0 && (
-                <div className="overflow-x-auto">
+                <section
+                  aria-label={interpolate(strings.eventsTitle, { n: fmt.number(snapshot.events.length) })}
+                  // biome-ignore lint/a11y/noNoninteractiveTabindex: WCAG 2.1.1: scrollable region must be keyboard-scrollable (axe scrollable-region-focusable).
+                  tabIndex={0}
+                  className="overflow-x-auto rounded-lg focus-visible:outline-2 focus-visible:outline-lens-400"
+                >
                   <table className="w-full text-left text-xs">
                     <caption className="pb-2 text-left text-ink-300">
-                      {strings.eventsTitle(fmt.number(snapshot.events.length))}
+                      {interpolate(strings.eventsTitle, { n: fmt.number(snapshot.events.length) })}
                     </caption>
                     <thead className="text-ink-400">
                       <tr>
@@ -155,7 +161,7 @@ const ReportItem = ({
                       ))}
                     </tbody>
                   </table>
-                </div>
+                </section>
               )}
               <details>
                 <summary className="cursor-pointer text-xs text-ink-300 hover:text-ink-100">
@@ -254,7 +260,7 @@ export const BugReportsPanel = ({ api, strings, fmt, onAuthFailure, onChanged }:
       {state.status === 'ready' && (
         <>
           {state.data.skipped > 0 && (
-            <Notice tone="info">{strings.skipped(fmt.number(state.data.skipped))}</Notice>
+            <Notice tone="info">{interpolate(strings.skipped, { n: fmt.number(state.data.skipped) })}</Notice>
           )}
           {state.data.reports.length === 0 ? (
             <p className="rounded-2xl border border-dashed border-white/10 p-6 text-center text-sm text-ink-300">

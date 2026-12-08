@@ -1,0 +1,75 @@
+---
+import { LOCALE_NAMES } from '@taplens/shared/i18n';
+import { htmlLang, type Locale, localePath, locales, t } from '../i18n';
+
+interface Props {
+  locale: Locale;
+  /** Locale-less path of the current page, e.g. "/" or "/privacy". */
+  path: string;
+}
+const { locale, path } = Astro.props;
+const dict = t(locale);
+---
+
+<!--
+  Native disclosure: works without JavaScript and is keyboard accessible. The small script adds
+  Esc / outside-click to close and remembers the explicit choice (localStorage, no cookie).
+-->
+<details class="lang-switch group relative" data-lang-switch>
+  <summary
+    class="flex min-h-11 min-w-11 cursor-pointer list-none items-center justify-center gap-1.5 rounded-full px-3 text-xs font-medium text-ink-300 transition hover:bg-white/5 hover:text-ink-50 [&::-webkit-details-marker]:hidden"
+  >
+    <svg viewBox="0 0 16 16" class="size-4" aria-hidden="true"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.25" /><path d="M1.75 8h12.5M8 1.75c1.7 1.8 2.5 3.9 2.5 6.25S9.7 12.45 8 14.25M8 1.75C6.3 3.55 5.5 5.65 5.5 8s.8 4.45 2.5 6.25" fill="none" stroke="currentColor" stroke-width="1.25" /></svg>
+    <span class="uppercase">{locale}</span>
+    <span class="sr-only">— {dict.langSwitch.label}: {LOCALE_NAMES[locale]}</span>
+  </summary>
+  <ul
+    class="absolute right-0 z-50 mt-2 w-44 rounded-2xl border border-white/10 bg-ink-900 p-1.5 shadow-float"
+    aria-label={dict.langSwitch.label}
+  >
+    {locales.map((l) => (
+      <li>
+        <a
+          href={localePath(l, path)}
+          hreflang={htmlLang[l]}
+          lang={htmlLang[l]}
+          data-locale={l}
+          aria-current={l === locale ? 'page' : undefined}
+          class:list={[
+            'flex min-h-11 items-center justify-between rounded-xl px-3 text-sm transition hover:bg-white/5',
+            l === locale ? 'text-lens-300' : 'text-ink-200 hover:text-ink-50',
+          ]}
+        >
+          {LOCALE_NAMES[l]}
+          {l === locale && <svg viewBox="0 0 16 16" class="size-4" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" /></svg>}
+        </a>
+      </li>
+    ))}
+  </ul>
+</details>
+
+<script>
+  import { LOCALE_STORAGE_KEY } from '../lib/locale-redirect';
+
+  for (const menu of document.querySelectorAll<HTMLDetailsElement>('[data-lang-switch]')) {
+    const summary = menu.querySelector('summary');
+    menu.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && menu.open) {
+        menu.open = false;
+        summary?.focus();
+      }
+    });
+    document.addEventListener('click', (event) => {
+      if (menu.open && !menu.contains(event.target as Node)) menu.open = false;
+    });
+    for (const link of menu.querySelectorAll<HTMLAnchorElement>('a[data-locale]')) {
+      link.addEventListener('click', () => {
+        try {
+          localStorage.setItem(LOCALE_STORAGE_KEY, link.dataset.locale ?? 'en');
+        } catch {
+          // storage blocked: the link still navigates to the chosen language
+        }
+      });
+    }
+  }
+</script>

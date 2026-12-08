@@ -7,11 +7,11 @@ import { env } from '../config/env';
 import Base from '../layouts/Base.astro';
 ---
 
-<Base title="TapLens · Admin" description="Area riservata agli amministratori di TapLens." locale="it" path="/admin" noindex>
+<Base title="TapLens · Admin" description="Restricted area for TapLens administrators." locale="en" path="/admin" noindex>
   <main id="main" class="mx-auto max-w-6xl px-5 py-10">
     <AdminIsland client:only="react" supabaseUrl={env.PUBLIC_SUPABASE_URL} publishableKey={env.PUBLIC_SUPABASE_PUBLISHABLE_KEY} />
     <noscript>
-      <p class="mx-auto max-w-sm pt-12 text-ink-300">La dashboard di amministrazione richiede JavaScript.</p>
+      <p class="mx-auto max-w-sm pt-12 text-ink-300">The admin dashboard requires JavaScript. · La dashboard di amministrazione richiede JavaScript.</p>
     </noscript>
   </main>
 </Base>
