@@ -1,0 +1,74 @@
+name: SRE · Configuration audit
+
+# Smoke test of the GitHub configuration itself: lists the Secrets/Variables every workflow needs
+# (derived from their fail-fast gates) and fails fast if any is missing, empty, of the wrong kind
+# (Variable instead of Secret) or only in an environment the job cannot see. Names only, never values.
+# Same check locally: `pnpm config:check` (docs/setup-secrets.md §8).
+on:
+  schedule:
+    - cron: "41 5 * * *"
+  push:
+    branches: [main]
+    paths: [".github/workflows/**", "docs/setup-secrets.md"]
+  workflow_dispatch:
+    inputs:
+      workflow:
+        description: "Only check this workflow file (e.g. cd-web.yml); empty = all"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: config-audit
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    runs-on: ${{ fromJSON(github.event.pull_request.head.repo.fork && '"ubuntu-latest"' || vars.RUNNER_LABEL || '["self-hosted","linux","x64"]') }}
+    timeout-minutes: 10
+    steps:
+      - name: Fail-fast — required configuration
+        shell: bash
+        env:
+          REQUIRED: CONFIG_AUDIT_TOKEN
+          CONFIG_AUDIT_TOKEN: ${{ secrets.CONFIG_AUDIT_TOKEN }}
+        run: |
+          set -euo pipefail
+          # Fail-fast configuration gate (canonical copy). Inlined verbatim as the FIRST step of every
+          # workflow job that consumes configuration — before checkout, setup-node or pnpm — and kept in sync
+          # by tools/ci-guard. Prints key NAMES only, never values.
+          #   REQUIRED          space-separated keys that must be non-empty
+          #   CONDITIONAL_FLAG  optional: name of a variable; when its value is "true" ...
+          #   REQUIRED_IF_FLAG  ... these keys become required too
+          required="${REQUIRED:-}"
+          flag="${CONDITIONAL_FLAG:-}"
+          if [[ -n "$flag" && "${!flag:-false}" == "true" ]]; then
+            required="$required ${REQUIRED_IF_FLAG:-}"
+          fi
+          missing=0
+          checked=0
+          for key in $required; do
+            checked=$((checked + 1))
+            if [[ -z "${!key:-}" ]]; then
+              echo "::error title=Missing configuration::${key} is not set (GitHub Secret/Variable) — see docs/setup-secrets.md"
+              missing=$((missing + 1))
+            fi
+          done
+          if ((missing > 0)); then
+            echo "::error::${missing} of ${checked} required configuration keys are missing. Aborting before any setup."
+            exit 1
+          fi
+          echo "Configuration gate passed: ${checked} keys present."
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Audit GitHub Secrets/Variables against the workflows
+        env:
+          # Read-only token: Secrets, Variables, Environments, Metadata (docs/setup-secrets.md §2).
+          GH_TOKEN: ${{ secrets.CONFIG_AUDIT_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          ONLY: ${{ inputs.workflow }}
+        run: pnpm config:check ${ONLY:+--workflow "$ONLY"}

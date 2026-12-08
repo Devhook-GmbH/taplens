@@ -43,6 +43,7 @@ Definiscili a livello di **repository** (servono anche ai job di plan/CI che non
 | `SUPABASE_DB_PASSWORD`            | `infra.yml`, `cd-backend.yml`   | Password Postgres del progetto (generala casuale, 32+ caratteri).                                                                                                                                                                                                         |
 | `ADMIN_EMAILS`                    | `cd-backend.yml`                | Email degli amministratori della dashboard `/admin`, separate da virgola (es. `ops@…,cto@…`). È un dato personale, per questo è un Secret. Lista vuota = nessun amministratore (fail closed). Vedi §5 punto 7.                                                     |
 | `RESEND_API_KEY`                  | `release.yml` (email changelog) | resend.com → API Keys → _Full access_ (necessario per i Broadcast). Formato `re_…`.                                                                                                                                                                                       |
+| `CONFIG_AUDIT_TOKEN`              | `config-audit.yml`              | Fine-grained PAT (o token di una GitHub App) limitato a **questo** repository, permessi **solo lettura**: _Secrets_, _Variables_, _Environments_, _Metadata_. Serve allo smoke test della configurazione (§8) per leggere i **nomi** di Secrets/Variables: l'API non restituisce mai i valori dei Secrets. Scadenza consigliata ≤ 1 anno, con promemoria di rinnovo. |
 
 Nessun segreto serve per il Chrome Web Store: la pubblicazione usa **Workload Identity Federation**
 (token OIDC di GitHub scambiato con un token Google valido 15 minuti). Vedi §4.
@@ -176,3 +177,47 @@ gh variable set SITE_DOMAIN --body "taplens.it"
 
 Copia `apps/web/.env.example` → `apps/web/.env` e `apps/extension/.env.example` → `apps/extension/.env`
 (file ignorati da git). Usa valori locali/fittizi; non copiare mai valori di produzione riservati.
+
+Il typecheck (`pnpm typecheck`, hook pre-push) **non** richiede alcun `.env`: la validazione della
+configurazione scatta solo in `dev`, `build` e `preview`. Se dopo un `git pull` la build locale segnala
+una variabile `missing`, confronta il tuo `.env` con il `.env.example` aggiornato (si stampano solo i nomi):
+
+```sh
+diff <(sed -n 's/=.*//p' apps/web/.env.example | sort) <(sed -n 's/=.*//p' apps/web/.env | sort)
+```
+
+## 8. Smoke test della configurazione GitHub (`pnpm config:check`)
+
+Verifica **prima** di lanciare build o deploy che su GitHub esistano tutte le chiavi richieste. Le
+chiavi non sono in una lista mantenuta a mano: vengono ricavate dagli step _Fail-fast_ dei workflow
+(stessa fonte del gate), quindi aggiungere una chiave a un workflow la aggiunge automaticamente al
+controllo.
+
+```sh
+gh auth login                                   # una volta; serve accesso admin/maintain al repository
+pnpm config:check                               # tutti i workflow
+pnpm config:check --workflow cd-web.yml         # solo ciò che serve a quel deploy
+pnpm config:check --repo <owner>/<repo>         # repository esplicito (default: quello del checkout)
+```
+
+Per ogni job con gate controlla che ogni chiave:
+
+- esista a livello di repository, organizzazione o nell'**environment del job** (precedenza GitHub);
+- sia del **tipo giusto**: un valore riservato salvato come Variable invece che come Secret viene segnalato;
+- non sia vuota (Variables) e non stia solo in un environment che il job non vede.
+
+I job disattivati da un flag (`ENABLE_BACKEND_DEPLOY ≠ true`) risultano _skipped_; le chiavi
+condizionali (`ENABLE_SUPABASE=true` → `SUPABASE_*`) sono richieste solo se il flag è attivo.
+
+Exit code: `0` tutto configurato, `1` chiavi mancanti/errate, `2` errore d'uso o token senza permessi.
+**Non stampa mai valori**: dei Secrets l'API restituisce solo i nomi, e i valori delle Variables vengono
+ridotti a due booleani (vuota / uguale a `true`) da `gh --jq` prima di arrivare allo script.
+
+In CI lo stesso controllo gira nel workflow **`SRE · Configuration audit`** (`config-audit.yml`): ogni
+giorno, a ogni push su `main` che tocca i workflow o questo documento, e on demand (input opzionale
+`workflow`). Richiede il secret `CONFIG_AUDIT_TOKEN` (§2): il `GITHUB_TOKEN` dei workflow non può
+elencare Secrets e Variables. Il risultato appare anche nel riepilogo del job.
+
+La coerenza di questo documento con i workflow è verificata da `tools/ci-guard` (`pnpm test`): ogni
+Secret nella tabella §2 con esattamente i workflow che lo usano, ogni Variable nelle tabelle §3, ogni
+environment in §1, nessuna riga obsoleta.

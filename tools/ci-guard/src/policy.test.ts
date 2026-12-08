@@ -29,6 +29,7 @@ describe('repository workflows', () => {
       'cd-backend.yml',
       'cd-web.yml',
       'ci.yml',
+      'config-audit.yml',
       'infra.yml',
       'release.yml',
     ]);
@@ -43,6 +44,51 @@ describe('repository workflows', () => {
     const keys = new Set(workflows.flatMap((wf) => [...configRefs(wf.doc)]));
     const undocumented = [...keys].filter((k) => !docs.includes(`\`${k}\``));
     expect(undocumented).toEqual([]);
+  });
+
+  describe('docs/setup-secrets.md is aligned 1:1 with the workflows', () => {
+    const docs = readFileSync(path.join(root, 'docs/setup-secrets.md'), 'utf8');
+    const section = (n: number) => docs.slice(docs.indexOf(`\n## ${n}. `), docs.indexOf(`\n## ${n + 1}. `));
+    /** Table rows of a section: first cell (backticked name) → the rest of the row. */
+    const rows = (text: string) =>
+      new Map([...text.matchAll(/^\| `([A-Za-z0-9_-]+)`\s*\|(.*)$/gm)].map((m) => [m[1] ?? '', m[2] ?? '']));
+    const ymlIn = (cell: string) => [...cell.matchAll(/`([\w-]+\.yml)`/g)].map((m) => m[1]).sort();
+    const refsOf = (kind: 'secrets' | 'vars') => {
+      const users = new Map<string, string[]>();
+      for (const wf of workflows) {
+        for (const [, k, key] of JSON.stringify(wf.doc).matchAll(/\b(vars|secrets)\.([A-Z][A-Z0-9_]*)\b/g)) {
+          if (k !== kind || !key || key === 'GITHUB_TOKEN') continue;
+          users.set(key, [...new Set([...(users.get(key) ?? []), wf.file])].sort());
+        }
+      }
+      return users;
+    };
+    const secretRows = rows(section(2));
+    const variableRows = rows(section(3));
+
+    it('documents every Secret in §2 with exactly the workflows that use it', () => {
+      const used = refsOf('secrets');
+      expect([...secretRows.keys()].sort()).toEqual([...used.keys()].sort());
+      for (const [key, files] of used) expect(ymlIn(secretRows.get(key) ?? ''), key).toEqual(files);
+    });
+
+    it('documents every Variable in §3, and no stale ones', () => {
+      expect([...variableRows.keys()].sort()).toEqual([...refsOf('vars').keys()].sort());
+    });
+
+    it('lists every GitHub environment in §1 with exactly the workflows that use it', () => {
+      const used = new Map<string, string[]>();
+      for (const wf of workflows) {
+        for (const job of Object.values(wf.doc.jobs ?? {})) {
+          const env = job.environment;
+          const name = typeof env === 'string' ? env : (env as { name?: string } | undefined)?.name;
+          if (name) used.set(name, [...new Set([...(used.get(name) ?? []), wf.file])].sort());
+        }
+      }
+      const envRows = rows(section(1));
+      expect([...envRows.keys()].sort()).toEqual([...used.keys()].sort());
+      for (const [name, files] of used) expect(ymlIn(envRows.get(name) ?? ''), name).toEqual(files);
+    });
   });
 
   it('documents only optional keys that exist', () => {

@@ -25,7 +25,8 @@
     "lighthouse": "pnpm --filter @taplens/web lighthouse",
     "canary": "pnpm --filter @taplens/canary run canary",
     "secrets:scan": "sh scripts/secret-scan.sh",
-    "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm build"
+    "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
+    "config:check": "pnpm --silent --filter @taplens/ci-guard run config-audit"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",
