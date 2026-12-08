@@ -45,6 +45,7 @@ pnpm dev:web            # landing on http://localhost:4321 (needs apps/web/.env 
 pnpm dev:extension      # WXT dev build with HMR (needs apps/extension/.env)
 pnpm verify             # lint + typecheck + unit tests + build — run before every push
 pnpm test:e2e           # Playwright: landing (desktop+mobile, axe, CSP) and real extension in Chromium
+pnpm test:perf          # match-tracker stress test: 1 000 DOM events, p99 < 5 ms, no leaks (CI job)
 pnpm canary             # live contract check against endstep.cc (read-only)
 ```
 

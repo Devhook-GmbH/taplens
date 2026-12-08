@@ -12,6 +12,7 @@ coverage/
 playwright-report/
 test-results/
 blob-report/
+perf-results/
 .playwright/
 
 # env & secrets — NEVER commit real values (see docs/setup-secrets.md)

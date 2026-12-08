@@ -20,6 +20,7 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "test:e2e": "turbo run test:e2e",
+    "test:perf": "pnpm --filter @taplens/extension run test:perf",
     "canary": "pnpm --filter @taplens/canary run canary",
     "secrets:scan": "sh scripts/secret-scan.sh",
     "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm build"

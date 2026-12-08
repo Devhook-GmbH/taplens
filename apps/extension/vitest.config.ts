@@ -9,6 +9,8 @@ export default defineConfig({
     globals: true,
     setupFiles: ['fake-indexeddb/auto', './vitest.setup.ts'],
     include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
+    // Timing/memory suite runs separately (vitest.perf.config.ts): coverage would distort it.
+    exclude: ['src/**/*.perf.test.ts'],
     // Build-time env is validated in wxt.config.ts; unit tests use explicit fixtures instead.
     env: {
       WXT_SITE_URL: 'https://example.test',
