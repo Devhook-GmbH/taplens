@@ -1,7 +1,19 @@
 <!doctype html>
 <html lang="en">
   <head><meta charset="utf-8" /><title>Fixture — game client lobby</title></head>
-  <body style="background:#0a0806;color:#eee;font-family:sans-serif">
-    <div id="root"><main><h1>Lobby fixture</h1><p>Static stand-in for the third-party client.</p></main></div>
+  <body style="margin:0;background:#0a0806;color:#eee;font-family:sans-serif">
+    <div id="root">
+      <main>
+        <h1 style="position:relative;z-index:1;margin:0;padding:16px">Lobby fixture</h1>
+        <p style="position:relative;z-index:1;margin:0;padding:0 16px">Static stand-in for the third-party client.</p>
+        <!-- Full-viewport "table": the overlay must never swallow clicks meant for it. -->
+        <canvas id="table" role="img" aria-label="Game table" data-clicks="0"
+          style="position:fixed;inset:0;width:100vw;height:100vh;z-index:0"></canvas>
+      </main>
+    </div>
+    <script>
+      const table = document.getElementById('table');
+      table.addEventListener('click', () => (table.dataset.clicks = String(Number(table.dataset.clicks) + 1)));
+    </script>
   </body>
 </html>

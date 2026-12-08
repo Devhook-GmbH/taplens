@@ -1,12 +1,16 @@
+import '../../lib/zod-jitless';
 import './style.css';
 import { ENDSTEP_MATCH_PATTERNS } from '@taplens/shared/endstep';
-import { OverlayErrorBoundary } from '@taplens/ui';
+import { resolveLocale } from '@taplens/shared/i18n';
+import { OverlayErrorBoundary, overlayLabels } from '@taplens/ui';
 import { createRoot, type Root } from 'react-dom/client';
+import { browser } from 'wxt/browser';
 import { createShadowRootUi } from 'wxt/utils/content-script-ui/shadow-root';
 import { defineContentScript } from 'wxt/utils/define-content-script';
 import { MatchDetector } from '../../lib/detection/match-detector';
+import { browserLanguages, parsePreference } from '../../lib/i18n';
 import { sendMessage } from '../../lib/messaging';
-import { overlayCollapsed } from '../../lib/settings';
+import { localePreference, overlayCollapsed } from '../../lib/settings';
 import { OverlayApp } from './OverlayApp';
 
 const report = (level: 'info' | 'warn' | 'error', code: string, message: string) =>
@@ -33,7 +37,12 @@ export default defineContentScript({
     });
     detector.start();
 
-    const locale = navigator.language.toLowerCase().startsWith('it') ? 'it' : 'en';
+    const languages = browserLanguages(() => browser.i18n.getUILanguage());
+    // Only for the error-boundary fallback text; the overlay itself follows the preference live.
+    const initialLocale = resolveLocale(
+      parsePreference(await localePreference.getValue().catch(() => 'auto')),
+      languages,
+    );
 
     const ui = await createShadowRootUi<Root>(ctx, {
       name: 'taplens-overlay',
@@ -46,12 +55,15 @@ export default defineContentScript({
         const root = createRoot(container);
         root.render(
           <OverlayErrorBoundary
-            label={
-              locale === 'it' ? 'TapLens non è disponibile al momento' : 'TapLens is temporarily unavailable'
-            }
+            label={overlayLabels[initialLocale].unavailable}
             onError={(error) => report('error', 'overlay.render-failed', error.name)}
           >
-            <OverlayApp detector={detector} locale={locale} preference={overlayCollapsed} />
+            <OverlayApp
+              detector={detector}
+              preference={overlayCollapsed}
+              language={localePreference}
+              languages={languages}
+            />
           </OverlayErrorBoundary>,
         );
         return root;

@@ -1,8 +1,9 @@
 import { SignatureArchetypeEstimator } from '@taplens/shared';
-import { Overlay, type OverlayLocale } from '@taplens/ui';
+import { Overlay } from '@taplens/ui';
 import { useEffect, useMemo, useState } from 'react';
 import { seedArchetypes } from '../../lib/archetypes/seed';
 import type { DetectorState, MatchDetector } from '../../lib/detection/match-detector';
+import { type LanguagePreference, useLocale } from '../../lib/i18n';
 import { toOverlayViewModel } from '../../lib/overlay/view-model';
 
 const estimator = new SignatureArchetypeEstimator(seedArchetypes);
@@ -16,13 +17,18 @@ export interface CollapsedPreference {
 
 export const OverlayApp = ({
   detector,
-  locale,
   preference,
+  language,
+  languages,
 }: {
   detector: MatchDetector;
-  locale: OverlayLocale;
   preference: CollapsedPreference;
+  /** Shared UI-language preference: changing it in the popup re-renders the overlay instantly. */
+  language: LanguagePreference;
+  /** Browser languages in priority order (used while the preference is "auto"). */
+  languages: readonly string[];
 }) => {
+  const { locale } = useLocale(language, languages);
   const [state, setState] = useState<DetectorState>(detector.current);
   const [collapsed, setCollapsed] = useState<boolean | undefined>(undefined);
 

@@ -1,20 +1,19 @@
 import type { DiagnosticSnapshot } from '@taplens/shared';
+import { LOCALE_NAMES, LOCALE_TAGS, LOCALES } from '@taplens/shared/i18n';
 import { LensIcon } from '@taplens/ui';
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { browser } from 'wxt/browser';
 import { env } from '../../lib/env';
+import { browserLanguages, type LanguagePreference, parsePreference, useLocale } from '../../lib/i18n';
 import { type StatsSummary, sendMessage } from '../../lib/messaging';
-import { telemetryOptOut } from '../../lib/settings';
-import { locale, strings } from './i18n';
-
-const percent = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 });
-const formatRate = (rate: number | null) => (rate === null ? '—' : percent.format(rate));
+import { localePreference, telemetryOptOut } from '../../lib/settings';
+import { extensionMessages } from '../../locales';
 
 type Stats = { status: 'loading' } | { status: 'ready'; data: StatsSummary } | { status: 'error' };
 
 const Stat = ({ label, value, accent = false }: { label: string; value: string; accent?: boolean }) => (
   <div className="rounded-2xl border border-white/6 bg-ink-900 px-3 py-2.5">
-    <dt className="text-[0.6875rem] tracking-wide text-ink-400 uppercase">{label}</dt>
+    <dt className="text-[0.6875rem] tracking-wide text-ink-300 uppercase">{label}</dt>
     <dd
       className={`mt-0.5 font-display text-xl font-semibold tabular-nums ${accent ? 'text-lens-400' : 'text-ink-50'}`}
     >
@@ -32,7 +31,22 @@ const Notice = ({ children }: { children: string }) => (
   </p>
 );
 
-export const App = () => {
+const uiLanguage = () => browser.i18n.getUILanguage();
+
+export const App = ({
+  language = localePreference as LanguagePreference,
+}: {
+  language?: LanguagePreference;
+}) => {
+  const languages = useMemo(() => browserLanguages(uiLanguage), []);
+  const { locale, preference, setPreference } = useLocale(language, languages);
+  const strings = extensionMessages[locale].popup;
+  const percent = useMemo(
+    () => new Intl.NumberFormat(LOCALE_TAGS[locale], { style: 'percent', maximumFractionDigits: 0 }),
+    [locale],
+  );
+  const formatRate = (rate: number | null) => (rate === null ? '—' : percent.format(rate));
+
   const [stats, setStats] = useState<Stats>({ status: 'loading' });
   const [optOut, setOptOut] = useState(false);
   const [snapshot, setSnapshot] = useState<DiagnosticSnapshot | null>(null);
@@ -40,9 +54,16 @@ export const App = () => {
   const [copy, setCopy] = useState<'idle' | 'copied' | 'failed'>('idle');
   const [description, setDescription] = useState('');
   const [delivery, setDelivery] = useState<'idle' | 'sending' | 'sent' | 'failed'>('idle');
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const telemetryId = useId();
+  const languageId = useId();
   const descriptionId = useId();
   const descriptionHintId = useId();
+  const dialogTitleId = useId();
+
+  useEffect(() => {
+    document.documentElement.lang = LOCALE_TAGS[locale];
+  }, [locale]);
 
   const loadStats = useCallback(() => {
     setStats({ status: 'loading' });
@@ -60,6 +81,22 @@ export const App = () => {
       .then(setOptOut)
       .catch(() => setOptOut(true));
   }, [loadStats]);
+
+  // The report opens as a native modal dialog: focus moves inside, Esc closes it and the browser
+  // returns focus to "Report a bug". The background stays inert, never trapped without an exit.
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!snapshot || !dialog || dialog.open) return;
+    if (typeof dialog.showModal === 'function') dialog.showModal();
+    else dialog.setAttribute('open', '');
+  }, [snapshot]);
+
+  const resetReport = () => {
+    setSnapshot(null);
+    setDescription('');
+    setDelivery('idle');
+    setCopy('idle');
+  };
 
   const toggleTelemetry = async () => {
     const next = !optOut;
@@ -107,6 +144,12 @@ export const App = () => {
     await browser.tabs.create({ url: env.WXT_BUG_REPORT_URL });
   };
 
+  const closeReport = () => {
+    const dialog = dialogRef.current;
+    if (dialog?.open && typeof dialog.close === 'function') dialog.close();
+    else resetReport();
+  };
+
   return (
     <main className="space-y-4 p-4">
       <header className="flex items-center gap-2.5">
@@ -116,7 +159,7 @@ export const App = () => {
           href={env.WXT_SITE_URL}
           target="_blank"
           rel="noopener"
-          className="text-xs text-ink-400 hover:text-ink-100"
+          className="inline-flex min-h-11 items-center rounded-full px-2 text-xs text-ink-300 hover:text-ink-100"
         >
           {strings.website}
         </a>
@@ -128,7 +171,7 @@ export const App = () => {
           <button
             type="button"
             onClick={loadStats}
-            className="cursor-pointer rounded-full border border-white/10 px-4 py-1.5 text-sm text-ink-100 hover:bg-white/5"
+            className="min-h-11 cursor-pointer rounded-full border border-white/10 px-4 text-sm text-ink-100 hover:bg-white/5"
           >
             {strings.retry}
           </button>
@@ -161,7 +204,7 @@ export const App = () => {
           <label htmlFor={telemetryId} className="block text-sm font-medium text-ink-100">
             {strings.telemetry}
           </label>
-          <p className="mt-0.5 text-xs text-ink-400">{strings.telemetryHint}</p>
+          <p className="mt-0.5 text-xs text-ink-300">{strings.telemetryHint}</p>
         </div>
         <button
           id={telemetryId}
@@ -169,7 +212,7 @@ export const App = () => {
           role="switch"
           aria-checked={!optOut}
           onClick={() => void toggleTelemetry()}
-          className={`relative mt-0.5 h-6 w-10 shrink-0 cursor-pointer rounded-full transition duration-300 ease-lens ${optOut ? 'bg-ink-600' : 'bg-lens-500'}`}
+          className={`relative mt-0.5 h-6 w-10 shrink-0 cursor-pointer rounded-full transition duration-300 ease-lens ${optOut ? 'bg-ink-600' : 'bg-lens-600'}`}
         >
           <span
             className={`absolute top-0.5 left-0.5 size-5 rounded-full bg-ink-50 shadow transition-transform duration-300 ease-lens ${optOut ? '' : 'translate-x-4'}`}
@@ -177,64 +220,115 @@ export const App = () => {
         </button>
       </div>
 
-      {snapshot ? (
-        <section className="space-y-2">
-          <h2 className="text-xs font-medium text-ink-300">{strings.snapshotTitle}</h2>
-          <pre className="max-h-40 overflow-auto rounded-xl bg-ink-900 p-3 font-mono text-[0.6875rem] text-ink-200">
-            {JSON.stringify(snapshot, null, 2)}
-          </pre>
-          {delivery === 'sent' ? (
-            <p role="status" className="rounded-2xl bg-lens-400/10 p-3 text-sm text-lens-200">
-              {strings.sent}
-            </p>
-          ) : (
-            <>
-              <label htmlFor={descriptionId} className="block text-xs font-medium text-ink-300">
-                {strings.description}
-              </label>
-              <textarea
-                id={descriptionId}
-                aria-describedby={descriptionHintId}
-                value={description}
-                maxLength={1000}
-                rows={3}
-                onChange={(event) => setDescription(event.target.value)}
-                className="w-full resize-none rounded-xl border border-white/10 bg-ink-900 p-2 text-sm text-ink-100 focus-visible:outline-2 focus-visible:outline-lens-400"
-              />
-              <p id={descriptionHintId} className="text-[0.6875rem] text-ink-400">
-                {strings.descriptionHint}
-              </p>
-              {delivery === 'failed' && <Notice>{strings.sendError}</Notice>}
+      <div className="flex items-center justify-between gap-3 rounded-2xl bg-ink-900 p-3">
+        <label htmlFor={languageId} className="text-sm font-medium text-ink-100">
+          {strings.language}
+        </label>
+        <select
+          id={languageId}
+          value={preference}
+          onChange={(event) => setPreference(parsePreference(event.target.value))}
+          className="min-h-11 cursor-pointer rounded-xl border border-white/10 bg-ink-800 px-2 text-sm text-ink-50"
+        >
+          <option value="auto">{strings.languageAuto}</option>
+          {LOCALES.map((l) => (
+            <option key={l} value={l} lang={LOCALE_TAGS[l]}>
+              {LOCALE_NAMES[l]}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="space-y-2">
+        {snapshotFailed && <Notice>{strings.snapshotError}</Notice>}
+        <button
+          type="button"
+          onClick={() => void prepareReport()}
+          aria-haspopup="dialog"
+          className="min-h-11 w-full cursor-pointer rounded-full border border-white/10 text-sm text-ink-200 transition hover:bg-white/5"
+        >
+          {strings.reportBug}
+        </button>
+      </div>
+
+      {snapshot && (
+        <dialog
+          ref={dialogRef}
+          aria-labelledby={dialogTitleId}
+          onClose={resetReport}
+          className="m-auto w-[calc(100%-1.5rem)] max-w-sm rounded-2xl border border-white/10 bg-ink-950 p-0 text-ink-100 shadow-float backdrop:bg-ink-950/70"
+        >
+          <section className="space-y-2 p-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 id={dialogTitleId} className="font-display text-base font-semibold">
+                {strings.reportTitle}
+              </h2>
               <button
                 type="button"
-                onClick={() => void sendReport()}
-                disabled={delivery === 'sending'}
-                className="w-full cursor-pointer rounded-full bg-lens-400 py-2 text-sm font-semibold text-ink-950 transition hover:bg-lens-300 disabled:cursor-wait disabled:opacity-60"
+                onClick={closeReport}
+                aria-label={strings.close}
+                className="grid size-11 cursor-pointer place-items-center rounded-full text-ink-300 hover:bg-white/5 hover:text-ink-50"
               >
-                {delivery === 'sending' ? strings.sending : strings.send}
+                <svg viewBox="0 0 16 16" className="size-4" aria-hidden="true">
+                  <path
+                    d="m4 4 8 8M12 4l-8 8"
+                    stroke="currentColor"
+                    strokeWidth="1.75"
+                    strokeLinecap="round"
+                  />
+                </svg>
               </button>
-            </>
-          )}
-          {copy === 'failed' && <Notice>{strings.copyError}</Notice>}
-          <button
-            type="button"
-            onClick={() => void copyAndOpen()}
-            className="w-full cursor-pointer py-1 text-xs text-ink-300 underline-offset-2 hover:text-ink-100 hover:underline"
-          >
-            {copy === 'copied' ? strings.copied : strings.copyAndOpen}
-          </button>
-        </section>
-      ) : (
-        <div className="space-y-2">
-          {snapshotFailed && <Notice>{strings.snapshotError}</Notice>}
-          <button
-            type="button"
-            onClick={() => void prepareReport()}
-            className="w-full cursor-pointer rounded-full border border-white/10 py-2 text-sm text-ink-200 transition hover:bg-white/5"
-          >
-            {strings.reportBug}
-          </button>
-        </div>
+            </div>
+            <h3 className="text-xs font-medium text-ink-300">{strings.snapshotTitle}</h3>
+            <pre
+              // biome-ignore lint/a11y/noNoninteractiveTabindex: WCAG 2.1.1: scrollable region must be keyboard-scrollable (axe scrollable-region-focusable).
+              tabIndex={0}
+              className="max-h-32 overflow-auto rounded-xl bg-ink-900 p-3 font-mono text-[0.6875rem] text-ink-200"
+            >
+              {JSON.stringify(snapshot, null, 2)}
+            </pre>
+            {delivery === 'sent' ? (
+              <p role="status" className="rounded-2xl bg-lens-400/10 p-3 text-sm text-lens-200">
+                {strings.sent}
+              </p>
+            ) : (
+              <>
+                <label htmlFor={descriptionId} className="block text-xs font-medium text-ink-300">
+                  {strings.description}
+                </label>
+                <textarea
+                  id={descriptionId}
+                  aria-describedby={descriptionHintId}
+                  value={description}
+                  maxLength={1000}
+                  rows={3}
+                  onChange={(event) => setDescription(event.target.value)}
+                  className="w-full resize-none rounded-xl border border-white/10 bg-ink-900 p-2 text-sm text-ink-100"
+                />
+                <p id={descriptionHintId} className="text-[0.6875rem] text-ink-300">
+                  {strings.descriptionHint}
+                </p>
+                {delivery === 'failed' && <Notice>{strings.sendError}</Notice>}
+                <button
+                  type="button"
+                  onClick={() => void sendReport()}
+                  disabled={delivery === 'sending'}
+                  className="min-h-11 w-full cursor-pointer rounded-full bg-lens-400 text-sm font-semibold text-ink-950 transition hover:bg-lens-300 disabled:cursor-wait disabled:opacity-60"
+                >
+                  {delivery === 'sending' ? strings.sending : strings.send}
+                </button>
+              </>
+            )}
+            {copy === 'failed' && <Notice>{strings.copyError}</Notice>}
+            <button
+              type="button"
+              onClick={() => void copyAndOpen()}
+              className="min-h-11 w-full cursor-pointer text-xs text-ink-300 underline-offset-2 hover:text-ink-100 hover:underline"
+            >
+              {copy === 'copied' ? strings.copied : strings.copyAndOpen}
+            </button>
+          </section>
+        </dialog>
       )}
     </main>
   );

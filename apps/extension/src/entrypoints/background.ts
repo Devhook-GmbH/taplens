@@ -1,3 +1,4 @@
+import '../lib/zod-jitless';
 import { CONTRACT_VERSION } from '@taplens/shared/endstep';
 import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
@@ -8,8 +9,10 @@ import { buildSnapshot, DiagnosticLogger } from '../lib/diagnostics/logger';
 import { env } from '../lib/env';
 import { StorageFullError } from '../lib/errors';
 import { onMessage } from '../lib/messaging';
+import { isFirefox } from '../lib/platform';
 import { overlayCollapsed, telemetryOptOut } from '../lib/settings';
 import { computeStatsSummary } from '../lib/stats-service';
+import { hasTechnicalDataConsent, type PermissionsApi } from '../lib/telemetry/firefox-consent';
 import { TelemetryClient } from '../lib/telemetry/telemetry-client';
 
 /** Composition root: wires adapters (Dexie, storage, network) to message handlers. */
@@ -27,7 +30,10 @@ export default defineBackground({
     });
     const telemetry = new TelemetryClient({
       endpoint: `${env.WXT_API_BASE_URL}/telemetry-ingest`,
-      isOptedOut: () => telemetryOptOut.getValue(),
+      // Opt-out everywhere; on Firefox also the browser's optional data-collection consent (fail closed).
+      isOptedOut: async () =>
+        (await telemetryOptOut.getValue()) ||
+        (isFirefox && !(await hasTechnicalDataConsent(browser.permissions as unknown as PermissionsApi))),
     });
     const bugReports = new BugReportClient({ endpoint: `${env.WXT_API_BASE_URL}/bug-report-ingest` });
 

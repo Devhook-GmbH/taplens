@@ -2,7 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
-import { telemetryOptOut } from '../../lib/settings';
+import { localePreference, telemetryOptOut } from '../../lib/settings';
 
 const sendMessage = vi.hoisted(() => vi.fn());
 vi.mock('../../lib/messaging', () => ({ sendMessage }));
@@ -179,5 +179,39 @@ describe('popup <App />', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/Sending failed/);
     expect(screen.getByRole('button', { name: 'Send report' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Copy & open report form' })).toBeInTheDocument();
+  });
+
+  it('switches language instantly from the selector and persists the choice', async () => {
+    const user = userEvent.setup();
+    respond({ 'stats:summary': async () => stats });
+    render(<App />);
+    await user.selectOptions(screen.getByLabelText('Language'), 'de');
+    expect(await screen.findByRole('heading', { name: 'Deine Matches' })).toBeInTheDocument();
+    expect(document.documentElement.lang).toBe('de-DE');
+    expect(await localePreference.getValue()).toBe('de');
+    await user.selectOptions(screen.getByLabelText('Sprache'), 'auto');
+    expect(await localePreference.getValue()).toBe('auto');
+  });
+
+  it('restores a saved language and ignores corrupted values', async () => {
+    await localePreference.setValue('fr');
+    respond({ 'stats:summary': async () => stats });
+    const { unmount } = render(<App />);
+    expect(await screen.findByRole('button', { name: 'Signaler un bug' })).toBeInTheDocument();
+    unmount();
+    await localePreference.setValue('klingon');
+    render(<App />);
+    expect(await screen.findByRole('button', { name: 'Report a bug' })).toBeInTheDocument();
+  });
+
+  it('opens the bug report as a labelled modal dialog and closes it', async () => {
+    const user = userEvent.setup();
+    respond({ 'stats:summary': async () => stats, 'diagnostics:snapshot': async () => snapshot });
+    render(<App />);
+    await user.click(screen.getByRole('button', { name: 'Report a bug' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Report a bug' });
+    expect(dialog).toHaveAttribute('open');
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 });
