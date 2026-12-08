@@ -1,0 +1,167 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, type Page, type Route, test } from '@playwright/test';
+
+/**
+ * Admin dashboard flows against a simulated Supabase backend (page.route): tests never reach a real
+ * project. The fake enforces the same contract as the admin-api Edge Function.
+ */
+
+const report = {
+  id: '6f1c2d3e-4b5a-4c6d-8e7f-9a0b1c2d3e4f',
+  createdAt: '2026-12-08T09:30:00.000Z',
+  resolvedAt: null as string | null,
+  status: 'open' as 'open' | 'resolved',
+  description: 'Overlay froze after game 2',
+  snapshot: {
+    extensionVersion: '0.1.0',
+    browser: 'chrome',
+    browserMajorVersion: 131,
+    contractVersion: '2026.12.08',
+    overlayCollapsed: false,
+    matchesStored: 7,
+    events: [
+      {
+        ts: '2026-12-08T09:29:00.000Z',
+        level: 'error',
+        code: 'storage.quota-exceeded',
+        message: 'match not saved',
+      },
+    ],
+  },
+};
+
+const overview = (open: number) => ({
+  generatedAt: '2026-12-08T10:00:00.000Z',
+  accounts: { total: 200, active7d: 40, active30d: 90 },
+  matches: { telemetryGames: 1234, syncedMatches: 321 },
+  plans: { free: 150, proMonthly: 30, proLifetime: 20, activePro: 45 },
+  archetypes: [{ archetypeId: 'modern-tron', games: 300, wins: 140 }],
+  sideboardWeeks: [{ isoWeek: '2026-W49', events: 99 }],
+  topSideInCards: [{ name: 'Path to Exile', copies: 12 }],
+  bugReports: { open, resolved: 1 - open },
+  conversionRate: 0.225,
+});
+
+const cors = {
+  'access-control-allow-origin': '*',
+  'access-control-allow-headers': 'authorization, apikey, content-type',
+  'access-control-allow-methods': 'POST, OPTIONS',
+};
+
+const fulfill = (route: Route, status: number, body: unknown) =>
+  route.fulfill({
+    status,
+    headers: { ...cors, 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+
+const fakeSupabase = async (page: Page, { admin = true } = {}) => {
+  let state = { ...report };
+  const calls: string[] = [];
+  await page.route('**/auth/v1/token*', (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    const { password } = route.request().postDataJSON() as { password?: string };
+    return password === 'correct horse'
+      ? fulfill(route, 200, {
+          access_token: 'test-access',
+          refresh_token: 'test-refresh',
+          expires_in: 3600,
+          user: { email: 'ops@example.test' },
+        })
+      : fulfill(route, 400, { error: 'invalid_grant' });
+  });
+  await page.route('**/auth/v1/logout', (route) => route.fulfill({ status: 204, headers: cors }));
+  await page.route('**/functions/v1/admin-api', (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    if (route.request().headers().authorization !== 'Bearer test-access')
+      return fulfill(route, 401, { error: 'unauthenticated' });
+    if (!admin) return fulfill(route, 403, { error: 'forbidden' });
+    const body = route.request().postDataJSON() as { action: string; status?: 'open' | 'resolved' | 'all' };
+    calls.push(body.action);
+    if (body.action === 'overview') return fulfill(route, 200, overview(state.status === 'open' ? 1 : 0));
+    if (body.action === 'bug-reports.list') {
+      const visible = body.status === 'all' || body.status === state.status;
+      return fulfill(route, 200, { reports: visible ? [state] : [], skipped: 0 });
+    }
+    state = {
+      ...state,
+      status: body.status as 'open' | 'resolved',
+      resolvedAt: body.status === 'resolved' ? '2026-12-09T10:00:00.000Z' : null,
+    };
+    return fulfill(route, 200, { report: state });
+  });
+  return calls;
+};
+
+const signIn = async (page: Page, password = 'correct horse') => {
+  await page.getByLabel('Email').fill('ops@example.test');
+  await page.getByLabel('Password').fill(password);
+  await page.getByRole('button', { name: 'Accedi' }).click();
+};
+
+test.use({ locale: 'it-IT' });
+
+test.describe('admin dashboard', () => {
+  test('is a noindex page whose static HTML carries no data', async ({ request }) => {
+    const html = await (await request.get('/admin')).text();
+    expect(html).toContain('<meta name="robots" content="noindex"');
+    expect(html).not.toMatch(/ops@|modern-tron|Overlay froze/);
+    const sitemap = await (await request.get('/sitemap-0.xml')).text();
+    expect(sitemap).not.toContain('/admin');
+  });
+
+  test('signs in, shows metrics, inspects a sanitized report and resolves it', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('console', (msg) => msg.type() === 'error' && errors.push(msg.text()));
+    page.on('pageerror', (err) => errors.push(err.message));
+    const calls = await fakeSupabase(page);
+
+    await page.goto('/admin');
+    await signIn(page, 'wrong');
+    await expect(page.getByRole('alert')).toHaveText('Email o password non corrette.');
+    errors.length = 0; // the browser logs the deliberate 400 above; from here on, zero errors allowed
+    await signIn(page);
+
+    await expect(page.getByRole('heading', { name: 'Panoramica' })).toBeVisible();
+    await expect(page.getByText('22,5%')).toBeVisible();
+    await expect(page.getByText('modern-tron')).toBeVisible();
+
+    await page.locator('summary', { hasText: 'Overlay froze after game 2' }).click();
+    await expect(page.getByRole('cell', { name: 'storage.quota-exceeded' })).toBeVisible();
+
+    const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag22aa']).analyze();
+    const serious = axe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    expect(serious.map((v) => [v.id, v.nodes.map((n) => n.target)])).toEqual([]);
+
+    await page.getByRole('button', { name: 'Segna come risolto' }).click();
+    await expect(page.getByText('Nessuna segnalazione in questa vista.')).toBeVisible();
+    await expect.poll(() => calls.filter((c) => c === 'overview').length).toBe(2);
+
+    // The session survives a reload (sessionStorage) and ends on sign-out.
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Panoramica' })).toBeVisible();
+    await page.getByRole('button', { name: 'Esci' }).click();
+    await expect(page.getByRole('heading', { name: 'Accesso riservato' })).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test('tells an authenticated non-admin account it is not authorised', async ({ page }) => {
+    await fakeSupabase(page, { admin: false });
+    await page.goto('/admin');
+    await signIn(page);
+    await expect(page.getByRole('heading', { name: 'Account non autorizzato' })).toBeVisible();
+    await expect(page.getByText('22,5%')).toHaveCount(0);
+  });
+
+  test('shows a retryable error when the backend is unreachable', async ({ page }) => {
+    await fakeSupabase(page);
+    await page.goto('/admin');
+    await signIn(page);
+    await expect(page.getByRole('heading', { name: 'Panoramica' })).toBeVisible();
+    await page.unroute('**/functions/v1/admin-api');
+    await page.route('**/functions/v1/admin-api', (route) => route.abort('connectionrefused'));
+    await page.getByRole('radio', { name: 'Tutti' }).check({ force: true });
+    await expect(page.getByRole('alert')).toHaveText('Dati non disponibili al momento.');
+    await expect(page.getByRole('button', { name: 'Riprova' })).toBeVisible();
+  });
+});

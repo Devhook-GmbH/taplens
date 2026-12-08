@@ -41,6 +41,7 @@ Definiscili a livello di **repository** (servono anche ai job di plan/CI che non
 | `TOFU_STATE_PASSPHRASE`           | `infra.yml`                     | Passphrase ≥ 16 caratteri (consigliati 32+ casuali) per la cifratura client-side di state e plan. **Salvala anche nel password manager aziendale**: se la perdi, lo state non è più leggibile.                                                                            |
 | `SUPABASE_ACCESS_TOKEN`           | `infra.yml`, `cd-backend.yml`   | supabase.com → Account → Access Tokens.                                                                                                                                                                                                                                   |
 | `SUPABASE_DB_PASSWORD`            | `infra.yml`, `cd-backend.yml`   | Password Postgres del progetto (generala casuale, 32+ caratteri).                                                                                                                                                                                                         |
+| `ADMIN_EMAILS`                    | `cd-backend.yml`                | Email degli amministratori della dashboard `/admin`, separate da virgola (es. `ops@…,cto@…`). È un dato personale, per questo è un Secret. Lista vuota = nessun amministratore (fail closed). Vedi §5 punto 7.                                                     |
 | `RESEND_API_KEY`                  | `release.yml` (email changelog) | resend.com → API Keys → _Full access_ (necessario per i Broadcast). Formato `re_…`.                                                                                                                                                                                       |
 
 Nessun segreto serve per il Chrome Web Store: la pubblicazione usa **Workload Identity Federation**
@@ -72,8 +73,13 @@ Tutte a livello di **repository**.
 | `WXT_SITE_URL`                 | `https://taplens.it`                              | link "Sito web" nel popup                                       |
 | `WXT_API_BASE_URL`             | `https://<ref>.supabase.co/functions/v1`          | Edge Functions                                                  |
 | `WXT_SUPABASE_URL`             | `https://<ref>.supabase.co`                       |                                                                 |
-| `WXT_SUPABASE_PUBLISHABLE_KEY` | `sb_publishable_…`                                | chiave **pubblicabile** (protetta da RLS). Mai la service-role. |
+| `WXT_SUPABASE_PUBLISHABLE_KEY` | `sb_publishable_…`                                | chiave **pubblicabile** (protetta da RLS). Mai la service-role. La build rifiuta chiavi `sb_secret_…`/service-role. |
 | `WXT_BUG_REPORT_URL`           | `https://taplens.it/support` o URL del form issue | aperto da "Segnala bug"                                         |
+
+> **Dashboard admin.** `WXT_SUPABASE_URL` e `WXT_SUPABASE_PUBLISHABLE_KEY` alimentano anche la pagina
+> `/admin` del sito (`PUBLIC_SUPABASE_URL` / `PUBLIC_SUPABASE_PUBLISHABLE_KEY` in `ci.yml` e
+> `cd-web.yml`): stesso progetto Supabase, un'unica fonte di verità, nessuna variabile in più.
+> In locale aggiungile a `apps/web/.env` (vedi `.env.example`).
 
 ### Infrastruttura (`infra/`, OpenTofu)
 
@@ -140,6 +146,19 @@ Tutte a livello di **repository**.
 5. Con `ENABLE_SUPABASE=true`: copia l'output `supabase_project_ref` in `SUPABASE_PROJECT_REF`,
    prendi URL e publishable key dal dashboard Supabase (`WXT_SUPABASE_*`), poi `ENABLE_BACKEND_DEPLOY=true`.
 6. Resend: verifica il dominio, copia i record in `EMAIL_DNS_RECORDS_JSON`, riesegui l'infra.
+7. Dashboard admin (`/admin`): servono **entrambe** le condizioni (ADR-0007).
+   - Inserisci l'email in `ADMIN_EMAILS` e riesegui `CD · Backend` (aggiorna i secret delle funzioni).
+   - Crea l'utente (Supabase → Authentication → Add user, email confermata, password forte) e
+     assegnagli il ruolo dal SQL editor — `app_metadata` è scrivibile solo con la service role:
+
+     ```sql
+     update auth.users
+        set raw_app_meta_data = raw_app_meta_data || '{"role":"admin"}'
+      where email = '<email-amministratore>';
+     ```
+
+   Per revocare: togli l'email da `ADMIN_EMAILS` **e** rimuovi il ruolo
+   (`raw_app_meta_data - 'role'`). Il ruolo entra nel JWT al successivo refresh (≤ 1 ora).
 
 ## 6. Impostazione rapida da CLI
 

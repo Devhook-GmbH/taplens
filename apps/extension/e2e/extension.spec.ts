@@ -56,4 +56,20 @@ test.describe('TapLens extension', () => {
     expect(snapshot).toMatchObject({ browser: 'chrome', matchesStored: 0 });
     expect(Object.keys(snapshot)).not.toContain('url');
   });
+
+  test('sending a bug report fails gracefully when the backend is unreachable', async ({
+    context,
+    extensionId,
+  }) => {
+    // E2E builds point the API at a closed local port (see ci.yml): the send must fail without
+    // crashing, keep the retry and offer the manual fallback.
+    const page = await context.newPage();
+    await page.goto(`chrome-extension://${extensionId}/popup.html`);
+    await page.getByRole('button', { name: 'Report a bug' }).click();
+    await page.getByLabel('What happened? (optional)').fill('Overlay froze, mail me at me@example.com');
+    await page.getByRole('button', { name: 'Send report' }).click();
+    await expect(page.getByRole('alert')).toContainText('Sending failed');
+    await expect(page.getByRole('button', { name: 'Send report' })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Copy & open report form' })).toBeVisible();
+  });
 });

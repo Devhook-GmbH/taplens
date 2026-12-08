@@ -1,5 +1,6 @@
-import type { DiagnosticSnapshot, Match } from '@taplens/shared';
+import type { BugReportSubmission, DiagnosticSnapshot, Match } from '@taplens/shared';
 import { defineExtensionMessaging } from '@webext-core/messaging';
+import type { BugReportResult } from './bug-report/bug-report-client';
 import type { TelemetryResult } from './telemetry/telemetry-client';
 
 export interface StatsSummary {
@@ -20,6 +21,7 @@ interface ProtocolMap {
   'diagnostics:log'(event: { level: 'info' | 'warn' | 'error'; code: string; message: string }): void;
   'diagnostics:snapshot'(input: { userAgent: string; isBrave: boolean }): DiagnosticSnapshot;
   'telemetry:send'(events: unknown[]): TelemetryResult;
+  'bug-report:send'(report: BugReportSubmission): BugReportResult;
 }
 
 export const { sendMessage, onMessage } = defineExtensionMessaging<ProtocolMap>();

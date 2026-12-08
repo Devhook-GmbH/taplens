@@ -1,4 +1,6 @@
+export * from './admin';
 export * from './archetype';
+export * from './bug-report';
 export * from './card';
 export * from './deck';
 export * from './diagnostics';

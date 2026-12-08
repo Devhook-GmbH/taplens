@@ -132,4 +132,52 @@ describe('popup <App />', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/Copy failed/);
     expect(fakeBrowser.tabs.create).toHaveBeenCalled();
   });
+
+  it('sends the reviewed report with a description and confirms it', async () => {
+    const user = userEvent.setup();
+    respond({
+      'stats:summary': async () => stats,
+      'diagnostics:snapshot': async () => snapshot,
+      'bug-report:send': async () => ({ status: 'sent' }),
+    });
+    render(<App />);
+    await user.click(screen.getByRole('button', { name: 'Report a bug' }));
+    await user.type(await screen.findByLabelText('What happened? (optional)'), '  Overlay froze  ');
+    await user.click(screen.getByRole('button', { name: 'Send report' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Thanks — your report was sent.');
+    expect(sendMessage).toHaveBeenCalledWith('bug-report:send', { snapshot, description: 'Overlay froze' });
+    expect(screen.queryByRole('button', { name: 'Send report' })).not.toBeInTheDocument();
+  });
+
+  it('omits an empty description', async () => {
+    const user = userEvent.setup();
+    respond({
+      'stats:summary': async () => stats,
+      'diagnostics:snapshot': async () => snapshot,
+      'bug-report:send': async () => ({ status: 'sent' }),
+    });
+    render(<App />);
+    await user.click(screen.getByRole('button', { name: 'Report a bug' }));
+    await user.click(await screen.findByRole('button', { name: 'Send report' }));
+    await screen.findByRole('status');
+    expect(sendMessage).toHaveBeenCalledWith('bug-report:send', { snapshot });
+  });
+
+  it.each([
+    ['the backend rejects it', () => Promise.resolve({ status: 'failed', reason: 'http', httpStatus: 503 })],
+    ['the background is unreachable', () => Promise.reject(new Error('Could not establish connection'))],
+  ])('offers retry and the manual fallback when %s', async (_case, reply) => {
+    const user = userEvent.setup();
+    respond({
+      'stats:summary': async () => stats,
+      'diagnostics:snapshot': async () => snapshot,
+      'bug-report:send': reply,
+    });
+    render(<App />);
+    await user.click(screen.getByRole('button', { name: 'Report a bug' }));
+    await user.click(await screen.findByRole('button', { name: 'Send report' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Sending failed/);
+    expect(screen.getByRole('button', { name: 'Send report' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Copy & open report form' })).toBeInTheDocument();
+  });
 });

@@ -38,7 +38,11 @@ export const App = () => {
   const [snapshot, setSnapshot] = useState<DiagnosticSnapshot | null>(null);
   const [snapshotFailed, setSnapshotFailed] = useState(false);
   const [copy, setCopy] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const [description, setDescription] = useState('');
+  const [delivery, setDelivery] = useState<'idle' | 'sending' | 'sent' | 'failed'>('idle');
   const telemetryId = useId();
+  const descriptionId = useId();
+  const descriptionHintId = useId();
 
   const loadStats = useCallback(() => {
     setStats({ status: 'loading' });
@@ -74,6 +78,21 @@ export const App = () => {
       setSnapshot(await sendMessage('diagnostics:snapshot', { userAgent: navigator.userAgent, isBrave }));
     } catch {
       setSnapshotFailed(true);
+    }
+  };
+
+  const sendReport = async () => {
+    if (!snapshot) return;
+    setDelivery('sending');
+    try {
+      const trimmed = description.trim();
+      const result = await sendMessage('bug-report:send', {
+        snapshot,
+        ...(trimmed ? { description: trimmed } : {}),
+      });
+      setDelivery(result.status === 'sent' ? 'sent' : 'failed');
+    } catch {
+      setDelivery('failed'); // background unreachable: same recovery path as a network error
     }
   };
 
@@ -164,11 +183,43 @@ export const App = () => {
           <pre className="max-h-40 overflow-auto rounded-xl bg-ink-900 p-3 font-mono text-[0.6875rem] text-ink-200">
             {JSON.stringify(snapshot, null, 2)}
           </pre>
+          {delivery === 'sent' ? (
+            <p role="status" className="rounded-2xl bg-lens-400/10 p-3 text-sm text-lens-200">
+              {strings.sent}
+            </p>
+          ) : (
+            <>
+              <label htmlFor={descriptionId} className="block text-xs font-medium text-ink-300">
+                {strings.description}
+              </label>
+              <textarea
+                id={descriptionId}
+                aria-describedby={descriptionHintId}
+                value={description}
+                maxLength={1000}
+                rows={3}
+                onChange={(event) => setDescription(event.target.value)}
+                className="w-full resize-none rounded-xl border border-white/10 bg-ink-900 p-2 text-sm text-ink-100 focus-visible:outline-2 focus-visible:outline-lens-400"
+              />
+              <p id={descriptionHintId} className="text-[0.6875rem] text-ink-400">
+                {strings.descriptionHint}
+              </p>
+              {delivery === 'failed' && <Notice>{strings.sendError}</Notice>}
+              <button
+                type="button"
+                onClick={() => void sendReport()}
+                disabled={delivery === 'sending'}
+                className="w-full cursor-pointer rounded-full bg-lens-400 py-2 text-sm font-semibold text-ink-950 transition hover:bg-lens-300 disabled:cursor-wait disabled:opacity-60"
+              >
+                {delivery === 'sending' ? strings.sending : strings.send}
+              </button>
+            </>
+          )}
           {copy === 'failed' && <Notice>{strings.copyError}</Notice>}
           <button
             type="button"
             onClick={() => void copyAndOpen()}
-            className="w-full cursor-pointer rounded-full bg-lens-400 py-2 text-sm font-semibold text-ink-950 transition hover:bg-lens-300"
+            className="w-full cursor-pointer py-1 text-xs text-ink-300 underline-offset-2 hover:text-ink-100 hover:underline"
           >
             {copy === 'copied' ? strings.copied : strings.copyAndOpen}
           </button>

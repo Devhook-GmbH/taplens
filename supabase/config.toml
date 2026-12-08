@@ -24,3 +24,11 @@ enable_confirmations = true
 [functions.telemetry-ingest]
 # Anonymous by design: no JWT, no user context. Abuse is bounded by schema limits + rate limiting.
 verify_jwt = false
+
+[functions.bug-report-ingest]
+# Anonymous by design (sent by the extension on the user's request): no JWT, no user context.
+verify_jwt = false
+
+[functions.admin-api]
+# The gateway rejects requests without a valid Supabase Auth JWT before the function runs.
+verify_jwt = true

@@ -1,6 +1,7 @@
 import { CONTRACT_VERSION } from '@taplens/shared/endstep';
 import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
+import { BugReportClient } from '../lib/bug-report/bug-report-client';
 import { TapLensDatabase } from '../lib/db/database';
 import { DexieMatchRepository } from '../lib/db/match-repository';
 import { buildSnapshot, DiagnosticLogger } from '../lib/diagnostics/logger';
@@ -28,6 +29,7 @@ export default defineBackground({
       endpoint: `${env.WXT_API_BASE_URL}/telemetry-ingest`,
       isOptedOut: () => telemetryOptOut.getValue(),
     });
+    const bugReports = new BugReportClient({ endpoint: `${env.WXT_API_BASE_URL}/bug-report-ingest` });
 
     onMessage('match:save', async ({ data }) => {
       try {
@@ -62,6 +64,16 @@ export default defineBackground({
           'telemetry.send-failed',
           `reason=${result.reason} http=${result.httpStatus ?? '-'}`,
         );
+      }
+      return result;
+    });
+
+    onMessage('bug-report:send', async ({ data }) => {
+      const result = await bugReports.send(data);
+      if (result.status !== 'sent') {
+        const detail =
+          result.status === 'failed' ? `${result.reason} http=${result.httpStatus ?? '-'}` : result.reason;
+        await logger.log('warn', 'bug-report.send-failed', `reason=${detail}`);
       }
       return result;
     });

@@ -8,7 +8,7 @@
                        │ background SW (composition root) ─▶ Dexie/IndexedDB (storico locale)  │
                        │ popup: statistiche, opt-out telemetria, "Segnala bug"                 │
                        └────────┬───────────────────────────────────────────────────────────────┘
-                                │ solo: telemetria anonima (opt-out) · Pro: auth + sync
+                                │ solo: telemetria anonima (opt-out) · bug report (su richiesta) · Pro: auth + sync
                                 ▼
                    Supabase (EU) — Edge Functions (Deno) + Postgres con RLS
  taplens.it ◀── Cloudflare Pages (direct upload da CI) ◀── apps/web (Astro statico)
@@ -26,6 +26,10 @@ gira identico nel browser, in Node (build, tool) e in Deno (Edge Functions).
 | `apps/extension`  | adapter (Dexie, chrome.storage, DOM), composition root, entrypoint WXT                                                                                             |
 | `apps/web`        | landing statica SEO/GEO, pagine legali, `llms.txt`, demo con il componente overlay reale                                                                           |
 | `tools/*`         | automazioni CI (email di release, canary SRE)                                                                                                                      |
+
+**Dashboard admin** (`apps/web/src/admin`, pagina `/admin`): island React che parla solo con Supabase
+Auth e con l'Edge Function `admin-api`; logica e contratti in `packages/shared` (`domain/admin.ts`,
+`schemas/admin.ts`). Dettagli e modello di sicurezza: ADR-0007.
 
 ## Pattern
 

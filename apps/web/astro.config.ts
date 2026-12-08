@@ -1,9 +1,10 @@
-import { existsSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import react from '@astrojs/react';
 import sitemap from '@astrojs/sitemap';
 import tailwindcss from '@tailwindcss/vite';
 import { parseEnv, WebEnvSchema } from '@taplens/shared/env';
 import { defineConfig } from 'astro/config';
+import { adminHeadersRule } from './src/lib/security-headers';
 
 // Fail the build early (before any page renders) if configuration is missing or invalid.
 // Values come from GitHub `vars.*` in CI or an untracked .env locally — never from source.
@@ -33,8 +34,18 @@ export default defineConfig({
     react(),
     sitemap({
       i18n: { defaultLocale: 'it', locales: { it: 'it-IT', en: 'en-US' } },
-      filter: (page) => !page.includes('/404'),
+      filter: (page) => !page.includes('/404') && !page.includes('/admin'),
     }),
+    {
+      // /admin needs connect-src to the Supabase project; every other page stays first-party only.
+      name: 'taplens:admin-headers',
+      hooks: {
+        'astro:build:done': ({ dir }) => {
+          const file = new URL('_headers', dir);
+          appendFileSync(file, adminHeadersRule(readFileSync(file, 'utf8'), env.PUBLIC_SUPABASE_URL));
+        },
+      },
+    },
   ],
   vite: {
     plugins: [tailwindcss()],

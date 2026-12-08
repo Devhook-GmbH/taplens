@@ -29,6 +29,9 @@ env:
   PUBLIC_COMPANY_URL: ${{ vars.PUBLIC_COMPANY_URL }}
   PUBLIC_CONTACT_EMAIL: ${{ vars.PUBLIC_CONTACT_EMAIL }}
   PUBLIC_PRIVACY_EMAIL: ${{ vars.PUBLIC_PRIVACY_EMAIL }}
+  # Admin dashboard: same Supabase project as the extension (single source of truth).
+  PUBLIC_SUPABASE_URL: ${{ vars.WXT_SUPABASE_URL }}
+  PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.WXT_SUPABASE_PUBLISHABLE_KEY }}
   WXT_SITE_URL: ${{ vars.WXT_SITE_URL }}
   WXT_API_BASE_URL: ${{ vars.WXT_API_BASE_URL }}
   WXT_SUPABASE_URL: ${{ vars.WXT_SUPABASE_URL }}
@@ -228,6 +231,7 @@ jobs:
       # E2E builds must never reach production services: point the API at a closed local port.
       WXT_API_BASE_URL: http://127.0.0.1:9/functions/v1
       WXT_SUPABASE_URL: http://127.0.0.1:9
+      PUBLIC_SUPABASE_URL: http://127.0.0.1:9 # admin E2E mocks this origin with page.route
     timeout-minutes: 20
     strategy:
       fail-fast: false

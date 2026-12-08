@@ -26,7 +26,7 @@ Detailed, path-scoped rules live in `.claude/rules/`; step-by-step workflows in 
 | Path                | What                                                                 | Stack                              |
 | ------------------- | -------------------------------------------------------------------- | ---------------------------------- |
 | `apps/extension`    | MV3 extension: content-script overlay, popup, background             | WXT, React 19, Tailwind v4, Dexie  |
-| `apps/web`          | Static landing page (IT default, `/en`), legal pages, `llms.txt`     | Astro 7, Tailwind v4, React island |
+| `apps/web`          | Static landing (IT default, `/en`), legal pages, `llms.txt`, `/admin` | Astro 7, Tailwind v4, React island |
 | `packages/shared`   | Pure domain logic, Zod schemas, env contracts, endstep contract      | TS, Zod 4                          |
 | `packages/ui`       | Shared React UI (overlay) + design tokens (`tokens.css`)             | React, Tailwind v4                 |
 | `tools/release`     | Changelog e-mail (Resend broadcast)                                  | tsx                                |

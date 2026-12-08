@@ -16,6 +16,12 @@ const en = {
   retry: 'Retry',
   snapshotError: 'Could not build the diagnostic snapshot. Try again in a moment.',
   copyError: 'Copy failed — select the text above and copy it manually.',
+  description: 'What happened? (optional)',
+  descriptionHint: 'E-mails, links with parameters and tokens are removed automatically.',
+  send: 'Send report',
+  sending: 'Sending…',
+  sent: 'Thanks — your report was sent.',
+  sendError: 'Sending failed. Try again, or copy the snapshot and use the report form.',
 };
 type Strings = typeof en;
 const it: Strings = {
@@ -36,6 +42,12 @@ const it: Strings = {
   retry: 'Riprova',
   snapshotError: 'Impossibile generare lo snapshot diagnostico. Riprova tra poco.',
   copyError: 'Copia non riuscita: seleziona il testo qui sopra e copialo a mano.',
+  description: 'Cosa è successo? (facoltativo)',
+  descriptionHint: 'Email, link con parametri e token vengono rimossi automaticamente.',
+  send: 'Invia segnalazione',
+  sending: 'Invio…',
+  sent: 'Grazie, segnalazione inviata.',
+  sendError: 'Invio non riuscito. Riprova, oppure copia lo snapshot e usa il modulo.',
 };
 
 export const strings: Strings = navigator.language.toLowerCase().startsWith('it') ? it : en;

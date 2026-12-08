@@ -14,6 +14,8 @@ const web = {
   PUBLIC_COMPANY_URL: 'https://company.example.test',
   PUBLIC_CONTACT_EMAIL: 'hello@example.test',
   PUBLIC_PRIVACY_EMAIL: 'privacy@example.test',
+  PUBLIC_SUPABASE_URL: 'https://db.example.test',
+  PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test',
 };
 
 describe('parseEnv', () => {
@@ -57,5 +59,19 @@ describe('parseEnv', () => {
   it('parses boolean flags', () => {
     expect(booleanFlag.parse('true')).toBe(true);
     expect(booleanFlag.parse(false)).toBe(false);
+  });
+
+  it.each([
+    ['a secret key', 'sb_secret_abcdef'],
+    ['a legacy service-role JWT', 'eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIn0.sig'],
+  ])('refuses %s where a publishable key is expected, without echoing it', (_name, key) => {
+    expect(() => parseEnv(WebEnvSchema, { ...web, PUBLIC_SUPABASE_PUBLISHABLE_KEY: key }, 'web')).toThrow(
+      /PUBLIC_SUPABASE_PUBLISHABLE_KEY: must be a publishable key/,
+    );
+    try {
+      parseEnv(WebEnvSchema, { ...web, PUBLIC_SUPABASE_PUBLISHABLE_KEY: key }, 'web');
+    } catch (error) {
+      expect((error as Error).message).not.toContain(key);
+    }
   });
 });

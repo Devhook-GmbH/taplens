@@ -5,9 +5,14 @@
 | Storico partite, mazzi, statistiche | IndexedDB (estensione)    | No (solo con sync Pro esplicito)                              |
 | Preferenze (overlay, opt-out)       | `chrome.storage.local`    | No                                                            |
 | Telemetria sidate                   | inviata all'Edge Function | Sì, anonima, opt-out — schema `SideboardTelemetryEventSchema` |
-| Snapshot diagnostico                | generato su richiesta     | Solo se l'utente lo copia/invia; allow-list + redazione       |
+| Snapshot diagnostico / bug report   | generato su richiesta     | Solo se l'utente lo invia (dopo averlo visto); allow-list + redazione su dispositivo e server; nessun id utente né IP; cancellato 12 mesi dopo la chiusura |
 | Email (Pro / newsletter)            | Supabase Auth / Resend    | Sì, con base giuridica contratto/consenso                     |
 
 Garanzie tecniche: schemi `strictObject` (chiavi extra rifiutate), test che verificano il rifiuto di
 campi identificativi, `redactText` su ogni testo libero, nessun IP registrato dall'ingest, RLS su
 ogni tabella, regione EU, sito senza cookie né richieste a terze parti (font self-hosted).
+
+**Dashboard admin (ADR-0007).** Gli amministratori vedono solo aggregati (conteggi di account,
+piani, partite, archetipi, carte) e i bug report sanificati. Nessuna email di utenti, nessun dato
+delle partite sincronizzate e nessuna riga di telemetria esce dal database verso la dashboard.
+Gli utenti free restano anonimi: non esiste un identificativo con cui contarli.

@@ -14,6 +14,8 @@ const env: WebEnv = {
   PUBLIC_COMPANY_URL: 'https://company.example.test',
   PUBLIC_CONTACT_EMAIL: 'hello@example.test',
   PUBLIC_PRIVACY_EMAIL: 'privacy@example.test',
+  PUBLIC_SUPABASE_URL: 'https://db.example.test',
+  PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test',
 };
 
 describe('structured data', () => {
