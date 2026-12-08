@@ -2,8 +2,11 @@ name: Setup toolchain
 description: Node + pnpm (versions from package.json/.nvmrc) and a frozen, cached install.
 inputs:
   playwright:
-    description: Install Playwright Chromium with system dependencies.
+    description: Install Playwright browsers (see `browsers`) with system dependencies.
     default: "false"
+  browsers:
+    description: Space-separated Playwright browsers to install (chromium, firefox, webkit).
+    default: "chromium"
 runs:
   using: composite
   steps:
@@ -22,12 +25,15 @@ runs:
       shell: bash
       env:
         RUNNER_KIND: ${{ runner.environment }}
+        BROWSERS: ${{ inputs.browsers }}
       run: |
         # GitHub-hosted: install the browser and its OS packages (needs sudo).
         # Self-hosted: OS packages are provisioned once with the runner (docs/self-hosted-runners.md);
         # the job never escalates privileges.
         if [[ "$RUNNER_KIND" == "github-hosted" ]]; then
-          pnpm --filter @taplens/web exec playwright install --with-deps chromium
+          # shellcheck disable=SC2086 # word splitting of the browser list is intended
+          pnpm --filter @taplens/web exec playwright install --with-deps $BROWSERS
         else
-          pnpm --filter @taplens/web exec playwright install chromium
+          # shellcheck disable=SC2086
+          pnpm --filter @taplens/web exec playwright install $BROWSERS
         fi

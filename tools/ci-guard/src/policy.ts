@@ -141,3 +141,34 @@ export const checkWorkflow = (wf: Workflow, canonicalGateScript: string): string
   }
   return violations;
 };
+
+/** The single required status check must wait for every other job of its workflow. */
+export const aggregatorProblems = (wf: Workflow, aggregatorId: string): string[] => {
+  const jobs = wf.doc.jobs ?? {};
+  const aggregator = jobs[aggregatorId];
+  if (!aggregator) return [`${wf.file}: missing aggregator job "${aggregatorId}"`];
+  const problems: string[] = [];
+  if (aggregator.if !== 'always()') problems.push(`${wf.file}: "${aggregatorId}" must run with if: always()`);
+  const needs = new Set(needsOf(aggregator));
+  for (const id of Object.keys(jobs)) {
+    if (id !== aggregatorId && !needs.has(id))
+      problems.push(`${wf.file}: "${aggregatorId}" does not wait for job "${id}"`);
+  }
+  for (const id of needs) {
+    if (!jobs[id]) problems.push(`${wf.file}: "${aggregatorId}" needs unknown job "${id}"`);
+  }
+  return problems;
+};
+
+/** Values of a matrix dimension, from either a plain list or `include` entries. */
+export const matrixValues = (job: Job | undefined, key: string): string[] => {
+  const matrix = (job?.strategy as { matrix?: Record<string, unknown> } | undefined)?.matrix ?? {};
+  const plain = matrix[key];
+  if (Array.isArray(plain)) return plain.map(String);
+  const include = matrix.include;
+  return Array.isArray(include)
+    ? include.flatMap((entry) =>
+        entry && typeof entry === 'object' && key in entry ? [String((entry as Dict)[key])] : [],
+      )
+    : [];
+};

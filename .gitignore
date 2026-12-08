@@ -52,3 +52,5 @@ gitleaks-report.*
 .claude/settings.local.json
 backend.hcl
 canary-report.json
+lighthouse-report/
+.lighthouseci/

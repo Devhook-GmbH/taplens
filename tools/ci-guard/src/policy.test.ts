@@ -1,13 +1,16 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { floorProblems, parseCoverageFloor, vitestConfigProblems } from './coverage';
 import {
+  aggregatorProblems,
   checkWorkflow,
   configRefs,
   DEFAULT_RUNNER_LABELS,
   GATE_STEP_NAME,
   isGated,
+  matrixValues,
   OPTIONAL_KEYS,
   parseWorkflow,
   RUNNER_EXPRESSION,
@@ -201,5 +204,85 @@ describe('runner selection', () => {
     // The default is valid JSON, so fromJSON() never fails when the variable is unset.
     expect(JSON.parse(JSON.stringify(DEFAULT_RUNNER_LABELS))).toEqual(['self-hosted', 'linux', 'x64']);
     expect(OPTIONAL_KEYS.has('RUNNER_LABEL')).toBe(true);
+  });
+});
+
+describe('CI pipeline composition', () => {
+  const ci = workflows.find((wf) => wf.file === 'ci.yml');
+  const jobs = ci?.doc.jobs ?? {};
+
+  it('"CI passed" waits for every other CI job', () => {
+    expect(ci && aggregatorProblems(ci, 'ci-ok')).toEqual([]);
+  });
+
+  it('runs the required quality gates', () => {
+    for (const id of ['quality', 'perf', 'e2e', 'extension-browsers', 'quality-gates'])
+      expect(Object.keys(jobs)).toContain(id);
+    expect(matrixValues(jobs['extension-browsers'], 'target')).toEqual(['chrome', 'firefox']);
+    expect(matrixValues(jobs.e2e, 'app')).toEqual(['web', 'extension']);
+    const webBrowsers = jobs.e2e?.strategy as {
+      matrix: { include: Array<{ app: string; browsers: string }> };
+    };
+    expect(webBrowsers.matrix.include.find((e) => e.app === 'web')?.browsers.split(' ')).toEqual([
+      'chromium',
+      'firefox',
+      'webkit',
+    ]);
+    const gates = JSON.stringify(jobs['quality-gates']?.steps);
+    expect(gates).toContain('pnpm quality');
+    expect(gates).toContain('pnpm lighthouse');
+    expect(JSON.stringify(jobs['extension-browsers']?.steps)).toContain('lint:firefox');
+  });
+
+  it('detects an aggregator that skips jobs or runs conditionally', () => {
+    const wf = {
+      file: 'a.yml',
+      doc: { jobs: { a: {}, b: {}, ok: { needs: ['a', 'ghost'] } } },
+    };
+    expect(aggregatorProblems(wf, 'ok')).toEqual([
+      'a.yml: "ok" must run with if: always()',
+      'a.yml: "ok" does not wait for job "b"',
+      'a.yml: "ok" needs unknown job "ghost"',
+    ]);
+    expect(aggregatorProblems(wf, 'missing')).toEqual(['a.yml: missing aggregator job "missing"']);
+    expect(matrixValues({ strategy: { matrix: { os: ['x', 'y'] } } }, 'os')).toEqual(['x', 'y']);
+    expect(matrixValues(undefined, 'os')).toEqual([]);
+  });
+});
+
+describe('coverage policy', () => {
+  // Filesystem scan (not git): new, not-yet-committed packages are covered too.
+  const vitestConfigs = ['apps', 'packages', 'tools']
+    .flatMap((group) => readdirSync(path.join(root, group)).map((pkg) => `${group}/${pkg}/vitest.config.ts`))
+    .filter((file) => existsSync(path.join(root, file)));
+
+  it('keeps the shared floor at or above 85% lines/functions/statements and 80% branches', () => {
+    const source = readFileSync(path.join(root, 'vitest.coverage.ts'), 'utf8');
+    expect(floorProblems(source)).toEqual([]);
+    expect(parseCoverageFloor(source)).toMatchObject({ lines: 85, branches: 80 });
+  });
+
+  it('every unit-test Vitest config enforces the floor', () => {
+    expect(vitestConfigs.length).toBeGreaterThanOrEqual(7);
+    const problems = vitestConfigs.flatMap((file) =>
+      vitestConfigProblems(file, readFileSync(path.join(root, file), 'utf8')),
+    );
+    expect(problems).toEqual([]);
+  });
+
+  it('catches lowered floors and configs that bypass them', () => {
+    expect(floorProblems('export const COVERAGE_FLOOR = { lines: 70, branches: 80, functions: 85 }')).toEqual(
+      [
+        'vitest.coverage.ts: lines floor must be ≥ 85 (found 70)',
+        'vitest.coverage.ts: statements floor must be ≥ 85 (found none)',
+      ],
+    );
+    expect(
+      vitestConfigProblems('x/vitest.config.ts', 'coverage: { enabled: false, thresholds: { lines: 10 } }'),
+    ).toEqual([
+      'x/vitest.config.ts: coverage must be enabled (blocking on pnpm test)',
+      'x/vitest.config.ts: must import COVERAGE_FLOOR from vitest.coverage.ts',
+      'x/vitest.config.ts: thresholds must be COVERAGE_FLOOR (or spread it to raise values)',
+    ]);
   });
 });

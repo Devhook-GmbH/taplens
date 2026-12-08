@@ -6,14 +6,17 @@
   cards, archetypes, game number, play/draw, result, ISO week. Never add user ids, usernames,
   opponent names, IPs, precise timestamps, device or session identifiers. Any change to this
   schema or to `supabase/migrations` touching telemetry needs a privacy review noted in the PR, and
-  an update of the privacy policy (`apps/web/src/pages/privacy.astro`).
+  an update of the privacy policy (`legal.privacy` in all five `apps/web/src/i18n/*.ts` dictionaries).
 - Telemetry is **opt-out** with a one-click switch (`telemetry.optOut.v1`) and must be honoured
   before any network call.
 - **Bug reports:** only the allow-listed `DiagnosticSnapshotSchema`; free text passes through
   `redactText`; the user sees the snapshot before sending.
 - **Logs:** never log request bodies, headers, IPs, tokens or env values (client or server).
 - **Landing:** no cookies, no analytics, no third-party requests. Adding any would require a consent
-  banner and a cookie-policy update — discuss first.
+  banner and a cookie-policy update — discuss first. The only client storage is the explicit language
+  choice (`localStorage` `taplens.locale.v1`, strictly necessary, documented in the cookie policy).
+- **Firefox:** telemetry is declared as optional `technicalAndInteraction` data collection and is sent
+  only if the user granted it in Firefox *and* has not opted out (fail closed).
 - **Admin dashboard (`/admin`, ADR-0007):** the only page allowed to connect beyond 'self', and only to
   our Supabase project (CSP generated at build). It receives aggregates and sanitized bug reports —
   never e-mails, synced-match payloads or raw telemetry rows. Access = `ADMIN_EMAILS` allow-list AND

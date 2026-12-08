@@ -28,7 +28,8 @@ Un valore non JSON in `RUNNER_LABEL` fa fallire subito il workflow con un errore
 | Runner **effimero** (`./config.sh --ephemeral`) | un job per runner: niente segreti o file residui tra job (obbligatorio per `production`) |
 | Docker utilizzabile dall'utente del runner   | gitleaks, Semgrep, actionlint girano in container (con `--user`, mai root)               |
 | `git`, `curl`, `zip`, `openssl`, `gh`, `sha256sum` | step di release e smoke test                                                       |
-| Dipendenze di sistema di Chromium            | E2E e canary: `sudo npx playwright@<versione> install-deps chromium` una tantum nell'immagine |
+| Dipendenze di sistema di Chromium, Firefox e WebKit | E2E cross-browser, Lighthouse e canary: `sudo npx playwright@<versione> install-deps chromium firefox webkit` una tantum nell'immagine |
+| ≥ 8 GB di RAM per runner                     | la matrice E2E apre tre motori in parallelo                                                |
 | Accesso in uscita a GitHub, npm, Docker Hub/GHCR, Supabase, Cloudflare, Google APIs | install, deploy, release |
 
 Sui runner self-hosted il workflow **non** usa `sudo`: `playwright install` scarica solo il browser

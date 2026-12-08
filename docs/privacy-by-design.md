@@ -3,7 +3,8 @@
 | Dato                                | Dove vive                 | Esce dal dispositivo?                                         |
 | ----------------------------------- | ------------------------- | ------------------------------------------------------------- |
 | Storico partite, mazzi, statistiche | IndexedDB (estensione)    | No (solo con sync Pro esplicito)                              |
-| Preferenze (overlay, opt-out)       | `chrome.storage.local`    | No                                                            |
+| Preferenze (overlay, opt-out, lingua) | `chrome.storage.local`  | No                                                            |
+| Lingua scelta sul sito              | `localStorage` del browser | No (strettamente necessaria, nessun cookie)                  |
 | Telemetria sidate                   | inviata all'Edge Function | Sì, anonima, opt-out — schema `SideboardTelemetryEventSchema` |
 | Snapshot diagnostico / bug report   | generato su richiesta     | Solo se l'utente lo invia (dopo averlo visto); allow-list + redazione su dispositivo e server; nessun id utente né IP; cancellato 12 mesi dopo la chiusura |
 | Email (Pro / newsletter)            | Supabase Auth / Resend    | Sì, con base giuridica contratto/consenso                     |

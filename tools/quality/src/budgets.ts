@@ -1,0 +1,118 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { gzipSize, kb, listFiles } from './fs-utils.ts';
+
+/**
+ * Size budgets (gzip). Policy, not configuration: raising one is a reviewed decision.
+ * Measured 2026-12-08: landing initial JS ≈ 72 KB (React DOM ≈ 64 KB), content script ≈ 95 KB.
+ */
+export interface FileBudget {
+  readonly label: string;
+  /** Directory relative to the repo root. */
+  readonly root: string;
+  readonly include: RegExp;
+  /** Max gzip size of any single matching file. */
+  readonly maxFile: number;
+  /** Max gzip size of all matching files together. */
+  readonly maxTotal: number;
+}
+
+const KB = 1024;
+const extension = (target: 'chrome-mv3' | 'firefox-mv3'): FileBudget[] => [
+  {
+    label: `extension ${target} JS`,
+    root: `apps/extension/.output/${target}`,
+    include: /\.js$/,
+    maxFile: 110 * KB,
+    maxTotal: 260 * KB,
+  },
+  {
+    label: `extension ${target} CSS`,
+    root: `apps/extension/.output/${target}`,
+    include: /\.css$/,
+    maxFile: 8 * KB,
+    maxTotal: 16 * KB,
+  },
+];
+
+export const FILE_BUDGETS: readonly FileBudget[] = [
+  {
+    label: 'web JS chunks',
+    root: 'apps/web/dist/_astro',
+    include: /\.js$/,
+    maxFile: 70 * KB,
+    maxTotal: 130 * KB,
+  },
+  { label: 'web CSS', root: 'apps/web/dist/_astro', include: /\.css$/, maxFile: 20 * KB, maxTotal: 20 * KB },
+  ...extension('chrome-mv3'),
+  ...extension('firefox-mv3'),
+];
+
+/** JavaScript a public landing page needs before it is interactive (all islands + entry scripts). */
+export const LANDING_INITIAL_JS_BUDGET = 90 * KB;
+
+export interface BudgetResult {
+  readonly problems: string[];
+  readonly lines: string[];
+}
+
+export const checkFileBudgets = (
+  repoRoot: string,
+  budgets: readonly FileBudget[] = FILE_BUDGETS,
+): BudgetResult => {
+  const problems: string[] = [];
+  const lines: string[] = [];
+  for (const budget of budgets) {
+    const dir = path.join(repoRoot, budget.root);
+    let files: string[];
+    try {
+      files = listFiles(dir).filter((f) => budget.include.test(f));
+    } catch {
+      problems.push(`${budget.label}: build output missing (${budget.root})`);
+      continue;
+    }
+    if (files.length === 0) {
+      problems.push(`${budget.label}: no files matched in ${budget.root}`);
+      continue;
+    }
+    let total = 0;
+    for (const file of files) {
+      const size = gzipSize(readFileSync(path.join(dir, file)));
+      total += size;
+      if (size > budget.maxFile)
+        problems.push(`${budget.label}: ${file} is ${kb(size)} (max ${kb(budget.maxFile)})`);
+    }
+    if (total > budget.maxTotal)
+      problems.push(`${budget.label}: total ${kb(total)} (max ${kb(budget.maxTotal)})`);
+    lines.push(`${budget.label}: ${files.length} files, ${kb(total)} / ${kb(budget.maxTotal)}`);
+  }
+  return { problems, lines };
+};
+
+/** `/_astro/*.js` URLs a page loads: module scripts plus island component and renderer URLs. */
+export const initialScripts = (html: string): string[] => {
+  const urls = new Set<string>();
+  for (const [, url] of html.matchAll(/(?:src|component-url|renderer-url)="(\/_astro\/[^"]+\.js)"/g)) {
+    if (url) urls.add(url);
+  }
+  return [...urls].sort();
+};
+
+export const checkLandingWeight = (
+  distDir: string,
+  pages: readonly string[],
+  budget = LANDING_INITIAL_JS_BUDGET,
+): BudgetResult => {
+  const problems: string[] = [];
+  const lines: string[] = [];
+  for (const page of pages) {
+    const html = readFileSync(path.join(distDir, page), 'utf8');
+    const total = initialScripts(html).reduce(
+      (sum, url) => sum + gzipSize(readFileSync(path.join(distDir, url.slice(1)))),
+      0,
+    );
+    lines.push(`${page}: initial JS ${kb(total)} / ${kb(budget)}`);
+    if (total > budget) problems.push(`${page}: initial JS ${kb(total)} (max ${kb(budget)})`);
+  }
+  return { problems, lines };
+};

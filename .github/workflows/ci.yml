@@ -37,6 +37,8 @@ env:
   WXT_SUPABASE_URL: ${{ vars.WXT_SUPABASE_URL }}
   WXT_SUPABASE_PUBLISHABLE_KEY: ${{ vars.WXT_SUPABASE_PUBLISHABLE_KEY }}
   WXT_BUG_REPORT_URL: ${{ vars.WXT_BUG_REPORT_URL }}
+  # Firefox add-on id (AMO): required by the Mozilla linter for Manifest V3.
+  WXT_FIREFOX_ADDON_ID: ${{ vars.WXT_FIREFOX_ADDON_ID }}
 
 jobs:
   preflight:
@@ -51,7 +53,7 @@ jobs:
             PUBLIC_SITE_URL PUBLIC_CHROME_WEB_STORE_URL PUBLIC_COMPANY_LEGAL_NAME PUBLIC_COMPANY_VAT_ID
             PUBLIC_COMPANY_ADDRESS PUBLIC_COMPANY_URL PUBLIC_CONTACT_EMAIL PUBLIC_PRIVACY_EMAIL
             WXT_SITE_URL WXT_API_BASE_URL WXT_SUPABASE_URL WXT_SUPABASE_PUBLISHABLE_KEY
-            WXT_BUG_REPORT_URL
+            WXT_BUG_REPORT_URL WXT_FIREFOX_ADDON_ID
         run: |
           set -euo pipefail
           # Fail-fast configuration gate (canonical copy). Inlined verbatim as the FIRST step of every
@@ -232,11 +234,19 @@ jobs:
       WXT_API_BASE_URL: http://127.0.0.1:9/functions/v1
       WXT_SUPABASE_URL: http://127.0.0.1:9
       PUBLIC_SUPABASE_URL: http://127.0.0.1:9 # admin E2E mocks this origin with page.route
-    timeout-minutes: 20
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        app: [web, extension]
+        include:
+          # Landing, legal pages and admin: Chromium, Firefox, WebKit × desktop 1440×900 / mobile 375×812,
+          # axe (WCAG 2.1 AA, zero violations) in 5 languages, keyboard and touch-target usability.
+          - app: web
+            browsers: chromium firefox webkit
+          # The real extension can only be driven in Chromium (Playwright loads unpacked MV3 there);
+          # Firefox compatibility is gated by the Mozilla linter in the `extension-browsers` job.
+          - app: extension
+            browsers: chromium
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -244,6 +254,7 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           playwright: "true"
+          browsers: ${{ matrix.browsers }}
       - run: pnpm turbo run test:e2e --filter=@taplens/${{ matrix.app }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
@@ -253,6 +264,64 @@ jobs:
             apps/${{ matrix.app }}/playwright-report
             apps/${{ matrix.app }}/test-results
           retention-days: 14
+
+  extension-browsers:
+    name: Extension build (${{ matrix.target }})
+    needs: preflight
+    runs-on: ${{ fromJSON(github.event.pull_request.head.repo.fork && '"ubuntu-latest"' || vars.RUNNER_LABEL || '["self-hosted","linux","x64"]') }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [chrome, firefox]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Build Manifest V3 (${{ matrix.target }})
+        run: pnpm --filter @taplens/extension run build:${{ matrix.target }}
+      - name: Mozilla add-ons linter (API and manifest compatibility, errors fail)
+        if: matrix.target == 'firefox'
+        run: pnpm --filter @taplens/extension run lint:firefox
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: extension-${{ matrix.target }}-mv3
+          path: apps/extension/.output/${{ matrix.target }}-mv3
+          retention-days: 7
+
+  quality-gates:
+    name: Quality gates (Lighthouse · budgets · links · headers)
+    needs: preflight
+    runs-on: ${{ fromJSON(github.event.pull_request.head.repo.fork && '"ubuntu-latest"' || vars.RUNNER_LABEL || '["self-hosted","linux","x64"]') }}
+    timeout-minutes: 30
+    env:
+      # Audited build is served locally by `astro preview` on this origin (canonical URLs match it).
+      PUBLIC_SITE_URL: http://localhost:4329
+      PUBLIC_SUPABASE_URL: http://127.0.0.1:9
+      WXT_API_BASE_URL: http://127.0.0.1:9/functions/v1
+      WXT_SUPABASE_URL: http://127.0.0.1:9
+      LHCI_RUNS: "3" # median of 3 runs: stable scores on shared runners
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          playwright: "true"
+      - name: Build web + extension (Chromium and Firefox)
+        run: pnpm turbo run build --filter=@taplens/web --filter=@taplens/extension
+      - name: Bundle budgets, internal links/anchors, security headers
+        run: pnpm quality
+      - name: Lighthouse CI (Perf ≥ 95, A11y = BP = SEO = 100)
+        run: pnpm lighthouse
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: lighthouse-report
+          path: apps/web/lighthouse-report
+          if-no-files-found: ignore
+          retention-days: 30
 
   infra:
     name: OpenTofu fmt + validate
@@ -301,7 +370,20 @@ jobs:
   ci-ok:
     name: CI passed
     if: always()
-    needs: [preflight, secrets, sast, dependencies, quality, perf, e2e, infra, backend, workflows]
+    needs:
+      - preflight
+      - secrets
+      - sast
+      - dependencies
+      - dependency-review
+      - quality
+      - perf
+      - e2e
+      - extension-browsers
+      - quality-gates
+      - infra
+      - backend
+      - workflows
     runs-on: ${{ fromJSON(github.event.pull_request.head.repo.fork && '"ubuntu-latest"' || vars.RUNNER_LABEL || '["self-hosted","linux","x64"]') }}
     steps:
       - name: Single required status check for branch protection

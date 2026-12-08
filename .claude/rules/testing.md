@@ -10,8 +10,10 @@ paths:
 - **Pyramid:** pure logic in `packages/shared` → Vitest unit tests (coverage thresholds enforced:
   90% lines on shared). Adapters (Dexie, logger, detector) → Vitest with `fake-indexeddb`/happy-dom.
   Components → Testing Library by role/label (what users perceive), never by class names.
-- **E2E (Playwright):** landing runs on desktop + mobile with axe and a "no console errors" check
-  (catches CSP violations and hydration errors). The extension E2E loads the real build in Chromium
+- **E2E (Playwright):** landing/legal/admin run on Chromium, Firefox and WebKit × desktop 1440×900 /
+  mobile 375×812: axe with zero violations in all 5 languages, keyboard and touch-target usability,
+  "no console errors" (catches CSP violations and hydration errors). Firefox extension compatibility is
+  gated by `web-ext lint` (Playwright cannot load extensions there). The extension E2E loads the real build in Chromium
   and serves a **local fixture** for the game client origin — tests never hit endstep.cc.
 - The only test that touches the live site is the canary (`tools/canary`), read-only, once a day.
 - Bug fix ⇒ regression test first. New user flow ⇒ E2E. New schema ⇒ tests for accepted and

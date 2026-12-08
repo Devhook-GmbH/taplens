@@ -50,6 +50,7 @@ Auth e con l'Edge Function `admin-api`; logica e contratti in `packages/shared` 
 | Tipi e test  | typecheck + unit al pre-push      | typecheck, Vitest con soglie di coverage, Playwright (web desktop/mobile + axe + CSP, estensione reale) |
 | Supply chain | pnpm `minimumReleaseAge` 3 giorni | `pnpm audit`, dependency review, SBOM CycloneDX, action pinnate a SHA, Dependabot con cooldown          |
 | Infra        | `tofu fmt`                        | `tofu validate`, plan su PR, apply con approvazione                                                     |
+| Qualità web  | `pnpm quality` · `pnpm lighthouse` | job `quality-gates`: Lighthouse (Perf ≥ 95, A11y/BP/SEO 100), budget bundle, link, header — ADR-0009 |
 | Prestazioni  | `pnpm test:perf`                  | job `perf`: 1.000 mutazioni DOM, p99 < 5 ms/evento, nessun long task, nessuno stato/nodo trattenuto     |
 | Runner       | —                                 | self-hosted di default (`RUNNER_LABEL`), PR da fork su GitHub-hosted — `docs/self-hosted-runners.md`    |
 
