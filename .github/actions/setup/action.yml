@@ -20,4 +20,14 @@ runs:
     - name: Install Playwright Chromium
       if: inputs.playwright == 'true'
       shell: bash
-      run: pnpm --filter @taplens/web exec playwright install --with-deps chromium
+      env:
+        RUNNER_KIND: ${{ runner.environment }}
+      run: |
+        # GitHub-hosted: install the browser and its OS packages (needs sudo).
+        # Self-hosted: OS packages are provisioned once with the runner (docs/self-hosted-runners.md);
+        # the job never escalates privileges.
+        if [[ "$RUNNER_KIND" == "github-hosted" ]]; then
+          pnpm --filter @taplens/web exec playwright install --with-deps chromium
+        else
+          pnpm --filter @taplens/web exec playwright install chromium
+        fi

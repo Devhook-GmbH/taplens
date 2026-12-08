@@ -46,5 +46,6 @@ gira identico nel browser, in Node (build, tool) e in Deno (Edge Functions).
 | Tipi e test  | typecheck + unit al pre-push      | typecheck, Vitest con soglie di coverage, Playwright (web desktop/mobile + axe + CSP, estensione reale) |
 | Supply chain | pnpm `minimumReleaseAge` 3 giorni | `pnpm audit`, dependency review, SBOM CycloneDX, action pinnate a SHA, Dependabot con cooldown          |
 | Infra        | `tofu fmt`                        | `tofu validate`, plan su PR, apply con approvazione                                                     |
+| Runner       | —                                 | self-hosted di default (`RUNNER_LABEL`), PR da fork su GitHub-hosted — `docs/self-hosted-runners.md`    |
 
 Decisioni rilevanti: vedi `docs/adr/`.

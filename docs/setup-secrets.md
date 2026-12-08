@@ -95,6 +95,12 @@ Tutte a livello di **repository**.
 | `ENABLE_BACKEND_DEPLOY`     | `true`                                     | finché non è `true` il workflow backend non parte       |
 | `TELEMETRY_ALLOWED_ORIGINS` | `chrome-extension://<CHROME_EXTENSION_ID>` | CORS della funzione di telemetria (separati da virgola) |
 
+### Runner (tutti i workflow)
+
+| Nome           | Esempio / formato                                           | Note                                                                                                                           |
+| -------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `RUNNER_LABEL` | `["self-hosted","linux","x64"]` oppure `"ubuntu-latest"` | opzionale, **JSON**; default `["self-hosted","linux","x64"]`. Le PR da fork usano sempre GitHub-hosted. Vedi `docs/self-hosted-runners.md` |
+
 ### Chrome Web Store (`release.yml`)
 
 | Nome                             | Esempio / formato                                                               | Note                                                      |

@@ -2,7 +2,16 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { checkWorkflow, configRefs, GATE_STEP_NAME, isGated, OPTIONAL_KEYS, parseWorkflow } from './policy';
+import {
+  checkWorkflow,
+  configRefs,
+  DEFAULT_RUNNER_LABELS,
+  GATE_STEP_NAME,
+  isGated,
+  OPTIONAL_KEYS,
+  parseWorkflow,
+  RUNNER_EXPRESSION,
+} from './policy';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const workflowsDir = path.join(root, '.github/workflows');
@@ -63,6 +72,7 @@ describe('policy checker (catches violations)', () => {
         'x.yml: no fail-fast configuration gate',
         'x.yml: job "deploy" uses TOKEN but is not behind the gate',
         'x.yml: TOKEN is used but not checked by the gate',
+        'x.yml: job "deploy" must use the configurable runner (RUNNER_EXPRESSION)',
       ]),
     );
   });
@@ -73,6 +83,7 @@ describe('policy checker (catches violations)', () => {
       doc: {
         jobs: {
           a: {
+            'runs-on': RUNNER_EXPRESSION,
             steps: [
               { ...gateStep('TOKEN', { TOKEN: '${{ vars.OTHER }}' }), run: 'echo drift', shell: 'sh' },
               { uses: 'actions/checkout@v4' },
@@ -100,10 +111,21 @@ describe('policy checker (catches violations)', () => {
         permissions: {},
         env: { SITE: '${{ vars.SITE }}' },
         jobs: {
-          pre: { steps: [gateStep('SITE TOKEN', { TOKEN: '${{ secrets.TOKEN }}' })] },
-          build: { needs: 'pre', steps: [{ run: 'echo ${{ secrets.TOKEN }}' }] },
-          ship: { needs: ['build'], steps: [{ run: 'echo ${{ vars.SITE }}' }] },
-          flag: { if: "vars.ENABLE_BACKEND_DEPLOY == 'true'", steps: [{ run: 'true' }] },
+          pre: {
+            'runs-on': RUNNER_EXPRESSION,
+            steps: [gateStep('SITE TOKEN', { TOKEN: '${{ secrets.TOKEN }}' })],
+          },
+          build: {
+            'runs-on': RUNNER_EXPRESSION,
+            needs: 'pre',
+            steps: [{ run: 'echo ${{ secrets.TOKEN }}' }],
+          },
+          ship: { 'runs-on': RUNNER_EXPRESSION, needs: ['build'], steps: [{ run: 'echo ${{ vars.SITE }}' }] },
+          flag: {
+            'runs-on': RUNNER_EXPRESSION,
+            if: "vars.ENABLE_BACKEND_DEPLOY == 'true'",
+            steps: [{ run: 'true' }],
+          },
         },
       },
     };
@@ -119,6 +141,7 @@ describe('policy checker (catches violations)', () => {
         permissions: {},
         jobs: {
           plan: {
+            'runs-on': RUNNER_EXPRESSION,
             steps: [
               {
                 ...gateStep('A', {
@@ -144,5 +167,39 @@ describe('policy checker (catches violations)', () => {
       'e.yml: no jobs',
       'e.yml: no fail-fast configuration gate',
     ]);
+  });
+});
+
+describe('runner selection', () => {
+  const job = (runsOn: unknown) => ({
+    file: 'r.yml',
+    doc: { permissions: {}, jobs: { only: { 'runs-on': runsOn, steps: [{ run: 'true' }] } } },
+  });
+  const runnerViolations = (runsOn: unknown) =>
+    checkWorkflow(job(runsOn), canonical).filter((v) => v.includes('configurable runner'));
+
+  it('accepts only the canonical expression', () => {
+    expect(runnerViolations(RUNNER_EXPRESSION)).toEqual([]);
+  });
+
+  it.each([
+    ['a hardcoded GitHub-hosted label', 'ubuntu-latest'],
+    ['a hardcoded self-hosted label list', ['self-hosted', 'linux', 'x64']],
+    ['a variable without fallback', '${{ vars.RUNNER_LABEL }}'],
+    ['a missing runs-on', undefined],
+  ])('rejects %s', (_name, runsOn) => {
+    expect(runnerViolations(runsOn)).toEqual([
+      'r.yml: job "only" must use the configurable runner (RUNNER_EXPRESSION)',
+    ]);
+  });
+
+  it('falls back to the self-hosted labels and keeps fork PRs on GitHub-hosted runners', () => {
+    expect(RUNNER_EXPRESSION).toContain(`'${JSON.stringify(DEFAULT_RUNNER_LABELS)}'`);
+    expect(RUNNER_EXPRESSION).toMatch(
+      /^\$\{\{ fromJSON\(github\.event\.pull_request\.head\.repo\.fork && '"ubuntu-latest"'/,
+    );
+    // The default is valid JSON, so fromJSON() never fails when the variable is unset.
+    expect(JSON.parse(JSON.stringify(DEFAULT_RUNNER_LABELS))).toEqual(['self-hosted', 'linux', 'x64']);
+    expect(OPTIONAL_KEYS.has('RUNNER_LABEL')).toBe(true);
   });
 });

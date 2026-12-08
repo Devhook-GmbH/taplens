@@ -11,7 +11,20 @@ export const OPTIONAL_KEYS: ReadonlySet<string> = new Set([
   'ENABLE_SUPABASE',
   'ENABLE_BACKEND_DEPLOY',
   'EMAIL_DNS_RECORDS_JSON',
+  // Has a safe fallback (self-hosted labels) baked into RUNNER_EXPRESSION.
+  'RUNNER_LABEL',
 ]);
+
+/**
+ * The only accepted `runs-on` value. Resolution order:
+ *  1. pull requests from forks → GitHub-hosted (untrusted code never reaches our self-hosted fleet);
+ *  2. `vars.RUNNER_LABEL` (JSON: a label array, or "ubuntu-latest" to fall back to GitHub-hosted);
+ *  3. default self-hosted labels.
+ */
+export const DEFAULT_RUNNER_LABELS = ['self-hosted', 'linux', 'x64'] as const;
+export const RUNNER_EXPRESSION =
+  `\${{ fromJSON(github.event.pull_request.head.repo.fork && '"ubuntu-latest"' || ` +
+  `vars.RUNNER_LABEL || '${JSON.stringify(DEFAULT_RUNNER_LABELS)}') }}`;
 
 type Dict = Record<string, unknown>;
 export interface Step extends Dict {
@@ -21,6 +34,7 @@ export interface Step extends Dict {
   env?: Record<string, string>;
 }
 export interface Job extends Dict {
+  'runs-on'?: unknown;
   needs?: string | string[];
   steps?: Step[];
 }
@@ -110,7 +124,13 @@ export const checkWorkflow = (wf: Workflow, canonicalGateScript: string): string
     }
   }
 
-  // 4. Supply chain: third-party actions pinned to a full commit SHA.
+  // 4. Runner selection is centralised: no hardcoded labels, fork PRs never land on self-hosted runners.
+  for (const [id, job] of Object.entries(jobs)) {
+    if (job['runs-on'] !== RUNNER_EXPRESSION)
+      violations.push(`${wf.file}: job "${id}" must use the configurable runner (RUNNER_EXPRESSION)`);
+  }
+
+  // 5. Supply chain: third-party actions pinned to a full commit SHA.
   for (const [id, job] of Object.entries(jobs)) {
     for (const step of job.steps ?? []) {
       const uses = step.uses;

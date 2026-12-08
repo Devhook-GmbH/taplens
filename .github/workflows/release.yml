@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   release-please:
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(github.event.pull_request.head.repo.fork && '"ubuntu-latest"' || vars.RUNNER_LABEL || '["self-hosted","linux","x64"]') }}
     permissions:
       contents: write
       pull-requests: write
@@ -81,7 +81,7 @@ jobs:
   build:
     needs: release-please
     if: needs.release-please.outputs.created == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(github.event.pull_request.head.repo.fork && '"ubuntu-latest"' || vars.RUNNER_LABEL || '["self-hosted","linux","x64"]') }}
     timeout-minutes: 15
     permissions:
       contents: write # attach the zip to the GitHub Release
@@ -114,7 +114,7 @@ jobs:
 
   publish-chrome:
     needs: [release-please, build]
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(github.event.pull_request.head.repo.fork && '"ubuntu-latest"' || vars.RUNNER_LABEL || '["self-hosted","linux","x64"]') }}
     timeout-minutes: 15
     environment: chrome-web-store
     permissions:
@@ -153,7 +153,7 @@ jobs:
 
   notify-subscribers:
     needs: [release-please, publish-chrome]
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(github.event.pull_request.head.repo.fork && '"ubuntu-latest"' || vars.RUNNER_LABEL || '["self-hosted","linux","x64"]') }}
     timeout-minutes: 10
     environment: production
     steps:
