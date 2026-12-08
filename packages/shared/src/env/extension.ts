@@ -11,5 +11,17 @@ export const ExtensionEnvSchema = z.object({
   WXT_SUPABASE_URL: secureUrl,
   WXT_SUPABASE_PUBLISHABLE_KEY: publishableKey,
   WXT_BUG_REPORT_URL: secureUrl,
+  /**
+   * Firefox add-on id from the AMO listing (`name@domain` or `{uuid}`). Optional: only signed
+   * Firefox releases need it; Chromium builds and CI verification builds work without it.
+   */
+  WXT_FIREFOX_ADDON_ID: z
+    .string()
+    .trim()
+    .regex(/^(?:[\w.+-]+@[\w.-]+|\{[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\})$/i, {
+      message: 'must be an add-on id like name@domain or {uuid}',
+    })
+    .optional()
+    .or(z.literal('').transform(() => undefined)),
 });
 export type ExtensionEnv = z.infer<typeof ExtensionEnvSchema>;

@@ -74,4 +74,26 @@ describe('parseEnv', () => {
       expect((error as Error).message).not.toContain(key);
     }
   });
+
+  it('accepts an optional Firefox add-on id and rejects malformed ones', () => {
+    const ext = {
+      WXT_SITE_URL: 'https://example.test',
+      WXT_API_BASE_URL: 'https://api.example.test',
+      WXT_SUPABASE_URL: 'https://x.supabase.example.test',
+      WXT_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_x',
+      WXT_BUG_REPORT_URL: 'https://example.test/bug',
+    };
+    expect(ExtensionEnvSchema.parse(ext).WXT_FIREFOX_ADDON_ID).toBeUndefined();
+    expect(
+      ExtensionEnvSchema.parse({ ...ext, WXT_FIREFOX_ADDON_ID: '' }).WXT_FIREFOX_ADDON_ID,
+    ).toBeUndefined();
+    expect(
+      ExtensionEnvSchema.parse({ ...ext, WXT_FIREFOX_ADDON_ID: 'addon@example.test' }).WXT_FIREFOX_ADDON_ID,
+    ).toBe('addon@example.test');
+    expect(
+      ExtensionEnvSchema.safeParse({ ...ext, WXT_FIREFOX_ADDON_ID: '{6f1c2d3e-4b5a-4c6d-8e7f-9a0b1c2d3e4f}' })
+        .success,
+    ).toBe(true);
+    expect(ExtensionEnvSchema.safeParse({ ...ext, WXT_FIREFOX_ADDON_ID: 'not an id' }).success).toBe(false);
+  });
 });

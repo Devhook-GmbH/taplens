@@ -8,7 +8,9 @@
   "exports": {
     ".": "./src/index.ts",
     "./env": "./src/env/index.ts",
-    "./endstep": "./src/endstep/contract.ts"
+    "./endstep": "./src/endstep/contract.ts",
+    "./i18n": "./src/i18n/index.ts",
+    "./i18n/schema": "./src/i18n/schema.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
