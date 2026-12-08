@@ -1,0 +1,18 @@
+{
+  "name": "@taplens/ci-guard",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Policy tests for GitHub Actions workflows (syntax, fail-fast config gate, pinning, permissions).",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@vitest/coverage-v8": "^5.1.2",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2",
+    "yaml": "^2.9.1"
+  }
+}

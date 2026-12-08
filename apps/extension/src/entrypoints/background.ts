@@ -1,0 +1,73 @@
+import { CONTRACT_VERSION } from '@taplens/shared/endstep';
+import { browser } from 'wxt/browser';
+import { defineBackground } from 'wxt/utils/define-background';
+import { TapLensDatabase } from '../lib/db/database';
+import { DexieMatchRepository } from '../lib/db/match-repository';
+import { buildSnapshot, DiagnosticLogger } from '../lib/diagnostics/logger';
+import { env } from '../lib/env';
+import { StorageFullError } from '../lib/errors';
+import { onMessage } from '../lib/messaging';
+import { overlayCollapsed, telemetryOptOut } from '../lib/settings';
+import { computeStatsSummary } from '../lib/stats-service';
+import { TelemetryClient } from '../lib/telemetry/telemetry-client';
+
+/** Composition root: wires adapters (Dexie, storage, network) to message handlers. */
+export default defineBackground({
+  type: 'module',
+  main() {
+    const db = new TapLensDatabase();
+    const logger = new DiagnosticLogger(db);
+    const matches = new DexieMatchRepository(db, (id, issues) => {
+      void logger.log(
+        'warn',
+        'storage.corrupt-row',
+        `match row skipped (id=${String(id)}, issues=${issues})`,
+      );
+    });
+    const telemetry = new TelemetryClient({
+      endpoint: `${env.WXT_API_BASE_URL}/telemetry-ingest`,
+      isOptedOut: () => telemetryOptOut.getValue(),
+    });
+
+    onMessage('match:save', async ({ data }) => {
+      try {
+        await matches.save(data);
+      } catch (error) {
+        if (error instanceof StorageFullError) {
+          await logger.log('error', 'storage.quota-exceeded', 'match not saved: storage quota exceeded');
+        }
+        throw error;
+      }
+    });
+    onMessage('stats:summary', () => computeStatsSummary(matches));
+    onMessage('diagnostics:log', async ({ data }) => {
+      await logger.log(data.level, data.code, data.message);
+    });
+    onMessage('diagnostics:snapshot', async ({ data }) =>
+      buildSnapshot({
+        extensionVersion: browser.runtime.getManifest().version,
+        userAgent: data.userAgent,
+        isBrave: data.isBrave,
+        contractVersion: CONTRACT_VERSION,
+        overlayCollapsed: await overlayCollapsed.getValue().catch(() => false),
+        matchesStored: await matches.count().catch(() => 0),
+        events: await logger.recent(),
+      }),
+    );
+    onMessage('telemetry:send', async ({ data }) => {
+      const result = await telemetry.send(data);
+      if (result.status === 'failed') {
+        await logger.log(
+          'warn',
+          'telemetry.send-failed',
+          `reason=${result.reason} http=${result.httpStatus ?? '-'}`,
+        );
+      }
+      return result;
+    });
+
+    browser.runtime.onInstalled.addListener(({ reason }) => {
+      void logger.log('info', 'lifecycle.installed', `reason=${reason}`);
+    });
+  },
+});

@@ -1,0 +1,19 @@
+{
+  "name": "@taplens/canary",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "SRE canary: verifies the public structure of the third-party game client every day.",
+  "scripts": {
+    "canary": "playwright test",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^26.6.11",
+    "typescript": "^6.0.3"
+  },
+  "dependencies": {
+    "@taplens/shared": "workspace:*"
+  }
+}

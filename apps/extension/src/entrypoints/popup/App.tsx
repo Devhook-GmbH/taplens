@@ -1,0 +1,190 @@
+import type { DiagnosticSnapshot } from '@taplens/shared';
+import { LensIcon } from '@taplens/ui';
+import { useCallback, useEffect, useId, useState } from 'react';
+import { browser } from 'wxt/browser';
+import { env } from '../../lib/env';
+import { type StatsSummary, sendMessage } from '../../lib/messaging';
+import { telemetryOptOut } from '../../lib/settings';
+import { locale, strings } from './i18n';
+
+const percent = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 });
+const formatRate = (rate: number | null) => (rate === null ? '—' : percent.format(rate));
+
+type Stats = { status: 'loading' } | { status: 'ready'; data: StatsSummary } | { status: 'error' };
+
+const Stat = ({ label, value, accent = false }: { label: string; value: string; accent?: boolean }) => (
+  <div className="rounded-2xl border border-white/6 bg-ink-900 px-3 py-2.5">
+    <dt className="text-[0.6875rem] tracking-wide text-ink-400 uppercase">{label}</dt>
+    <dd
+      className={`mt-0.5 font-display text-xl font-semibold tabular-nums ${accent ? 'text-lens-400' : 'text-ink-50'}`}
+    >
+      {value}
+    </dd>
+  </div>
+);
+
+const Notice = ({ children }: { children: string }) => (
+  <p
+    role="alert"
+    className="rounded-2xl border border-warn-400/25 bg-warn-400/8 p-3 text-sm leading-relaxed text-ink-100"
+  >
+    {children}
+  </p>
+);
+
+export const App = () => {
+  const [stats, setStats] = useState<Stats>({ status: 'loading' });
+  const [optOut, setOptOut] = useState(false);
+  const [snapshot, setSnapshot] = useState<DiagnosticSnapshot | null>(null);
+  const [snapshotFailed, setSnapshotFailed] = useState(false);
+  const [copy, setCopy] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const telemetryId = useId();
+
+  const loadStats = useCallback(() => {
+    setStats({ status: 'loading' });
+    // Background unreachable (restarting, extension updated) ⇒ explicit error state, never an endless spinner.
+    sendMessage('stats:summary')
+      .then((data) => setStats({ status: 'ready', data }))
+      .catch(() => setStats({ status: 'error' }));
+  }, []);
+
+  useEffect(() => {
+    loadStats();
+    // Unreadable preference ⇒ show the privacy-safe state (opted out) rather than guessing "on".
+    telemetryOptOut
+      .getValue()
+      .then(setOptOut)
+      .catch(() => setOptOut(true));
+  }, [loadStats]);
+
+  const toggleTelemetry = async () => {
+    const next = !optOut;
+    setOptOut(next);
+    try {
+      await telemetryOptOut.setValue(next);
+    } catch {
+      setOptOut(!next); // keep UI truthful if the write failed
+    }
+  };
+
+  const prepareReport = async () => {
+    setSnapshotFailed(false);
+    try {
+      const isBrave = 'brave' in navigator;
+      setSnapshot(await sendMessage('diagnostics:snapshot', { userAgent: navigator.userAgent, isBrave }));
+    } catch {
+      setSnapshotFailed(true);
+    }
+  };
+
+  const copyAndOpen = async () => {
+    if (!snapshot) return;
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(snapshot, null, 2));
+      setCopy('copied');
+    } catch {
+      setCopy('failed');
+    }
+    await browser.tabs.create({ url: env.WXT_BUG_REPORT_URL });
+  };
+
+  return (
+    <main className="space-y-4 p-4">
+      <header className="flex items-center gap-2.5">
+        <LensIcon className="size-6 text-lens-400" />
+        <h1 className="flex-1 font-display text-base font-semibold tracking-tight">{strings.title}</h1>
+        <a
+          href={env.WXT_SITE_URL}
+          target="_blank"
+          rel="noopener"
+          className="text-xs text-ink-400 hover:text-ink-100"
+        >
+          {strings.website}
+        </a>
+      </header>
+
+      {stats.status === 'error' ? (
+        <div className="space-y-2">
+          <Notice>{strings.statsError}</Notice>
+          <button
+            type="button"
+            onClick={loadStats}
+            className="cursor-pointer rounded-full border border-white/10 px-4 py-1.5 text-sm text-ink-100 hover:bg-white/5"
+          >
+            {strings.retry}
+          </button>
+        </div>
+      ) : stats.status === 'ready' && stats.data.matches === 0 ? (
+        <p className="rounded-2xl border border-dashed border-white/10 p-4 text-sm leading-relaxed text-ink-300">
+          {strings.empty}
+        </p>
+      ) : (
+        <dl className="grid grid-cols-2 gap-2" aria-busy={stats.status === 'loading'}>
+          <Stat label={strings.matches} value={stats.status === 'ready' ? String(stats.data.matches) : '…'} />
+          <Stat
+            label={strings.winRate}
+            value={stats.status === 'ready' ? formatRate(stats.data.winRate) : '…'}
+            accent
+          />
+          <Stat
+            label={strings.onThePlay}
+            value={stats.status === 'ready' ? formatRate(stats.data.playWinRate) : '…'}
+          />
+          <Stat
+            label={strings.onTheDraw}
+            value={stats.status === 'ready' ? formatRate(stats.data.drawWinRate) : '…'}
+          />
+        </dl>
+      )}
+
+      <div className="flex items-start gap-3 rounded-2xl bg-ink-900 p-3">
+        <div className="flex-1">
+          <label htmlFor={telemetryId} className="block text-sm font-medium text-ink-100">
+            {strings.telemetry}
+          </label>
+          <p className="mt-0.5 text-xs text-ink-400">{strings.telemetryHint}</p>
+        </div>
+        <button
+          id={telemetryId}
+          type="button"
+          role="switch"
+          aria-checked={!optOut}
+          onClick={() => void toggleTelemetry()}
+          className={`relative mt-0.5 h-6 w-10 shrink-0 cursor-pointer rounded-full transition duration-300 ease-lens ${optOut ? 'bg-ink-600' : 'bg-lens-500'}`}
+        >
+          <span
+            className={`absolute top-0.5 left-0.5 size-5 rounded-full bg-ink-50 shadow transition-transform duration-300 ease-lens ${optOut ? '' : 'translate-x-4'}`}
+          />
+        </button>
+      </div>
+
+      {snapshot ? (
+        <section className="space-y-2">
+          <h2 className="text-xs font-medium text-ink-300">{strings.snapshotTitle}</h2>
+          <pre className="max-h-40 overflow-auto rounded-xl bg-ink-900 p-3 font-mono text-[0.6875rem] text-ink-200">
+            {JSON.stringify(snapshot, null, 2)}
+          </pre>
+          {copy === 'failed' && <Notice>{strings.copyError}</Notice>}
+          <button
+            type="button"
+            onClick={() => void copyAndOpen()}
+            className="w-full cursor-pointer rounded-full bg-lens-400 py-2 text-sm font-semibold text-ink-950 transition hover:bg-lens-300"
+          >
+            {copy === 'copied' ? strings.copied : strings.copyAndOpen}
+          </button>
+        </section>
+      ) : (
+        <div className="space-y-2">
+          {snapshotFailed && <Notice>{strings.snapshotError}</Notice>}
+          <button
+            type="button"
+            onClick={() => void prepareReport()}
+            className="w-full cursor-pointer rounded-full border border-white/10 py-2 text-sm text-ink-200 transition hover:bg-white/5"
+          >
+            {strings.reportBug}
+          </button>
+        </div>
+      )}
+    </main>
+  );
+};

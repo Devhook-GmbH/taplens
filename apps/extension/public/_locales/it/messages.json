@@ -1,0 +1,6 @@
+{
+  "extName": { "message": "TapLens — Tracker partite di Magic" },
+  "extDescription": {
+    "message": "Tracciamento automatico delle partite di Magic: The Gathering, archetipo avversario e probabilità di pescata. Compatibile con endstep.cc."
+  }
+}

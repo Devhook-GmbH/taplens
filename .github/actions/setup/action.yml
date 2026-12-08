@@ -1,0 +1,23 @@
+name: Setup toolchain
+description: Node + pnpm (versions from package.json/.nvmrc) and a frozen, cached install.
+inputs:
+  playwright:
+    description: Install Playwright Chromium with system dependencies.
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version-file: .nvmrc
+        cache: pnpm
+    - name: Install dependencies (frozen lockfile, no lifecycle surprises)
+      shell: bash
+      run: pnpm install --frozen-lockfile
+      env:
+        LEFTHOOK: "0"
+    - name: Install Playwright Chromium
+      if: inputs.playwright == 'true'
+      shell: bash
+      run: pnpm --filter @taplens/web exec playwright install --with-deps chromium

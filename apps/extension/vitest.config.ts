@@ -1,0 +1,34 @@
+import { defineConfig } from 'vitest/config';
+import { WxtVitest } from 'wxt/testing/vitest-plugin';
+import { COVERAGE_FLOOR } from '../../vitest.coverage.ts';
+
+export default defineConfig({
+  plugins: [WxtVitest()],
+  test: {
+    environment: 'happy-dom',
+    globals: true,
+    setupFiles: ['fake-indexeddb/auto', './vitest.setup.ts'],
+    include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
+    // Build-time env is validated in wxt.config.ts; unit tests use explicit fixtures instead.
+    env: {
+      WXT_SITE_URL: 'https://example.test',
+      WXT_API_BASE_URL: 'https://api.example.test',
+      WXT_SUPABASE_URL: 'https://db.example.test',
+      WXT_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test',
+      WXT_BUG_REPORT_URL: 'https://example.test/support',
+    },
+    coverage: {
+      enabled: true, // always on: thresholds gate every `pnpm test`, not only CI
+      provider: 'v8',
+      include: ['src/**/*.{ts,tsx}'],
+      // Thin glue covered by the Playwright E2E suite (real extension in Chromium).
+      exclude: [
+        'src/**/*.test.{ts,tsx}',
+        'src/entrypoints/background.ts',
+        'src/entrypoints/endstep.content/index.tsx',
+        'src/entrypoints/popup/main.tsx',
+      ],
+      thresholds: COVERAGE_FLOOR,
+    },
+  },
+});

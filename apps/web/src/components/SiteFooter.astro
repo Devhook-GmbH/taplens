@@ -1,0 +1,41 @@
+---
+import { env } from '../config/env';
+import { type Locale, localePath, t } from '../i18n';
+import Wordmark from './Wordmark.astro';
+
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+const dict = t(locale);
+const year = new Date().getFullYear();
+---
+
+<footer class="border-t border-white/5">
+  <div class="mx-auto grid max-w-6xl gap-10 px-5 py-14 md:grid-cols-[1.4fr_1fr_1fr]">
+    <div>
+      <Wordmark href={localePath(locale)} />
+      <p class="mt-3 max-w-xs text-sm text-ink-400">{dict.footer.tagline}</p>
+    </div>
+    <nav aria-label={dict.footer.legal}>
+      <h2 class="text-xs font-semibold tracking-[0.12em] text-ink-400 uppercase">{dict.footer.legal}</h2>
+      <ul class="mt-4 space-y-2 text-sm">
+        <li><a class="text-ink-200 transition hover:text-ink-50" href="/privacy">{dict.footer.privacy}</a></li>
+        <li><a class="text-ink-200 transition hover:text-ink-50" href="/cookie">{dict.footer.cookies}</a></li>
+        <li><a class="text-ink-200 transition hover:text-ink-50" href={`mailto:${env.PUBLIC_CONTACT_EMAIL}`}>{env.PUBLIC_CONTACT_EMAIL}</a></li>
+      </ul>
+    </nav>
+    <address class="text-sm leading-relaxed text-ink-400 not-italic" data-testid="company-legal">
+      {dict.footer.madeBy} <a class="font-medium text-ink-200 hover:text-ink-50" href={env.PUBLIC_COMPANY_URL} rel="noopener">{env.PUBLIC_COMPANY_LEGAL_NAME}</a><br />
+      {env.PUBLIC_COMPANY_ADDRESS}<br />
+      {dict.footer.vat} {env.PUBLIC_COMPANY_VAT_ID}
+      {env.PUBLIC_COMPANY_REA && <><br />{dict.footer.rea} {env.PUBLIC_COMPANY_REA}</>}
+      {env.PUBLIC_COMPANY_SHARE_CAPITAL && <><br />{dict.footer.capital} {env.PUBLIC_COMPANY_SHARE_CAPITAL}</>}
+    </address>
+  </div>
+  <div class="border-t border-white/5">
+    <p class="mx-auto max-w-6xl px-5 py-6 text-xs leading-relaxed text-ink-400">
+      © {year} {env.PUBLIC_COMPANY_LEGAL_NAME}. {dict.footer.disclaimer}
+    </p>
+  </div>
+</footer>

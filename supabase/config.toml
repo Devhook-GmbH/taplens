@@ -1,0 +1,26 @@
+# Supabase CLI configuration (local stack + function settings). Project ref is NOT stored here:
+# CI links with `supabase link --project-ref "$SUPABASE_PROJECT_REF"` (GitHub Variable).
+project_id = "taplens"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public"]
+max_rows = 1000
+
+[db]
+port = 54322
+major_version = 17
+
+[auth]
+enabled = true
+site_url = "http://localhost:4321"
+enable_signup = true
+
+[auth.email]
+enable_signup = true
+enable_confirmations = true
+
+[functions.telemetry-ingest]
+# Anonymous by design: no JWT, no user context. Abuse is bounded by schema limits + rate limiting.
+verify_jwt = false

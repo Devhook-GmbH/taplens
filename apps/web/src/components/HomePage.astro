@@ -1,0 +1,31 @@
+---
+import { env } from '../config/env';
+import { type Locale, t } from '../i18n';
+import Base from '../layouts/Base.astro';
+import { homeJsonLd, serializeJsonLd } from '../lib/structured-data';
+import Faq from './Faq.astro';
+import Features from './Features.astro';
+import Hero from './Hero.astro';
+import Pricing from './Pricing.astro';
+import PrivacyBand from './PrivacyBand.astro';
+import SiteFooter from './SiteFooter.astro';
+import SiteHeader from './SiteHeader.astro';
+
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+const dict = t(locale);
+---
+
+<Base title={dict.meta.title} description={dict.meta.description} locale={locale} path="/" alternates jsonLd={serializeJsonLd(homeJsonLd(env, dict, locale))}>
+  <SiteHeader locale={locale} />
+  <main id="main">
+    <Hero locale={locale} />
+    <Features locale={locale} />
+    <PrivacyBand locale={locale} />
+    <Pricing locale={locale} />
+    <Faq locale={locale} />
+  </main>
+  <SiteFooter locale={locale} />
+</Base>

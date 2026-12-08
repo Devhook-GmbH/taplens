@@ -1,0 +1,50 @@
+# Architettura
+
+```
+                       ┌──────────────────────── Browser dell'utente ────────────────────────┐
+ endstep.cc (terzi) ──▶│ content script ─▶ MatchDetector ─▶ view-model ─▶ <Overlay/> (Shadow DOM)│
+                       │        │ typed messaging                                              │
+                       │        ▼                                                              │
+                       │ background SW (composition root) ─▶ Dexie/IndexedDB (storico locale)  │
+                       │ popup: statistiche, opt-out telemetria, "Segnala bug"                 │
+                       └────────┬───────────────────────────────────────────────────────────────┘
+                                │ solo: telemetria anonima (opt-out) · Pro: auth + sync
+                                ▼
+                   Supabase (EU) — Edge Functions (Deno) + Postgres con RLS
+ taplens.it ◀── Cloudflare Pages (direct upload da CI) ◀── apps/web (Astro statico)
+```
+
+## Pacchetti e regola delle dipendenze
+
+`apps/* → packages/ui → packages/shared`. `packages/shared` è puro (niente DOM, framework o I/O):
+gira identico nel browser, in Node (build, tool) e in Deno (Edge Functions).
+
+| Pacchetto         | Responsabilità                                                                                                                                                     |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `packages/shared` | schemi Zod (match, mazzi, telemetria, diagnostica), logica di dominio (probabilità ipergeometrica, statistiche, stima archetipo), contratti env, contratto endstep |
+| `packages/ui`     | componenti React presentazionali (overlay) e design token Tailwind v4                                                                                              |
+| `apps/extension`  | adapter (Dexie, chrome.storage, DOM), composition root, entrypoint WXT                                                                                             |
+| `apps/web`        | landing statica SEO/GEO, pagine legali, `llms.txt`, demo con il componente overlay reale                                                                           |
+| `tools/*`         | automazioni CI (email di release, canary SRE)                                                                                                                      |
+
+## Pattern
+
+- **Ports & adapters** — `MatchRepository`, `ArchetypeEstimator`: le feature Pro (sync cloud, stima
+  basata sulla community) sono nuovi adapter, non riscritture.
+- **Observer** — `MatchDetector` emette cambi di stato; con selettori non mappati resta passivo.
+- **Presentation model** — l'overlay riceve un `OverlayViewModel` calcolato da funzioni pure.
+- **Validazione ai confini** — Zod su env, persistenza, rete, ingest telemetria.
+- **Evoluzione degli schemi** — versioni Dexie, chiavi storage `.vN`, `schemaVersion` nella
+  telemetria, migrazioni SQL append-only.
+
+## Qualità e sicurezza (sintesi)
+
+| Livello      | Locale (lefthook)                 | CI                                                                                                      |
+| ------------ | --------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Segreti      | gitleaks staged / pre-push        | gitleaks su tutta la storia                                                                             |
+| Codice       | Biome sui file staged             | Biome `--error-on-warnings`, Semgrep (SAST)                                                             |
+| Tipi e test  | typecheck + unit al pre-push      | typecheck, Vitest con soglie di coverage, Playwright (web desktop/mobile + axe + CSP, estensione reale) |
+| Supply chain | pnpm `minimumReleaseAge` 3 giorni | `pnpm audit`, dependency review, SBOM CycloneDX, action pinnate a SHA, Dependabot con cooldown          |
+| Infra        | `tofu fmt`                        | `tofu validate`, plan su PR, apply con approvazione                                                     |
+
+Decisioni rilevanti: vedi `docs/adr/`.

@@ -1,0 +1,36 @@
+---
+import { type Locale, t } from '../i18n';
+
+interface Props {
+  locale: Locale;
+}
+const dict = t(Astro.props.locale);
+// Bento rhythm: the two real-time features get wide cells, the rest stay compact.
+const span = [
+  'md:col-span-3',
+  'md:col-span-3',
+  'md:col-span-2',
+  'md:col-span-2',
+  'md:col-span-2',
+  'md:col-span-6',
+];
+---
+
+<section id="features" class="mx-auto max-w-6xl px-5 py-24">
+  <div class="max-w-2xl">
+    <h2 class="text-balance-safe font-display text-4xl font-semibold tracking-[-0.03em] text-ink-50 sm:text-5xl">{dict.features.title}</h2>
+    <p class="mt-4 text-lg text-ink-300">{dict.features.lede}</p>
+  </div>
+  <ul class="mt-14 grid gap-4 md:grid-cols-6">
+    {dict.features.items.map((feature, i) => (
+      <li class:list={['group relative overflow-hidden rounded-3xl border border-white/6 bg-ink-900/60 p-7 transition duration-500 ease-lens hover:-translate-y-0.5 hover:border-lens-400/25', span[i]]}>
+        <span aria-hidden="true" class="absolute -top-16 -right-16 size-40 rounded-full bg-lens-400/0 blur-3xl transition duration-700 ease-lens group-hover:bg-lens-400/15"></span>
+        <p class="font-mono text-xs tracking-wider text-lens-400 uppercase">
+          <span class="text-ink-400">{String(i + 1).padStart(2, '0')}</span> · {feature.kicker}
+        </p>
+        <h3 class="mt-4 font-display text-2xl font-semibold tracking-tight text-ink-50">{feature.title}</h3>
+        <p class="mt-2 max-w-md leading-relaxed text-ink-300">{feature.body}</p>
+      </li>
+    ))}
+  </ul>
+</section>

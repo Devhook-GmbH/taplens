@@ -1,0 +1,31 @@
+# Gitleaks configuration — extends the upstream default ruleset.
+title = "TapLens secret scanning"
+
+[extend]
+useDefault = true
+
+# Project-specific rules: our own secret shapes.
+[[rules]]
+id = "supabase-service-role-jwt"
+description = "Supabase service-role key (JWT with role=service_role)"
+regex = '''eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]*c2VydmljZV9yb2xl[A-Za-z0-9_-]*\.[A-Za-z0-9_-]{10,}'''
+keywords = ["eyj"]
+
+[[rules]]
+id = "resend-api-key"
+description = "Resend API key"
+regex = '''\bre_[A-Za-z0-9]{8,}_[A-Za-z0-9]{16,}\b'''
+keywords = ["re_"]
+
+[[rules]]
+id = "stripe-secret-key"
+description = "Stripe secret / restricted key"
+regex = '''\b(sk|rk)_(live|test)_[A-Za-z0-9]{16,}\b'''
+keywords = ["sk_live", "sk_test", "rk_live", "rk_test"]
+
+[allowlist]
+description = "Example env files only contain placeholders"
+paths = [
+  '''(^|/)\.env\.example$''',
+  '''(^|/)pnpm-lock\.yaml$''',
+]

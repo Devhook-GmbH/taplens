@@ -1,0 +1,24 @@
+{
+  "name": "@taplens/release-tools",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Release automation run by GitHub Actions (changelog e-mail).",
+  "scripts": {
+    "send-changelog": "tsx src/send-changelog-email.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@taplens/shared": "workspace:*",
+    "marked": "^18.4.0",
+    "resend": "^6.42.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@vitest/coverage-v8": "^5.1.2",
+    "tsx": "^4.23.15",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

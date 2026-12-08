@@ -1,0 +1,32 @@
+# Git hooks — enforced locally, re-enforced in CI (never rely on hooks alone).
+# Install: `pnpm install` runs `lefthook install` via the `prepare` script.
+# Bypassing hooks (--no-verify) is forbidden by CLAUDE.md; CI will reject the change anyway.
+
+pre-commit:
+  parallel: true
+  jobs:
+    - name: secrets (staged)
+      run: sh scripts/secret-scan.sh --staged
+    - name: biome (staged)
+      glob: "*.{js,jsx,ts,tsx,mjs,cjs,json,jsonc,css,astro}"
+      run: pnpm exec biome check --no-errors-on-unmatched --files-ignore-unknown=true {staged_files}
+    - name: tofu fmt
+      glob: "infra/**/*.tf"
+      run: sh -c 'command -v tofu >/dev/null 2>&1 && tofu fmt -check -recursive infra || echo "tofu not installed — skipped locally, enforced in CI"'
+
+commit-msg:
+  jobs:
+    - name: conventional commit
+      run: pnpm exec commitlint --edit {1}
+
+pre-push:
+  parallel: false
+  jobs:
+    - name: secrets (full history delta)
+      run: sh scripts/secret-scan.sh
+    - name: lint
+      run: pnpm lint
+    - name: typecheck
+      run: pnpm typecheck
+    - name: unit tests
+      run: pnpm test

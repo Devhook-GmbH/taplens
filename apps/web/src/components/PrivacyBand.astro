@@ -1,0 +1,25 @@
+---
+import { type Locale, t } from '../i18n';
+
+interface Props {
+  locale: Locale;
+}
+const dict = t(Astro.props.locale);
+---
+
+<section class="border-y border-white/5 bg-ink-900/40">
+  <div class="mx-auto grid max-w-6xl gap-10 px-5 py-20 md:grid-cols-[1.2fr_1fr] md:items-center">
+    <div>
+      <h2 class="text-balance-safe font-display text-3xl font-semibold tracking-[-0.03em] text-ink-50 sm:text-4xl">{dict.privacy.title}</h2>
+      <p class="mt-4 max-w-xl text-lg leading-relaxed text-ink-300">{dict.privacy.body}</p>
+    </div>
+    <ul class="space-y-3">
+      {dict.privacy.points.map((point) => (
+        <li class="flex items-center gap-3 rounded-2xl border border-white/6 bg-ink-950/60 px-5 py-4 text-ink-100">
+          <svg viewBox="0 0 20 20" class="size-5 shrink-0 text-lens-400" aria-hidden="true"><path d="M10 2.5 4 5v4.5c0 3.7 2.6 6.9 6 8 3.4-1.1 6-4.3 6-8V5l-6-2.5Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" /><path d="m7.5 10 1.8 1.8L12.8 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+          {point}
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>

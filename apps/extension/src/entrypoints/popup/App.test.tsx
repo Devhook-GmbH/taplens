@@ -1,0 +1,135 @@
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fakeBrowser } from 'wxt/testing/fake-browser';
+import { telemetryOptOut } from '../../lib/settings';
+
+const sendMessage = vi.hoisted(() => vi.fn());
+vi.mock('../../lib/messaging', () => ({ sendMessage }));
+
+const { App } = await import('./App');
+
+const stats = {
+  matches: 4,
+  wins: 3,
+  losses: 1,
+  draws: 0,
+  winRate: 0.75,
+  playWinRate: 1,
+  drawWinRate: null,
+  byDeck: [],
+};
+
+const snapshot = {
+  extensionVersion: '0.1.0',
+  browser: 'chrome',
+  contractVersion: '2026.12.08',
+  overlayCollapsed: false,
+  matchesStored: 4,
+  events: [],
+};
+
+const respond = (handlers: Record<string, () => Promise<unknown>>) =>
+  sendMessage.mockImplementation(
+    (type: string) => handlers[type]?.() ?? Promise.reject(new Error(`no ${type}`)),
+  );
+
+describe('popup <App />', () => {
+  beforeEach(() => {
+    fakeBrowser.reset();
+    sendMessage.mockReset();
+    vi.spyOn(fakeBrowser.tabs, 'create').mockResolvedValue({} as never);
+  });
+
+  it('shows stats when the background answers', async () => {
+    respond({ 'stats:summary': async () => stats });
+    render(<App />);
+    expect(await screen.findByText('75%')).toBeInTheDocument();
+    expect(screen.getByText('4')).toBeInTheDocument();
+    expect(screen.getByText('—')).toBeInTheDocument(); // no games on the draw yet
+  });
+
+  it('shows the empty state for a fresh install', async () => {
+    respond({ 'stats:summary': async () => ({ ...stats, matches: 0 }) });
+    render(<App />);
+    expect(await screen.findByText(/No matches yet/)).toBeInTheDocument();
+  });
+
+  it('shows an error with retry when the background is unreachable, then recovers', async () => {
+    const user = userEvent.setup();
+    sendMessage.mockRejectedValueOnce(new Error('Could not establish connection'));
+    render(<App />);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Stats are unavailable/);
+
+    respond({ 'stats:summary': async () => stats });
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('75%')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('toggles telemetry and persists the opt-out', async () => {
+    const user = userEvent.setup();
+    respond({ 'stats:summary': async () => stats });
+    render(<App />);
+    const toggle = screen.getByRole('switch');
+    await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'true'));
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    expect(await telemetryOptOut.getValue()).toBe(true);
+  });
+
+  it('shows telemetry as OFF when the preference cannot be read (privacy-safe default)', async () => {
+    vi.spyOn(telemetryOptOut, 'getValue').mockRejectedValueOnce(new Error('storage unavailable'));
+    respond({ 'stats:summary': async () => stats });
+    render(<App />);
+    await waitFor(() => expect(screen.getByRole('switch')).toHaveAttribute('aria-checked', 'false'));
+  });
+
+  it('reverts the switch when saving the preference fails', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(telemetryOptOut, 'setValue').mockRejectedValueOnce(new Error('QuotaExceededError'));
+    respond({ 'stats:summary': async () => stats });
+    render(<App />);
+    const toggle = screen.getByRole('switch');
+    await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'true'));
+    await user.click(toggle);
+    await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'true'));
+  });
+
+  it('builds the snapshot, copies it and opens the report form', async () => {
+    const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+    respond({ 'stats:summary': async () => stats, 'diagnostics:snapshot': async () => snapshot });
+    render(<App />);
+    await user.click(screen.getByRole('button', { name: 'Report a bug' }));
+    expect(await screen.findByText(/"matchesStored": 4/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Copy & open report form' }));
+    expect(writeText).toHaveBeenCalledWith(JSON.stringify(snapshot, null, 2));
+    expect(fakeBrowser.tabs.create).toHaveBeenCalledWith({ url: 'https://example.test/support' });
+    expect(screen.getByRole('button', { name: /Copied/ })).toBeInTheDocument();
+  });
+
+  it('explains when the snapshot cannot be built', async () => {
+    const user = userEvent.setup();
+    respond({
+      'stats:summary': async () => stats,
+      'diagnostics:snapshot': () => Promise.reject(new Error('down')),
+    });
+    render(<App />);
+    await user.click(screen.getByRole('button', { name: 'Report a bug' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Could not build the diagnostic snapshot/);
+  });
+
+  it('tells the user to copy manually when the clipboard is denied, but still opens the form', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(
+      new DOMException('denied', 'NotAllowedError'),
+    );
+    respond({ 'stats:summary': async () => stats, 'diagnostics:snapshot': async () => snapshot });
+    render(<App />);
+    await user.click(screen.getByRole('button', { name: 'Report a bug' }));
+    await user.click(await screen.findByRole('button', { name: 'Copy & open report form' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Copy failed/);
+    expect(fakeBrowser.tabs.create).toHaveBeenCalled();
+  });
+});

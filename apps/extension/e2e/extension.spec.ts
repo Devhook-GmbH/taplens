@@ -1,0 +1,59 @@
+import { ENDSTEP_ORIGIN } from '@taplens/shared/endstep';
+import { expect, test } from './fixtures';
+
+test.describe('TapLens extension', () => {
+  test('injects the overlay on the game client and collapses it to an icon (persisted)', async ({
+    context,
+  }) => {
+    const page = await context.newPage();
+    await page.goto(`${ENDSTEP_ORIGIN}/`);
+
+    const host = page.locator('taplens-overlay');
+    await expect(host).toBeAttached();
+
+    // Playwright pierces open shadow roots.
+    const panel = page.getByRole('region', { name: 'TapLens' });
+    await expect(panel).toBeVisible();
+    await expect(page.getByText('Waiting for a match')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Collapse TapLens' }).click();
+    await expect(page.getByRole('button', { name: 'Open TapLens' })).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Open TapLens' })).toBeVisible();
+    await expect(panel).toBeHidden();
+
+    // Overlay styles must not leak into the host page.
+    await expect(page.getByRole('heading', { name: 'Lobby fixture' })).toHaveCSS('font-family', /sans-serif/);
+  });
+
+  test('does not inject on other sites', async ({ context }) => {
+    await context.route('https://example.org/**', (route) =>
+      route.fulfill({ status: 200, contentType: 'text/html', body: '<html><body>other</body></html>' }),
+    );
+    const page = await context.newPage();
+    await page.goto('https://example.org/');
+    await page.waitForTimeout(500);
+    await expect(page.locator('taplens-overlay')).toHaveCount(0);
+  });
+
+  test('popup shows empty stats, telemetry switch and a sanitized bug-report snapshot', async ({
+    context,
+    extensionId,
+  }) => {
+    const page = await context.newPage();
+    await page.goto(`chrome-extension://${extensionId}/popup.html`);
+
+    await expect(page.getByText(/No matches yet/)).toBeVisible();
+
+    const telemetry = page.getByRole('switch');
+    await expect(telemetry).toHaveAttribute('aria-checked', 'true');
+    await telemetry.click();
+    await expect(telemetry).toHaveAttribute('aria-checked', 'false');
+
+    await page.getByRole('button', { name: 'Report a bug' }).click();
+    const snapshot = JSON.parse((await page.locator('pre').textContent()) ?? '{}');
+    expect(snapshot).toMatchObject({ browser: 'chrome', matchesStored: 0 });
+    expect(Object.keys(snapshot)).not.toContain('url');
+  });
+});

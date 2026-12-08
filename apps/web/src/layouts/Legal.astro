@@ -1,0 +1,25 @@
+---
+import SiteFooter from '../components/SiteFooter.astro';
+import SiteHeader from '../components/SiteHeader.astro';
+import Base from './Base.astro';
+
+interface Props {
+  title: string;
+  description: string;
+  path: string;
+  updated: string;
+}
+const { title, description, path, updated } = Astro.props;
+---
+
+<Base title={`${title} — TapLens`} description={description} locale="it" path={path}>
+  <SiteHeader locale="it" path={path} />
+  <main id="main" class="mx-auto max-w-3xl px-5 py-20">
+    <p class="font-mono text-xs tracking-wider text-lens-400 uppercase">Ultimo aggiornamento: <time datetime={updated}>{updated}</time></p>
+    <h1 class="mt-4 font-display text-4xl font-semibold tracking-[-0.03em] text-ink-50 sm:text-5xl">{title}</h1>
+    <article class="legal mt-10 space-y-5 leading-relaxed text-ink-200 [&_a]:text-lens-300 [&_a]:underline [&_a]:underline-offset-4 [&_h2]:mt-12 [&_h2]:font-display [&_h2]:text-2xl [&_h2]:font-semibold [&_h2]:tracking-tight [&_h2]:text-ink-50 [&_li]:ml-5 [&_li]:list-disc [&_li]:pl-1 [&_strong]:text-ink-50 [&_ul]:space-y-2">
+      <slot />
+    </article>
+  </main>
+  <SiteFooter locale="it" />
+</Base>

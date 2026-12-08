@@ -1,0 +1,164 @@
+import type { Page } from '@playwright/test';
+import { ENDSTEP_ORIGIN } from '@taplens/shared/endstep';
+import { expect, test } from './fixtures';
+
+/** Minimal typing for the extension API available inside extension pages. */
+type ChromeRuntime = {
+  runtime: { sendMessage: (message: unknown, callback: (response: never) => void) => void };
+};
+
+/** Call the real background through the same wire format as @webext-core/messaging. */
+const rpc = <T>(page: Page, type: string, data?: unknown) =>
+  page.evaluate(
+    ([t, d]) =>
+      new Promise<{ res?: T; err?: { message: string } }>((resolve) =>
+        (globalThis as unknown as { chrome: ChromeRuntime }).chrome.runtime.sendMessage(
+          { id: 1, type: t, data: d, timestamp: Date.now() },
+          resolve,
+        ),
+      ),
+    [type, data] as const,
+  );
+
+const telemetryEvent = {
+  schemaVersion: 1,
+  isoWeek: '2026-W50',
+  format: 'modern',
+  playerArchetypeId: 'modern-burn',
+  opponentArchetypeId: 'modern-amulet-titan',
+  gameNumber: 2,
+  onThePlay: true,
+  sideIn: [],
+  sideOut: [],
+  result: 'win',
+};
+
+const openPopup = async (page: Page, extensionId: string) => {
+  await page.goto(`chrome-extension://${extensionId}/popup.html`);
+  await expect(page.getByRole('switch')).toBeVisible();
+};
+
+test.describe('TapLens extension — unhappy paths', () => {
+  test('corrupted IndexedDB rows are skipped, reported, and never break stats', async ({
+    context,
+    extensionId,
+  }) => {
+    const page = await context.newPage();
+    await openPopup(page, extensionId);
+    await expect(page.getByText(/No matches yet/)).toBeVisible(); // DB now exists
+
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve, reject) => {
+          const open = indexedDB.open('taplens');
+          open.onerror = () => reject(open.error);
+          open.onsuccess = () => {
+            const tx = open.result.transaction('matches', 'readwrite');
+            const store = tx.objectStore('matches');
+            store.put({
+              id: crypto.randomUUID(),
+              startedAt: '2026-12-01T10:00:00.000Z',
+              format: 'modern',
+              games: [],
+              result: 'win',
+            });
+            store.put({
+              id: 'corrupt-1',
+              startedAt: '2026-12-02T10:00:00.000Z',
+              format: '💥',
+              games: 'nope',
+            });
+            tx.oncomplete = () => {
+              open.result.close();
+              resolve();
+            };
+          };
+        }),
+    );
+
+    await page.reload();
+    await expect(page.getByText('100%')).toBeVisible(); // 1 valid win; the corrupt row is ignored
+    await page.getByRole('button', { name: 'Report a bug' }).click();
+    const snapshot = JSON.parse((await page.locator('pre').textContent()) ?? '{}');
+    expect(snapshot.events.map((e: { code: string }) => e.code)).toContain('storage.corrupt-row');
+  });
+
+  test('unmapped game selectors: overlay stays idle and the condition is logged for diagnostics', async ({
+    context,
+    extensionId,
+  }) => {
+    const game = await context.newPage();
+    await game.goto(`${ENDSTEP_ORIGIN}/`);
+    await expect(game.getByText('Waiting for a match')).toBeVisible();
+
+    const popup = await context.newPage();
+    await openPopup(popup, extensionId);
+    await expect
+      .poll(async () => {
+        const { res } = await rpc<{ events: Array<{ code: string }> }>(popup, 'diagnostics:snapshot', {
+          userAgent: 'x',
+          isBrave: false,
+        });
+        return res?.events.map((e) => e.code) ?? [];
+      })
+      .toContain('detector.contract-unmapped');
+  });
+
+  test('the overlay survives a host page that re-renders its DOM aggressively', async ({ context }) => {
+    const page = await context.newPage();
+    await page.goto(`${ENDSTEP_ORIGIN}/`);
+    await expect(page.getByRole('region', { name: 'TapLens' })).toBeVisible();
+    await page.evaluate(async () => {
+      const root = document.getElementById('root');
+      for (let i = 0; i < 300; i++) {
+        if (root) root.innerHTML = `<main><p>frame ${i}</p></main>`;
+        await new Promise((r) => setTimeout(r, 0));
+      }
+    });
+    await page.getByRole('button', { name: 'Collapse TapLens' }).click();
+    await expect(page.getByRole('button', { name: 'Open TapLens' })).toBeVisible();
+  });
+
+  test('telemetry: opt-out means no network call; network errors are reported, never thrown', async ({
+    context,
+    extensionId,
+  }) => {
+    // The ingest endpoint is unreachable in tests (route abort + non-routable test URL).
+    await context.route('**/telemetry-ingest', (route) => route.abort('connectionrefused'));
+    const page = await context.newPage();
+    await openPopup(page, extensionId);
+
+    const online = await rpc(page, 'telemetry:send', [telemetryEvent]);
+    expect(online.res).toEqual({ status: 'failed', reason: 'network' });
+
+    const invalid = await rpc(page, 'telemetry:send', [{ ...telemetryEvent, username: 'mario' }]);
+    expect(invalid.res).toEqual({ status: 'rejected', reason: 'invalid-event' });
+
+    await page.getByRole('switch').click();
+    await expect(page.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
+    const optedOut = await rpc(page, 'telemetry:send', [telemetryEvent]);
+    expect(optedOut.res).toEqual({ status: 'skipped', reason: 'opted-out' });
+
+    // The preference survives closing and reopening the popup.
+    await page.reload();
+    await expect(page.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
+
+    const { res } = await rpc<{ events: Array<{ code: string }> }>(page, 'diagnostics:snapshot', {
+      userAgent: 'x',
+      isBrave: false,
+    });
+    expect(res?.events.map((e) => e.code)).toContain('telemetry.send-failed');
+  });
+
+  test('saving an invalid match is rejected by the background with a clear error', async ({
+    context,
+    extensionId,
+  }) => {
+    const page = await context.newPage();
+    await openPopup(page, extensionId);
+    const { err } = await rpc(page, 'match:save', { id: 'not-a-uuid', format: 'modern' });
+    expect(err?.message).toBeTruthy();
+    await page.reload();
+    await expect(page.getByText(/No matches yet/)).toBeVisible();
+  });
+});

@@ -1,0 +1,25 @@
+import type { DiagnosticSnapshot, Match } from '@taplens/shared';
+import { defineExtensionMessaging } from '@webext-core/messaging';
+import type { TelemetryResult } from './telemetry/telemetry-client';
+
+export interface StatsSummary {
+  readonly matches: number;
+  readonly wins: number;
+  readonly losses: number;
+  readonly draws: number;
+  readonly winRate: number | null;
+  readonly playWinRate: number | null;
+  readonly drawWinRate: number | null;
+  readonly byDeck: ReadonlyArray<{ deckId: string; winRate: number | null; played: number }>;
+}
+
+/** Typed RPC between content script / popup and the background service worker. */
+interface ProtocolMap {
+  'match:save'(match: Match): void;
+  'stats:summary'(): StatsSummary;
+  'diagnostics:log'(event: { level: 'info' | 'warn' | 'error'; code: string; message: string }): void;
+  'diagnostics:snapshot'(input: { userAgent: string; isBrave: boolean }): DiagnosticSnapshot;
+  'telemetry:send'(events: unknown[]): TelemetryResult;
+}
+
+export const { sendMessage, onMessage } = defineExtensionMessaging<ProtocolMap>();

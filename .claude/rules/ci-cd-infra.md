@@ -1,0 +1,30 @@
+---
+paths:
+  - ".github/**"
+  - "infra/**"
+  - "supabase/**"
+---
+# CI/CD, infrastructure & backend
+
+- **Actions hardening:** pin every third-party action to a full commit SHA with a `# vX.Y.Z` comment
+  (Dependabot updates them); top-level `permissions: contents: read`, widen per job only;
+  `persist-credentials: false` on checkout; never interpolate untrusted `${{ }}` (PR titles, branch
+  names, release notes) inside `run:` — pass via `env:`.
+- **Fail-fast config gate:** the FIRST step of every job that consumes `vars.*`/`secrets.*` (before
+  checkout/setup) is `Fail-fast — required configuration`, an inline copy of
+  `.github/scripts/require-config.sh` listing every required key (names only, never values). CI uses
+  a `preflight` job that config-consuming jobs `need`. `tools/ci-guard` tests enforce: valid YAML (no
+  duplicate keys), gate present and identical to the canonical script, every referenced key covered
+  by a gate and documented in `docs/setup-secrets.md`, actions pinned to SHAs, top-level permissions.
+  Truly optional keys go in `OPTIONAL_KEYS` (`tools/ci-guard/src/policy.ts`) — justify in the PR.
+- **Keyless where possible:** Chrome Web Store publishing uses Workload Identity Federation (OIDC →
+  short-lived token). Prefer OIDC over long-lived keys for any new cloud integration.
+- **Deploy gates:** CD workflows run on `workflow_run` of a successful CI on `main`; production jobs
+  use GitHub Environments (`production`, `chrome-web-store`, `infrastructure`) with reviewers.
+- **OpenTofu:** declarative only — no click-ops. Encrypted state (client-side AES-GCM) in R2;
+  `tofu fmt`, `validate` in CI, plan on PR, apply on `main`. Commit `.terraform.lock.hcl`
+  (multi-platform). Never commit `*.tfvars`, `backend.hcl`, state or plans.
+- **Supabase:** schema changes only as new files in `supabase/migrations/` (never edit an applied
+  one); RLS enabled on every table; service-role key only inside Edge Functions (auto-injected).
+  Edge Functions import shared Zod schemas from `packages/shared` (Deno `sloppy-imports`).
+- Any new secret/variable ⇒ update `docs/setup-secrets.md` in the same PR.

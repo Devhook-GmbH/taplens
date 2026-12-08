@@ -1,0 +1,17 @@
+---
+import SiteFooter from '../components/SiteFooter.astro';
+import SiteHeader from '../components/SiteHeader.astro';
+import Base from '../layouts/Base.astro';
+---
+
+<Base title="404 — TapLens" description="Pagina non trovata." locale="it" path="/404" noindex>
+  <SiteHeader locale="it" />
+  <main id="main" class="mx-auto grid min-h-[60vh] max-w-3xl place-items-center px-5 text-center">
+    <div>
+      <p class="font-mono text-sm text-lens-400">404</p>
+      <h1 class="mt-3 font-display text-5xl font-semibold tracking-tight text-ink-50">Fuori fuoco.</h1>
+      <p class="mt-4 text-ink-300">La pagina che cerchi non esiste. <a class="text-lens-300 underline underline-offset-4" href="/">Torna alla home</a>.</p>
+    </div>
+  </main>
+  <SiteFooter locale="it" />
+</Base>

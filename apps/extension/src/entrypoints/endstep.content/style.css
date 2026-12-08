@@ -1,0 +1,10 @@
+@import "tailwindcss";
+@import "@taplens/ui/tokens.css";
+@source "../../../../../packages/ui/src";
+
+/* Isolate the overlay from the host page: the shadow root starts from a clean slate. */
+:host {
+  all: initial;
+  color-scheme: dark;
+  font-size: 16px;
+}

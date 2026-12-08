@@ -1,0 +1,16 @@
+name: Bug report
+description: Something is not working
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you expect instead?
+    validations: { required: true }
+  - type: textarea
+    id: snapshot
+    attributes:
+      label: Diagnostic snapshot
+      description: Paste the snapshot from TapLens → "Report a bug". It contains no personal data.
+      render: json

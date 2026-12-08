@@ -1,0 +1,6 @@
+{
+  "extName": { "message": "TapLens — Magic match tracker" },
+  "extDescription": {
+    "message": "Automatic Magic: The Gathering match tracking, opponent archetype and draw odds. Compatible with endstep.cc."
+  }
+}

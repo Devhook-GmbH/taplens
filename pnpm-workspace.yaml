@@ -1,0 +1,17 @@
+packages:
+  - apps/*
+  - packages/*
+  - tools/*
+
+# Supply-chain hardening: a freshly published version must be at least 3 days old
+# before pnpm will resolve it (mitigates compromised-release attacks).
+minimumReleaseAge: 4320
+
+# Only these packages may run install scripts.
+onlyBuiltDependencies:
+  - esbuild
+  - lefthook
+  - sharp
+  - "@biomejs/biome"
+  - "@tailwindcss/oxide"
+  - spawn-sync

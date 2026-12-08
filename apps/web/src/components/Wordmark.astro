@@ -1,0 +1,14 @@
+---
+interface Props {
+  href: string;
+}
+const { href } = Astro.props;
+---
+<a href={href} class="group inline-flex items-center gap-2.5 font-display text-lg font-semibold tracking-tight text-ink-50" aria-label="TapLens home">
+  <svg viewBox="0 0 32 32" fill="none" aria-hidden="true" class="size-7 text-lens-400 transition-transform duration-700 ease-lens group-hover:rotate-90">
+    <circle cx="16" cy="16" r="11.5" stroke="currentColor" stroke-width="2.5" />
+    <path d="M16 4.5v5M27.5 16h-5M16 27.5v-5M4.5 16h5" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".45" />
+    <circle cx="18.5" cy="13.5" r="3.5" fill="currentColor" />
+  </svg>
+  TapLens
+</a>

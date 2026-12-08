@@ -1,0 +1,108 @@
+import { describe, expect, it, vi } from 'vitest';
+import { TelemetryClient } from './telemetry-client';
+
+const event = {
+  schemaVersion: 1,
+  isoWeek: '2026-W50',
+  format: 'modern',
+  playerArchetypeId: 'modern-burn',
+  opponentArchetypeId: 'modern-amulet-titan',
+  gameNumber: 2,
+  onThePlay: true,
+  sideIn: [{ name: 'Path to Exile', count: 2 }],
+  sideOut: [{ name: 'Lava Spike', count: 2 }],
+  result: 'loss',
+};
+
+const client = (overrides: { optedOut?: boolean | Error; fetch?: typeof fetch; timeoutMs?: number } = {}) => {
+  const fetchMock = overrides.fetch ?? vi.fn(async () => new Response('{}', { status: 202 }));
+  return {
+    fetchMock,
+    telemetry: new TelemetryClient({
+      endpoint: 'https://api.example.test/telemetry-ingest',
+      isOptedOut: async () => {
+        if (overrides.optedOut instanceof Error) throw overrides.optedOut;
+        return overrides.optedOut ?? false;
+      },
+      fetch: fetchMock as typeof fetch,
+      ...(overrides.timeoutMs === undefined ? {} : { timeoutMs: overrides.timeoutMs }),
+    }),
+  };
+};
+
+describe('TelemetryClient', () => {
+  it('sends valid anonymous events without credentials', async () => {
+    const { telemetry, fetchMock } = client();
+    await expect(telemetry.send([event])).resolves.toEqual({ status: 'sent', accepted: 1 });
+    const [url, init] = vi.mocked(fetchMock).mock.calls[0] ?? [];
+    expect(url).toBe('https://api.example.test/telemetry-ingest');
+    expect(init).toMatchObject({ method: 'POST', credentials: 'omit' });
+    expect(JSON.parse(String(init?.body))).toEqual([event]);
+  });
+
+  it('makes NO network call when the user opted out', async () => {
+    const { telemetry, fetchMock } = client({ optedOut: true });
+    await expect(telemetry.send([event])).resolves.toEqual({ status: 'skipped', reason: 'opted-out' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('fails closed (no network) when the preference cannot be read', async () => {
+    const { telemetry, fetchMock } = client({ optedOut: new Error('storage unavailable') });
+    await expect(telemetry.send([event])).resolves.toEqual({ status: 'skipped', reason: 'opted-out' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('skips empty batches', async () => {
+    const { telemetry, fetchMock } = client();
+    await expect(telemetry.send([])).resolves.toEqual({ status: 'skipped', reason: 'empty' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['identifying field', { ...event, username: 'mario' }],
+    ['corrupted value', { ...event, gameNumber: 1 }],
+  ])('rejects events with a %s before any network call', async (_label, bad) => {
+    const { telemetry, fetchMock } = client();
+    await expect(telemetry.send([bad])).resolves.toEqual({ status: 'rejected', reason: 'invalid-event' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('rejects oversized batches', async () => {
+    const { telemetry } = client();
+    await expect(telemetry.send(Array.from({ length: 11 }, () => event))).resolves.toMatchObject({
+      status: 'rejected',
+    });
+  });
+
+  it('reports network errors without throwing', async () => {
+    const { telemetry } = client({ fetch: vi.fn().mockRejectedValue(new TypeError('Failed to fetch')) });
+    await expect(telemetry.send([event])).resolves.toEqual({ status: 'failed', reason: 'network' });
+  });
+
+  it('reports timeouts', async () => {
+    const { telemetry } = client({
+      fetch: vi.fn().mockRejectedValue(new DOMException('timed out', 'TimeoutError')),
+      timeoutMs: 1,
+    });
+    await expect(telemetry.send([event])).resolves.toEqual({ status: 'failed', reason: 'timeout' });
+  });
+
+  it.each([429, 500, 503])('reports HTTP %i', async (status) => {
+    const { telemetry } = client({ fetch: vi.fn(async () => new Response('', { status })) });
+    await expect(telemetry.send([event])).resolves.toEqual({
+      status: 'failed',
+      reason: 'http',
+      httpStatus: status,
+    });
+  });
+
+  it('uses the global fetch by default', async () => {
+    const spy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { status: 202 }));
+    const telemetry = new TelemetryClient({
+      endpoint: 'https://api.example.test/t',
+      isOptedOut: async () => false,
+    });
+    await expect(telemetry.send([event])).resolves.toMatchObject({ status: 'sent' });
+    spy.mockRestore();
+  });
+});

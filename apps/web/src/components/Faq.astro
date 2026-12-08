@@ -1,0 +1,24 @@
+---
+import { type Locale, t } from '../i18n';
+
+interface Props {
+  locale: Locale;
+}
+const dict = t(Astro.props.locale);
+---
+
+<!-- Native <details>: accessible, zero JavaScript, indexable. Mirrored in FAQPage JSON-LD and /llms.txt. -->
+<section id="faq" class="mx-auto max-w-3xl px-5 py-24">
+  <h2 class="font-display text-4xl font-semibold tracking-[-0.03em] text-ink-50">{dict.faq.title}</h2>
+  <div class="mt-10 divide-y divide-white/6 border-y border-white/6">
+    {dict.faq.items.map((item) => (
+      <details class="group py-5 [&_summary::-webkit-details-marker]:hidden">
+        <summary class="flex cursor-pointer list-none items-center justify-between gap-6 text-lg font-medium text-ink-50">
+          {item.q}
+          <span aria-hidden="true" class="grid size-8 shrink-0 place-items-center rounded-full border border-white/10 text-ink-300 transition duration-300 ease-lens group-open:rotate-45 group-open:border-lens-400/40 group-open:text-lens-400">+</span>
+        </summary>
+        <p class="mt-3 max-w-2xl leading-relaxed text-ink-300">{item.a}</p>
+      </details>
+    ))}
+  </div>
+</section>

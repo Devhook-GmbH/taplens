@@ -1,0 +1,98 @@
+---
+import { env } from '../config/env';
+import { type Locale, t } from '../i18n';
+import { OverlayDemo } from './OverlayDemo';
+
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+const dict = t(locale);
+// Abstract "battlefield": card silhouettes at different heights; purely decorative.
+const board = [
+  [0, 1, 1, 0, 1],
+  [1, 1, 0, 1, 1],
+];
+---
+
+<section class="relative isolate overflow-hidden">
+  <!-- Aperture rings: the brand's lens, blown up to frame the hero. -->
+  <svg aria-hidden="true" viewBox="0 0 800 800" class="pointer-events-none absolute -top-64 text-lens-400 left-1/2 -z-10 w-[64rem] max-w-none -translate-x-1/4 opacity-60">
+    <defs>
+      <radialGradient id="lensGlow" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="currentColor" stop-opacity=".22" />
+        <stop offset="60%" stop-color="currentColor" stop-opacity=".04" />
+        <stop offset="100%" stop-color="currentColor" stop-opacity="0" />
+      </radialGradient>
+    </defs>
+    <circle cx="400" cy="400" r="400" fill="url(#lensGlow)" />
+    <circle cx="400" cy="400" r="300" fill="none" stroke="currentColor" stroke-opacity=".12" />
+    <circle cx="400" cy="400" r="220" fill="none" stroke="currentColor" stroke-opacity=".08" stroke-dasharray="2 10" />
+    <circle cx="400" cy="400" r="140" fill="none" stroke="currentColor" stroke-opacity=".1" />
+  </svg>
+
+  <div class="mx-auto grid max-w-6xl items-center gap-14 px-5 pt-20 pb-24 lg:grid-cols-[1.05fr_1fr] lg:pt-28 lg:pb-32">
+    <div class="min-w-0">
+      <p class="reveal mb-6 inline-flex items-center gap-2 rounded-full border border-lens-400/20 bg-lens-400/5 px-3 py-1 text-xs font-medium tracking-wide text-lens-300 [--i:0]">
+        <span class="size-1.5 animate-pulse-dot rounded-full bg-lens-400"></span>
+        {dict.hero.eyebrow}
+      </p>
+      <h1 class="reveal text-balance-safe font-display text-5xl leading-[0.95] font-semibold tracking-[-0.035em] text-ink-50 sm:text-6xl lg:text-7xl [--i:1]">
+        {dict.hero.title[0]}<br />
+        <span class="bg-gradient-to-r from-lens-300 via-lens-400 to-lens-500 bg-clip-text text-transparent">{dict.hero.title[1]}</span>
+      </h1>
+      <p class="reveal mt-7 max-w-xl text-lg leading-relaxed text-ink-300 [--i:2]">{dict.hero.lede}</p>
+      <div class="reveal mt-10 flex flex-wrap items-center gap-4 [--i:3]">
+        <a
+          href={env.PUBLIC_CHROME_WEB_STORE_URL}
+          rel="noopener"
+          data-cta="hero"
+          class="group inline-flex items-center gap-2 rounded-full bg-lens-400 px-6 py-3.5 font-semibold text-ink-950 transition duration-300 ease-lens hover:bg-lens-300 hover:shadow-glow active:scale-[0.97]"
+        >
+          {dict.hero.cta}
+          <span aria-hidden="true" class="transition-transform duration-300 ease-lens group-hover:translate-x-1">→</span>
+        </a>
+        <a href="#features" class="rounded-full px-5 py-3.5 font-medium text-ink-200 transition hover:bg-white/5 hover:text-ink-50">{dict.hero.secondary}</a>
+      </div>
+      <ul class="reveal mt-10 flex flex-wrap gap-x-6 gap-y-2 text-sm text-ink-400 [--i:4]">
+        {dict.hero.trust.map((item) => (
+          <li class="flex items-center gap-2">
+            <svg viewBox="0 0 16 16" class="size-4 text-lens-500" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            {item}
+          </li>
+        ))}
+      </ul>
+    </div>
+
+    <figure class="reveal relative min-w-0 [--i:3]">
+      <!-- Browser frame with an abstract board; the overlay floats where it would in-game. -->
+      <div class="relative rounded-[1.75rem] border border-white/8 bg-ink-900/70 p-2 shadow-float">
+        <div class="flex items-center gap-1.5 px-3 py-2.5" aria-hidden="true">
+          <span class="size-2.5 rounded-full bg-ink-600"></span><span class="size-2.5 rounded-full bg-ink-600"></span><span class="size-2.5 rounded-full bg-ink-600"></span>
+          <span class="ml-3 h-5 flex-1 rounded-full bg-ink-800"></span>
+        </div>
+        <div class="relative min-h-[34rem] overflow-hidden rounded-[1.25rem] bg-[radial-gradient(120%_80%_at_30%_10%,var(--color-ink-800)_0%,var(--color-ink-900)_60%)] p-5 sm:min-h-[36rem]">
+          <div aria-hidden="true" class="space-y-6 [transform:perspective(900px)_rotateX(18deg)] origin-top opacity-70">
+            {board.map((row, r) => (
+              <div class="flex justify-center gap-2 sm:gap-3">
+                {row.map((tapped) => (
+                  <span
+                    class:list={[
+                      'block h-20 w-14 shrink-0 rounded-lg sm:h-24 sm:w-[4.4rem] border border-white/8 bg-gradient-to-b',
+                      r === 0 ? 'from-flare-400/15 to-ink-800' : 'from-lens-400/15 to-ink-800',
+                      tapped ? 'rotate-90' : '',
+                    ]}
+                  ></span>
+                ))}
+              </div>
+            ))}
+          </div>
+          <div class="absolute right-4 bottom-4 left-4 flex justify-end sm:left-auto">
+            <OverlayDemo client:idle locale={locale} />
+          </div>
+        </div>
+      </div>
+      <figcaption class="mt-4 text-center text-sm text-ink-400">{dict.hero.demoCaption}</figcaption>
+    </figure>
+  </div>
+</section>

@@ -1,0 +1,276 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: [main]
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  ASTRO_TELEMETRY_DISABLED: "1"
+  TURBO_TELEMETRY_DISABLED: "1"
+  # Public, build-time configuration (GitHub Variables). Never secrets — see docs/setup-secrets.md.
+  PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL }}
+  PUBLIC_CHROME_WEB_STORE_URL: ${{ vars.PUBLIC_CHROME_WEB_STORE_URL }}
+  PUBLIC_COMPANY_LEGAL_NAME: ${{ vars.PUBLIC_COMPANY_LEGAL_NAME }}
+  PUBLIC_COMPANY_VAT_ID: ${{ vars.PUBLIC_COMPANY_VAT_ID }}
+  PUBLIC_COMPANY_ADDRESS: ${{ vars.PUBLIC_COMPANY_ADDRESS }}
+  PUBLIC_COMPANY_REA: ${{ vars.PUBLIC_COMPANY_REA }}
+  PUBLIC_COMPANY_SHARE_CAPITAL: ${{ vars.PUBLIC_COMPANY_SHARE_CAPITAL }}
+  PUBLIC_COMPANY_URL: ${{ vars.PUBLIC_COMPANY_URL }}
+  PUBLIC_CONTACT_EMAIL: ${{ vars.PUBLIC_CONTACT_EMAIL }}
+  PUBLIC_PRIVACY_EMAIL: ${{ vars.PUBLIC_PRIVACY_EMAIL }}
+  WXT_SITE_URL: ${{ vars.WXT_SITE_URL }}
+  WXT_API_BASE_URL: ${{ vars.WXT_API_BASE_URL }}
+  WXT_SUPABASE_URL: ${{ vars.WXT_SUPABASE_URL }}
+  WXT_SUPABASE_PUBLISHABLE_KEY: ${{ vars.WXT_SUPABASE_PUBLISHABLE_KEY }}
+  WXT_BUG_REPORT_URL: ${{ vars.WXT_BUG_REPORT_URL }}
+
+jobs:
+  preflight:
+    name: Fail-fast configuration gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Fail-fast — required configuration
+        shell: bash
+        env:
+          REQUIRED: >-
+            PUBLIC_SITE_URL PUBLIC_CHROME_WEB_STORE_URL PUBLIC_COMPANY_LEGAL_NAME PUBLIC_COMPANY_VAT_ID
+            PUBLIC_COMPANY_ADDRESS PUBLIC_COMPANY_URL PUBLIC_CONTACT_EMAIL PUBLIC_PRIVACY_EMAIL
+            WXT_SITE_URL WXT_API_BASE_URL WXT_SUPABASE_URL WXT_SUPABASE_PUBLISHABLE_KEY
+            WXT_BUG_REPORT_URL
+        run: |
+          set -euo pipefail
+          # Fail-fast configuration gate (canonical copy). Inlined verbatim as the FIRST step of every
+          # workflow job that consumes configuration — before checkout, setup-node or pnpm — and kept in sync
+          # by tools/ci-guard. Prints key NAMES only, never values.
+          #   REQUIRED          space-separated keys that must be non-empty
+          #   CONDITIONAL_FLAG  optional: name of a variable; when its value is "true" ...
+          #   REQUIRED_IF_FLAG  ... these keys become required too
+          required="${REQUIRED:-}"
+          flag="${CONDITIONAL_FLAG:-}"
+          if [[ -n "$flag" && "${!flag:-false}" == "true" ]]; then
+            required="$required ${REQUIRED_IF_FLAG:-}"
+          fi
+          missing=0
+          checked=0
+          for key in $required; do
+            checked=$((checked + 1))
+            if [[ -z "${!key:-}" ]]; then
+              echo "::error title=Missing configuration::${key} is not set (GitHub Secret/Variable) — see docs/setup-secrets.md"
+              missing=$((missing + 1))
+            fi
+          done
+          if ((missing > 0)); then
+            echo "::error::${missing} of ${checked} required configuration keys are missing. Aborting before any setup."
+            exit 1
+          fi
+          echo "Configuration gate passed: ${checked} keys present."
+
+  secrets:
+    name: Secret scanning (gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Scan full git history
+        run: |
+          docker run --rm -v "$PWD:/repo" -w /repo ghcr.io/gitleaks/gitleaks:v8.30.1 \
+            git --redact --no-banner --config .gitleaks.toml \
+            --report-format sarif --report-path gitleaks.sarif /repo
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gitleaks-report
+          path: gitleaks.sarif
+          if-no-files-found: ignore
+          retention-days: 14
+
+  sast:
+    name: SAST (Semgrep)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: semgrep/semgrep:1.188.0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Semgrep scan
+        run: >
+          semgrep scan --error --metrics=off
+          --config p/default --config p/typescript --config p/react
+          --config p/secrets --config p/github-actions --config p/terraform
+          --exclude '**/*.test.*' --exclude '**/e2e/**'
+          --sarif --output semgrep.sarif
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: semgrep-report
+          path: semgrep.sarif
+          retention-days: 14
+
+  dependencies:
+    name: Dependency audit + SBOM
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Audit production dependencies (high+ fails)
+        run: pnpm audit --prod --audit-level high
+      - name: Generate SBOM (CycloneDX)
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          path: .
+          format: cyclonedx-json
+          output-file: sbom.cdx.json
+          upload-artifact: false
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom
+          path: sbom.cdx.json
+          retention-days: 90
+
+  dependency-review:
+    name: Dependency review (PR)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+          deny-licenses: GPL-3.0, AGPL-3.0
+          comment-summary-in-pr: on-failure
+
+  quality:
+    name: Lint · typecheck · unit tests
+    needs: preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm exec biome ci --error-on-warnings .
+      - run: pnpm exec commitlint --from ${{ github.event.pull_request.base.sha || 'HEAD~1' }} --to HEAD --verbose
+        if: github.event_name == 'pull_request'
+      - run: pnpm typecheck
+      - run: pnpm test
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: coverage
+          path: "**/coverage/**"
+          if-no-files-found: ignore
+          retention-days: 14
+
+  e2e:
+    name: Build + E2E (${{ matrix.app }})
+    needs: preflight
+    runs-on: ubuntu-latest
+    env:
+      # E2E builds must never reach production services: point the API at a closed local port.
+      WXT_API_BASE_URL: http://127.0.0.1:9/functions/v1
+      WXT_SUPABASE_URL: http://127.0.0.1:9
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [web, extension]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          playwright: "true"
+      - run: pnpm turbo run test:e2e --filter=@taplens/${{ matrix.app }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: playwright-${{ matrix.app }}
+          path: |
+            apps/${{ matrix.app }}/playwright-report
+            apps/${{ matrix.app }}/test-results
+          retention-days: 14
+
+  infra:
+    name: OpenTofu fmt + validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_wrapper: false
+      - run: tofu fmt -check -recursive
+      - run: tofu init -backend=false -input=false -lockfile=readonly
+      - run: tofu validate
+        env:
+          TF_VAR_state_encryption_passphrase: validate-only-not-a-secret
+
+  backend:
+    name: Edge Functions type-check (Deno)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: v2.x
+      - run: deno check --config supabase/functions/deno.json supabase/functions/*/index.ts
+
+  workflows:
+    name: Workflow lint (actionlint)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: actionlint (syntax, expressions, shellcheck of run scripts)
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -color
+
+  ci-ok:
+    name: CI passed
+    if: always()
+    needs: [preflight, secrets, sast, dependencies, quality, e2e, infra, backend, workflows]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Single required status check for branch protection
+        env:
+          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        run: |
+          if [[ "$FAILED" == "true" ]]; then
+            echo "::error::One or more CI jobs failed"; exit 1
+          fi
