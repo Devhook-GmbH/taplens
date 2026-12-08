@@ -20,12 +20,32 @@ describe('<Overlay />', () => {
     expect(onChange.mock.calls).toEqual([[true], [false]]);
   });
 
-  it('collapses with Escape', async () => {
+  it('collapses with Escape and keeps keyboard focus on the replacing control', async () => {
     const user = userEvent.setup();
     render(<Overlay model={demoOverlayModel} />);
     await user.click(screen.getByRole('tab', { name: 'Opponent' }));
     await user.keyboard('{Escape}');
-    expect(screen.getByRole('button', { name: 'Open TapLens' })).toBeInTheDocument();
+    const expand = screen.getByRole('button', { name: 'Open TapLens' });
+    expect(expand).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('button', { name: 'Collapse TapLens' })).toHaveFocus();
+  });
+
+  it('follows the WAI-ARIA tabs pattern (arrow keys, roving tabindex, labelled panel)', async () => {
+    const user = userEvent.setup();
+    render(<Overlay model={demoOverlayModel} />);
+    const opponent = screen.getByRole('tab', { name: 'Opponent' });
+    expect(screen.getByRole('tablist', { name: 'Match details' })).toBeInTheDocument();
+    expect(screen.getByRole('tabpanel', { name: 'Opponent' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'My draws' })).toHaveAttribute('tabindex', '-1');
+    opponent.focus();
+    await user.keyboard('{ArrowRight}');
+    expect(screen.getByRole('tab', { name: 'My draws' })).toHaveFocus();
+    expect(screen.getByRole('tabpanel', { name: 'My draws' })).toBeInTheDocument();
+    await user.keyboard('{ArrowLeft}');
+    expect(opponent).toHaveFocus();
+    await user.keyboard('a');
+    expect(opponent).toHaveAttribute('aria-selected', 'true');
   });
 
   it('shows archetype estimate and opponent cards, then draw odds', async () => {

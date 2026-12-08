@@ -1,0 +1,21 @@
+/** English master for the in-game overlay; other languages must match it (`OverlayLabels`). */
+export const en = {
+  region: 'TapLens',
+  expand: 'Open TapLens',
+  collapse: 'Collapse TapLens',
+  idle: 'Waiting for a match',
+  idleHint: 'TapLens starts tracking as soon as a game begins.',
+  game: 'Game {n}',
+  onThePlay: 'On the play',
+  onTheDraw: 'On the draw',
+  tabsLabel: 'Match details',
+  opponentTab: 'Opponent',
+  drawsTab: 'My draws',
+  likelyArchetype: 'Likely archetype',
+  cardsSeen: 'Cards seen',
+  noCardsYet: 'No cards seen yet',
+  nextDraw: 'Next draw',
+  library: '{n} cards in library',
+  copiesLeft: '{n} left',
+  unavailable: 'TapLens is temporarily unavailable',
+} as const;

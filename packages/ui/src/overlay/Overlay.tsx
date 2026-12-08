@@ -1,11 +1,12 @@
-import { type KeyboardEvent, useCallback, useId, useMemo, useState } from 'react';
+import { interpolate, LOCALE_TAGS, type Locale } from '@taplens/shared/i18n';
+import { type KeyboardEvent, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { LensIcon } from '../icons/LensIcon';
-import { type OverlayLabels, type OverlayLocale, overlayLabels } from './labels';
+import { type OverlayLabels, overlayLabels } from './i18n';
 import type { OverlayTab, OverlayViewModel } from './types';
 
 export interface OverlayProps {
   readonly model: OverlayViewModel;
-  readonly locale?: OverlayLocale;
+  readonly locale?: Locale;
   readonly labels?: OverlayLabels;
   /** Controlled collapsed state. Omit to let the component manage it. */
   readonly collapsed?: boolean;
@@ -36,13 +37,26 @@ export const Overlay = ({
   const [tab, setTab] = useState<OverlayTab>(defaultTab);
   const collapsed = collapsedProp ?? collapsedState;
   const panelId = useId();
+  const tabsId = useId();
   const percent = useMemo(
-    () => new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }),
+    () => new Intl.NumberFormat(LOCALE_TAGS[locale], { style: 'percent', maximumFractionDigits: 0 }),
     [locale],
   );
 
+  // Keyboard users must never lose their place: after a toggle, focus lands on the control that
+  // replaced the one they used (collapse ⇄ expand). Pointer toggles also keep focus predictable.
+  const expandRef = useRef<HTMLButtonElement>(null);
+  const collapseRef = useRef<HTMLButtonElement>(null);
+  const pendingFocus = useRef(false);
+  useEffect(() => {
+    if (!pendingFocus.current) return;
+    pendingFocus.current = false;
+    (collapsed ? expandRef : collapseRef).current?.focus();
+  }, [collapsed]);
+
   const setCollapsed = useCallback(
     (next: boolean) => {
+      pendingFocus.current = true;
       setCollapsedState(next);
       onCollapsedChange?.(next);
     },
@@ -50,7 +64,20 @@ export const Overlay = ({
   );
 
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key === 'Escape') setCollapsed(true);
+    if (event.key === 'Escape') {
+      event.stopPropagation();
+      setCollapsed(true);
+    }
+  };
+
+  // WAI-ARIA tabs: arrow keys move between tabs, only the selected tab is in the Tab order.
+  const tabs = ['opponent', 'draws'] as const;
+  const onTabKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    const next = tabs[(tabs.indexOf(tab) + 1) % tabs.length] as OverlayTab;
+    setTab(next);
+    (event.currentTarget.parentElement?.querySelector(`[data-tab="${next}"]`) as HTMLElement | null)?.focus();
   };
 
   const position = placement === 'fixed' ? 'fixed right-4 bottom-4 z-[2147483000]' : 'relative';
@@ -60,6 +87,7 @@ export const Overlay = ({
     return (
       <div className={cx(position, 'font-sans')}>
         <button
+          ref={expandRef}
           type="button"
           onClick={() => setCollapsed(false)}
           aria-label={labels.expand}
@@ -79,7 +107,7 @@ export const Overlay = ({
   return (
     <section
       id={panelId}
-      aria-label="TapLens"
+      aria-label={labels.region}
       onKeyDown={onKeyDown}
       className={cx(
         position,
@@ -92,7 +120,7 @@ export const Overlay = ({
           {inGame && model.gameNumber !== undefined ? (
             <p className="flex items-center gap-2 text-sm font-semibold tracking-tight">
               <span className="size-1.5 animate-pulse-dot rounded-full bg-lens-400" />
-              {labels.game(model.gameNumber)}
+              {interpolate(labels.game, { n: model.gameNumber })}
               {model.onThePlay !== undefined && (
                 <span className="font-normal text-ink-300">
                   · {model.onThePlay ? labels.onThePlay : labels.onTheDraw}
@@ -104,11 +132,13 @@ export const Overlay = ({
           )}
         </div>
         <button
+          ref={collapseRef}
           type="button"
           onClick={() => setCollapsed(true)}
           aria-label={labels.collapse}
           aria-expanded={true}
-          className="grid size-8 cursor-pointer place-items-center rounded-full text-ink-300 transition duration-200 ease-lens hover:bg-white/6 hover:text-ink-50 focus-visible:outline-2 focus-visible:outline-lens-400"
+          aria-controls={panelId}
+          className="grid size-8 cursor-pointer pointer-coarse:size-11 place-items-center rounded-full text-ink-300 transition duration-200 ease-lens hover:bg-white/6 hover:text-ink-50 focus-visible:outline-2 focus-visible:outline-lens-400"
         >
           <svg viewBox="0 0 16 16" className="size-4" aria-hidden="true">
             <path d="M3.5 8h9" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
@@ -122,17 +152,23 @@ export const Overlay = ({
         <>
           <div
             role="tablist"
+            aria-label={labels.tabsLabel}
             className="mx-4 mb-3 grid grid-cols-2 rounded-full bg-ink-800 p-1 text-xs font-medium"
           >
-            {(['opponent', 'draws'] as const).map((value) => (
+            {tabs.map((value) => (
               <button
                 key={value}
+                id={`${tabsId}-${value}`}
+                data-tab={value}
                 type="button"
                 role="tab"
                 aria-selected={tab === value}
+                aria-controls={`${tabsId}-panel`}
+                tabIndex={tab === value ? 0 : -1}
                 onClick={() => setTab(value)}
+                onKeyDown={onTabKeyDown}
                 className={cx(
-                  'cursor-pointer rounded-full px-3 py-1.5 transition duration-300 ease-lens focus-visible:outline-2 focus-visible:outline-lens-400',
+                  'cursor-pointer rounded-full px-3 py-1.5 pointer-coarse:min-h-11 transition duration-300 ease-lens focus-visible:outline-2 focus-visible:outline-lens-400',
                   tab === value ? 'bg-ink-600 text-ink-50 shadow-sm' : 'text-ink-300 hover:text-ink-100',
                 )}
               >
@@ -141,7 +177,14 @@ export const Overlay = ({
             ))}
           </div>
 
-          <div role="tabpanel" className="max-h-[min(60vh,26rem)] overflow-y-auto px-4 pb-4">
+          <div
+            id={`${tabsId}-panel`}
+            role="tabpanel"
+            aria-labelledby={`${tabsId}-${tab}`}
+            // biome-ignore lint/a11y/noNoninteractiveTabindex: focusable tabpanel per WAI-ARIA APG; WCAG 2.1.1: scrollable region must be keyboard-scrollable (axe scrollable-region-focusable).
+            tabIndex={0}
+            className="max-h-[min(60vh,26rem)] overflow-y-auto rounded-b-lens px-4 pb-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-lens-400"
+          >
             {tab === 'opponent' ? (
               <OpponentPanel model={model} labels={labels} percent={percent} />
             ) : (
@@ -181,7 +224,7 @@ const Bar = ({ value, tone, className }: { value: number; tone: 'flare' | 'lens'
 );
 
 const SectionTitle = ({ children }: { children: string }) => (
-  <h3 className="mb-2 text-[0.6875rem] font-semibold tracking-[0.12em] text-ink-400 uppercase">{children}</h3>
+  <h2 className="mb-2 text-[0.6875rem] font-semibold tracking-[0.12em] text-ink-400 uppercase">{children}</h2>
 );
 
 const OpponentPanel = ({ model, labels, percent }: PanelProps) => {
@@ -236,7 +279,9 @@ const DrawsPanel = ({ model, labels, percent }: PanelProps) => (
     <div className="mb-2 flex items-baseline justify-between">
       <SectionTitle>{labels.nextDraw}</SectionTitle>
       {model.librarySize !== undefined && (
-        <span className="text-[0.6875rem] text-ink-400">{labels.library(model.librarySize)}</span>
+        <span className="text-[0.6875rem] text-ink-400">
+          {interpolate(labels.library, { n: model.librarySize })}
+        </span>
       )}
     </div>
     <ul className="space-y-1">
@@ -246,7 +291,9 @@ const DrawsPanel = ({ model, labels, percent }: PanelProps) => (
           <span className="relative flex items-center justify-between gap-3 text-sm">
             <span className="truncate text-ink-100">{draw.card}</span>
             <span className="flex shrink-0 items-baseline gap-2">
-              <span className="text-[0.6875rem] text-ink-400">{labels.copiesLeft(draw.copiesLeft)}</span>
+              <span className="text-[0.6875rem] text-ink-400">
+                {interpolate(labels.copiesLeft, { n: draw.copiesLeft })}
+              </span>
               <span className="w-10 text-right font-mono text-lens-300 tabular-nums">
                 {percent.format(draw.nextDraw)}
               </span>
