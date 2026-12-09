@@ -3,9 +3,15 @@ packages:
   - packages/*
   - tools/*
 
-# Supply-chain hardening: a freshly published version must be at least 3 days old
-# before pnpm will resolve it (mitigates compromised-release attacks).
-minimumReleaseAge: 4320
+# Supply-chain hardening (enforced by Semgrep in CI):
+# - a freshly published version must be at least 7 days old before pnpm resolves it
+#   (compromised releases are usually caught and yanked within days);
+# - transitive dependencies may only come from the registry (no git/tarball/URL specs);
+# - a package whose trust evidence (provenance, trusted publisher) is weaker than in an earlier
+#   version is refused: a hijacked maintainer account usually publishes without provenance.
+minimumReleaseAge: 10080
+blockExoticSubdeps: true
+trustPolicy: no-downgrade
 
 # Only these packages may run install scripts.
 onlyBuiltDependencies:

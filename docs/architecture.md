@@ -48,7 +48,7 @@ Auth e con l'Edge Function `admin-api`; logica e contratti in `packages/shared` 
 | Segreti      | gitleaks staged / pre-push        | gitleaks su tutta la storia                                                                             |
 | Codice       | Biome sui file staged             | Biome `--error-on-warnings`, Semgrep (SAST)                                                             |
 | Tipi e test  | typecheck + unit al pre-push      | typecheck, Vitest con soglie di coverage, Playwright (web desktop/mobile + axe + CSP, estensione reale) |
-| Supply chain | pnpm `minimumReleaseAge` 3 giorni | `pnpm audit`, dependency review, SBOM CycloneDX, action pinnate a SHA, Dependabot con cooldown          |
+| Supply chain | pnpm `minimumReleaseAge` 7 giorni, `blockExoticSubdeps`, `trustPolicy: no-downgrade` | `pnpm audit`, dependency review, SBOM CycloneDX, action pinnate a SHA, immagini Docker pinnate a digest, Dependabot con cooldown 7 giorni, policy `tools/ci-guard` (ADR-0010) |
 | Infra        | `tofu fmt`                        | `tofu validate`, plan su PR, apply con approvazione                                                     |
 | Qualità web  | `pnpm quality` · `pnpm lighthouse` | job `quality-gates`: Lighthouse (Perf ≥ 95, A11y/BP/SEO 100), budget bundle, link, header — ADR-0009 |
 | Prestazioni  | `pnpm test:perf`                  | job `perf`: 1.000 mutazioni DOM, p99 < 5 ms/evento, nessun long task, nessuno stato/nodo trattenuto     |

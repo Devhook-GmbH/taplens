@@ -18,21 +18,11 @@ concurrency:
   group: infra-production
   cancel-in-progress: false
 
+# Secrets are never set at workflow or job level: each is passed only to the OpenTofu step that needs
+# it (least privilege — checkout, setup and upload actions never see them). Policy: tools/ci-guard.
 env:
   TF_IN_AUTOMATION: "1"
   TF_INPUT: "0"
-  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-  SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-  AWS_ACCESS_KEY_ID: ${{ secrets.TOFU_STATE_R2_ACCESS_KEY_ID }}
-  AWS_SECRET_ACCESS_KEY: ${{ secrets.TOFU_STATE_R2_SECRET_ACCESS_KEY }}
-  TF_VAR_state_encryption_passphrase: ${{ secrets.TOFU_STATE_PASSPHRASE }}
-  TF_VAR_supabase_db_password: ${{ secrets.SUPABASE_DB_PASSWORD }}
-  TF_VAR_cloudflare_account_id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-  TF_VAR_domain: ${{ vars.SITE_DOMAIN }}
-  TF_VAR_pages_project_name: ${{ vars.CF_PAGES_PROJECT }}
-  TF_VAR_enable_supabase: ${{ vars.ENABLE_SUPABASE || 'false' }}
-  TF_VAR_supabase_organization_id: ${{ vars.SUPABASE_ORG_ID }}
-  TF_VAR_email_dns_records: ${{ vars.EMAIL_DNS_RECORDS_JSON || '[]' }}
 
 jobs:
   plan:
@@ -96,12 +86,47 @@ jobs:
         with:
           tofu_wrapper: false
       - name: Init (remote encrypted state)
+        env:
+          # Remote state on R2 (S3 API) + client-side state/plan encryption.
+          AWS_ACCESS_KEY_ID: ${{ secrets.TOFU_STATE_R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.TOFU_STATE_R2_SECRET_ACCESS_KEY }}
+          TF_VAR_state_encryption_passphrase: ${{ secrets.TOFU_STATE_PASSPHRASE }}
+          TOFU_STATE_BUCKET: ${{ vars.TOFU_STATE_BUCKET }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          # Providers and inputs.
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          TF_VAR_supabase_db_password: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          TF_VAR_cloudflare_account_id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          TF_VAR_domain: ${{ vars.SITE_DOMAIN }}
+          TF_VAR_pages_project_name: ${{ vars.CF_PAGES_PROJECT }}
+          TF_VAR_enable_supabase: ${{ vars.ENABLE_SUPABASE || 'false' }}
+          TF_VAR_supabase_organization_id: ${{ vars.SUPABASE_ORG_ID }}
+          TF_VAR_email_dns_records: ${{ vars.EMAIL_DNS_RECORDS_JSON || '[]' }}
         run: |
           tofu init -lockfile=readonly \
-            -backend-config="bucket=${{ vars.TOFU_STATE_BUCKET }}" \
+            -backend-config="bucket=${TOFU_STATE_BUCKET}" \
             -backend-config="key=taplens/production.tfstate" \
-            -backend-config="endpoints={s3=\"https://${{ vars.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com\"}"
-      - run: tofu plan -out=tfplan -no-color | tee plan.txt
+            -backend-config="endpoints={s3=\"https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com\"}"
+      - name: Plan
+        env:
+          # Remote state on R2 (S3 API) + client-side state/plan encryption.
+          AWS_ACCESS_KEY_ID: ${{ secrets.TOFU_STATE_R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.TOFU_STATE_R2_SECRET_ACCESS_KEY }}
+          TF_VAR_state_encryption_passphrase: ${{ secrets.TOFU_STATE_PASSPHRASE }}
+          TOFU_STATE_BUCKET: ${{ vars.TOFU_STATE_BUCKET }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          # Providers and inputs.
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          TF_VAR_supabase_db_password: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          TF_VAR_cloudflare_account_id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          TF_VAR_domain: ${{ vars.SITE_DOMAIN }}
+          TF_VAR_pages_project_name: ${{ vars.CF_PAGES_PROJECT }}
+          TF_VAR_enable_supabase: ${{ vars.ENABLE_SUPABASE || 'false' }}
+          TF_VAR_supabase_organization_id: ${{ vars.SUPABASE_ORG_ID }}
+          TF_VAR_email_dns_records: ${{ vars.EMAIL_DNS_RECORDS_JSON || '[]' }}
+        run: tofu plan -out=tfplan -no-color | tee plan.txt
       - name: Plan summary
         run: |
           {
@@ -137,9 +162,45 @@ jobs:
         with:
           name: tfplan
           path: infra
-      - run: |
+      - name: Init (remote encrypted state)
+        env:
+          # Remote state on R2 (S3 API) + client-side state/plan encryption.
+          AWS_ACCESS_KEY_ID: ${{ secrets.TOFU_STATE_R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.TOFU_STATE_R2_SECRET_ACCESS_KEY }}
+          TF_VAR_state_encryption_passphrase: ${{ secrets.TOFU_STATE_PASSPHRASE }}
+          TOFU_STATE_BUCKET: ${{ vars.TOFU_STATE_BUCKET }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          # Providers and inputs.
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          TF_VAR_supabase_db_password: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          TF_VAR_cloudflare_account_id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          TF_VAR_domain: ${{ vars.SITE_DOMAIN }}
+          TF_VAR_pages_project_name: ${{ vars.CF_PAGES_PROJECT }}
+          TF_VAR_enable_supabase: ${{ vars.ENABLE_SUPABASE || 'false' }}
+          TF_VAR_supabase_organization_id: ${{ vars.SUPABASE_ORG_ID }}
+          TF_VAR_email_dns_records: ${{ vars.EMAIL_DNS_RECORDS_JSON || '[]' }}
+        run: |
           tofu init -lockfile=readonly \
-            -backend-config="bucket=${{ vars.TOFU_STATE_BUCKET }}" \
+            -backend-config="bucket=${TOFU_STATE_BUCKET}" \
             -backend-config="key=taplens/production.tfstate" \
-            -backend-config="endpoints={s3=\"https://${{ vars.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com\"}"
-      - run: tofu apply -auto-approve tfplan
+            -backend-config="endpoints={s3=\"https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com\"}"
+      - name: Apply
+        env:
+          # Remote state on R2 (S3 API) + client-side state/plan encryption.
+          AWS_ACCESS_KEY_ID: ${{ secrets.TOFU_STATE_R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.TOFU_STATE_R2_SECRET_ACCESS_KEY }}
+          TF_VAR_state_encryption_passphrase: ${{ secrets.TOFU_STATE_PASSPHRASE }}
+          TOFU_STATE_BUCKET: ${{ vars.TOFU_STATE_BUCKET }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          # Providers and inputs.
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          TF_VAR_supabase_db_password: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          TF_VAR_cloudflare_account_id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          TF_VAR_domain: ${{ vars.SITE_DOMAIN }}
+          TF_VAR_pages_project_name: ${{ vars.CF_PAGES_PROJECT }}
+          TF_VAR_enable_supabase: ${{ vars.ENABLE_SUPABASE || 'false' }}
+          TF_VAR_supabase_organization_id: ${{ vars.SUPABASE_ORG_ID }}
+          TF_VAR_email_dns_records: ${{ vars.EMAIL_DNS_RECORDS_JSON || '[]' }}
+        run: tofu apply -auto-approve tfplan

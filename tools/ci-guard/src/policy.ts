@@ -49,6 +49,9 @@ export const parseWorkflow = (file: string, text: string): Workflow => {
   return { file, doc };
 };
 
+/** `${{ vars.X }}` / `${{ secrets.X }}` — the whole value, nothing else. */
+export const MAPPING = /^\$\{\{\s*(vars|secrets)\.([A-Z][A-Z0-9_]*)\s*\}\}$/;
+
 const REF = /\b(vars|secrets)\.([A-Z][A-Z0-9_]*)\b/g;
 
 /** Every `vars.X` / `secrets.X` key referenced anywhere inside a value. */
@@ -117,8 +120,7 @@ export const checkWorkflow = (wf: Workflow, canonicalGateScript: string): string
     if (gate.shell !== 'bash') violations.push(`${wf.file}: gate in "${id}" must use shell: bash`);
     for (const key of gateKeys(gate)) {
       const expr = gate.env?.[key] ?? wf.doc.env?.[key];
-      const ok =
-        typeof expr === 'string' && new RegExp(`^\\$\\{\\{\\s*(vars|secrets)\\.${key}\\s*\\}\\}$`).test(expr);
+      const ok = typeof expr === 'string' && MAPPING.exec(expr)?.[2] === key;
       if (!ok)
         violations.push(`${wf.file}: gate in "${id}" does not map ${key} to vars.${key}/secrets.${key}`);
     }
@@ -136,6 +138,35 @@ export const checkWorkflow = (wf: Workflow, canonicalGateScript: string): string
       const uses = step.uses;
       if (uses && !uses.startsWith('./') && !uses.startsWith('docker://') && !/@[0-9a-f]{40}$/.test(uses)) {
         violations.push(`${wf.file}: job "${id}" uses unpinned action ${uses}`);
+      }
+    }
+  }
+  // 6. Least privilege: secrets are passed to the step that needs them, never to a whole workflow/job.
+  const hasSecret = (env: unknown) => JSON.stringify(env ?? {}).includes('secrets.');
+  if (hasSecret(wf.doc.env)) violations.push(`${wf.file}: secrets in workflow-level env (use step env)`);
+  for (const [id, job] of Object.entries(jobs)) {
+    if (hasSecret(job.env))
+      violations.push(`${wf.file}: job "${id}" has secrets in job-level env (use step env)`);
+  }
+
+  for (const [id, job] of Object.entries(jobs)) {
+    for (const [index, step] of (job.steps ?? []).entries()) {
+      const where = `${wf.file}: job "${id}" step ${index + 1}${step.name ? ` (${step.name})` : ''}`;
+      // 7. Script injection: expressions are expanded before the shell parses the script, so values
+      //    reach run: only through env. `matrix.*` is a static literal of the workflow itself.
+      if (typeof step.run === 'string') {
+        const expressions = step.run.match(/\$\{\{[^}]*\}\}/g) ?? [];
+        const unsafe = expressions.filter((e) => !/^\$\{\{\s*matrix\.[\w-]+\s*\}\}$/.test(e));
+        if (unsafe.length > 0) violations.push(`${where} interpolates ${unsafe.join(', ')} in run (use env)`);
+        // 8. Container images used by scripts are immutable: pinned by digest.
+        const runs = step.run.match(/\bdocker run\b/g)?.length ?? 0;
+        const pinned = step.run.match(/@sha256:[0-9a-f]{64}\b/g)?.length ?? 0;
+        if (runs > pinned) violations.push(`${where} runs a container image not pinned by @sha256 digest`);
+      }
+      // 9. Tools installed by actions are pinned too: no floating "latest".
+      for (const [input, value] of Object.entries((step.with as Record<string, unknown> | undefined) ?? {})) {
+        if (String(value).trim().toLowerCase() === 'latest')
+          violations.push(`${where} uses ${input}: latest`);
       }
     }
   }

@@ -27,9 +27,8 @@ jobs:
     runs-on: ${{ fromJSON(github.event.pull_request.head.repo.fork && '"ubuntu-latest"' || vars.RUNNER_LABEL || '["self-hosted","linux","x64"]') }}
     timeout-minutes: 15
     environment: production
+    # Public configuration only; secrets are passed to the Supabase CLI steps that need them.
     env:
-      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
       SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
     steps:
       - name: Fail-fast — required configuration
@@ -71,18 +70,43 @@ jobs:
             exit 1
           fi
           echo "Configuration gate passed: ${checked} keys present."
+      - name: Verify the commit to deploy is on main (never deploy PR, fork or branch code)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          status="$(gh api "repos/${REPO}/compare/${SHA}...main" --jq .status)"
+          case "$status" in
+            identical | ahead) echo "Deploying ${SHA}: reachable from main (${status})." ;;
+            *)
+              echo "::error::${SHA} is not on main (${status}) — refusing to deploy."
+              exit 1
+              ;;
+          esac
+      # The checked-out commit was verified above to be on main of this repository (workflow_run is
+      # also restricted to push events from this repo), so no untrusted PR code runs with secrets.
+      # nosemgrep: yaml.github-actions.security.workflow-run-target-code-checkout.workflow-run-target-code-checkout
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           persist-credentials: false
       - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
         with:
-          version: latest
-      - run: supabase link --project-ref "$SUPABASE_PROJECT_REF"
+          version: 3.5.0 # pinned, ≥ 7 days old (supply-chain cooldown); bumped deliberately
+      - name: Link project
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: supabase link --project-ref "$SUPABASE_PROJECT_REF"
       - name: Migrations
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
         run: supabase db push --include-all
       - name: Function secrets (runtime configuration, never in code)
         env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           TELEMETRY_ALLOWED_ORIGINS: ${{ vars.TELEMETRY_ALLOWED_ORIGINS }}
           # Admin allow-list (personal data ⇒ GitHub Secret) and the origin serving /admin.
           ADMIN_EMAILS: ${{ secrets.ADMIN_EMAILS }}
@@ -93,4 +117,6 @@ jobs:
             ADMIN_EMAILS="$ADMIN_EMAILS" \
             ADMIN_ALLOWED_ORIGINS="$ADMIN_ALLOWED_ORIGINS"
       - name: Edge Functions
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: supabase functions deploy --project-ref "$SUPABASE_PROJECT_REF"

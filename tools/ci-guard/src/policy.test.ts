@@ -153,6 +153,39 @@ describe('policy checker (catches violations)', () => {
     ]);
   });
 
+  it('flags broad secret scope, script injection, unpinned images and floating tool versions', () => {
+    const wf = {
+      file: 'h.yml',
+      doc: {
+        permissions: {},
+        env: { TOKEN: '${{ secrets.TOKEN }}' },
+        jobs: {
+          a: {
+            'runs-on': RUNNER_EXPRESSION,
+            env: { KEY: '${{ secrets.KEY }}' },
+            steps: [
+              gateStep('TOKEN KEY', { KEY: '${{ secrets.KEY }}' }),
+              { name: 'inject', run: 'echo "${{ github.event.pull_request.title }}" ${{ matrix.app }}' },
+              { run: 'docker run --rm alpine:3 true' },
+              { run: `docker run --rm alpine:3@sha256:${'a'.repeat(64)} true` },
+              {
+                uses: 'supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13',
+                with: { version: 'latest' },
+              },
+            ],
+          },
+        },
+      },
+    };
+    expect(checkWorkflow(wf, canonical)).toEqual([
+      'h.yml: secrets in workflow-level env (use step env)',
+      'h.yml: job "a" has secrets in job-level env (use step env)',
+      'h.yml: job "a" step 2 (inject) interpolates ${{ github.event.pull_request.title }} in run (use env)',
+      'h.yml: job "a" step 3 runs a container image not pinned by @sha256 digest',
+      'h.yml: job "a" step 5 uses version: latest',
+    ]);
+  });
+
   it('accepts jobs gated transitively through needs, and keys mapped at workflow level', () => {
     const wf = {
       file: 'z.yml',
@@ -167,9 +200,13 @@ describe('policy checker (catches violations)', () => {
           build: {
             'runs-on': RUNNER_EXPRESSION,
             needs: 'pre',
-            steps: [{ run: 'echo ${{ secrets.TOKEN }}' }],
+            steps: [{ env: { T: '${{ secrets.TOKEN }}' }, run: 'echo "$T"' }],
           },
-          ship: { 'runs-on': RUNNER_EXPRESSION, needs: ['build'], steps: [{ run: 'echo ${{ vars.SITE }}' }] },
+          ship: {
+            'runs-on': RUNNER_EXPRESSION,
+            needs: ['build'],
+            steps: [{ env: { S: '${{ vars.SITE }}' }, run: 'echo "$S"' }],
+          },
           flag: {
             'runs-on': RUNNER_EXPRESSION,
             if: "vars.ENABLE_BACKEND_DEPLOY == 'true'",
@@ -200,7 +237,7 @@ describe('policy checker (catches violations)', () => {
                   B: '${{ secrets.B }}',
                 }),
               },
-              { run: 'echo ${{ secrets.B }} ${{ vars.ENABLE_SUPABASE }}' },
+              { env: { B: '${{ secrets.B }}', F: '${{ vars.ENABLE_SUPABASE }}' }, run: 'echo "$B" "$F"' },
             ],
           },
         },

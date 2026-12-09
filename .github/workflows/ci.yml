@@ -94,7 +94,7 @@ jobs:
       - name: Scan full git history
         run: |
           # --user: never leave root-owned files in the workspace of a persistent self-hosted runner.
-          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" -w /repo ghcr.io/gitleaks/gitleaks:v8.30.1 \
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" -w /repo ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
             git --redact --no-banner --config .gitleaks.toml \
             --report-format sarif --report-path gitleaks.sarif /repo
       - if: always()
@@ -117,7 +117,7 @@ jobs:
         # docker run (not `container:`) so the scan runs as the runner user on self-hosted runners.
         run: >
           docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp
-          -v "$PWD:/src" -w /src semgrep/semgrep:1.188.0
+          -v "$PWD:/src" -w /src semgrep/semgrep:1.188.0@sha256:6b9720fe4840fd9469f9189ce61a8cfa5ff6200c786e7ef5a822c3ec58f880c8
           semgrep scan --error --metrics=off
           --config p/default --config p/typescript --config p/react
           --config p/secrets --config p/github-actions --config p/terraform
@@ -173,17 +173,23 @@ jobs:
 
   quality:
     name: Lint · typecheck · unit tests
-    needs: preflight
+    # Hermetic: needs no deployment configuration (typecheck skips the env gate, tests use fixtures),
+    # so it gives feedback on Dependabot/fork PRs and while GitHub Variables are still being set up.
     runs-on: ${{ fromJSON(github.event.pull_request.head.repo.fork && '"ubuntu-latest"' || vars.RUNNER_LABEL || '["self-hosted","linux","x64"]') }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # commitlint needs the PR base commit; full history is small for this repository.
+          fetch-depth: ${{ github.event_name == 'pull_request' && 0 || 1 }}
       - uses: ./.github/actions/setup
       - run: pnpm exec biome ci --error-on-warnings .
-      - run: pnpm exec commitlint --from ${{ github.event.pull_request.base.sha || 'HEAD~1' }} --to HEAD --verbose
+      - name: Conventional commits (PR range)
         if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: pnpm exec commitlint --from "$BASE_SHA" --to HEAD --verbose
       - run: pnpm typecheck
       - run: pnpm test
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -365,7 +371,7 @@ jobs:
         with:
           persist-credentials: false
       - name: actionlint (syntax, expressions, shellcheck of run scripts)
-        run: docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -color
+        run: docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -color
 
   ci-ok:
     name: CI passed

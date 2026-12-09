@@ -1,9 +1,10 @@
 version: 2
+# Supply chain: every ecosystem waits 7 days after a release (same policy as pnpm minimumReleaseAge).
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly, day: monday }
-    cooldown: { default-days: 3 }
+    cooldown: { default-days: 7 }
     commit-message: { prefix: "ci", include: scope }
     groups:
       actions: { patterns: ["*"] }
@@ -11,7 +12,7 @@ updates:
   - package-ecosystem: npm
     directory: /
     schedule: { interval: weekly, day: monday }
-    cooldown: { default-days: 3 }
+    cooldown: { default-days: 7 }
     commit-message: { prefix: "build", prefix-development: "build", include: scope }
     open-pull-requests-limit: 10
     groups:
@@ -24,4 +25,5 @@ updates:
   - package-ecosystem: terraform
     directory: /infra
     schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7 }
     commit-message: { prefix: "build", include: scope }

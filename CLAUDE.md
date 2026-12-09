@@ -61,4 +61,5 @@ pnpm canary             # live contract check against endstep.cc (read-only)
 - Dependency direction: `apps/* → packages/ui → packages/shared`. `packages/shared` has no DOM,
   framework or I/O dependencies.
 - Code, comments, commits: English. Human docs in `docs/`: Italian.
-- New dependency? Justify it in the PR; pnpm refuses versions younger than 3 days (supply chain).
+- New dependency? Justify it in the PR; pnpm refuses versions younger than 7 days, exotic
+  transitive sources and trust downgrades (supply chain, ADR-0010).

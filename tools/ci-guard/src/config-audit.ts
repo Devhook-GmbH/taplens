@@ -1,4 +1,4 @@
-import { gateKeys, gateOf, type Job, type Workflow } from './policy.ts';
+import { gateKeys, gateOf, type Job, MAPPING, type Workflow } from './policy.ts';
 
 /**
  * Configuration audit: which GitHub Secrets/Variables each workflow needs (derived from its
@@ -68,7 +68,6 @@ export interface JobReport {
   readonly inactiveFlags: readonly string[];
 }
 
-const MAPPING = /^\$\{\{\s*(vars|secrets)\.([A-Z][A-Z0-9_]*)\s*\}\}$/;
 const ACTIVATION = /\bvars\.([A-Z][A-Z0-9_]*)\s*==\s*'true'/gi;
 
 const environmentOf = (job: Job): string | undefined => {
