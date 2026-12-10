@@ -26,8 +26,14 @@ Code owners: crea il team **`taplens-maintainers`** nell'organizzazione `Devhook
 *write* al repository (`.github/CODEOWNERS` lo referenzia; un `@Devhook-GmbH` senza team non è valido).
 Verifica con `gh api repos/<owner>/<repo>/codeowners/errors`.
 
-Branch protection su `main`: richiedi lo status check **`CI passed`**, PR obbligatoria, storia lineare,
-niente force push.
+Protezione di `main` (ruleset **`main — trunk protection`**, attivo): niente cancellazione, niente
+force push, storia lineare. Lo status check obbligatorio **`CI passed`** e la PR obbligatoria si
+aggiungono allo stesso ruleset quando tutto il lavoro passa da PR: con push diretti su `main` un check
+obbligatorio rifiuterebbe ogni push (il commit non ha ancora check verdi).
+
+Impostazioni di sicurezza del repository (Settings → Code security, attive): alert e security update
+di Dependabot, secret scanning con push protection, validity checks e pattern non-provider; in
+Settings → Actions, **pinning SHA obbligatorio** per tutte le action.
 
 ## 2. Secrets (Settings → Secrets and variables → Actions → Secrets)
 

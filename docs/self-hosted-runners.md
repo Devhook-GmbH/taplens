@@ -44,6 +44,17 @@ cache), quindi non vanno preinstallati.
 - I workflow CD (`cd-web`, `cd-backend`) partono solo da CI su **push** a `main` di questo repository:
   una PR da fork con branch chiamato `main` non può innescare un deploy.
 - Registra i runner a livello di **organizzazione** in un runner group limitato a questo repository.
+  **Il repository deve essere autorizzato nel runner group**: se non lo è, i job restano in coda
+  (`queued`) per 24 ore senza alcun errore e poi vengono annullati. Verifica e correzione (admin org):
+
+  ```sh
+  gh api orgs/<org>/actions/runner-groups --jq '.runner_groups[] | "\(.id) \(.name) \(.visibility)"'
+  gh api orgs/<org>/actions/runner-groups/<id>/repositories --jq '.repositories[].full_name'
+  gh api -X PUT orgs/<org>/actions/runner-groups/<id>/repositories/$(gh api repos/<owner>/<repo> --jq .id)
+  ```
+
+  In alternativa, temporaneamente: `gh variable set RUNNER_LABEL --body '"ubuntu-latest"'` (vedi
+  Rollback). Se il gruppo è condiviso con altri repository, i runner **devono** essere effimeri.
 - Usa runner effimeri (es. Actions Runner Controller su Kubernetes o VM usa-e-getta): i job degli
   environment `production`, `chrome-web-store` e `infrastructure` ricevono credenziali reali.
 

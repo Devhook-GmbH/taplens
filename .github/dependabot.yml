@@ -21,6 +21,10 @@ updates:
       react: { patterns: ["react", "react-dom", "@types/react*"] }
       testing: { patterns: ["vitest", "@vitest/*", "@playwright/*", "@testing-library/*", "happy-dom"] }
       tooling: { patterns: ["@biomejs/*", "turbo", "lefthook", "@commitlint/*", "typescript"] }
+    ignore:
+      # ADR-0002: TypeScript stays on 6.x until astro check and wxt prepare support 7 officially.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: terraform
     directory: /infra
