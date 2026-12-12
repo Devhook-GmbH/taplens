@@ -9,6 +9,7 @@ import {
   configRefs,
   DEFAULT_RUNNER_LABELS,
   GATE_STEP_NAME,
+  GATE_WORKING_DIRECTORY,
   isGated,
   matrixValues,
   OPTIONAL_KEYS,
@@ -151,6 +152,32 @@ describe('policy checker (catches violations)', () => {
       'y.yml: gate in "a" does not map TOKEN to vars.TOKEN/secrets.TOKEN',
       'y.yml: job "a" uses unpinned action actions/checkout@v4',
     ]);
+  });
+
+  it('flags a gate that inherits a job or workflow default working-directory', () => {
+    const job = (gate: Record<string, unknown>) => ({
+      'runs-on': RUNNER_EXPRESSION,
+      defaults: { run: { 'working-directory': 'infra' } },
+      steps: [{ ...gateStep('TOKEN', { TOKEN: '${{ secrets.TOKEN }}' }), ...gate }],
+    });
+    const wf = (gate: Record<string, unknown>, workflowDefaults = false) => ({
+      file: 'd.yml',
+      doc: workflowDefaults
+        ? {
+            permissions: {},
+            defaults: { run: { 'working-directory': 'apps' } },
+            jobs: { a: { ...job(gate), defaults: undefined } },
+          }
+        : { permissions: {}, jobs: { a: job(gate) } },
+    });
+    expect(checkWorkflow(wf({}), canonical)).toEqual([
+      'd.yml: gate in "a" inherits working-directory "infra" — set working-directory: ${{ github.workspace }}',
+    ]);
+    expect(checkWorkflow(wf({ 'working-directory': 'infra' }), canonical)).toHaveLength(1);
+    expect(checkWorkflow(wf({}, true), canonical)).toEqual([
+      'd.yml: gate in "a" inherits working-directory "apps" — set working-directory: ${{ github.workspace }}',
+    ]);
+    expect(checkWorkflow(wf({ 'working-directory': GATE_WORKING_DIRECTORY }), canonical)).toEqual([]);
   });
 
   it('flags broad secret scope, script injection, unpinned images and floating tool versions', () => {

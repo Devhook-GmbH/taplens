@@ -1,6 +1,8 @@
 import { parse } from 'yaml';
 
 export const GATE_STEP_NAME = 'Fail-fast — required configuration';
+/** Where a gate runs when its job sets a default working-directory (the gate precedes checkout). */
+export const GATE_WORKING_DIRECTORY = '${{ github.workspace }}';
 
 /** Keys that may legitimately be empty (feature flags, optional legal fields, dry-run switches). */
 export const OPTIONAL_KEYS: ReadonlySet<string> = new Set([
@@ -118,6 +120,18 @@ export const checkWorkflow = (wf: Workflow, canonicalGateScript: string): string
     if (gate.run !== canonicalGateScript)
       violations.push(`${wf.file}: gate in "${id}" differs from require-config.sh`);
     if (gate.shell !== 'bash') violations.push(`${wf.file}: gate in "${id}" must use shell: bash`);
+    // The gate runs before checkout: a default working-directory inside the repository does not
+    // exist yet and the runner fails to start bash. The gate must pin the (always present) workspace.
+    const job = jobs[id] as Job & { defaults?: { run?: { 'working-directory'?: unknown } } };
+    const inheritedDir =
+      job.defaults?.run?.['working-directory'] ??
+      (wf.doc.defaults as { run?: { 'working-directory'?: unknown } } | undefined)?.run?.[
+        'working-directory'
+      ];
+    if (inheritedDir !== undefined && gate['working-directory'] !== GATE_WORKING_DIRECTORY)
+      violations.push(
+        `${wf.file}: gate in "${id}" inherits working-directory "${String(inheritedDir)}" — set working-directory: ${GATE_WORKING_DIRECTORY}`,
+      );
     for (const key of gateKeys(gate)) {
       const expr = gate.env?.[key] ?? wf.doc.env?.[key];
       const ok = typeof expr === 'string' && MAPPING.exec(expr)?.[2] === key;

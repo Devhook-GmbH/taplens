@@ -34,6 +34,7 @@ jobs:
     steps:
       - name: Fail-fast — required configuration
         shell: bash
+        working-directory: ${{ github.workspace }} # runs before checkout: infra/ does not exist yet
         env:
           REQUIRED: >-
             CLOUDFLARE_API_TOKEN TOFU_STATE_R2_ACCESS_KEY_ID TOFU_STATE_R2_SECRET_ACCESS_KEY TOFU_STATE_PASSPHRASE
