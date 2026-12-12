@@ -122,7 +122,7 @@ Tutte a livello di **repository**.
 
 | Nome           | Esempio / formato                                           | Note                                                                                                                           |
 | -------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `RUNNER_LABEL` | `["self-hosted","linux","x64"]` oppure `"ubuntu-latest"` | opzionale, **JSON**; default `["self-hosted","linux","x64"]`. Le PR da fork usano sempre GitHub-hosted. Vedi `docs/self-hosted-runners.md` |
+| `SELF_HOSTED_RUNNERS` | `false` per disattivare la flotta | opzionale; non impostata (o qualsiasi valore ≠ `false`) = job di CI sulla flotta self-hosted. `false` = kill switch: tutti i job della flotta tornano su `ubuntu-latest` senza commit. I job con credenziali sono sempre GitHub-hosted. Vedi `docs/self-hosted-runners.md` |
 
 ### Chrome Web Store (`release.yml`)
 

@@ -43,7 +43,7 @@ env:
 jobs:
   preflight:
     name: Fail-fast configuration gate
-    runs-on: ${{ fromJSON(github.event.pull_request.head.repo.fork && '"ubuntu-latest"' || vars.RUNNER_LABEL || '["self-hosted","linux","x64"]') }}
+    runs-on: ${{ (github.event.pull_request.head.repo.fork || github.actor == 'dependabot[bot]' || vars.SELF_HOSTED_RUNNERS == 'false') && 'ubuntu-latest' || fromJSON('{"group":"github-runners","labels":["github-runners"]}') }}
     timeout-minutes: 2
     steps:
       - name: Fail-fast — required configuration
@@ -84,7 +84,7 @@ jobs:
 
   secrets:
     name: Secret scanning (gitleaks)
-    runs-on: ${{ fromJSON(github.event.pull_request.head.repo.fork && '"ubuntu-latest"' || vars.RUNNER_LABEL || '["self-hosted","linux","x64"]') }}
+    runs-on: ${{ (github.event.pull_request.head.repo.fork || github.actor == 'dependabot[bot]' || vars.SELF_HOSTED_RUNNERS == 'false') && 'ubuntu-latest' || fromJSON('{"group":"github-runners","labels":["github-runners"]}') }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -107,7 +107,7 @@ jobs:
 
   sast:
     name: SAST (Semgrep)
-    runs-on: ${{ fromJSON(github.event.pull_request.head.repo.fork && '"ubuntu-latest"' || vars.RUNNER_LABEL || '["self-hosted","linux","x64"]') }}
+    runs-on: ${{ (github.event.pull_request.head.repo.fork || github.actor == 'dependabot[bot]' || vars.SELF_HOSTED_RUNNERS == 'false') && 'ubuntu-latest' || fromJSON('{"group":"github-runners","labels":["github-runners"]}') }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -132,7 +132,7 @@ jobs:
 
   dependencies:
     name: Dependency audit + SBOM
-    runs-on: ${{ fromJSON(github.event.pull_request.head.repo.fork && '"ubuntu-latest"' || vars.RUNNER_LABEL || '["self-hosted","linux","x64"]') }}
+    runs-on: ${{ (github.event.pull_request.head.repo.fork || github.actor == 'dependabot[bot]' || vars.SELF_HOSTED_RUNNERS == 'false') && 'ubuntu-latest' || fromJSON('{"group":"github-runners","labels":["github-runners"]}') }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -157,7 +157,7 @@ jobs:
   dependency-review:
     name: Dependency review (PR)
     if: github.event_name == 'pull_request'
-    runs-on: ${{ fromJSON(github.event.pull_request.head.repo.fork && '"ubuntu-latest"' || vars.RUNNER_LABEL || '["self-hosted","linux","x64"]') }}
+    runs-on: ${{ (github.event.pull_request.head.repo.fork || github.actor == 'dependabot[bot]' || vars.SELF_HOSTED_RUNNERS == 'false') && 'ubuntu-latest' || fromJSON('{"group":"github-runners","labels":["github-runners"]}') }}
     permissions:
       contents: read
       pull-requests: write
@@ -175,7 +175,7 @@ jobs:
     name: Lint · typecheck · unit tests
     # Hermetic: needs no deployment configuration (typecheck skips the env gate, tests use fixtures),
     # so it gives feedback on Dependabot/fork PRs and while GitHub Variables are still being set up.
-    runs-on: ${{ fromJSON(github.event.pull_request.head.repo.fork && '"ubuntu-latest"' || vars.RUNNER_LABEL || '["self-hosted","linux","x64"]') }}
+    runs-on: ${{ (github.event.pull_request.head.repo.fork || github.actor == 'dependabot[bot]' || vars.SELF_HOSTED_RUNNERS == 'false') && 'ubuntu-latest' || fromJSON('{"group":"github-runners","labels":["github-runners"]}') }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -202,7 +202,7 @@ jobs:
 
   perf:
     name: Match tracker performance & memory
-    runs-on: ${{ fromJSON(github.event.pull_request.head.repo.fork && '"ubuntu-latest"' || vars.RUNNER_LABEL || '["self-hosted","linux","x64"]') }}
+    runs-on: ${{ (github.event.pull_request.head.repo.fork || github.actor == 'dependabot[bot]' || vars.SELF_HOSTED_RUNNERS == 'false') && 'ubuntu-latest' || fromJSON('{"group":"github-runners","labels":["github-runners"]}') }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -234,7 +234,7 @@ jobs:
   e2e:
     name: Build + E2E (${{ matrix.app }})
     needs: preflight
-    runs-on: ${{ fromJSON(github.event.pull_request.head.repo.fork && '"ubuntu-latest"' || vars.RUNNER_LABEL || '["self-hosted","linux","x64"]') }}
+    runs-on: ${{ (github.event.pull_request.head.repo.fork || github.actor == 'dependabot[bot]' || vars.SELF_HOSTED_RUNNERS == 'false') && 'ubuntu-latest' || fromJSON('{"group":"github-runners","labels":["github-runners-heavy"]}') }} # fleet heavy lane (ADR-0006)
     env:
       # E2E builds must never reach production services: point the API at a closed local port.
       WXT_API_BASE_URL: http://127.0.0.1:9/functions/v1
@@ -274,7 +274,7 @@ jobs:
   extension-browsers:
     name: Extension build (${{ matrix.target }})
     needs: preflight
-    runs-on: ${{ fromJSON(github.event.pull_request.head.repo.fork && '"ubuntu-latest"' || vars.RUNNER_LABEL || '["self-hosted","linux","x64"]') }}
+    runs-on: ${{ (github.event.pull_request.head.repo.fork || github.actor == 'dependabot[bot]' || vars.SELF_HOSTED_RUNNERS == 'false') && 'ubuntu-latest' || fromJSON('{"group":"github-runners","labels":["github-runners"]}') }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -299,7 +299,7 @@ jobs:
   quality-gates:
     name: Quality gates (Lighthouse · budgets · links · headers)
     needs: preflight
-    runs-on: ${{ fromJSON(github.event.pull_request.head.repo.fork && '"ubuntu-latest"' || vars.RUNNER_LABEL || '["self-hosted","linux","x64"]') }}
+    runs-on: ${{ (github.event.pull_request.head.repo.fork || github.actor == 'dependabot[bot]' || vars.SELF_HOSTED_RUNNERS == 'false') && 'ubuntu-latest' || fromJSON('{"group":"github-runners","labels":["github-runners-heavy"]}') }} # fleet heavy lane (ADR-0006)
     timeout-minutes: 30
     env:
       # Audited build is served locally by `astro preview` on this origin (canonical URLs match it).
@@ -331,7 +331,7 @@ jobs:
 
   infra:
     name: OpenTofu fmt + validate
-    runs-on: ${{ fromJSON(github.event.pull_request.head.repo.fork && '"ubuntu-latest"' || vars.RUNNER_LABEL || '["self-hosted","linux","x64"]') }}
+    runs-on: ${{ (github.event.pull_request.head.repo.fork || github.actor == 'dependabot[bot]' || vars.SELF_HOSTED_RUNNERS == 'false') && 'ubuntu-latest' || fromJSON('{"group":"github-runners","labels":["github-runners"]}') }}
     timeout-minutes: 10
     defaults:
       run:
@@ -351,7 +351,7 @@ jobs:
 
   backend:
     name: Edge Functions type-check (Deno)
-    runs-on: ${{ fromJSON(github.event.pull_request.head.repo.fork && '"ubuntu-latest"' || vars.RUNNER_LABEL || '["self-hosted","linux","x64"]') }}
+    runs-on: ${{ (github.event.pull_request.head.repo.fork || github.actor == 'dependabot[bot]' || vars.SELF_HOSTED_RUNNERS == 'false') && 'ubuntu-latest' || fromJSON('{"group":"github-runners","labels":["github-runners"]}') }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -364,7 +364,7 @@ jobs:
 
   workflows:
     name: Workflow lint (actionlint)
-    runs-on: ${{ fromJSON(github.event.pull_request.head.repo.fork && '"ubuntu-latest"' || vars.RUNNER_LABEL || '["self-hosted","linux","x64"]') }}
+    runs-on: ${{ (github.event.pull_request.head.repo.fork || github.actor == 'dependabot[bot]' || vars.SELF_HOSTED_RUNNERS == 'false') && 'ubuntu-latest' || fromJSON('{"group":"github-runners","labels":["github-runners"]}') }}
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -390,7 +390,7 @@ jobs:
       - infra
       - backend
       - workflows
-    runs-on: ${{ fromJSON(github.event.pull_request.head.repo.fork && '"ubuntu-latest"' || vars.RUNNER_LABEL || '["self-hosted","linux","x64"]') }}
+    runs-on: ${{ (github.event.pull_request.head.repo.fork || github.actor == 'dependabot[bot]' || vars.SELF_HOSTED_RUNNERS == 'false') && 'ubuntu-latest' || fromJSON('{"group":"github-runners","labels":["github-runners"]}') }}
     steps:
       - name: Single required status check for branch protection
         env:

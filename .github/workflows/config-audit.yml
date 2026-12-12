@@ -26,7 +26,7 @@ concurrency:
 
 jobs:
   audit:
-    runs-on: ${{ fromJSON(github.event.pull_request.head.repo.fork && '"ubuntu-latest"' || vars.RUNNER_LABEL || '["self-hosted","linux","x64"]') }}
+    runs-on: ${{ (github.event.pull_request.head.repo.fork || github.actor == 'dependabot[bot]' || vars.SELF_HOSTED_RUNNERS == 'false') && 'ubuntu-latest' || fromJSON('{"group":"github-runners","labels":["github-runners"]}') }}
     timeout-minutes: 10
     steps:
       - name: Fail-fast — required configuration

@@ -1,36 +1,41 @@
-# Runner GitHub Actions self-hosted
+# Runner GitHub Actions: flotta self-hosted e GitHub-hosted
 
-Tutti i job di tutti i workflow usano la stessa espressione `runs-on` (verificata da
-`tools/ci-guard`, costante `RUNNER_EXPRESSION`):
+Ogni job usa una delle tre espressioni `runs-on` canoniche (`RUNNER_EXPRESSIONS` in
+`tools/ci-guard/src/policy.ts`); `ci-guard` verifica che ogni job usi quella della sua classe (ADR-0006,
+allineato alle regole della flotta in `Devhook-GmbH/infra-runners`).
+
+| Classe   | Job                                                                                         | `runs-on`                                                    |
+| -------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `hosted` | tutti i job di `infra.yml`, `cd-backend.yml`, `cd-web.yml`, `release.yml` e ogni job con `environment:` | `ubuntu-latest` (runner GitHub effimeri)                     |
+| `heavy`  | `ci.yml` › `e2e`, `quality-gates` (E2E cross-browser, Lighthouse)                            | flotta, gruppo `github-runners`, label `github-runners-heavy` |
+| `fleet`  | tutti gli altri: lint, typecheck, unit test, SAST, gitleaks, actionlint, `config-audit`, canary | flotta, gruppo `github-runners`, label `github-runners`       |
+
+Espressione della flotta (per `heavy` cambia solo la label):
 
 ```yaml
-runs-on: ${{ fromJSON(github.event.pull_request.head.repo.fork && '"ubuntu-latest"' || vars.RUNNER_LABEL || '["self-hosted","linux","x64"]') }}
+runs-on: ${{ (github.event.pull_request.head.repo.fork || github.actor == 'dependabot[bot]' || vars.SELF_HOSTED_RUNNERS == 'false') && 'ubuntu-latest' || fromJSON('{"group":"github-runners","labels":["github-runners"]}') }}
 ```
 
-Ordine di risoluzione:
-
-1. **PR da fork → runner GitHub-hosted.** Il codice non fidato non viene mai eseguito sulla nostra
-   flotta (che ha accesso alla rete interna e, nei job di deploy, a credenziali di produzione).
-2. **`vars.RUNNER_LABEL`**, se impostata. È un valore **JSON**: un array di label
-   (`["self-hosted","linux","x64","taplens"]`) oppure una stringa JSON (`"ubuntu-latest"`, con le
-   virgolette) per tornare temporaneamente ai runner GitHub-hosted senza toccare i workflow.
-3. **Fallback**: `["self-hosted","linux","x64"]`. Il fallback è JSON valido per costruzione, quindi
-   `fromJSON()` non fallisce mai a variabile vuota.
-
-Un valore non JSON in `RUNNER_LABEL` fa fallire subito il workflow con un errore di espressione
-(nessun job parte): è voluto, l'errore è visibile e non esegue nulla su runner sbagliati.
+- **Credenziali di produzione/infrastruttura mai sulla flotta:** token Cloudflare, Supabase, Chrome Web
+  Store e Resend girano solo su runner GitHub-hosted, effimeri per costruzione.
+- **PR da fork e run di `dependabot[bot]` → GitHub-hosted** (anche nei re-run, perché `github.actor`
+  resta Dependabot). Il codice non fidato non tocca la flotta.
+- **Gruppo + label:** un job non può finire su un runner self-hosted estraneo. La corsia `heavy` è
+  ad ammissione controllata (pochi slot da 4 CPU per tutta l'organizzazione): solo E2E e Lighthouse.
+- **Kill switch:** `gh variable set SELF_HOSTED_RUNNERS --body false` riporta tutti i job della flotta
+  su `ubuntu-latest` al run successivo; `gh variable delete SELF_HOSTED_RUNNERS` torna alla flotta.
 
 ## Requisiti della macchina runner
 
 | Requisito                                    | Perché                                                                                   |
 | -------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| Linux x64, label `self-hosted,linux,x64`     | label di default                                                                         |
+| Linux x64, gruppo `github-runners`, label `github-runners` / `github-runners-heavy` | routing dei job `fleet` e `heavy` |
 | Runner **effimero** (`./config.sh --ephemeral`) | un job per runner: niente segreti o file residui tra job (obbligatorio per `production`) |
 | Docker utilizzabile dall'utente del runner   | gitleaks, Semgrep, actionlint girano in container (con `--user`, mai root)               |
 | `git`, `curl`, `tar`, `zip`, `openssl`, `sha256sum` | step di release, smoke test, installazione di `gh`                                |
 | `sudo` senza password (apt)                  | `playwright install --with-deps` installa le librerie di sistema dei browser a ogni job (E2E, Lighthouse, canary) |
 | ≥ 8 GB di RAM per runner                     | la matrice E2E apre tre motori in parallelo                                                |
-| Accesso in uscita a GitHub, npm, Docker Hub/GHCR, Supabase, Cloudflare, Google APIs | install, deploy, release |
+| Accesso in uscita a GitHub, npm, Docker Hub/GHCR, endstep.cc | install, scansioni, canary |
 
 La flotta dell'organizzazione (`Devhook-GmbH/infra-runners`) usa un'immagine minimale: **niente `gh`
 né librerie dei browser**, liste apt vuote, `sudo` senza password. Per questo `.github/actions/setup`:
@@ -51,22 +56,20 @@ quindi non vanno preinstallati.
 - Il repository è privato; anche così le PR da fork sono instradate su GitHub-hosted (punto 1).
 - I workflow CD (`cd-web`, `cd-backend`) partono solo da CI su **push** a `main` di questo repository:
   una PR da fork con branch chiamato `main` non può innescare un deploy.
-- Registra i runner a livello di **organizzazione** in un runner group limitato a questo repository.
-  **Il repository deve essere autorizzato nel runner group**: se non lo è, i job restano in coda
-  (`queued`) per 24 ore senza alcun errore e poi vengono annullati. Verifica e correzione (admin org):
-
-  ```sh
-  gh api orgs/<org>/actions/runner-groups --jq '.runner_groups[] | "\(.id) \(.name) \(.visibility)"'
-  gh api orgs/<org>/actions/runner-groups/<id>/repositories --jq '.repositories[].full_name'
-  gh api -X PUT orgs/<org>/actions/runner-groups/<id>/repositories/$(gh api repos/<owner>/<repo> --jq .id)
-  ```
-
-  In alternativa, temporaneamente: `gh variable set RUNNER_LABEL --body '"ubuntu-latest"'` (vedi
-  Rollback). Se il gruppo è condiviso con altri repository, i runner **devono** essere effimeri.
-- Usa runner effimeri (es. Actions Runner Controller su Kubernetes o VM usa-e-getta): i job degli
-  environment `production`, `chrome-web-store` e `infrastructure` ricevono credenziali reali.
+- **Accesso al runner group come codice.** Il gruppo `github-runners` è gestito da OpenTofu in
+  `Devhook-GmbH/infra-runners` (variabile `RUNNER_GROUP_REPOSITORIES`, gruppo `selected`): il
+  repository deve comparire **lì**. Un'aggiunta manuale (`gh api -X PUT …/runner-groups/…`) è drift:
+  il successivo apply di `infra-runners` la rimuove e i job della flotta restano in coda 24 ore senza
+  errore. Procedura: skill `migrate-repo-to-fleet` di `infra-runners` (passo 0). Nel frattempo
+  `SELF_HOSTED_RUNNERS=false` riporta tutto su GitHub-hosted.
+- **Corsia heavy esclusiva:** i runner heavy hanno **solo** la label `github-runners-heavy`; mai
+  combinarla con `github-runners` né usare label generiche (`self-hosted`, `linux`, `x64`), che
+  farebbero occupare gli slot heavy a job leggeri.
+- I job degli environment `production`, `chrome-web-store` e `infrastructure` (credenziali reali)
+  girano solo su GitHub-hosted; sulla flotta arrivano solo token in sola lettura (`CONFIG_AUDIT_TOKEN`)
+  e il `GITHUB_TOKEN` del job.
 
 ## Rollback
 
-`gh variable set RUNNER_LABEL --body '"ubuntu-latest"'` riporta tutti i job sui runner GitHub-hosted
-al prossimo run. `gh variable delete RUNNER_LABEL` torna al default self-hosted.
+`gh variable set SELF_HOSTED_RUNNERS --body false` (vedi sopra). I job `hosted` non dipendono dalla
+flotta.

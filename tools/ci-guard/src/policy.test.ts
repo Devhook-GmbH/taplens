@@ -7,14 +7,18 @@ import {
   aggregatorProblems,
   checkWorkflow,
   configRefs,
-  DEFAULT_RUNNER_LABELS,
+  FLEET_GROUP,
   GATE_STEP_NAME,
   GATE_WORKING_DIRECTORY,
+  HEAVY_JOBS,
+  HEAVY_LABEL,
+  HOSTED_WORKFLOWS,
   isGated,
   matrixValues,
   OPTIONAL_KEYS,
   parseWorkflow,
-  RUNNER_EXPRESSION,
+  RUNNER_EXPRESSIONS,
+  runnerClassOf,
 } from './policy';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -146,7 +150,7 @@ describe('policy checker (catches violations)', () => {
         'x.yml: no fail-fast configuration gate',
         'x.yml: job "deploy" uses TOKEN but is not behind the gate',
         'x.yml: TOKEN is used but not checked by the gate',
-        'x.yml: job "deploy" must use the configurable runner (RUNNER_EXPRESSION)',
+        'x.yml: job "deploy" must use the fleet runner (RUNNER_EXPRESSIONS.fleet)',
       ]),
     );
   });
@@ -157,7 +161,7 @@ describe('policy checker (catches violations)', () => {
       doc: {
         jobs: {
           a: {
-            'runs-on': RUNNER_EXPRESSION,
+            'runs-on': RUNNER_EXPRESSIONS.fleet,
             steps: [
               { ...gateStep('TOKEN', { TOKEN: '${{ vars.OTHER }}' }), run: 'echo drift', shell: 'sh' },
               { uses: 'actions/checkout@v4' },
@@ -180,7 +184,7 @@ describe('policy checker (catches violations)', () => {
 
   it('flags a gate that inherits a job or workflow default working-directory', () => {
     const job = (gate: Record<string, unknown>) => ({
-      'runs-on': RUNNER_EXPRESSION,
+      'runs-on': RUNNER_EXPRESSIONS.fleet,
       defaults: { run: { 'working-directory': 'infra' } },
       steps: [{ ...gateStep('TOKEN', { TOKEN: '${{ secrets.TOKEN }}' }), ...gate }],
     });
@@ -212,7 +216,7 @@ describe('policy checker (catches violations)', () => {
         env: { TOKEN: '${{ secrets.TOKEN }}' },
         jobs: {
           a: {
-            'runs-on': RUNNER_EXPRESSION,
+            'runs-on': RUNNER_EXPRESSIONS.fleet,
             env: { KEY: '${{ secrets.KEY }}' },
             steps: [
               gateStep('TOKEN KEY', { KEY: '${{ secrets.KEY }}' }),
@@ -245,21 +249,21 @@ describe('policy checker (catches violations)', () => {
         env: { SITE: '${{ vars.SITE }}' },
         jobs: {
           pre: {
-            'runs-on': RUNNER_EXPRESSION,
+            'runs-on': RUNNER_EXPRESSIONS.fleet,
             steps: [gateStep('SITE TOKEN', { TOKEN: '${{ secrets.TOKEN }}' })],
           },
           build: {
-            'runs-on': RUNNER_EXPRESSION,
+            'runs-on': RUNNER_EXPRESSIONS.fleet,
             needs: 'pre',
             steps: [{ env: { T: '${{ secrets.TOKEN }}' }, run: 'echo "$T"' }],
           },
           ship: {
-            'runs-on': RUNNER_EXPRESSION,
+            'runs-on': RUNNER_EXPRESSIONS.fleet,
             needs: ['build'],
             steps: [{ env: { S: '${{ vars.SITE }}' }, run: 'echo "$S"' }],
           },
           flag: {
-            'runs-on': RUNNER_EXPRESSION,
+            'runs-on': RUNNER_EXPRESSIONS.fleet,
             if: "vars.ENABLE_BACKEND_DEPLOY == 'true'",
             steps: [{ run: 'true' }],
           },
@@ -278,7 +282,7 @@ describe('policy checker (catches violations)', () => {
         permissions: {},
         jobs: {
           plan: {
-            'runs-on': RUNNER_EXPRESSION,
+            'runs-on': RUNNER_EXPRESSIONS.fleet,
             steps: [
               {
                 ...gateStep('A', {
@@ -307,37 +311,83 @@ describe('policy checker (catches violations)', () => {
   });
 });
 
-describe('runner selection', () => {
-  const job = (runsOn: unknown) => ({
-    file: 'r.yml',
-    doc: { permissions: {}, jobs: { only: { 'runs-on': runsOn, steps: [{ run: 'true' }] } } },
+describe('runner routing', () => {
+  const job = (runsOn: unknown, file = 'r.yml', id = 'only', extra: Record<string, unknown> = {}) => ({
+    file,
+    doc: { permissions: {}, jobs: { [id]: { 'runs-on': runsOn, steps: [{ run: 'true' }], ...extra } } },
   });
-  const runnerViolations = (runsOn: unknown) =>
-    checkWorkflow(job(runsOn), canonical).filter((v) => v.includes('configurable runner'));
+  const runnerViolations = (wf: ReturnType<typeof job>) =>
+    checkWorkflow(wf, canonical).filter((v) => v.includes('runner (RUNNER_EXPRESSIONS'));
 
-  it('accepts only the canonical expression', () => {
-    expect(runnerViolations(RUNNER_EXPRESSION)).toEqual([]);
+  it('accepts the canonical expression of each class', () => {
+    expect(runnerViolations(job(RUNNER_EXPRESSIONS.fleet))).toEqual([]);
+    expect(runnerViolations(job(RUNNER_EXPRESSIONS.heavy, 'ci.yml', 'e2e'))).toEqual([]);
+    expect(runnerViolations(job('ubuntu-latest', 'cd-web.yml', 'deploy'))).toEqual([]);
   });
 
   it.each([
-    ['a hardcoded GitHub-hosted label', 'ubuntu-latest'],
     ['a hardcoded self-hosted label list', ['self-hosted', 'linux', 'x64']],
+    ['GitHub-hosted for a fast CI job', 'ubuntu-latest'],
+    ['the heavy lane for a fast job', RUNNER_EXPRESSIONS.heavy],
     ['a variable without fallback', '${{ vars.RUNNER_LABEL }}'],
     ['a missing runs-on', undefined],
-  ])('rejects %s', (_name, runsOn) => {
-    expect(runnerViolations(runsOn)).toEqual([
-      'r.yml: job "only" must use the configurable runner (RUNNER_EXPRESSION)',
+  ])('rejects %s on a fleet job', (_name, runsOn) => {
+    expect(runnerViolations(job(runsOn))).toEqual([
+      'r.yml: job "only" must use the fleet runner (RUNNER_EXPRESSIONS.fleet)',
     ]);
   });
 
-  it('falls back to the self-hosted labels and keeps fork PRs on GitHub-hosted runners', () => {
-    expect(RUNNER_EXPRESSION).toContain(`'${JSON.stringify(DEFAULT_RUNNER_LABELS)}'`);
-    expect(RUNNER_EXPRESSION).toMatch(
-      /^\$\{\{ fromJSON\(github\.event\.pull_request\.head\.repo\.fork && '"ubuntu-latest"'/,
+  it('keeps credential-holding jobs off the fleet', () => {
+    expect(runnerViolations(job(RUNNER_EXPRESSIONS.fleet, 'infra.yml', 'plan'))).toEqual([
+      'infra.yml: job "plan" must use the hosted runner (RUNNER_EXPRESSIONS.hosted)',
+    ]);
+    // Any job bound to a GitHub environment, in any workflow.
+    expect(
+      runnerViolations(job(RUNNER_EXPRESSIONS.fleet, 'x.yml', 'ship', { environment: 'production' })),
+    ).toEqual(['x.yml: job "ship" must use the hosted runner (RUNNER_EXPRESSIONS.hosted)']);
+  });
+
+  it('puts E2E and Lighthouse on the heavy lane only', () => {
+    expect(runnerViolations(job(RUNNER_EXPRESSIONS.fleet, 'ci.yml', 'quality-gates'))).toEqual([
+      'ci.yml: job "quality-gates" must use the heavy runner (RUNNER_EXPRESSIONS.heavy)',
+    ]);
+  });
+
+  it('routes fork PRs, Dependabot and the kill switch to GitHub-hosted; otherwise group + one label', () => {
+    for (const cls of ['fleet', 'heavy'] as const) {
+      const expr = RUNNER_EXPRESSIONS[cls];
+      expect(expr).toContain('github.event.pull_request.head.repo.fork');
+      expect(expr).toContain("github.actor == 'dependabot[bot]'");
+      expect(expr).toContain("vars.SELF_HOSTED_RUNNERS == 'false') && 'ubuntu-latest'");
+      const json = /fromJSON\('(.+)'\) \}\}$/.exec(expr)?.[1] ?? '';
+      expect(JSON.parse(json)).toEqual({
+        group: FLEET_GROUP,
+        labels: [cls === 'heavy' ? HEAVY_LABEL : 'github-runners'],
+      });
+    }
+    expect(OPTIONAL_KEYS.has('SELF_HOSTED_RUNNERS')).toBe(true);
+  });
+
+  it('maps the repository jobs as decided in ADR-0006', () => {
+    const classes = Object.fromEntries(
+      workflows.flatMap((wf) =>
+        Object.entries(wf.doc.jobs ?? {}).map(([id, j]) => [
+          `${wf.file}:${id}`,
+          runnerClassOf(wf.file, id, j),
+        ]),
+      ),
     );
-    // The default is valid JSON, so fromJSON() never fails when the variable is unset.
-    expect(JSON.parse(JSON.stringify(DEFAULT_RUNNER_LABELS))).toEqual(['self-hosted', 'linux', 'x64']);
-    expect(OPTIONAL_KEYS.has('RUNNER_LABEL')).toBe(true);
+    for (const file of HOSTED_WORKFLOWS) {
+      for (const [key, cls] of Object.entries(classes))
+        if (key.startsWith(`${file}:`)) expect(cls, key).toBe('hosted');
+    }
+    expect(
+      Object.entries(classes)
+        .filter(([, c]) => c === 'heavy')
+        .map(([k]) => k),
+    ).toEqual(Object.entries(HEAVY_JOBS).flatMap(([f, ids]) => ids.map((id) => `${f}:${id}`)));
+    for (const key of ['ci.yml:quality', 'ci.yml:preflight', 'config-audit.yml:audit', 'canary.yml:canary'])
+      expect(classes[key], key).toBe('fleet');
   });
 });
 

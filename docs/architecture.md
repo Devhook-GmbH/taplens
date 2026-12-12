@@ -52,6 +52,6 @@ Auth e con l'Edge Function `admin-api`; logica e contratti in `packages/shared` 
 | Infra        | `tofu fmt`                        | `tofu validate`, plan su PR/push, apply manuale legato al digest del plan revisionato (ADR-0012)                                                     |
 | Qualità web  | `pnpm quality` · `pnpm lighthouse` | job `quality-gates`: Lighthouse (Perf ≥ 95, A11y/BP/SEO 100), budget bundle, link, header — ADR-0009 |
 | Prestazioni  | `pnpm test:perf`                  | job `perf`: 1.000 mutazioni DOM, p99 < 5 ms/evento, nessun long task, nessuno stato/nodo trattenuto     |
-| Runner       | —                                 | self-hosted di default (`RUNNER_LABEL`), PR da fork su GitHub-hosted — `docs/self-hosted-runners.md`    |
+| Runner       | —                                 | CI sulla flotta self-hosted (E2E/Lighthouse nella corsia heavy), job con credenziali, PR da fork e Dependabot su GitHub-hosted — `docs/self-hosted-runners.md` |
 
 Decisioni rilevanti: vedi `docs/adr/`.

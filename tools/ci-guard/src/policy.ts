@@ -13,20 +13,48 @@ export const OPTIONAL_KEYS: ReadonlySet<string> = new Set([
   'ENABLE_SUPABASE',
   'ENABLE_BACKEND_DEPLOY',
   'EMAIL_DNS_RECORDS_JSON',
-  // Has a safe fallback (self-hosted labels) baked into RUNNER_EXPRESSION.
-  'RUNNER_LABEL',
+  // Kill switch for the fleet: unset (or anything but "false") means self-hosted.
+  'SELF_HOSTED_RUNNERS',
 ]);
 
 /**
- * The only accepted `runs-on` value. Resolution order:
- *  1. pull requests from forks → GitHub-hosted (untrusted code never reaches our self-hosted fleet);
- *  2. `vars.RUNNER_LABEL` (JSON: a label array, or "ubuntu-latest" to fall back to GitHub-hosted);
- *  3. default self-hosted labels.
+ * Runner routing (ADR-0006, aligned with the org fleet rules in Devhook-GmbH/infra-runners).
+ *  - hosted: ephemeral GitHub-hosted runners for every job of a workflow that holds production or
+ *    infrastructure credentials, and for any job bound to a GitHub environment.
+ *  - fleet / heavy: the self-hosted fleet (runner group + label, so a job never lands on an unrelated
+ *    self-hosted runner). Heavy jobs (E2E, Lighthouse) take the admission-gated heavy lane.
+ *    Fork PRs and Dependabot runs fall back to GitHub-hosted; `vars.SELF_HOSTED_RUNNERS == 'false'`
+ *    is the kill switch that sends every fleet job back to GitHub-hosted without a commit.
  */
-export const DEFAULT_RUNNER_LABELS = ['self-hosted', 'linux', 'x64'] as const;
-export const RUNNER_EXPRESSION =
-  `\${{ fromJSON(github.event.pull_request.head.repo.fork && '"ubuntu-latest"' || ` +
-  `vars.RUNNER_LABEL || '${JSON.stringify(DEFAULT_RUNNER_LABELS)}') }}`;
+export const FLEET_GROUP = 'github-runners';
+export const FLEET_LABEL = 'github-runners';
+export const HEAVY_LABEL = 'github-runners-heavy';
+const fleetExpression = (label: string) =>
+  `\${{ (github.event.pull_request.head.repo.fork || github.actor == 'dependabot[bot]' || ` +
+  `vars.SELF_HOSTED_RUNNERS == 'false') && 'ubuntu-latest' || ` +
+  `fromJSON('${JSON.stringify({ group: FLEET_GROUP, labels: [label] })}') }}`;
+
+export type RunnerClass = 'hosted' | 'fleet' | 'heavy';
+export const RUNNER_EXPRESSIONS: Readonly<Record<RunnerClass, string>> = {
+  hosted: 'ubuntu-latest',
+  fleet: fleetExpression(FLEET_LABEL),
+  heavy: fleetExpression(HEAVY_LABEL),
+};
+/** Workflows whose jobs hold production/infrastructure credentials: GitHub-hosted only. */
+export const HOSTED_WORKFLOWS: ReadonlySet<string> = new Set([
+  'cd-backend.yml',
+  'cd-web.yml',
+  'infra.yml',
+  'release.yml',
+]);
+/** Jobs on the heavy lane (at most RUNNER_HEAVY_SLOTS run at once across the org). */
+export const HEAVY_JOBS: Readonly<Record<string, readonly string[]>> = { 'ci.yml': ['e2e', 'quality-gates'] };
+
+/** The runner class a job must use. */
+export const runnerClassOf = (file: string, id: string, job: Job): RunnerClass => {
+  if (HOSTED_WORKFLOWS.has(file) || job.environment !== undefined) return 'hosted';
+  return HEAVY_JOBS[file]?.includes(id) ? 'heavy' : 'fleet';
+};
 
 type Dict = Record<string, unknown>;
 export interface Step extends Dict {
@@ -140,10 +168,13 @@ export const checkWorkflow = (wf: Workflow, canonicalGateScript: string): string
     }
   }
 
-  // 4. Runner selection is centralised: no hardcoded labels, fork PRs never land on self-hosted runners.
+  // 4. Runner routing is centralised: one canonical expression per class, credentials never on the fleet.
   for (const [id, job] of Object.entries(jobs)) {
-    if (job['runs-on'] !== RUNNER_EXPRESSION)
-      violations.push(`${wf.file}: job "${id}" must use the configurable runner (RUNNER_EXPRESSION)`);
+    const expected = runnerClassOf(wf.file, id, job);
+    if (job['runs-on'] !== RUNNER_EXPRESSIONS[expected])
+      violations.push(
+        `${wf.file}: job "${id}" must use the ${expected} runner (RUNNER_EXPRESSIONS.${expected})`,
+      );
   }
 
   // 5. Supply chain: third-party actions pinned to a full commit SHA.

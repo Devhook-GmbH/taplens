@@ -39,7 +39,7 @@ jobs:
   plan:
     outputs:
       digest: ${{ steps.plan.outputs.digest }}
-    runs-on: ${{ fromJSON(github.event.pull_request.head.repo.fork && '"ubuntu-latest"' || vars.RUNNER_LABEL || '["self-hosted","linux","x64"]') }}
+    runs-on: ubuntu-latest # GitHub-hosted: holds production/infrastructure credentials (ADR-0006)
     timeout-minutes: 15
     defaults:
       run:
@@ -172,7 +172,7 @@ jobs:
     needs: plan
     # Never automatic: only an explicit dispatch on main with apply=true (ADR-0012).
     if: github.event_name == 'workflow_dispatch' && inputs.apply && github.ref == 'refs/heads/main'
-    runs-on: ${{ fromJSON(github.event.pull_request.head.repo.fork && '"ubuntu-latest"' || vars.RUNNER_LABEL || '["self-hosted","linux","x64"]') }}
+    runs-on: ubuntu-latest # GitHub-hosted: holds production/infrastructure credentials (ADR-0006)
     timeout-minutes: 20
     environment: infrastructure
     defaults:
