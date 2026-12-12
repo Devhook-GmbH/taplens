@@ -1,6 +1,6 @@
 # ADR-0005 — Pubblicazione sul Chrome Web Store senza chiavi a lunga durata
 
-**Stato:** accettata · 2026-12-08
+**Stato:** sostituita da [ADR-0011](0011-chrome-web-store-oauth-refresh-token.md) · 2026-12-12 (accettata 2026-12-08)
 
 **Decisione.** `wxt submit` con Chrome Web Store API v2 e token di service account ottenuto via
 Workload Identity Federation (OIDC GitHub → Google, durata 15 minuti), nell'environment protetto

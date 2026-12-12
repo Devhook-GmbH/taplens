@@ -3,16 +3,18 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Release automation run by GitHub Actions (changelog e-mail).",
+  "description": "Release automation run by GitHub Actions (changelog e-mail, Chrome Web Store token).",
   "scripts": {
     "send-changelog": "tsx src/send-changelog-email.ts",
+    "cws-access-token": "tsx src/print-cws-access-token.ts",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run"
   },
   "dependencies": {
     "@taplens/shared": "workspace:*",
     "marked": "^18.4.0",
-    "resend": "^6.42.0"
+    "resend": "^6.42.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

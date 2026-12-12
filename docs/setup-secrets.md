@@ -49,10 +49,14 @@ Definiscili a livello di **repository** (servono anche ai job di plan/CI che non
 | `SUPABASE_DB_PASSWORD`            | `infra.yml`, `cd-backend.yml`   | Password Postgres del progetto (generala casuale, 32+ caratteri).                                                                                                                                                                                                         |
 | `ADMIN_EMAILS`                    | `cd-backend.yml`                | Email degli amministratori della dashboard `/admin`, separate da virgola (es. `ops@…,cto@…`). È un dato personale, per questo è un Secret. Lista vuota = nessun amministratore (fail closed). Vedi §5 punto 7.                                                     |
 | `RESEND_API_KEY`                  | `release.yml` (email changelog) | resend.com → API Keys → _Full access_ (necessario per i Broadcast). Formato `re_…`.                                                                                                                                                                                       |
+| `CWS_CLIENT_ID`                   | `release.yml` (Chrome Web Store) | Client ID OAuth 2.0 di tipo _Desktop app_ del progetto Google Cloud del proprietario dell'estensione (`<num>-<hash>.apps.googleusercontent.com`). Vedi §4. |
+| `CWS_CLIENT_SECRET`               | `release.yml` (Chrome Web Store) | Client secret dello stesso client OAuth. Vedi §4. |
+| `CWS_REFRESH_TOKEN`               | `release.yml` (Chrome Web Store) | Refresh token dell'account proprietario dell'estensione, scope `https://www.googleapis.com/auth/chromewebstore`. Vedi §4. |
 | `CONFIG_AUDIT_TOKEN`              | `config-audit.yml`              | Fine-grained PAT (o token di una GitHub App) limitato a **questo** repository, permessi **solo lettura**: _Secrets_, _Variables_, _Environments_, _Metadata_. Serve allo smoke test della configurazione (§8) per leggere i **nomi** di Secrets/Variables: l'API non restituisce mai i valori dei Secrets. Scadenza consigliata ≤ 1 anno, con promemoria di rinnovo. |
 
-Nessun segreto serve per il Chrome Web Store: la pubblicazione usa **Workload Identity Federation**
-(token OIDC di GitHub scambiato con un token Google valido 15 minuti). Vedi §4.
+I tre `CWS_*` vanno a livello di **repository**: il gate fail-fast che li controlla gira nel job
+`release-please`, che non usa environment. Il job di pubblicazione resta comunque protetto
+dall'environment `chrome-web-store` (reviewer obbligatorio) e li riceve solo nell'`env` del suo step.
 
 ## 3. Variables (Settings → Secrets and variables → Actions → Variables)
 
@@ -121,8 +125,6 @@ Tutte a livello di **repository**.
 | -------------------------------- | ------------------------------------------------------------------------------- | --------------------------------------------------------- |
 | `CHROME_EXTENSION_ID`            | 32 lettere a–p                                                                  | dal Developer Dashboard dopo il primo upload              |
 | `CHROME_PUBLISHER_ID`            | UUID publisher                                                                  | Developer Dashboard → Account                             |
-| `GCP_WORKLOAD_IDENTITY_PROVIDER` | `projects/<num>/locations/global/workloadIdentityPools/github/providers/github` | §4                                                        |
-| `GCP_CWS_SERVICE_ACCOUNT`        | `cws-publisher@<project>.iam.gserviceaccount.com`                               | §4                                                        |
 | `CHROME_PUBLISH_TYPE`            | `DEFAULT_PUBLISH` o `STAGED_PUBLISH`                                            | opzionale; `STAGED_PUBLISH` = pubblichi tu dopo la review |
 
 ### Email changelog (Resend)
@@ -133,17 +135,51 @@ Tutte a livello di **repository**.
 | `RESEND_FROM`           | `TapLens <updates@taplens.it>` | dominio verificato su Resend                           |
 | `RELEASE_EMAIL_DRY_RUN` | `true` / `false`               | opzionale; `true` per provare la release senza inviare |
 
-## 4. Chrome Web Store senza chiavi (Workload Identity Federation)
+## 4. Chrome Web Store (OAuth 2.0 con refresh token)
+
+L'account sviluppatore è un **publisher individuale** (niente Group Publisher), quindi il Web Store non
+accetta un service account: la pubblicazione usa le credenziali OAuth del proprietario
+dell'estensione (ADR-0011). A ogni release `tools/release` (`cws-access-token`) scambia il refresh
+token con un access token valido circa 1 ora, mascherato nei log e passato a `wxt submit`
+(Chrome Web Store API v2) solo tramite l'ambiente dello step.
 
 1. **Primo upload manuale** dello zip dal [Developer Dashboard](https://chrome.google.com/webstore/devconsole)
    (il Web Store richiede che l'item esista): annota `CHROME_EXTENSION_ID` e `CHROME_PUBLISHER_ID`.
-2. In Google Cloud: abilita la _Chrome Web Store API_, crea il service account `cws-publisher`.
-3. Crea il Workload Identity Pool `github` con provider OIDC `https://token.actions.githubusercontent.com`,
-   condizione di attributo limitata al repository (`assertion.repository == '<owner>/<repo>'`) e al ref
-   `refs/heads/main`.
-4. Concedi al principal del repository il ruolo `roles/iam.serviceAccountTokenCreator` sul service account.
-5. Nel Developer Dashboard → Account, aggiungi l'email del service account tra gli utenti API.
-6. Imposta `GCP_WORKLOAD_IDENTITY_PROVIDER` e `GCP_CWS_SERVICE_ACCOUNT`.
+2. Con l'account Google **proprietario dell'estensione**, in un progetto Google Cloud: abilita la
+   _Chrome Web Store API_ e configura la schermata di consenso OAuth (tipo _External_).
+   **Portala allo stato _In production_**: con l'app in _Testing_ Google fa scadere i refresh token
+   dopo 7 giorni e la release successiva fallirebbe con `invalid_grant`.
+3. Crea un client OAuth 2.0 di tipo **Desktop app** → `CWS_CLIENT_ID` e `CWS_CLIENT_SECRET`.
+4. Genera il refresh token da una macchina fidata, accedendo con l'account **proprietario**
+   (flusso loopback per client _Desktop app_; il vecchio flusso `oob` di `wxt submit init` è bloccato
+   da Google). Apri nel browser, sostituendo `<CLIENT_ID>`:
+
+   ```text
+   https://accounts.google.com/o/oauth2/v2/auth?response_type=code&access_type=offline&prompt=consent&scope=https://www.googleapis.com/auth/chromewebstore&redirect_uri=http://127.0.0.1:8818&client_id=<CLIENT_ID>
+   ```
+
+   Dopo il consenso il browser va su `http://127.0.0.1:8818/?code=…` (la pagina non carica: è normale);
+   copia il valore di `code` e scambialo subito (vale pochi minuti). I valori si leggono da prompt
+   silenziosi, non finiscono nella shell history né negli argomenti dei processi:
+
+   ```sh
+   read -rs "CID?client id: " ; read -rs "CSEC?client secret: " ; read -rs "CODE?code: "   # zsh
+   # bash: read -rsp 'client id: ' CID ; read -rsp 'client secret: ' CSEC ; read -rsp 'code: ' CODE
+   printf 'grant_type=authorization_code&redirect_uri=http://127.0.0.1:8818&client_id=%s&client_secret=%s&code=%s' \
+     "$CID" "$CSEC" "$CODE" | curl -s https://oauth2.googleapis.com/token --data @- | jq -r .refresh_token
+   unset CID CSEC CODE
+   ```
+
+   Il valore stampato è `CWS_REFRESH_TOKEN`: incollalo direttamente in `gh secret set CWS_REFRESH_TOKEN`
+   e non salvarlo altrove.
+5. Imposta i tre Secrets (§2) con `gh secret set <NOME>` (valore richiesto in modo interattivo).
+6. Verifica con `pnpm config:check --workflow release.yml`.
+
+**Rotazione / revoca.** Il refresh token vale finché non viene revocato (Account Google → Sicurezza →
+App di terze parti) o finché non resta inutilizzato per 6 mesi.
+Se il job fallisce con `invalid_grant` rigeneralo (punto 4); con `invalid_client` ruota il client
+secret nella console Google Cloud e aggiorna `CWS_CLIENT_SECRET`. In caso di sospetta compromissione:
+revoca il token, ruota il client secret, aggiorna entrambi i Secrets.
 
 ## 5. Bootstrap una tantum (ordine)
 

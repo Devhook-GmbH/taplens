@@ -29,8 +29,8 @@ jobs:
         env:
           REQUIRED: >-
             WXT_SITE_URL WXT_API_BASE_URL WXT_SUPABASE_URL WXT_SUPABASE_PUBLISHABLE_KEY
-            WXT_BUG_REPORT_URL CHROME_EXTENSION_ID CHROME_PUBLISHER_ID GCP_WORKLOAD_IDENTITY_PROVIDER
-            GCP_CWS_SERVICE_ACCOUNT RESEND_API_KEY RESEND_SEGMENT_ID RESEND_FROM
+            WXT_BUG_REPORT_URL CHROME_EXTENSION_ID CHROME_PUBLISHER_ID CWS_CLIENT_ID
+            CWS_CLIENT_SECRET CWS_REFRESH_TOKEN RESEND_API_KEY RESEND_SEGMENT_ID RESEND_FROM
             PUBLIC_SITE_URL
           WXT_SITE_URL: ${{ vars.WXT_SITE_URL }}
           WXT_API_BASE_URL: ${{ vars.WXT_API_BASE_URL }}
@@ -39,8 +39,9 @@ jobs:
           WXT_BUG_REPORT_URL: ${{ vars.WXT_BUG_REPORT_URL }}
           CHROME_EXTENSION_ID: ${{ vars.CHROME_EXTENSION_ID }}
           CHROME_PUBLISHER_ID: ${{ vars.CHROME_PUBLISHER_ID }}
-          GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
-          GCP_CWS_SERVICE_ACCOUNT: ${{ vars.GCP_CWS_SERVICE_ACCOUNT }}
+          CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+          CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+          CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           RESEND_SEGMENT_ID: ${{ vars.RESEND_SEGMENT_ID }}
           RESEND_FROM: ${{ vars.RESEND_FROM }}
@@ -119,7 +120,6 @@ jobs:
     environment: chrome-web-store
     permissions:
       contents: read
-      id-token: write # keyless auth to Google Cloud (Workload Identity Federation)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -130,26 +130,27 @@ jobs:
         with:
           name: extension-zip
           path: dist
-      - id: gcp
-        name: Short-lived Chrome Web Store token (no stored keys)
-        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
-        with:
-          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
-          service_account: ${{ vars.GCP_CWS_SERVICE_ACCOUNT }}
-          token_format: access_token
-          access_token_scopes: https://www.googleapis.com/auth/chromewebstore
-          access_token_lifetime: 900s
       - name: Upload & submit for review (Chrome Web Store API v2)
         working-directory: apps/extension
         env:
+          # OAuth2 refresh token of the (individual) publisher, exchanged here for a ~1 h access token.
+          # The token lives only in this step's shell: masked, never written to outputs or GITHUB_ENV.
+          CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+          CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+          CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
           CHROME_API_VERSION: v2
           CHROME_PUBLISHER_ID: ${{ vars.CHROME_PUBLISHER_ID }}
           CHROME_EXTENSION_ID: ${{ vars.CHROME_EXTENSION_ID }}
-          CHROME_SERVICE_ACCOUNT_ACCESS_TOKEN: ${{ steps.gcp.outputs.access_token }}
           CHROME_PUBLISH_TYPE: ${{ vars.CHROME_PUBLISH_TYPE || 'DEFAULT_PUBLISH' }}
         run: |
+          set -euo pipefail
+          token="$(pnpm --silent --filter @taplens/release-tools run cws-access-token)"
+          echo "::add-mask::${token}"
+          unset CWS_CLIENT_ID CWS_CLIENT_SECRET CWS_REFRESH_TOKEN
           zip=$(ls ../../dist/taplens-*-chrome.zip)
-          pnpm exec wxt submit --chrome-zip "$zip"
+          # wxt names its bearer-token input after service accounts; any OAuth2 access token with the
+          # chromewebstore scope is accepted by API v2.
+          CHROME_SERVICE_ACCOUNT_ACCESS_TOKEN="$token" pnpm exec wxt submit --chrome-zip "$zip"
 
   notify-subscribers:
     needs: [release-please, publish-chrome]

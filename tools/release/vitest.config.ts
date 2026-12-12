@@ -8,8 +8,8 @@ export default defineConfig({
       enabled: true, // always on: thresholds gate every `pnpm test`, not only CI
       provider: 'v8',
       include: ['src/**/*.ts'],
-      // CLI entrypoint (network + process exit) is exercised in CI with DRY_RUN.
-      exclude: ['src/**/*.test.ts', 'src/send-changelog-email.ts'],
+      // CLI entrypoints (env + network + process exit): thin wrappers over the tested modules.
+      exclude: ['src/**/*.test.ts', 'src/send-changelog-email.ts', 'src/print-cws-access-token.ts'],
       thresholds: COVERAGE_FLOOR,
     },
   },

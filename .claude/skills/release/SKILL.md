@@ -12,7 +12,7 @@ description: Use when asked how to release/publish the extension, deploy the lan
   Merging it tags `extension-vX.Y.Z`, then the workflow:
   1. builds and zips the extension (`pnpm --filter @taplens/extension zip`), attaches zip + SHA256SUMS
      to the GitHub Release;
-  2. uploads and submits it to the Chrome Web Store (API v2, keyless via Workload Identity Federation);
+  2. uploads and submits it to the Chrome Web Store (API v2, OAuth2 refresh token → short-lived access token, ADR-0011);
   3. sends the changelog as a Resend broadcast (idempotent per tag; `RELEASE_EMAIL_DRY_RUN=true`
      variable for rehearsal).
 - To change what goes in the changelog, change the commit messages/types — not the CHANGELOG file.
