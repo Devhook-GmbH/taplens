@@ -23,7 +23,10 @@ runs-on: ${{ (github.event.pull_request.head.repo.fork || github.actor == 'depen
 - **Gruppo + label:** un job non può finire su un runner self-hosted estraneo. La corsia `heavy` è
   ad ammissione controllata (pochi slot da 4 CPU per tutta l'organizzazione): solo E2E e il
   benchmark del match tracker, il cui budget p99 ha senso solo su CPU dedicata (su uno slot generale
-  condiviso con altri job il p99 è salito da ~2 a 17,8 ms a parità di codice).
+  condiviso con altri job il p99 è salito da ~2 a 17,8 ms a parità di codice). Anche la corsia heavy
+  ha 2 slot per macchina e l'E2E in parallelo sposta il p99 (6,7 ms con max 25 ms e mediana 1,1 ms):
+  il benchmark misura quindi 3 round da 1.000 eventi e applica il budget invariato al round migliore,
+  perché l'interferenza aggiunge solo tempo mentre una regressione reale rallenta ogni round.
 - **Lighthouse su GitHub-hosted:** i punteggi Performance sono validi solo con `benchmarkIndex` ≥ 1000
   (soglia di Lighthouse stesso); gli slot heavy della flotta misurano 369–916 e producono 0,69–0,92 su
   pagine che in locale fanno 0,98–1,0. Soglie invariate, cambia solo l'host.

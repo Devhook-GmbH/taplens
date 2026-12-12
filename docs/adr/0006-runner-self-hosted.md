@@ -13,7 +13,8 @@ dell'organizzazione (`Devhook-GmbH/infra-runners`):
 - `fleet` (gruppo `github-runners`, label `github-runners`): CI veloce (lint, typecheck, unit test,
   scansioni), `config-audit`, canary.
 - `heavy` (stesso gruppo, label `github-runners-heavy`): E2E e il benchmark `perf` (budget p99 di
-  5 ms, misurabile solo su CPU dedicata), nella corsia ad ammissione controllata.
+  5 ms, misurabile solo su CPU poco contesa), nella corsia ad ammissione controllata. Poiché anche
+  questa corsia condivide la macchina (2 slot), il budget si applica al migliore di 3 round.
 
 Le espressioni `fleet`/`heavy` mandano su `ubuntu-latest` le PR da fork, le run di `dependabot[bot]` e
 tutto quando `SELF_HOSTED_RUNNERS=false` (kill switch). La variabile `RUNNER_LABEL` è dismessa.
