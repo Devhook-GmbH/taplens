@@ -1,7 +1,9 @@
 name: Infra · OpenTofu
 
-# PR → plan (posted as a job summary). main → apply, gated by the `infrastructure` environment
-# (configure required reviewers on it). State lives encrypted in Cloudflare R2.
+# PR, push to main and a plain dispatch → plan only (job summary shows the changes and their digest).
+# Apply is a deliberate human step (ADR-0012): workflow_dispatch on main with apply=true and
+# plan_digest = the digest of the plan that was reviewed. If anything changed since (config or
+# state), the new plan's digest differs and nothing is applied. State lives encrypted in Cloudflare R2.
 on:
   pull_request:
     branches: [main]
@@ -10,6 +12,15 @@ on:
     branches: [main]
     paths: ["infra/**", ".github/workflows/infra.yml"]
   workflow_dispatch:
+    inputs:
+      apply:
+        description: Apply the plan (only together with the digest of the plan you reviewed)
+        type: boolean
+        default: false
+      plan_digest:
+        description: SHA-256 of the reviewed plan (job summary of a plan-only run)
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -26,6 +37,8 @@ env:
 
 jobs:
   plan:
+    outputs:
+      digest: ${{ steps.plan.outputs.digest }}
     runs-on: ${{ fromJSON(github.event.pull_request.head.repo.fork && '"ubuntu-latest"' || vars.RUNNER_LABEL || '["self-hosted","linux","x64"]') }}
     timeout-minutes: 15
     defaults:
@@ -110,6 +123,7 @@ jobs:
             -backend-config="key=taplens/production.tfstate" \
             -backend-config="endpoints={s3=\"https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com\"}"
       - name: Plan
+        id: plan
         env:
           # Remote state on R2 (S3 API) + client-side state/plan encryption.
           AWS_ACCESS_KEY_ID: ${{ secrets.TOFU_STATE_R2_ACCESS_KEY_ID }}
@@ -127,17 +141,28 @@ jobs:
           TF_VAR_enable_supabase: ${{ vars.ENABLE_SUPABASE || 'false' }}
           TF_VAR_supabase_organization_id: ${{ vars.SUPABASE_ORG_ID }}
           TF_VAR_email_dns_records: ${{ vars.EMAIL_DNS_RECORDS_JSON || '[]' }}
-        run: tofu plan -out=tfplan -no-color | tee plan.txt
+        run: |
+          set -euo pipefail
+          tofu plan -out=tfplan -no-color | tee plan.txt
+          # Digest of the planned changes only (no timestamps, no prior state): identical config and
+          # state give the same digest. Values stay in this process; only the hash is printed.
+          digest="$(tofu show -json tfplan | jq -cS '{resource_changes, output_changes}' | sha256sum | cut -d' ' -f1)"
+          echo "digest=${digest}" >> "$GITHUB_OUTPUT"
       - name: Plan summary
+        env:
+          DIGEST: ${{ steps.plan.outputs.digest }}
         run: |
           {
             echo '### OpenTofu plan'
             echo '```'
             grep -E '^(Plan:|No changes|  # )' plan.txt || true
             echo '```'
+            echo "Plan digest: \`${DIGEST}\`"
+            echo ''
+            echo "To apply exactly this plan: Run workflow on main with **apply** checked and **plan_digest** = the digest above."
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'workflow_dispatch' && inputs.apply
         with:
           name: tfplan
           path: infra/tfplan # encrypted by OpenTofu (plan encryption is enforced)
@@ -145,7 +170,8 @@ jobs:
 
   apply:
     needs: plan
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    # Never automatic: only an explicit dispatch on main with apply=true (ADR-0012).
+    if: github.event_name == 'workflow_dispatch' && inputs.apply && github.ref == 'refs/heads/main'
     runs-on: ${{ fromJSON(github.event.pull_request.head.repo.fork && '"ubuntu-latest"' || vars.RUNNER_LABEL || '["self-hosted","linux","x64"]') }}
     timeout-minutes: 20
     environment: infrastructure
@@ -153,6 +179,22 @@ jobs:
       run:
         working-directory: infra
     steps:
+      - name: Verify the plan is the one that was reviewed
+        working-directory: ${{ github.workspace }} # runs before checkout: infra/ does not exist yet
+        env:
+          REVIEWED: ${{ inputs.plan_digest }}
+          PLANNED: ${{ needs.plan.outputs.digest }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$REVIEWED" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::plan_digest must be the 64-hex digest from a reviewed plan-only run"
+            exit 1
+          fi
+          if [[ "$REVIEWED" != "$PLANNED" ]]; then
+            echo "::error::the plan changed since it was reviewed (${REVIEWED:0:12}… ≠ ${PLANNED:0:12}…) — review the new plan and dispatch again"
+            exit 1
+          fi
+          echo "Applying the reviewed plan ${PLANNED}."
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false

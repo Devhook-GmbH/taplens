@@ -22,9 +22,11 @@ paths:
   an individual publisher cannot authorize a service account; it is exchanged per run for a short-lived,
   masked access token (`tools/release` `cws-access-token`) that only ever travels through step env.
 - **Deploy gates:** CD workflows run on `workflow_run` of a successful CI on `main`; production jobs
-  use GitHub Environments (`production`, `chrome-web-store`, `infrastructure`) with reviewers.
+  use GitHub Environments (`production`, `chrome-web-store`, `infrastructure`) restricted to `main`
+  (required reviewers need GitHub Enterprise for private repos; the human gates live in the process).
 - **OpenTofu:** declarative only — no click-ops. Encrypted state (client-side AES-GCM) in R2;
-  `tofu fmt`, `validate` in CI, plan on PR, apply on `main`. Commit `.terraform.lock.hcl`
+  `tofu fmt`, `validate` in CI, plan on PR/push/dispatch; apply only via `workflow_dispatch` on `main`
+  with `apply=true` and the reviewed `plan_digest` (ADR-0012, enforced by ci-guard). Commit `.terraform.lock.hcl`
   (multi-platform). Never commit `*.tfvars`, `backend.hcl`, state or plans.
 - **Supabase:** schema changes only as new files in `supabase/migrations/` (never edit an applied
   one); RLS enabled on every table; service-role key only inside Edge Functions (auto-injected).

@@ -19,8 +19,13 @@ Se una variabile manca o non è valida la build si ferma e mostra **solo il nome
 | Environment        | Usato da                                              | Protezione consigliata                  |
 | ------------------ | ----------------------------------------------------- | --------------------------------------- |
 | `production`       | `cd-web.yml`, `cd-backend.yml`, `release.yml` (email) | branch `main` soltanto                  |
-| `chrome-web-store` | `release.yml` (pubblicazione)                         | branch `main` + 1 reviewer obbligatorio |
-| `infrastructure`   | `infra.yml` (apply)                                   | branch `main` + 1 reviewer obbligatorio |
+| `chrome-web-store` | `release.yml` (pubblicazione)                         | branch `main` soltanto                  |
+| `infrastructure`   | `infra.yml` (apply)                                   | branch `main` soltanto                  |
+
+> I **required reviewers** sugli environment di repository privati richiedono GitHub Enterprise: con il
+> piano Team l'API risponde 422. I gate umani sono quindi nel processo: l'apply OpenTofu parte solo da
+> `workflow_dispatch` con `apply=true` e il digest del plan revisionato (ADR-0012); la pubblicazione
+> sul Chrome Web Store parte solo dal merge della release PR.
 
 Code owners: crea il team **`taplens-maintainers`** nell'organizzazione `Devhook-GmbH` con accesso
 *write* al repository (`.github/CODEOWNERS` lo referenzia; un `@Devhook-GmbH` senza team non è valido).
@@ -186,7 +191,8 @@ revoca il token, ruota il client secret, aggiorna entrambi i Secrets.
 1. Zona `taplens.it` attiva su Cloudflare (nameserver delegati).
 2. Bucket R2 per lo state: `npx wrangler r2 bucket create <TOFU_STATE_BUCKET>` + token R2 dedicato.
 3. Inserisci tutti i Secrets e le Variables sopra.
-4. Esegui `Infra · OpenTofu` (workflow_dispatch) → approva l'apply nell'environment `infrastructure`.
+4. Esegui `Infra · OpenTofu` (workflow_dispatch, `apply` non spuntato) e rivedi il plan nel job summary;
+   poi rilancialo su `main` con `apply` spuntato e `plan_digest` = il digest mostrato (ADR-0012).
 5. Con `ENABLE_SUPABASE=true`: copia l'output `supabase_project_ref` in `SUPABASE_PROJECT_REF`,
    prendi URL e publishable key dal dashboard Supabase (`WXT_SUPABASE_*`), poi `ENABLE_BACKEND_DEPLOY=true`.
 6. Resend: verifica il dominio, copia i record in `EMAIL_DNS_RECORDS_JSON`, riesegui l'infra.

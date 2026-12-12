@@ -40,6 +40,30 @@ describe('repository workflows', () => {
     expect(checkWorkflow(wf, canonical)).toEqual([]);
   });
 
+  it('never applies infrastructure automatically: dispatch + apply=true + reviewed plan digest (ADR-0012)', () => {
+    const infra = workflows.find((w) => w.file === 'infra.yml')?.doc;
+    const jobs = infra?.jobs ?? {};
+    const apply = jobs.apply;
+    expect(apply?.if).toBe(
+      "github.event_name == 'workflow_dispatch' && inputs.apply && github.ref == 'refs/heads/main'",
+    );
+    const inputs = (infra?.on as { workflow_dispatch?: { inputs?: Record<string, { default?: unknown }> } })
+      ?.workflow_dispatch?.inputs;
+    expect(inputs?.apply?.default).toBe(false);
+    expect(inputs?.plan_digest?.default).toBe('');
+    const verify = apply?.steps?.[0];
+    expect(verify?.name).toBe('Verify the plan is the one that was reviewed');
+    expect(verify?.env).toEqual({
+      REVIEWED: '${{ inputs.plan_digest }}',
+      PLANNED: '${{ needs.plan.outputs.digest }}',
+    });
+    expect(String(verify?.run)).toContain('"$REVIEWED" != "$PLANNED"');
+    expect((jobs.plan as { outputs?: Record<string, string> } | undefined)?.outputs?.digest).toBe(
+      '${{ steps.plan.outputs.digest }}',
+    );
+    expect(String(apply?.steps?.at(-1)?.run)).toBe('tofu apply -auto-approve tfplan');
+  });
+
   it('every referenced key is documented in docs/setup-secrets.md', () => {
     const docs = readFileSync(path.join(root, 'docs/setup-secrets.md'), 'utf8');
     const keys = new Set(workflows.flatMap((wf) => [...configRefs(wf.doc)]));
