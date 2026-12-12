@@ -300,7 +300,7 @@ jobs:
   quality-gates:
     name: Quality gates (Lighthouse · budgets · links · headers)
     needs: preflight
-    runs-on: ${{ (github.event.pull_request.head.repo.fork || github.actor == 'dependabot[bot]' || vars.SELF_HOSTED_RUNNERS == 'false') && 'ubuntu-latest' || fromJSON('{"group":"github-runners","labels":["github-runners-heavy"]}') }} # fleet heavy lane (ADR-0006)
+    runs-on: ubuntu-latest # GitHub-hosted: Lighthouse needs benchmarkIndex ≥ 1000, fleet slots measure 369–916 (ADR-0006)
     timeout-minutes: 30
     env:
       # Audited build is served locally by `astro preview` on this origin (canonical URLs match it).
@@ -308,7 +308,7 @@ jobs:
       PUBLIC_SUPABASE_URL: http://127.0.0.1:54329
       WXT_API_BASE_URL: http://127.0.0.1:54329/functions/v1
       WXT_SUPABASE_URL: http://127.0.0.1:54329
-      LHCI_RUNS: "3" # median of 3 runs: stable scores on shared runners
+      LHCI_RUNS: "3" # median of 3 runs
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

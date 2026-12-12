@@ -8,11 +8,12 @@ dell'organizzazione (`Devhook-GmbH/infra-runners`):
 
 - `hosted` (`ubuntu-latest`): tutti i job di `infra.yml`, `cd-backend.yml`, `cd-web.yml`,
   `release.yml` e qualsiasi job con `environment:` — chi detiene credenziali di produzione o di
-  infrastruttura gira solo su runner GitHub effimeri.
+  infrastruttura gira solo su runner GitHub effimeri. In più `quality-gates` (Lighthouse), senza
+  credenziali: i punteggi sono validi solo con `benchmarkIndex` ≥ 1000, la flotta misura 369–916.
 - `fleet` (gruppo `github-runners`, label `github-runners`): CI veloce (lint, typecheck, unit test,
   scansioni), `config-audit`, canary.
-- `heavy` (stesso gruppo, label `github-runners-heavy`): E2E, Lighthouse e il benchmark `perf` (budget
-  p99 di 5 ms, misurabile solo su CPU dedicata), nella corsia ad ammissione controllata.
+- `heavy` (stesso gruppo, label `github-runners-heavy`): E2E e il benchmark `perf` (budget p99 di
+  5 ms, misurabile solo su CPU dedicata), nella corsia ad ammissione controllata.
 
 Le espressioni `fleet`/`heavy` mandano su `ubuntu-latest` le PR da fork, le run di `dependabot[bot]` e
 tutto quando `SELF_HOSTED_RUNNERS=false` (kill switch). La variabile `RUNNER_LABEL` è dismessa.

@@ -48,16 +48,20 @@ export const HOSTED_WORKFLOWS: ReadonlySet<string> = new Set([
   'release.yml',
 ]);
 /**
- * Jobs on the heavy lane (at most RUNNER_HEAVY_SLOTS run at once across the org): E2E and Lighthouse,
- * plus the perf benchmark, whose p99 budget needs a dedicated, unsaturated CPU window to be meaningful.
+ * Jobs on the heavy lane (at most RUNNER_HEAVY_SLOTS run at once across the org): E2E, plus the perf
+ * benchmark, whose p99 budget needs a dedicated, unsaturated CPU window to be meaningful.
  */
-export const HEAVY_JOBS: Readonly<Record<string, readonly string[]>> = {
-  'ci.yml': ['perf', 'e2e', 'quality-gates'],
-};
+export const HEAVY_JOBS: Readonly<Record<string, readonly string[]>> = { 'ci.yml': ['perf', 'e2e'] };
+/**
+ * Credential-free jobs that still run GitHub-hosted: Lighthouse scores are only valid on a host with
+ * benchmarkIndex ≥ 1000 (Lighthouse's own threshold); the fleet's heavy slots measured 369–916.
+ */
+export const HOSTED_JOBS: Readonly<Record<string, readonly string[]>> = { 'ci.yml': ['quality-gates'] };
 
 /** The runner class a job must use. */
 export const runnerClassOf = (file: string, id: string, job: Job): RunnerClass => {
-  if (HOSTED_WORKFLOWS.has(file) || job.environment !== undefined) return 'hosted';
+  if (HOSTED_WORKFLOWS.has(file) || job.environment !== undefined || HOSTED_JOBS[file]?.includes(id))
+    return 'hosted';
   return HEAVY_JOBS[file]?.includes(id) ? 'heavy' : 'fleet';
 };
 

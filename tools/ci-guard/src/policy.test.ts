@@ -339,6 +339,7 @@ describe('runner routing', () => {
     expect(runnerViolations(job(RUNNER_EXPRESSIONS.fleet))).toEqual([]);
     expect(runnerViolations(job(RUNNER_EXPRESSIONS.heavy, 'ci.yml', 'e2e'))).toEqual([]);
     expect(runnerViolations(job('ubuntu-latest', 'cd-web.yml', 'deploy'))).toEqual([]);
+    expect(runnerViolations(job('ubuntu-latest', 'ci.yml', 'quality-gates'))).toEqual([]);
   });
 
   it.each([
@@ -363,9 +364,12 @@ describe('runner routing', () => {
     ).toEqual(['x.yml: job "ship" must use the hosted runner (RUNNER_EXPRESSIONS.hosted)']);
   });
 
-  it('puts E2E and Lighthouse on the heavy lane only', () => {
-    expect(runnerViolations(job(RUNNER_EXPRESSIONS.fleet, 'ci.yml', 'quality-gates'))).toEqual([
-      'ci.yml: job "quality-gates" must use the heavy runner (RUNNER_EXPRESSIONS.heavy)',
+  it('puts E2E and the benchmark on the heavy lane, Lighthouse on GitHub-hosted', () => {
+    expect(runnerViolations(job(RUNNER_EXPRESSIONS.fleet, 'ci.yml', 'e2e'))).toEqual([
+      'ci.yml: job "e2e" must use the heavy runner (RUNNER_EXPRESSIONS.heavy)',
+    ]);
+    expect(runnerViolations(job(RUNNER_EXPRESSIONS.heavy, 'ci.yml', 'quality-gates'))).toEqual([
+      'ci.yml: job "quality-gates" must use the hosted runner (RUNNER_EXPRESSIONS.hosted)',
     ]);
   });
 
