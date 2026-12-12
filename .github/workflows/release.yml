@@ -133,10 +133,9 @@ jobs:
           name: extension-zip
           path: dist
       - name: Upload & submit for review (Chrome Web Store API v2)
-        working-directory: apps/extension
         env:
-          # OAuth2 refresh token of the (individual) publisher, exchanged here for a ~1 h access token.
-          # The token lives only in this step's shell: masked, never written to outputs or GITHUB_ENV.
+          # OAuth2 refresh token of the (individual) publisher, exchanged by tools/release for a ~1 h
+          # access token that goes straight into wxt's environment: never printed, never in this shell.
           CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
           CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
           CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
@@ -146,13 +145,8 @@ jobs:
           CHROME_PUBLISH_TYPE: ${{ vars.CHROME_PUBLISH_TYPE || 'DEFAULT_PUBLISH' }}
         run: |
           set -euo pipefail
-          token="$(pnpm --silent --filter @taplens/release-tools run cws-access-token)"
-          echo "::add-mask::${token}"
-          unset CWS_CLIENT_ID CWS_CLIENT_SECRET CWS_REFRESH_TOKEN
-          zip=$(ls ../../dist/taplens-*-chrome.zip)
-          # wxt names its bearer-token input after service accounts; any OAuth2 access token with the
-          # chromewebstore scope is accepted by API v2.
-          CHROME_SERVICE_ACCOUNT_ACCESS_TOKEN="$token" pnpm exec wxt submit --chrome-zip "$zip"
+          zip=$(ls "${GITHUB_WORKSPACE}"/dist/taplens-*-chrome.zip)
+          pnpm --filter @taplens/release-tools run submit-chrome -- "$zip"
 
   notify-subscribers:
     needs: [release-please, publish-chrome]

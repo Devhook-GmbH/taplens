@@ -9,10 +9,12 @@ alimenta direttamente con client ID/secret/refresh token) è stata spenta il 15 
 
 **Decisione.** Credenziali OAuth 2.0 del proprietario dell'estensione nei Secrets di repository
 (`CWS_CLIENT_ID`, `CWS_CLIENT_SECRET`, `CWS_REFRESH_TOKEN`, validati con Zod in
-`packages/shared/src/env/release.ts`). Nello step di pubblicazione `tools/release` scambia il refresh
-token con un access token di circa 1 ora (scope `chromewebstore`, verificato), lo maschera e lo passa a
-`wxt submit` con API v2 solo tramite l'ambiente del processo: mai in output, `GITHUB_ENV` o argomenti
-di comando. Restano l'environment protetto `chrome-web-store` e il permesso `id-token` viene rimosso.
+`packages/shared/src/env/release.ts`). Nello step di pubblicazione `tools/release` (`submit-chrome`)
+scambia il refresh token con un access token di circa 1 ora (scope `chromewebstore`, verificato) e
+avvia `wxt submit` con API v2 passandoglielo solo nell'ambiente del processo figlio, senza le
+credenziali OAuth: mai stampato, mai nella shell, in output, `GITHUB_ENV` o argomenti di comando (e
+quindi nessun `::add-mask::`, aggirabile con `::stop-commands::`). Resta l'environment
+`chrome-web-store`; il permesso `id-token` viene rimosso.
 
 **Conseguenze.** Esiste un segreto a lunga durata: rotazione e revoca documentate in
 `docs/setup-secrets.md` §4; la schermata di consenso OAuth deve essere _In production_ (in _Testing_ il

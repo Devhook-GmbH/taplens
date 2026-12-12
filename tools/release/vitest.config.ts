@@ -9,7 +9,7 @@ export default defineConfig({
       provider: 'v8',
       include: ['src/**/*.ts'],
       // CLI entrypoints (env + network + process exit): thin wrappers over the tested modules.
-      exclude: ['src/**/*.test.ts', 'src/send-changelog-email.ts', 'src/print-cws-access-token.ts'],
+      exclude: ['src/**/*.test.ts', 'src/send-changelog-email.ts', 'src/submit-chrome.ts'],
       thresholds: COVERAGE_FLOOR,
     },
   },

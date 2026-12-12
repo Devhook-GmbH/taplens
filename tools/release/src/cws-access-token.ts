@@ -78,3 +78,17 @@ export const fetchCwsAccessToken = async (
   }
   return token.data.access_token;
 };
+
+/** OAuth client inputs that must never reach the child process (wxt only needs the access token). */
+export const CWS_CREDENTIAL_KEYS = ['CWS_CLIENT_ID', 'CWS_CLIENT_SECRET', 'CWS_REFRESH_TOKEN'] as const;
+
+/**
+ * Environment for `wxt submit`: the parent's, minus the OAuth client credentials, plus the access
+ * token as wxt's bearer-token input (named after service accounts; API v2 accepts any OAuth2 access
+ * token with the chromewebstore scope).
+ */
+export const submitEnv = (parent: NodeJS.ProcessEnv, accessToken: string): NodeJS.ProcessEnv => {
+  const env: NodeJS.ProcessEnv = { ...parent, CHROME_SERVICE_ACCOUNT_ACCESS_TOKEN: accessToken };
+  for (const key of CWS_CREDENTIAL_KEYS) delete env[key];
+  return env;
+};

@@ -6,7 +6,7 @@
   "description": "Release automation run by GitHub Actions (changelog e-mail, Chrome Web Store token).",
   "scripts": {
     "send-changelog": "tsx src/send-changelog-email.ts",
-    "cws-access-token": "tsx src/print-cws-access-token.ts",
+    "submit-chrome": "tsx src/submit-chrome.ts",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run"
   },

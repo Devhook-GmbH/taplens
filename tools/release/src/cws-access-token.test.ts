@@ -1,11 +1,13 @@
 import { ChromeWebStoreAuthEnvSchema, parseEnv } from '@taplens/shared/env';
 import { describe, expect, it, vi } from 'vitest';
 import {
+  CWS_CREDENTIAL_KEYS,
   CWS_SCOPE,
   CwsTokenError,
   type Fetch,
   fetchCwsAccessToken,
   GOOGLE_TOKEN_ENDPOINT,
+  submitEnv,
 } from './cws-access-token';
 
 const env = {
@@ -123,5 +125,17 @@ describe('ChromeWebStoreAuthEnvSchema', () => {
     expect(() => parseEnv(ChromeWebStoreAuthEnvSchema, { ...env, CWS_REFRESH_TOKEN: '   ' }, 'cws')).toThrow(
       /CWS_REFRESH_TOKEN/,
     );
+  });
+});
+
+describe('submitEnv', () => {
+  it('passes the access token and strips the OAuth client credentials', () => {
+    const parent = { ...env, PATH: '/usr/bin', CHROME_EXTENSION_ID: 'abc' };
+    const child = submitEnv(parent, 'fake-access-token');
+    expect(child.CHROME_SERVICE_ACCOUNT_ACCESS_TOKEN).toBe('fake-access-token');
+    expect(child.PATH).toBe('/usr/bin');
+    expect(child.CHROME_EXTENSION_ID).toBe('abc');
+    for (const key of CWS_CREDENTIAL_KEYS) expect(child[key], key).toBeUndefined();
+    expect(parent.CWS_REFRESH_TOKEN).toBe(env.CWS_REFRESH_TOKEN); // parent untouched
   });
 });

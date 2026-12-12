@@ -144,9 +144,9 @@ Tutte a livello di **repository**.
 
 L'account sviluppatore è un **publisher individuale** (niente Group Publisher), quindi il Web Store non
 accetta un service account: la pubblicazione usa le credenziali OAuth del proprietario
-dell'estensione (ADR-0011). A ogni release `tools/release` (`cws-access-token`) scambia il refresh
-token con un access token valido circa 1 ora, mascherato nei log e passato a `wxt submit`
-(Chrome Web Store API v2) solo tramite l'ambiente dello step.
+dell'estensione (ADR-0011). A ogni release `tools/release` (`submit-chrome`) scambia il refresh
+token con un access token valido circa 1 ora e lo passa a `wxt submit` (Chrome Web Store API v2)
+solo nell'ambiente del processo figlio: non viene mai stampato né passa dalla shell.
 
 1. **Primo upload manuale** dello zip dal [Developer Dashboard](https://chrome.google.com/webstore/devconsole)
    (il Web Store richiede che l'item esista): annota `CHROME_EXTENSION_ID` e `CHROME_PUBLISHER_ID`.

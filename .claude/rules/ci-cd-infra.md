@@ -19,8 +19,9 @@ paths:
   Truly optional keys go in `OPTIONAL_KEYS` (`tools/ci-guard/src/policy.ts`) — justify in the PR.
 - **Keyless where possible:** prefer OIDC over long-lived keys for any new cloud integration. Exception:
   Chrome Web Store publishing uses the owner's OAuth2 refresh token (`CWS_*` secrets, ADR-0011) because
-  an individual publisher cannot authorize a service account; it is exchanged per run for a short-lived,
-  masked access token (`tools/release` `cws-access-token`) that only ever travels through step env.
+  an individual publisher cannot authorize a service account; `tools/release` `submit-chrome` exchanges it
+  per run for a short-lived access token passed only in `wxt submit`'s process env (never printed, so no
+  `::add-mask::`).
 - **Deploy gates:** CD workflows run on `workflow_run` of a successful CI on `main`; production jobs
   use GitHub Environments (`production`, `chrome-web-store`, `infrastructure`) restricted to `main`
   (required reviewers need GitHub Enterprise for private repos; the human gates live in the process).
