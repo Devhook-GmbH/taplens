@@ -27,16 +27,24 @@ Un valore non JSON in `RUNNER_LABEL` fa fallire subito il workflow con un errore
 | Linux x64, label `self-hosted,linux,x64`     | label di default                                                                         |
 | Runner **effimero** (`./config.sh --ephemeral`) | un job per runner: niente segreti o file residui tra job (obbligatorio per `production`) |
 | Docker utilizzabile dall'utente del runner   | gitleaks, Semgrep, actionlint girano in container (con `--user`, mai root)               |
-| `git`, `curl`, `zip`, `openssl`, `gh`, `sha256sum` | step di release e smoke test                                                       |
-| Dipendenze di sistema di Chromium, Firefox e WebKit | E2E cross-browser, Lighthouse e canary: `sudo npx playwright@<versione> install-deps chromium firefox webkit` una tantum nell'immagine |
+| `git`, `curl`, `tar`, `zip`, `openssl`, `sha256sum` | step di release, smoke test, installazione di `gh`                                |
+| `sudo` senza password (apt)                  | `playwright install --with-deps` installa le librerie di sistema dei browser a ogni job (E2E, Lighthouse, canary) |
 | ≥ 8 GB di RAM per runner                     | la matrice E2E apre tre motori in parallelo                                                |
 | Accesso in uscita a GitHub, npm, Docker Hub/GHCR, Supabase, Cloudflare, Google APIs | install, deploy, release |
 
-Sui runner self-hosted il workflow **non** usa `sudo`: `playwright install` scarica solo il browser
-(vedi `.github/actions/setup`), le librerie di sistema devono essere già nell'immagine.
+La flotta dell'organizzazione (`Devhook-GmbH/infra-runners`) usa un'immagine minimale: **niente `gh`
+né librerie dei browser**, liste apt vuote, `sudo` senza password. Per questo `.github/actions/setup`:
 
-Node, pnpm, OpenTofu, Deno e Supabase CLI sono installati dalle rispettive action a ogni job (tool
-cache), quindi non vanno preinstallati.
+- con `playwright: "true"` esegue `playwright install --with-deps` (che lancia anche `apt-get update`)
+  sia sui runner GitHub-hosted sia sulla flotta; i runner sono effimeri, nulla resta tra un job e l'altro;
+- con `gh: "true"` scarica la GitHub CLI a versione fissa e ne verifica lo SHA-256 (aggiornamento:
+  release ≥ 7 giorni, hash da `gh_<versione>_checksums.txt`).
+
+Gli step che girano **prima** del checkout (verifica del commit nei workflow CD) non possono usare
+azioni locali: usano `actions/github-script` pinnata invece di `gh`.
+
+Node, pnpm, OpenTofu, Deno, Supabase CLI e `gh` sono installati a ogni job (tool cache o action),
+quindi non vanno preinstallati.
 
 ## Sicurezza
 

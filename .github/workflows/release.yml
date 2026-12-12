@@ -98,6 +98,8 @@ jobs:
           ref: ${{ needs.release-please.outputs.tag }}
           persist-credentials: false
       - uses: ./.github/actions/setup
+        with:
+          gh: "true" # gh release upload/view
       - run: pnpm --filter @taplens/extension zip
       - name: Attach zip + checksum to the GitHub Release
         working-directory: apps/extension/.output
@@ -163,6 +165,8 @@ jobs:
           ref: ${{ needs.release-please.outputs.tag }}
           persist-credentials: false
       - uses: ./.github/actions/setup
+        with:
+          gh: "true" # gh release upload/view
       - name: Read release notes
         id: notes
         env:

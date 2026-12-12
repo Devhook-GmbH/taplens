@@ -71,19 +71,24 @@ jobs:
           fi
           echo "Configuration gate passed: ${checked} keys present."
       - name: Verify the commit to deploy is on main (never deploy PR, fork or branch code)
+        # github-script, not the gh CLI: the fleet image has no gh, and no repository code (local
+        # actions included) may run before this check.
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
-          GH_TOKEN: ${{ github.token }}
           SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
-          REPO: ${{ github.repository }}
-        run: |
-          status="$(gh api "repos/${REPO}/compare/${SHA}...main" --jq .status)"
-          case "$status" in
-            identical | ahead) echo "Deploying ${SHA}: reachable from main (${status})." ;;
-            *)
-              echo "::error::${SHA} is not on main (${status}) — refusing to deploy."
-              exit 1
-              ;;
-          esac
+        with:
+          script: |
+            const sha = process.env.SHA;
+            const { data } = await github.rest.repos.compareCommitsWithBasehead({
+              ...context.repo,
+              basehead: `${sha}...main`,
+              per_page: 1,
+            });
+            if (data.status === 'identical' || data.status === 'ahead') {
+              core.info(`Deploying ${sha}: reachable from main (${data.status}).`);
+            } else {
+              core.setFailed(`${sha} is not on main (${data.status}) — refusing to deploy.`);
+            }
       # The checked-out commit was verified above to be on main of this repository (workflow_run is
       # also restricted to push events from this repo), so no untrusted PR code runs with secrets.
       # nosemgrep: yaml.github-actions.security.workflow-run-target-code-checkout.workflow-run-target-code-checkout

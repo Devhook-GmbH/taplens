@@ -1,6 +1,9 @@
 name: Setup toolchain
 description: Node + pnpm (versions from package.json/.nvmrc) and a frozen, cached install.
 inputs:
+  gh:
+    description: Install the pinned GitHub CLI (the self-hosted fleet image does not ship it).
+    default: "false"
   playwright:
     description: Install Playwright browsers (see `browsers`) with system dependencies.
     default: "false"
@@ -10,6 +13,32 @@ inputs:
 runs:
   using: composite
   steps:
+    - name: Install GitHub CLI (pinned, checksum-verified)
+      if: inputs.gh == 'true'
+      shell: bash
+      env:
+        # Bump: pick a release ≥ 7 days old (ADR-0010) and copy both hashes from its
+        # gh_<version>_checksums.txt (https://github.com/cli/cli/releases).
+        GH_VERSION: 2.106.1
+        GH_SHA256_AMD64: 1bbab1a7006c882dcfb729ea48dd592958b0a681b38da26692018f941955266d
+        GH_SHA256_ARM64: b661012cb007e5bb27ddc95946c1a4280d266f93af0c99cae7623b7480b72024
+        RUNNER_ARCH_NAME: ${{ runner.arch }}
+      run: |
+        set -euo pipefail
+        case "$RUNNER_ARCH_NAME" in
+          X64) arch=amd64 sha="$GH_SHA256_AMD64" ;;
+          ARM64) arch=arm64 sha="$GH_SHA256_ARM64" ;;
+          *) echo "::error::unsupported runner architecture ${RUNNER_ARCH_NAME}"; exit 1 ;;
+        esac
+        name="gh_${GH_VERSION}_linux_${arch}"
+        dir="${RUNNER_TEMP}/gh-cli"
+        mkdir -p "$dir"
+        curl -fsSL --retry 3 -o "${dir}/${name}.tar.gz" \
+          "https://github.com/cli/cli/releases/download/v${GH_VERSION}/${name}.tar.gz"
+        echo "${sha}  ${dir}/${name}.tar.gz" | sha256sum --check --strict -
+        tar -xzf "${dir}/${name}.tar.gz" -C "$dir"
+        echo "${dir}/${name}/bin" >> "$GITHUB_PATH"
+        "${dir}/${name}/bin/gh" --version
     - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
     - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
@@ -20,20 +49,14 @@ runs:
       run: pnpm install --frozen-lockfile
       env:
         LEFTHOOK: "0"
-    - name: Install Playwright Chromium
+    - name: Install Playwright browsers
       if: inputs.playwright == 'true'
       shell: bash
       env:
-        RUNNER_KIND: ${{ runner.environment }}
         BROWSERS: ${{ inputs.browsers }}
       run: |
-        # GitHub-hosted: install the browser and its OS packages (needs sudo).
-        # Self-hosted: OS packages are provisioned once with the runner (docs/self-hosted-runners.md);
-        # the job never escalates privileges.
-        if [[ "$RUNNER_KIND" == "github-hosted" ]]; then
-          # shellcheck disable=SC2086 # word splitting of the browser list is intended
-          pnpm --filter @taplens/web exec playwright install --with-deps $BROWSERS
-        else
-          # shellcheck disable=SC2086
-          pnpm --filter @taplens/web exec playwright install $BROWSERS
-        fi
+        # Browser + OS libraries. Both GitHub-hosted and the self-hosted fleet allow passwordless
+        # sudo; the fleet image ships no browser libraries and empty apt lists, and --with-deps runs
+        # `apt-get update` itself (docs/self-hosted-runners.md). Runners are ephemeral: nothing persists.
+        # shellcheck disable=SC2086 # word splitting of the browser list is intended
+        pnpm --filter @taplens/web exec playwright install --with-deps $BROWSERS
