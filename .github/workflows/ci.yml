@@ -236,10 +236,11 @@ jobs:
     needs: preflight
     runs-on: ${{ (github.event.pull_request.head.repo.fork || github.actor == 'dependabot[bot]' || vars.SELF_HOSTED_RUNNERS == 'false') && 'ubuntu-latest' || fromJSON('{"group":"github-runners","labels":["github-runners-heavy"]}') }} # fleet heavy lane (ADR-0006)
     env:
-      # E2E builds must never reach production services: point the API at a closed local port.
-      WXT_API_BASE_URL: http://127.0.0.1:9/functions/v1
-      WXT_SUPABASE_URL: http://127.0.0.1:9
-      PUBLIC_SUPABASE_URL: http://127.0.0.1:9 # admin E2E mocks this origin with page.route
+      # E2E builds must never reach production services: point the API at a closed local port. Not a
+      # Fetch "bad port" (e.g. 9): Firefox/WebKit block those before page.route can mock them.
+      WXT_API_BASE_URL: http://127.0.0.1:54329/functions/v1
+      WXT_SUPABASE_URL: http://127.0.0.1:54329
+      PUBLIC_SUPABASE_URL: http://127.0.0.1:54329 # admin E2E mocks this origin with page.route
     timeout-minutes: 40
     strategy:
       fail-fast: false
@@ -304,9 +305,9 @@ jobs:
     env:
       # Audited build is served locally by `astro preview` on this origin (canonical URLs match it).
       PUBLIC_SITE_URL: http://localhost:4329
-      PUBLIC_SUPABASE_URL: http://127.0.0.1:9
-      WXT_API_BASE_URL: http://127.0.0.1:9/functions/v1
-      WXT_SUPABASE_URL: http://127.0.0.1:9
+      PUBLIC_SUPABASE_URL: http://127.0.0.1:54329
+      WXT_API_BASE_URL: http://127.0.0.1:54329/functions/v1
+      WXT_SUPABASE_URL: http://127.0.0.1:54329
       LHCI_RUNS: "3" # median of 3 runs: stable scores on shared runners
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
