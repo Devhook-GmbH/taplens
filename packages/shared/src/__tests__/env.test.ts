@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ExtensionEnvSchema } from '../env/extension';
 import { EnvValidationError, parseEnv } from '../env/parse';
-import { booleanFlag } from '../env/primitives';
+import { booleanFlag, italianVatId, optionalText } from '../env/primitives';
 import { ReleaseEmailEnvSchema } from '../env/release';
 import { WebEnvSchema } from '../env/web';
 
@@ -95,5 +95,30 @@ describe('parseEnv', () => {
         .success,
     ).toBe(true);
     expect(ExtensionEnvSchema.safeParse({ ...ext, WXT_FIREFOX_ADDON_ID: 'not an id' }).success).toBe(false);
+  });
+});
+
+describe('CI-shaped values', () => {
+  it('treats an unset optional Variable ("" in CI) as not configured', () => {
+    const parsed = parseEnv(
+      WebEnvSchema,
+      { ...web, PUBLIC_COMPANY_REA: '', PUBLIC_COMPANY_SHARE_CAPITAL: '' },
+      'web',
+    );
+    expect(parsed.PUBLIC_COMPANY_REA).toBeUndefined();
+    expect(parsed.PUBLIC_COMPANY_SHARE_CAPITAL).toBeUndefined();
+    expect(optionalText.parse(' RM-123456 ')).toBe('RM-123456');
+    expect(optionalText.safeParse('   ').success).toBe(false);
+  });
+
+  it('accepts an Italian VAT id with or without IT and normalises it', () => {
+    expect(italianVatId.parse('12345678901')).toBe('IT12345678901');
+    expect(italianVatId.parse('IT12345678901')).toBe('IT12345678901');
+    expect(
+      parseEnv(WebEnvSchema, { ...web, PUBLIC_COMPANY_VAT_ID: '00000000000' }, 'web').PUBLIC_COMPANY_VAT_ID,
+    ).toBe('IT00000000000');
+    for (const bad of ['1234567890', 'DE123456789', 'IT1234567890A', '']) {
+      expect(italianVatId.safeParse(bad).success, bad).toBe(false);
+    }
   });
 });

@@ -13,6 +13,19 @@ export const secureUrl = z
 
 export const nonEmpty = z.string().trim().min(1);
 
+/**
+ * Optional text. CI maps an unset GitHub Variable to "" (`${{ vars.X }}`), so an empty string means
+ * "not configured", exactly like a missing key.
+ */
+export const optionalText = nonEmpty.optional().or(z.literal('').transform(() => undefined));
+
+/** Italian VAT id (partita IVA): 11 digits, with or without the `IT` prefix; normalised to `IT…`. */
+export const italianVatId = z
+  .string()
+  .trim()
+  .regex(/^(?:IT)?\d{11}$/, 'must be an Italian VAT id: 11 digits, optionally prefixed by IT')
+  .transform((v) => (v.startsWith('IT') ? v : `IT${v}`));
+
 /** "true"/"false" strings from CI variables → boolean. */
 export const booleanFlag = z
   .enum(['true', 'false'])
