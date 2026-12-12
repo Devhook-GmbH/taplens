@@ -7,7 +7,7 @@ allineato alle regole della flotta in `Devhook-GmbH/infra-runners`).
 | Classe   | Job                                                                                         | `runs-on`                                                    |
 | -------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
 | `hosted` | tutti i job di `infra.yml`, `cd-backend.yml`, `cd-web.yml`, `release.yml` e ogni job con `environment:` | `ubuntu-latest` (runner GitHub effimeri)                     |
-| `heavy`  | `ci.yml` › `e2e`, `quality-gates` (E2E cross-browser, Lighthouse)                            | flotta, gruppo `github-runners`, label `github-runners-heavy` |
+| `heavy`  | `ci.yml` › `perf`, `e2e`, `quality-gates` (benchmark p99, E2E cross-browser, Lighthouse)     | flotta, gruppo `github-runners`, label `github-runners-heavy` |
 | `fleet`  | tutti gli altri: lint, typecheck, unit test, SAST, gitleaks, actionlint, `config-audit`, canary | flotta, gruppo `github-runners`, label `github-runners`       |
 
 Espressione della flotta (per `heavy` cambia solo la label):
@@ -21,7 +21,9 @@ runs-on: ${{ (github.event.pull_request.head.repo.fork || github.actor == 'depen
 - **PR da fork e run di `dependabot[bot]` → GitHub-hosted** (anche nei re-run, perché `github.actor`
   resta Dependabot). Il codice non fidato non tocca la flotta.
 - **Gruppo + label:** un job non può finire su un runner self-hosted estraneo. La corsia `heavy` è
-  ad ammissione controllata (pochi slot da 4 CPU per tutta l'organizzazione): solo E2E e Lighthouse.
+  ad ammissione controllata (pochi slot da 4 CPU per tutta l'organizzazione): solo E2E, Lighthouse e il
+  benchmark del match tracker, il cui budget p99 ha senso solo su CPU dedicata (su uno slot generale
+  condiviso con altri job il p99 è salito da ~2 a 17,8 ms a parità di codice).
 - **Kill switch:** `gh variable set SELF_HOSTED_RUNNERS --body false` riporta tutti i job della flotta
   su `ubuntu-latest` al run successivo; `gh variable delete SELF_HOSTED_RUNNERS` torna alla flotta.
 

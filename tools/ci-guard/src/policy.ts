@@ -47,8 +47,13 @@ export const HOSTED_WORKFLOWS: ReadonlySet<string> = new Set([
   'infra.yml',
   'release.yml',
 ]);
-/** Jobs on the heavy lane (at most RUNNER_HEAVY_SLOTS run at once across the org). */
-export const HEAVY_JOBS: Readonly<Record<string, readonly string[]>> = { 'ci.yml': ['e2e', 'quality-gates'] };
+/**
+ * Jobs on the heavy lane (at most RUNNER_HEAVY_SLOTS run at once across the org): E2E and Lighthouse,
+ * plus the perf benchmark, whose p99 budget needs a dedicated, unsaturated CPU window to be meaningful.
+ */
+export const HEAVY_JOBS: Readonly<Record<string, readonly string[]>> = {
+  'ci.yml': ['perf', 'e2e', 'quality-gates'],
+};
 
 /** The runner class a job must use. */
 export const runnerClassOf = (file: string, id: string, job: Job): RunnerClass => {
