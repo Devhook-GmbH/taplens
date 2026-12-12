@@ -7,6 +7,7 @@ import {
   fetchInventory,
   formatReport,
   type GhRunner,
+  ghFailureReason,
   type Inventory,
   kindOf,
   parseVariables,
@@ -244,5 +245,28 @@ describe('inventory from gh', () => {
     expect(parseVariables('A\ttrue\tfalse\tfalse\n\n')).toEqual(
       new Map([['A', { empty: true, isTrue: false, isTrueIgnoreCase: false }]]),
     );
+  });
+});
+
+describe('ghFailureReason', () => {
+  it('extracts the GitHub reason and status from gh stderr', () => {
+    expect(
+      ghFailureReason(
+        'gh: Resource not accessible by personal access token (HTTP 403)\n{\n  "message": "x"\n}',
+      ),
+    ).toBe('Resource not accessible by personal access token (HTTP 403)');
+  });
+
+  it('accepts the GraphQL error format and otherwise the first non-empty line', () => {
+    expect(
+      ghFailureReason('HTTP 401: Bad credentials (https://api.github.com/graphql)\nTry authenticating'),
+    ).toBe('HTTP 401: Bad credentials (https://api.github.com/graphql)');
+    expect(ghFailureReason('\nsomething odd\n')).toBe('something odd');
+  });
+
+  it('falls back when stderr has no gh line or is not a string', () => {
+    expect(ghFailureReason('')).toBe('gh failed without a message');
+    expect(ghFailureReason(undefined)).toBe('gh failed without a message');
+    expect(ghFailureReason(`gh: ${'x'.repeat(500)}`)).toHaveLength(200);
   });
 });

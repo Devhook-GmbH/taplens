@@ -233,6 +233,17 @@ export const selectWorkflows = (all: readonly Workflow[], wanted: readonly strin
 /** Runs `gh` with arguments (no shell) and resolves stdout; rejects on non-zero exit. */
 export type GhRunner = (args: readonly string[]) => Promise<string>;
 
+/**
+ * One-line reason of a failed `gh` call, from its stderr (`gh: <GitHub message> (HTTP <status>)`),
+ * so a log says *why* (401/403/404) and not only which command. GitHub error bodies never contain
+ * secret values; the line is still capped.
+ */
+export const ghFailureReason = (stderr: unknown): string => {
+  const lines = typeof stderr === 'string' ? stderr.split('\n').map((l) => l.trim()) : [];
+  const line = lines.find((l) => l.startsWith('gh: ') || /\bHTTP \d{3}\b/.test(l)) ?? lines.find(Boolean);
+  return line ? line.replace(/^gh: /, '').slice(0, 200) : 'gh failed without a message';
+};
+
 const lines = (out: string) =>
   out
     .split('\n')

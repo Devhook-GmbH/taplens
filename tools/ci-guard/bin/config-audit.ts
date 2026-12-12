@@ -20,13 +20,22 @@ import {
   fetchInventory,
   formatReport,
   type GhRunner,
+  ghFailureReason,
   requirementsOf,
   selectWorkflows,
 } from '../src/config-audit.ts';
 import { parseWorkflow } from '../src/policy.ts';
 
 const run = promisify(execFile);
-const gh: GhRunner = async (args) => (await run('gh', [...args], { maxBuffer: 8 * 1024 * 1024 })).stdout;
+const gh: GhRunner = async (args) => {
+  try {
+    return (await run('gh', [...args], { maxBuffer: 8 * 1024 * 1024 })).stdout;
+  } catch (error) {
+    const stderr = (error as { stderr?: unknown }).stderr;
+    if ((error as { code?: unknown }).code === 'ENOENT') throw new Error('gh CLI not found on PATH');
+    throw new Error(`gh ${args.slice(0, 3).join(' ')}: ${ghFailureReason(stderr)}`);
+  }
+};
 
 const out = (line: string) => process.stdout.write(`${line}\n`);
 const inActions = process.env.GITHUB_ACTIONS === 'true';
