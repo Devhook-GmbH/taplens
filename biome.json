@@ -16,7 +16,8 @@
       "!**/coverage",
       "!**/*.tfstate*",
       "!pnpm-lock.yaml",
-      "!**/*.md"
+      "!**/*.md",
+      "!apps/extension/src/lib/detection/fixtures"
     ]
   },
   "formatter": {

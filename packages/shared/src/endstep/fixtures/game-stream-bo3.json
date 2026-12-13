@@ -1,0 +1,620 @@
+{
+  "note": "Anonymised capture of the endstep.cc game stream (bot practice match, guest seat 0, Bo3 conceded 0-2), 2026-12-13. Allow-listed public fields only: no names, messages, ids, tickets or credentials.",
+  "viewerSeat": "0",
+  "frames": [
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "HAND_KEPT",
+        "playerIndex": "0",
+        "amount": 7
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "HAND_KEPT",
+        "playerIndex": "1",
+        "amount": 7
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "ADD_LOG"
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "ADD_LOG"
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "HAND_SETTLED",
+        "playerIndex": "0",
+        "amount": 7,
+        "mulligans": 0
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "HAND_SETTLED",
+        "playerIndex": "1",
+        "amount": 7,
+        "mulligans": 0
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "TURN_BEGAN",
+        "playerIndex": "1",
+        "turnNumber": 1
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "TURN_PHASE",
+        "playerIndex": "1",
+        "phase": "UNTAP"
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "TURN_PHASE",
+        "playerIndex": "1",
+        "phase": "UPKEEP"
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "TURN_PHASE",
+        "playerIndex": "1",
+        "phase": "DRAW"
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "TURN_PHASE",
+        "playerIndex": "1",
+        "phase": "MAIN1"
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "CARD_ZONE_CHANGE",
+        "cardName": "Mountain",
+        "fromZone": "Hand",
+        "toZone": "Battlefield",
+        "zoneOwnerIndex": "1"
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "LAND_PLAYED",
+        "playerIndex": "1",
+        "cardName": "Mountain",
+        "toZone": "Battlefield"
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "CARD_ZONE_CHANGE",
+        "cardName": "Goblin Guide",
+        "fromZone": "Hand",
+        "toZone": "Stack",
+        "zoneOwnerIndex": "1"
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "MANA_LOG"
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "SPELL_CAST",
+        "playerIndex": "1",
+        "cardName": "Goblin Guide"
+      }
+    },
+    {
+      "type": "GAME_STATE",
+      "protocolVersion": 1,
+      "payload": {
+        "status": "ACTIVE",
+        "turnNumber": "1",
+        "activePlayerId": "1",
+        "matchScore": {
+          "winsBySeat": [0, 0],
+          "player0Wins": 0,
+          "player1Wins": 0,
+          "gameNumber": 1,
+          "gamesPlayed": 0,
+          "gamesPerMatch": 3,
+          "isMatchOver": false
+        },
+        "players": [
+          {
+            "id": "0",
+            "life": 20,
+            "handSize": 7,
+            "librarySize": 53
+          },
+          {
+            "id": "1",
+            "life": 20,
+            "handSize": 5,
+            "librarySize": 53
+          }
+        ]
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "PLAYER_CONTROL",
+        "playerIndex": "0"
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "PLAYER_CONTROL",
+        "playerIndex": "1"
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "GAME_OUTCOME",
+        "playerIndex": "1",
+        "turnNumber": 1
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "SHUFFLE"
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "SHUFFLE"
+      }
+    },
+    {
+      "type": "GAME_STATE",
+      "protocolVersion": 1,
+      "payload": {
+        "status": "ACTIVE",
+        "turnNumber": "0",
+        "activePlayerId": null,
+        "matchScore": {
+          "winsBySeat": [0, 1],
+          "player0Wins": 0,
+          "player1Wins": 1,
+          "gameNumber": 2,
+          "gamesPlayed": 1,
+          "gamesPerMatch": 3,
+          "isMatchOver": false
+        },
+        "players": [
+          {
+            "id": "0",
+            "life": 20,
+            "handSize": 0,
+            "librarySize": 60
+          },
+          {
+            "id": "1",
+            "life": 20,
+            "handSize": 0,
+            "librarySize": 60
+          }
+        ]
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "GAME_STARTED",
+        "playerIndex": "0"
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "CARD_ZONE_CHANGE",
+        "fromZone": "Library",
+        "toZone": "Hand",
+        "zoneOwnerIndex": "0"
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "CARD_ZONE_CHANGE",
+        "fromZone": "Library",
+        "toZone": "Hand",
+        "zoneOwnerIndex": "0"
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "CARD_ZONE_CHANGE",
+        "fromZone": "Library",
+        "toZone": "Hand",
+        "zoneOwnerIndex": "0"
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "CARD_ZONE_CHANGE",
+        "fromZone": "Library",
+        "toZone": "Hand",
+        "zoneOwnerIndex": "0"
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "CARD_ZONE_CHANGE",
+        "fromZone": "Library",
+        "toZone": "Hand",
+        "zoneOwnerIndex": "0"
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "CARD_ZONE_CHANGE",
+        "fromZone": "Library",
+        "toZone": "Hand",
+        "zoneOwnerIndex": "0"
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "CARD_ZONE_CHANGE",
+        "fromZone": "Library",
+        "toZone": "Hand",
+        "zoneOwnerIndex": "0"
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "CARD_ZONE_CHANGE",
+        "fromZone": "Library",
+        "toZone": "Hand",
+        "zoneOwnerIndex": "1"
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "CARD_ZONE_CHANGE",
+        "fromZone": "Library",
+        "toZone": "Hand",
+        "zoneOwnerIndex": "1"
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "CARD_ZONE_CHANGE",
+        "fromZone": "Library",
+        "toZone": "Hand",
+        "zoneOwnerIndex": "1"
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "CARD_ZONE_CHANGE",
+        "fromZone": "Library",
+        "toZone": "Hand",
+        "zoneOwnerIndex": "1"
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "CARD_ZONE_CHANGE",
+        "fromZone": "Library",
+        "toZone": "Hand",
+        "zoneOwnerIndex": "1"
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "CARD_ZONE_CHANGE",
+        "fromZone": "Library",
+        "toZone": "Hand",
+        "zoneOwnerIndex": "1"
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "CARD_ZONE_CHANGE",
+        "fromZone": "Library",
+        "toZone": "Hand",
+        "zoneOwnerIndex": "1"
+      }
+    },
+    {
+      "type": "GAME_STATE",
+      "protocolVersion": 1,
+      "payload": {
+        "status": "ACTIVE",
+        "turnNumber": "0",
+        "activePlayerId": null,
+        "matchScore": {
+          "winsBySeat": [0, 1],
+          "player0Wins": 0,
+          "player1Wins": 1,
+          "gameNumber": 2,
+          "gamesPlayed": 1,
+          "gamesPerMatch": 3,
+          "isMatchOver": false
+        },
+        "players": [
+          {
+            "id": "0",
+            "life": 20,
+            "handSize": 7,
+            "librarySize": 53
+          },
+          {
+            "id": "1",
+            "life": 20,
+            "handSize": 7,
+            "librarySize": 53
+          }
+        ]
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "HAND_KEPT",
+        "playerIndex": "0",
+        "amount": 7
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "HAND_KEPT",
+        "playerIndex": "1",
+        "amount": 7
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "ADD_LOG"
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "ADD_LOG"
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "HAND_SETTLED",
+        "playerIndex": "0",
+        "amount": 7,
+        "mulligans": 0
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "HAND_SETTLED",
+        "playerIndex": "1",
+        "amount": 7,
+        "mulligans": 0
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "TURN_BEGAN",
+        "playerIndex": "0",
+        "turnNumber": 1
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "TURN_PHASE",
+        "playerIndex": "0",
+        "phase": "UNTAP"
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "TURN_PHASE",
+        "playerIndex": "0",
+        "phase": "UPKEEP"
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "TURN_PHASE",
+        "playerIndex": "0",
+        "phase": "DRAW"
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "TURN_PHASE",
+        "playerIndex": "0",
+        "phase": "MAIN1"
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "PLAYER_CONTROL",
+        "playerIndex": "0"
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "PLAYER_CONTROL",
+        "playerIndex": "1"
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "GAME_OUTCOME",
+        "playerIndex": "1",
+        "turnNumber": 1
+      }
+    },
+    {
+      "type": "GAME_OVER",
+      "protocolVersion": 1,
+      "payload": {
+        "status": "COMPLETE",
+        "turnNumber": "1",
+        "activePlayerId": "0",
+        "matchScore": {
+          "winsBySeat": [0, 2],
+          "player0Wins": 0,
+          "player1Wins": 2,
+          "gameNumber": 2,
+          "gamesPlayed": 2,
+          "gamesPerMatch": 3,
+          "isMatchOver": true
+        },
+        "players": [
+          {
+            "id": "0",
+            "life": 20,
+            "handSize": 7,
+            "librarySize": 53
+          },
+          {
+            "id": "1",
+            "life": 20,
+            "handSize": 7,
+            "librarySize": 53
+          }
+        ]
+      }
+    },
+    {
+      "type": "GAME_STATE",
+      "protocolVersion": 1,
+      "payload": {
+        "status": "COMPLETE",
+        "turnNumber": "1",
+        "activePlayerId": "0",
+        "matchScore": {
+          "winsBySeat": [0, 2],
+          "player0Wins": 0,
+          "player1Wins": 2,
+          "gameNumber": 2,
+          "gamesPlayed": 2,
+          "gamesPerMatch": 3,
+          "isMatchOver": true
+        },
+        "players": [
+          {
+            "id": "0",
+            "life": 20,
+            "handSize": 7,
+            "librarySize": 53
+          },
+          {
+            "id": "1",
+            "life": 20,
+            "handSize": 7,
+            "librarySize": 53
+          }
+        ]
+      }
+    }
+  ]
+}
