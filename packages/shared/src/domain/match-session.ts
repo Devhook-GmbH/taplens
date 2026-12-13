@@ -7,7 +7,13 @@ import { type GameResult, type Match, MatchSchema } from '../schemas/match.ts';
  * cards the opponent revealed or played, never their hand or library.
  */
 export type MatchObservation =
-  | { readonly type: 'game-started'; readonly onThePlay: boolean; readonly format?: Format }
+  | {
+      readonly type: 'game-started';
+      readonly onThePlay: boolean;
+      readonly format?: Format;
+      /** Games per match (1, 3, 5…), when the client says; otherwise `winsNeeded` from the deps. */
+      readonly bestOf?: number;
+    }
   | { readonly type: 'opponent-card-seen'; readonly name: string }
   | { readonly type: 'game-ended'; readonly result: GameResult }
   /** The player left the match screen (navigation, concession, closed tab). */
@@ -37,10 +43,15 @@ const MAX_CARDS_PER_GAME = 200;
 export class MatchSession {
   private match: Match | null = null;
   private gameOpen = false;
-  private readonly winsNeeded: number;
+  private winsNeeded: number;
 
   constructor(private readonly deps: MatchSessionDeps) {
     this.winsNeeded = deps.winsNeeded ?? 2;
+  }
+
+  /** True between a game's start and its end. */
+  get gameInProgress(): boolean {
+    return this.gameOpen;
   }
 
   /** The match in progress (a copy), or null between matches. */
@@ -51,7 +62,7 @@ export class MatchSession {
   observe(observation: MatchObservation): SessionEvent | null {
     switch (observation.type) {
       case 'game-started':
-        return this.startGame(observation.onThePlay, observation.format);
+        return this.startGame(observation.onThePlay, observation.format, observation.bestOf);
       case 'opponent-card-seen':
         this.recordCard(observation.name);
         return null;
@@ -62,8 +73,15 @@ export class MatchSession {
     }
   }
 
-  private startGame(onThePlay: boolean, format: Format | undefined): SessionEvent | null {
+  private startGame(
+    onThePlay: boolean,
+    format: Format | undefined,
+    bestOf: number | undefined,
+  ): SessionEvent | null {
     if (!this.match) {
+      if (bestOf !== undefined && Number.isInteger(bestOf) && bestOf >= 1 && bestOf <= MAX_GAMES)
+        this.winsNeeded = Math.floor(bestOf / 2) + 1;
+      else this.winsNeeded = this.deps.winsNeeded ?? 2;
       this.match = {
         id: this.deps.newId(),
         startedAt: this.deps.now().toISOString(),

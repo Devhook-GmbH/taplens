@@ -1,0 +1,116 @@
+import { MatchSession, type MatchSessionDeps, type SessionEvent } from '../domain/match-session.ts';
+import type { PublicGameMessage } from './protocol.ts';
+
+/** What the overlay shows about the game in progress. */
+export interface GameSnapshot {
+  readonly gameNumber: number;
+  readonly onThePlay: boolean;
+  readonly opponentCards: readonly string[];
+}
+
+const MAX_PENDING = 500;
+
+/**
+ * Turns public endstep.cc game messages into the match lifecycle (MatchSession), from the
+ * viewer's point of view. Pure and DOM-free: the viewer's seat is set by the caller (read from the
+ * page), messages received before it is known are buffered (bounded).
+ */
+export class EndstepMatchTracker {
+  private readonly session: MatchSession;
+  private viewer: string | null = null;
+  private pending: PublicGameMessage[] = [];
+  private gamesPerMatch: number | undefined;
+
+  constructor(
+    deps: MatchSessionDeps,
+    private readonly onEvent: (event: SessionEvent) => void,
+  ) {
+    this.session = new MatchSession(deps);
+  }
+
+  setViewerSeat(seat: string): void {
+    if (this.viewer === seat) return;
+    this.viewer = seat;
+    const queued = this.pending;
+    this.pending = [];
+    for (const message of queued) this.handle(message);
+  }
+
+  handle(message: PublicGameMessage): void {
+    if (this.viewer === null) {
+      if (this.pending.length < MAX_PENDING) this.pending.push(message);
+      return;
+    }
+    const viewer = this.viewer;
+    switch (message.kind) {
+      case 'game-started':
+        this.emit(
+          this.session.observe({
+            type: 'game-started',
+            onThePlay: message.firstSeat === viewer,
+            ...(this.gamesPerMatch === undefined ? {} : { bestOf: this.gamesPerMatch }),
+          }),
+        );
+        return;
+      case 'turn-began':
+        this.attachMidGame(message.turnNumber, message.seat, viewer);
+        return;
+      case 'card-public':
+        if (message.seat !== viewer) this.session.observe({ type: 'opponent-card-seen', name: message.card });
+        return;
+      case 'game-outcome':
+        this.emit(
+          this.session.observe({
+            type: 'game-ended',
+            result: message.winnerSeat === null ? 'draw' : message.winnerSeat === viewer ? 'win' : 'loss',
+          }),
+        );
+        return;
+      case 'score':
+        this.gamesPerMatch = message.gamesPerMatch;
+        if (
+          message.active &&
+          !message.isMatchOver &&
+          message.turnNumber !== null &&
+          message.activeSeat !== null
+        )
+          this.attachMidGame(message.turnNumber, message.activeSeat, viewer);
+        return;
+    }
+  }
+
+  /** The viewer left the game screen (navigation, concession, closed tab). */
+  left(): void {
+    this.emit(this.session.observe({ type: 'left' }));
+  }
+
+  get game(): GameSnapshot | null {
+    const match = this.session.current;
+    const game = this.session.gameInProgress ? match?.games.at(-1) : undefined;
+    return game
+      ? { gameNumber: game.number, onThePlay: game.onThePlay, opponentCards: game.opponentCardsSeen }
+      : null;
+  }
+
+  /**
+   * Attached while a game is already running (extension loaded mid-game): no GAME_STARTED will
+   * come for it, so open it from the first turn or state seen. Two players alternate from turn 1:
+   * the active player of an odd turn is the one who played first.
+   */
+  private attachMidGame(turnNumber: number, activeSeat: string, viewer: string): void {
+    if (this.session.gameInProgress || turnNumber < 1) return;
+    const firstIsActive = turnNumber % 2 === 1;
+    const viewerIsActive = activeSeat === viewer;
+    this.emit(
+      this.session.observe({
+        type: 'game-started',
+        onThePlay: firstIsActive === viewerIsActive,
+        ...(this.gamesPerMatch === undefined ? {} : { bestOf: this.gamesPerMatch }),
+      }),
+    );
+  }
+
+  private emit(event: SessionEvent | null): void {
+    if (event) this.onEvent(event);
+  }
+}

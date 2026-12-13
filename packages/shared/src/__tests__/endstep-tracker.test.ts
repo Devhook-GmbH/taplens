@@ -1,0 +1,128 @@
+import { describe, expect, it } from 'vitest';
+import type { SessionEvent } from '../domain/match-session.ts';
+import fixture from '../endstep/fixtures/game-stream-bo3.json' with { type: 'json' };
+import { type PublicGameMessage, projectFrame } from '../endstep/protocol.ts';
+import { EndstepMatchTracker } from '../endstep/tracker.ts';
+import { MatchSchema } from '../schemas/match.ts';
+
+const stream: PublicGameMessage[] = fixture.frames.flatMap((f) => {
+  const p = projectFrame(JSON.stringify(f));
+  return p.kind === 'messages' ? [...p.messages] : [];
+});
+
+const tracker = () => {
+  const events: SessionEvent[] = [];
+  let tick = 0;
+  const t = new EndstepMatchTracker(
+    {
+      now: () => new Date(Date.UTC(2026, 11, 13, 21, 0, tick++)),
+      newId: () => '00000000-0000-4000-8000-000000000001',
+    },
+    (e) => events.push(e),
+  );
+  return { t, events };
+};
+
+describe('EndstepMatchTracker on the recorded Bo3 (viewer seat 0, conceded 0–2)', () => {
+  it('saves one schema-valid match with both games, play/draw and public opponent cards', () => {
+    const { t, events } = tracker();
+    t.setViewerSeat(fixture.viewerSeat);
+    for (const m of stream) t.handle(m);
+    expect(events).toHaveLength(1);
+    const [done] = events;
+    if (done?.type !== 'match-completed') throw new Error(`expected a completed match, got ${done?.type}`);
+    expect(MatchSchema.parse(done.match)).toEqual(done.match);
+    expect(done.match.result).toBe('loss');
+    expect(done.match.games.map((g) => [g.number, g.onThePlay, g.result])).toEqual([
+      [1, false, 'loss'], // attached mid-game: turn 1 was the opponent's ⇒ viewer on the draw
+      [2, true, 'loss'], // GAME_STARTED: the viewer chose to play first
+    ]);
+    const seen = done.match.games.flatMap((g) => g.opponentCardsSeen);
+    expect(seen).toEqual(expect.arrayContaining(['Goblin Guide']));
+    expect(seen).not.toContain('Hidden card');
+  });
+
+  it('buffers messages until the viewer seat is known, then replays them', () => {
+    const { t, events } = tracker();
+    for (const m of stream) t.handle(m);
+    expect(events).toEqual([]);
+    t.setViewerSeat('0');
+    expect(events.map((e) => e.type)).toEqual(['match-completed']);
+  });
+
+  it('exposes the game in progress for the overlay, and only the opponent’s cards', () => {
+    const { t } = tracker();
+    t.setViewerSeat('0');
+    expect(t.game).toBeNull();
+    t.handle({
+      kind: 'score',
+      gameNumber: 1,
+      gamesPerMatch: 3,
+      winsBySeat: [0, 0],
+      isMatchOver: false,
+      active: true,
+      turnNumber: 0,
+      activeSeat: '0',
+    });
+    t.handle({ kind: 'game-started', firstSeat: '0' });
+    t.handle({ kind: 'card-public', seat: '1', card: 'Counterspell' });
+    t.handle({ kind: 'card-public', seat: '0', card: 'Island' });
+    expect(t.game).toEqual({ gameNumber: 1, onThePlay: true, opponentCards: ['Counterspell'] });
+  });
+
+  it('a Bo1 completes after one game; leaving mid-match saves what was decided', () => {
+    const bo1 = tracker();
+    bo1.t.setViewerSeat('1');
+    bo1.t.handle({
+      kind: 'score',
+      gameNumber: 1,
+      gamesPerMatch: 1,
+      winsBySeat: [0, 0],
+      isMatchOver: false,
+      active: true,
+      turnNumber: 0,
+      activeSeat: null,
+    });
+    bo1.t.handle({ kind: 'game-started', firstSeat: '0' });
+    bo1.t.handle({ kind: 'game-outcome', winnerSeat: '1' });
+    expect(bo1.events).toMatchObject([
+      { type: 'match-completed', match: { result: 'win', games: [{ onThePlay: false }] } },
+    ]);
+
+    const left = tracker();
+    left.t.setViewerSeat('0');
+    left.t.handle({ kind: 'game-started', firstSeat: '1' });
+    left.t.handle({ kind: 'game-outcome', winnerSeat: null });
+    left.t.handle({ kind: 'game-started', firstSeat: '0' });
+    left.t.left();
+    expect(left.events).toMatchObject([{ type: 'match-completed', match: { result: 'draw' } }]);
+  });
+
+  it('does not open a game from a finished or not-yet-started state', () => {
+    const { t, events } = tracker();
+    t.setViewerSeat('0');
+    t.handle({
+      kind: 'score',
+      gameNumber: 2,
+      gamesPerMatch: 3,
+      winsBySeat: [0, 2],
+      isMatchOver: true,
+      active: false,
+      turnNumber: 4,
+      activeSeat: '0',
+    });
+    t.handle({
+      kind: 'score',
+      gameNumber: 1,
+      gamesPerMatch: 3,
+      winsBySeat: [0, 0],
+      isMatchOver: false,
+      active: true,
+      turnNumber: null,
+      activeSeat: '0',
+    });
+    expect(t.game).toBeNull();
+    t.left();
+    expect(events).toEqual([]);
+  });
+});

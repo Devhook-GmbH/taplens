@@ -7,7 +7,7 @@
  *
  * Trademark note: "Endstep" may appear only in compatibility statements, never in product naming.
  */
-export const CONTRACT_VERSION = '2026.12.08';
+export const CONTRACT_VERSION = '2026.12.13';
 
 export const ENDSTEP_ORIGIN = 'https://endstep.cc';
 
@@ -25,29 +25,43 @@ export const PUBLIC_CONTRACT = {
 } as const;
 
 /**
- * In-game DOM selectors. `null` = not yet mapped against an authenticated game session:
- * the detector stays idle and logs `detector.contract-unmapped` instead of guessing.
+ * In-game DOM hooks (semantic attributes only, mapped on 2026-12-13 against a practice match;
+ * fixture: apps/extension/src/lib/detection/fixtures/endstep-game.html). The DOM is used only to
+ * know that a game screen is mounted and which seat is the viewer's (ADR-0015); everything about
+ * the game itself comes from the protocol events below. `null` = not mapped: detector stays passive.
  *
  * PUBLIC INFORMATION ONLY. endstep.cc's terms forbid tools that "see hidden information or gain an
- * unfair advantage": a selector may target only what both players can see on screen (battlefield,
+ * unfair advantage": a hook may target only what both players can see on screen (battlefield,
  * graveyards, exile, revealed cards, the visible game log, turn and result indicators). Never map
  * the opponent's hand, library or any hidden zone, even if the DOM happens to expose it.
  */
 export interface GameSelectors {
-  readonly board: string | null;
-  readonly opponentName: string | null;
-  readonly opponentCardZones: string | null;
-  readonly gameLog: string | null;
-  readonly turnIndicator: string | null;
+  /** The mounted game screen; the only subtree the detector ever observes. */
+  readonly gameRoot: string | null;
+  /** The viewer's own board, carrying the seat index in `data-board-seat`. */
+  readonly ownBoard: string | null;
 }
 
 export const GAME_SELECTORS: GameSelectors = {
-  board: null,
-  opponentName: null,
-  opponentCardZones: null,
-  gameLog: null,
-  turnIndicator: null,
+  gameRoot: '[data-testid="game-root"]',
+  ownBoard: '[data-board-view="own"][data-board-seat]',
 };
 
 export const isGameContractMapped = (selectors: GameSelectors = GAME_SELECTORS): boolean =>
   Object.values(selectors).every((value) => typeof value === 'string' && value.length > 0);
+
+/**
+ * The game stream (ADR-0015). Only sockets whose path matches `gameSocketPath` are read, only
+ * incoming frames, only these message types, and only when `protocolVersion` is supported: any other
+ * version silently disables tracking. Authentication/profile sockets are never touched.
+ */
+export const PROTOCOL_CONTRACT = {
+  gameSocketPath: /^\/play\/[\w-]+\/ws$/,
+  hosts: /^(?:[\w-]+\.)?endstep\.cc$/,
+  supportedVersion: 1,
+  messageTypes: ['GAME_EVENT', 'GAME_STATE', 'GAME_OVER'],
+  /** Zones both players can see; a card moving anywhere else is never reported. */
+  publicZones: ['Battlefield', 'Stack', 'Graveyard', 'Exile'],
+  /** Placeholder the server sends for cards the viewer must not see. */
+  hiddenCardName: 'Hidden card',
+} as const;
