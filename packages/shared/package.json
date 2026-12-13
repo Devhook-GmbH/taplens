@@ -12,6 +12,7 @@
     "./endstep/protocol": "./src/endstep/protocol.ts",
     "./endstep/bridge": "./src/endstep/bridge.ts",
     "./endstep/tracker": "./src/endstep/tracker.ts",
+    "./pdf": "./src/pdf/text-pdf.ts",
     "./i18n": "./src/i18n/index.ts",
     "./i18n/schema": "./src/i18n/schema.ts"
   },
