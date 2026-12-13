@@ -1,4 +1,4 @@
-import type { BugReportSubmission, Deck, DiagnosticSnapshot, Match } from '@taplens/shared';
+import type { Backup, BugReportSubmission, Deck, DiagnosticSnapshot, Match } from '@taplens/shared';
 import { defineExtensionMessaging } from '@webext-core/messaging';
 import type { BugReportResult } from './bug-report/bug-report-client';
 import type { DeckImportInput, DeckImportResult } from './decks/deck-service';
@@ -15,12 +15,20 @@ export interface StatsSummary {
   readonly byDeck: ReadonlyArray<{ deckId: string; winRate: number | null; played: number }>;
 }
 
+export type BackupImportResult =
+  | { readonly ok: true; readonly matches: number; readonly decks: number; readonly skipped: number }
+  | { readonly ok: false; readonly reason: 'not-json' | 'not-a-backup' | 'storage' };
+
 /** Typed RPC between content script / popup and the background service worker. */
 interface ProtocolMap {
   'match:save'(match: Match): void;
   'deck:list'(): Deck[];
   'deck:import'(input: DeckImportInput): DeckImportResult;
   'deck:delete'(id: string): void;
+  'matches:list'(): Match[];
+  'match:delete'(id: string): void;
+  'backup:export'(): Backup;
+  'backup:import'(text: string): BackupImportResult;
   'stats:summary'(): StatsSummary;
   'diagnostics:log'(event: { level: 'info' | 'warn' | 'error'; code: string; message: string }): void;
   'diagnostics:snapshot'(input: { userAgent: string; isBrave: boolean }): DiagnosticSnapshot;

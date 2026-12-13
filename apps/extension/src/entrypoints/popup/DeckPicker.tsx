@@ -156,7 +156,7 @@ export const DeckPicker = ({
         </div>
       )}
       {notice && (
-        <p role="status" className="text-xs text-lens-200">
+        <p role="status" className="text-xs text-lens-300">
           {notice}
         </p>
       )}

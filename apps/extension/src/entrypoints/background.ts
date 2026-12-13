@@ -1,4 +1,5 @@
 import '../lib/zod-jitless';
+import { createBackup, parseBackup } from '@taplens/shared';
 import { CONTRACT_VERSION } from '@taplens/shared/endstep';
 import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
@@ -61,6 +62,30 @@ export default defineBackground({
       const result = importDeck(data, { now: () => new Date(), newId: () => crypto.randomUUID() });
       if (result.ok) await decks.save(result.deck);
       return result;
+    });
+    onMessage('matches:list', () => matches.list());
+    onMessage('match:delete', async ({ data }) => {
+      await matches.remove(data);
+    });
+    onMessage('backup:export', async () =>
+      createBackup(await matches.list(), await decks.list(), new Date()),
+    );
+    onMessage('backup:import', async ({ data }) => {
+      const parsed = parseBackup(data);
+      if (!parsed.ok) return parsed;
+      try {
+        // Same id ⇒ the imported row replaces the local one (idempotent re-import).
+        for (const match of parsed.matches) await matches.save(match);
+        for (const deck of parsed.decks) await decks.save(deck);
+      } catch {
+        return { ok: false, reason: 'storage' } as const;
+      }
+      return {
+        ok: true,
+        matches: parsed.matches.length,
+        decks: parsed.decks.length,
+        skipped: parsed.skipped,
+      } as const;
     });
     onMessage('deck:delete', async ({ data }) => {
       await decks.remove(data);

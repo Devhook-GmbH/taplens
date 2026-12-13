@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { ENDSTEP_ORIGIN } from '@taplens/shared/endstep';
 import { expect, test } from './fixtures';
@@ -154,5 +155,52 @@ test.describe('match tracking on the game client (ADR-0015)', () => {
     const decks = (await rpc<Array<{ id: string; name: string }>>(popup, 'deck:list')).res ?? [];
     const summary = (await rpc<{ byDeck: Array<{ deckId: string }> }>(popup, 'stats:summary')).res;
     expect(summary?.byDeck[0]?.deckId).toBe(decks[0]?.id);
+  });
+
+  test('Step 3: the dashboard opens from the popup, lists the match, is accessible, deletes after confirming', async ({
+    context,
+    extensionId,
+  }) => {
+    const axe = async (page: Page) => {
+      const { violations } = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze();
+      expect(violations.map((v) => ({ id: v.id, targets: v.nodes.map((n) => n.target.join(' ')) }))).toEqual(
+        [],
+      );
+    };
+    // Empty dashboard first.
+    const popup = await context.newPage();
+    await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+    const [empty] = await Promise.all([
+      context.waitForEvent('page'),
+      popup.getByRole('button', { name: 'Open dashboard' }).click(),
+    ]);
+    await expect(empty).toHaveURL(/dashboard\.html$/);
+    await expect(empty.getByText(/No matches yet/)).toBeVisible();
+    await axe(empty);
+
+    await replayRecordedGame(context);
+    const dashboard = await context.newPage();
+    await dashboard.goto(`chrome-extension://${extensionId}/dashboard.html`);
+    await expect(dashboard.getByRole('heading', { name: 'History' })).toBeVisible();
+    await expect(dashboard.getByRole('definition').first()).toHaveText('1');
+    await expect(dashboard.getByLabel(/Other: 0% win rate over 1 matches/)).toBeVisible();
+    await axe(dashboard);
+
+    // Keyboard: a bar is focusable and shows its record; details open; the delete dialog is modal.
+    await dashboard.getByLabel(/Other: 0% win rate over 1 matches/).focus();
+    await expect(dashboard.getByRole('tooltip').first()).toBeVisible();
+    await dashboard.getByRole('button', { name: 'Details' }).click();
+    await expect(dashboard.getByText(/Goblin Guide/)).toBeVisible();
+    await dashboard.getByRole('button', { name: 'Delete' }).click();
+    const dialog = dashboard.getByRole('dialog', { name: 'Delete this match?' });
+    await expect(dialog).toBeVisible();
+    await axe(dashboard);
+    await dashboard.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await dashboard.getByRole('button', { name: 'Delete' }).click();
+    await dialog.getByRole('button', { name: 'Delete match' }).click();
+    await expect(dashboard.getByText(/No matches yet/)).toBeVisible();
   });
 });

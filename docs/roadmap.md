@@ -8,7 +8,10 @@
    ogni match salvato. Da fare: probabilità di pescata esatte — gli eventi del protocollo non
    nominano le carte pescate, serve uno specchio minimo della propria mano da `GAME_STATE` +
    patch `GAME_DELTA` (solo il proprio posto).
-4. Statistiche avanzate nel popup/pagina opzioni (per mazzo, per archetipo, mano vs pesca).
+4. ✅ Dashboard (pagina dell'estensione, `dashboard.html`): filtri per mazzo/formato/esito, winrate
+   per mazzo/formato/archetipo (barre accessibili + tabella), mano vs pesca, storico con dettaglio
+   ed eliminazione confermata, backup JSON (export/import validato) ed export CSV; axe a zero
+   violazioni. Da fare: conferma dell'archetipo avversario a fine match (oggi "Non confermato").
 5. Export PDF lista torneo + guida sideboard (generazione locale).
 6. Invio telemetria (solo con opt-in esplicito, ADR-0014) → Edge Function `telemetry-ingest`; vista aggregata.
 7. Account gratuito e facoltativo (ADR-0013): Supabase Auth, sync `synced_matches`, box pre-Game 2/3

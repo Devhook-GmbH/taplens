@@ -221,6 +221,14 @@ export const App = ({
 
       <DeckPicker strings={strings} api={deckApi} active={activeDeckId} />
 
+      <button
+        type="button"
+        onClick={() => void browser.tabs.create({ url: browser.runtime.getURL('/dashboard.html') })}
+        className="min-h-11 w-full cursor-pointer rounded-full bg-lens-400 text-sm font-semibold text-ink-950 transition hover:bg-lens-300"
+      >
+        {strings.openDashboard}
+      </button>
+
       <div className="flex items-start gap-3 rounded-2xl bg-ink-900 p-3">
         <div className="flex-1">
           <label htmlFor={telemetryId} className="block text-sm font-medium text-ink-100">
@@ -311,7 +319,7 @@ export const App = ({
               {JSON.stringify(snapshot, null, 2)}
             </pre>
             {delivery === 'sent' ? (
-              <p role="status" className="rounded-2xl bg-lens-400/10 p-3 text-sm text-lens-200">
+              <p role="status" className="rounded-2xl bg-lens-400/10 p-3 text-sm text-lens-300">
                 {strings.sent}
               </p>
             ) : (
