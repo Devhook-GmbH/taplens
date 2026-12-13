@@ -1,2 +1,2 @@
-export * from './domain';
-export * from './schemas';
+export * from './domain/index.ts';
+export * from './schemas/index.ts';

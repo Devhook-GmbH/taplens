@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { BugReportSchema, BugReportStatusSchema } from './bug-report';
+import { BugReportSchema, BugReportStatusSchema } from './bug-report.ts';
 
 const count = z.number().int().nonnegative();
 

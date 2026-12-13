@@ -6,8 +6,8 @@ import {
   handleAdminRequest,
   isAuthorizedAdmin,
   parseAdminEmails,
-} from '../domain/admin';
-import { AdminOverviewSchema, AdminRequestSchema, BugReportListSchema } from '../schemas/admin';
+} from '../domain/admin.ts';
+import { AdminOverviewSchema, AdminRequestSchema, BugReportListSchema } from '../schemas/admin.ts';
 
 const admin: AdminIdentity = { email: 'Ops@Example.com', emailConfirmed: true, role: 'admin' };
 const allowList = parseAdminEmails('ops@example.com, other@example.com');

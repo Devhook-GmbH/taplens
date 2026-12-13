@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { deckSize } from '../schemas/deck';
-import { DiagnosticSnapshotSchema } from '../schemas/diagnostics';
-import { SideboardTelemetryEventSchema, toIsoWeek } from '../schemas/telemetry';
+import { deckSize } from '../schemas/deck.ts';
+import { DiagnosticSnapshotSchema } from '../schemas/diagnostics.ts';
+import { SideboardTelemetryEventSchema, toIsoWeek } from '../schemas/telemetry.ts';
 
 const validEvent = {
   schemaVersion: 1,

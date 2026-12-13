@@ -6,9 +6,9 @@ import {
   AdminRequestSchema,
   type BugReportFilter,
   type BugReportList,
-} from '../schemas/admin';
-import type { BugReport, BugReportStatus } from '../schemas/bug-report';
-import { toBugReport } from './bug-report';
+} from '../schemas/admin.ts';
+import type { BugReport, BugReportStatus } from '../schemas/bug-report.ts';
+import { toBugReport } from './bug-report.ts';
 
 /**
  * Parses the `ADMIN_EMAILS` allow-list (comma/whitespace separated, case-insensitive).

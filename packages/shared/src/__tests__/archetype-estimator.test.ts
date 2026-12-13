@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { SignatureArchetypeEstimator } from '../domain/archetype-estimator';
-import type { Archetype } from '../schemas/archetype';
+import { SignatureArchetypeEstimator } from '../domain/archetype-estimator.ts';
+import type { Archetype } from '../schemas/archetype.ts';
 
 const archetypes: Archetype[] = [
   {

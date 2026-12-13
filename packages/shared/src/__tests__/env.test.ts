@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { ExtensionEnvSchema } from '../env/extension';
-import { EnvValidationError, parseEnv } from '../env/parse';
-import { booleanFlag, italianVatId, optionalText } from '../env/primitives';
-import { ReleaseEmailEnvSchema } from '../env/release';
-import { WebEnvSchema } from '../env/web';
+import { ExtensionEnvSchema } from '../env/extension.ts';
+import { EnvValidationError, parseEnv } from '../env/parse.ts';
+import { booleanFlag, italianVatId, optionalText } from '../env/primitives.ts';
+import { ReleaseEmailEnvSchema } from '../env/release.ts';
+import { WebEnvSchema } from '../env/web.ts';
 
 const web = {
   PUBLIC_SITE_URL: 'https://example.test/',

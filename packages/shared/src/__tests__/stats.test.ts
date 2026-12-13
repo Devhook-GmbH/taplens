@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { summarizePerformance } from '../domain/stats';
-import type { Match } from '../schemas/match';
+import { summarizePerformance } from '../domain/stats.ts';
+import type { Match } from '../schemas/match.ts';
 
 const match = (overrides: Partial<Match>): Match => ({
   id: crypto.randomUUID(),

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CardNameSchema, FormatSchema } from './card';
+import { CardNameSchema, FormatSchema } from './card.ts';
 
 export const ArchetypeSchema = z.strictObject({
   id: z.string().min(1).max(80),

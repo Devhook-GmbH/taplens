@@ -108,6 +108,16 @@
       }
     },
     {
+      "includes": ["packages/shared/src/**"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "useImportExtensions": "error"
+          }
+        }
+      }
+    },
+    {
       "includes": ["tools/ci-guard/**"],
       "linter": {
         "rules": {

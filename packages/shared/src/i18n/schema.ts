@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { placeholdersOf } from './format';
-import { LOCALES, type Locale } from './locales';
+import { placeholdersOf } from './format.ts';
+import { LOCALES, type Locale } from './locales.ts';
 
 /**
  * Translation contracts (build/test time). The English dictionary is the master: its shape (keys,

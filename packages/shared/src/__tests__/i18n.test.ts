@@ -13,14 +13,14 @@ import {
   parseAcceptLanguage,
   placeholdersOf,
   resolveLocale,
-} from '../i18n';
+} from '../i18n/index.ts';
 import {
   assertCompleteTranslations,
   LocalePreferenceSchema,
   messagesSchema,
   TranslationError,
   translationIssues,
-} from '../i18n/schema';
+} from '../i18n/schema.ts';
 
 const master = {
   title: 'Hello {name}',

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CardEntrySchema, FormatSchema } from './card';
+import { CardEntrySchema, FormatSchema } from './card.ts';
 
 export const DeckIdSchema = z.uuid();
 

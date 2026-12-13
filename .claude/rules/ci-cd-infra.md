@@ -31,5 +31,9 @@ paths:
   (multi-platform). Never commit `*.tfvars`, `backend.hcl`, state or plans.
 - **Supabase:** schema changes only as new files in `supabase/migrations/` (never edit an applied
   one); RLS enabled on every table; service-role key only inside Edge Functions (auto-injected).
-  Edge Functions import shared Zod schemas from `packages/shared` (Deno `sloppy-imports`).
+  Edge Functions import shared Zod schemas from `packages/shared`. Relative imports there carry the
+  `.ts` extension (Biome `useImportExtensions`; `deno check` runs without `sloppy-imports`): the
+  CLI's server-side bundler (`functions deploy --use-api`) uploads only what it can resolve
+  explicitly, and bare specifiers resolve through `supabase/functions/deno.json` (`import_map` in
+  `config.toml`).
 - Any new secret/variable ⇒ update `docs/setup-secrets.md` in the same PR.

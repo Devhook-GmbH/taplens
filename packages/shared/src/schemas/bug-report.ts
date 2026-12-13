@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { DiagnosticSnapshotSchema } from './diagnostics';
+import { DiagnosticSnapshotSchema } from './diagnostics.ts';
 
 export const BUG_REPORT_DESCRIPTION_MAX = 1_000;
 

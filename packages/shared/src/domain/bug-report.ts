@@ -5,9 +5,9 @@ import {
   BugReportStatusSchema,
   type BugReportSubmission,
   BugReportSubmissionSchema,
-} from '../schemas/bug-report';
-import { DiagnosticSnapshotSchema } from '../schemas/diagnostics';
-import { redactText } from './sanitize';
+} from '../schemas/bug-report.ts';
+import { DiagnosticSnapshotSchema } from '../schemas/diagnostics.ts';
+import { redactText } from './sanitize.ts';
 
 /**
  * Validates and scrubs a bug report. Runs on the device before sending AND in the ingest function

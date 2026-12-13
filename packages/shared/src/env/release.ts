@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { nonEmpty, secureUrl } from './primitives';
+import { nonEmpty, secureUrl } from './primitives.ts';
 
 /** Release automation (tools/release) — runs only inside GitHub Actions. */
 export const ReleaseEmailEnvSchema = z.object({

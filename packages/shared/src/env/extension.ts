@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { publishableKey, secureUrl } from './primitives';
+import { publishableKey, secureUrl } from './primitives.ts';
 
 /**
  * Browser extension (apps/extension) build-time configuration. These values are compiled into

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { italianVatId, nonEmpty, optionalText, publishableKey, secureUrl } from './primitives';
+import { italianVatId, nonEmpty, optionalText, publishableKey, secureUrl } from './primitives.ts';
 
 /**
  * Landing page (apps/web) build-time configuration. All keys are PUBLIC_ (exposed to the static

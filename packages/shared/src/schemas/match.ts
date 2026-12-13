@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { CardEntrySchema, CardNameSchema, FormatSchema } from './card';
-import { DeckIdSchema } from './deck';
+import { CardEntrySchema, CardNameSchema, FormatSchema } from './card.ts';
+import { DeckIdSchema } from './deck.ts';
 
 export const GameResultSchema = z.enum(['win', 'loss', 'draw']);
 export type GameResult = z.infer<typeof GameResultSchema>;

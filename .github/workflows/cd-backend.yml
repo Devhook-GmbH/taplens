@@ -129,7 +129,8 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         # Server-side bundling: the CLI walks the module graph on the runner and uploads every file it
-        # reaches, packages/shared included. The Docker bundler (CLI 3.x default) mounts only
-        # supabase/functions, so `../../../packages/shared` imports failed with "failed to create the
-        # graph". Also skips pulling the edge-runtime image on every deploy.
+        # reaches, packages/shared included (explicit `.ts` imports) plus the import map declared in
+        # config.toml. The Docker bundler (CLI 3.x default) mounts only supabase/, so
+        # `../../../packages/shared` imports failed with "failed to create the graph". Also skips
+        # pulling the edge-runtime image on every deploy.
         run: supabase functions deploy --remote="$SUPABASE_PROJECT_REF" --yes --use-api

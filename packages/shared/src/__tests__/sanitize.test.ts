@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { redactText } from '../domain/sanitize';
+import { redactText } from '../domain/sanitize.ts';
 
 describe('redactText', () => {
   it('removes PII and secrets from free text', () => {

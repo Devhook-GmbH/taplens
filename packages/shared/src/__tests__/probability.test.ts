@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hypergeometricPmf, libraryDrawOdds, probabilityAtLeast } from '../domain/probability';
+import { hypergeometricPmf, libraryDrawOdds, probabilityAtLeast } from '../domain/probability.ts';
 
 describe('hypergeometric probabilities', () => {
   it('matches the known opening-hand value (4-of in 60, 7 cards ≈ 39.95%)', () => {

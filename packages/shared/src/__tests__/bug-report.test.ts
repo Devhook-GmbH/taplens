@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { sanitizeBugReportSubmission, toBugReport } from '../domain/bug-report';
-import { BugReportSchema, BugReportSubmissionSchema } from '../schemas/bug-report';
+import { sanitizeBugReportSubmission, toBugReport } from '../domain/bug-report.ts';
+import { BugReportSchema, BugReportSubmissionSchema } from '../schemas/bug-report.ts';
 
 const snapshot = {
   extensionVersion: '0.1.0',

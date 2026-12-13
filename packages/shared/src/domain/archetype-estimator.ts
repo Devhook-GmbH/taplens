@@ -1,4 +1,4 @@
-import type { Archetype } from '../schemas/archetype';
+import type { Archetype } from '../schemas/archetype.ts';
 
 export interface ArchetypeEstimate {
   readonly archetypeId: string;

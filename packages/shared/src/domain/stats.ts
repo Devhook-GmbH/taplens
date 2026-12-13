@@ -1,4 +1,4 @@
-import type { GameResult, Match } from '../schemas/match';
+import type { GameResult, Match } from '../schemas/match.ts';
 
 export interface Record {
   readonly wins: number;

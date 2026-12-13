@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { CardEntrySchema, FormatSchema } from './card';
-import { GameResultSchema } from './match';
+import { CardEntrySchema, FormatSchema } from './card.ts';
+import { GameResultSchema } from './match.ts';
 
 /**
  * Anonymous sideboard telemetry (opt-out, see docs/privacy-by-design.md).
