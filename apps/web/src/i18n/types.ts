@@ -6,5 +6,5 @@ export type Dictionary = Messages<typeof en>;
 export type Locale = SharedLocale;
 export type Feature = Dictionary['features']['items'][number];
 export type Faq = Dictionary['faq']['items'][number];
-export type Plan = Dictionary['pricing']['free'] | Dictionary['pricing']['pro'];
+export type Plan = Dictionary['pricing']['free'];
 export type LegalDocument = Dictionary['legal']['privacy'] | Dictionary['legal']['cookie'];

@@ -4,7 +4,7 @@ export const de: Dictionary = {
   meta: {
     title: 'TapLens — Kostenloser Magic-Match-Tracker, kompatibel mit endstep.cc',
     description:
-      'Kostenlose Erweiterung für Chrome, Edge und Brave: Trackt deine Matches in Magic: The Gathering automatisch, zeigt die Karten deines Gegners, schätzt seinen Archetyp und berechnet deine Ziehwahrscheinlichkeiten in Echtzeit.',
+      'Kostenlose Erweiterung für Chrome, Edge und Brave, kompatibel mit endstep.cc: ein Match-Tracker für Magic: The Gathering mit In-Game-Overlay. Gegnerische Karten, Archetyp-Schätzung und Ziehwahrscheinlichkeiten kommen Release für Release.',
     ogAlt: 'TapLens-Overlay mit gegnerischem Archetyp und Ziehwahrscheinlichkeiten',
   },
   skipLink: 'Zum Inhalt springen',
@@ -20,7 +20,7 @@ export const de: Dictionary = {
     eyebrow: 'Browser-Erweiterung · Kostenlos',
     compat: 'Kompatibel mit',
     title: ['Du spielst.', 'TapLens schreibt mit.'],
-    lede: 'Jedes Match automatisch getrackt. Gegnerische Karten, wahrscheinlicher Archetyp und Ziehwahrscheinlichkeiten in einem Overlay, das sich zum Icon verkleinert, wenn du es nicht brauchst.',
+    lede: 'Gegnerische Karten, wahrscheinlicher Archetyp und Ziehwahrscheinlichkeiten in einem Overlay, das zum Icon schrumpft, wenn du es nicht brauchst. Release für Release, kostenlos für alle.',
     cta: 'Zu Chrome hinzufügen — kostenlos',
     secondary: 'Funktionen ansehen',
     trust: ['Kein Konto nötig', 'Daten bleiben auf deinem Gerät', 'Chrome · Edge · Brave'],
@@ -28,7 +28,8 @@ export const de: Dictionary = {
   },
   features: {
     title: 'Alles, was du brauchst. Nichts, was du nicht brauchst.',
-    lede: 'Der kostenlose Plan bietet mehr, als andere Tracker gegen Bezahlung anbieten.',
+    lede: 'Alles ist kostenlos. Als „Demnächst“ markierte Funktionen kommen in den nächsten Releases.',
+    soon: 'Demnächst',
     items: [
       {
         kicker: 'Automatisch',
@@ -72,13 +73,13 @@ export const de: Dictionary = {
     ],
   },
   pricing: {
-    title: 'Großzügig von Anfang an.',
-    lede: 'Der komplette Tracker ist kostenlos, für immer. Pro ergänzt das kollektive Wissen der Community.',
+    title: 'Kostenlos. Alles.',
+    lede: 'Kein Bezahlplan, keine Limits: Jede Funktion, ob schon verfügbar oder demnächst, ist für alle kostenlos.',
     free: {
       name: 'Free',
       price: '0 €',
       cadence: 'für immer',
-      note: 'Der ganze Tracker, ohne Limits.',
+      note: 'Alle Funktionen, ohne Limits.',
       cta: 'Kostenlos installieren',
       items: [
         'Automatische Match-Erkennung',
@@ -86,23 +87,11 @@ export const de: Dictionary = {
         'Unbegrenzter Verlauf auf dem Gerät',
         'Winrate gesamt, pro Deck, Play/Draw',
         'PDF-Deckliste und Sideboard-Guide',
+        'Erinnerung vor Game 2 und 3: wie du zuletzt gesidet hast',
+        'Optionales kostenloses Konto mit Cloud-Sync',
         'Bug-Reports mit anonymer Diagnose',
       ],
     },
-    pro: {
-      name: 'Pro',
-      price: '1,99 €',
-      cadence: 'pro Monat',
-      note: 'Für alle, die sich ernsthaft auf Turniere vorbereiten.',
-      cta: 'Pro holen',
-      items: [
-        'Alles aus Free',
-        'Erinnerung vor Game 2/3: wie du zuletzt gesidet hast',
-        'Sideboard-Empfehlungen aus anonymen Community-Daten',
-        'Cloud-Sync zwischen Geräten',
-      ],
-    },
-    lifetime: 'Auch als Lifetime-Lizenz mit Einmalzahlung erhältlich.',
   },
   about: {
     title: 'Über uns',
@@ -118,7 +107,7 @@ export const de: Dictionary = {
     items: [
       {
         q: 'Ist TapLens kostenlos?',
-        a: 'Ja. Der komplette Tracker — automatische Erkennung, Overlay, unbegrenzter Verlauf, Statistiken und PDF-Export — ist für immer kostenlos. Pro (1,99 € pro Monat oder Lifetime) ergänzt Sideboard-Empfehlungen der Community und Cloud-Sync.',
+        a: 'Ja, vollständig: Es gibt keinen kostenpflichtigen Plan. Jede Funktion, ob schon verfügbar oder als „Demnächst“ markiert, ist für alle kostenlos.',
       },
       {
         q: 'Welche Browser werden unterstützt?',
@@ -130,7 +119,7 @@ export const de: Dictionary = {
       },
       {
         q: 'Wo werden meine Daten gespeichert?',
-        a: 'In deinem Browser (IndexedDB), auf deinem Gerät. Mit Pro kannst du den Cloud-Sync aktivieren, verschlüsselt bei der Übertragung.',
+        a: 'In deinem Browser (IndexedDB), auf deinem Gerät. Ein optionales kostenloses Konto zur Synchronisierung zwischen Geräten ist geplant: Es bleibt aus, bis du es einschaltest.',
       },
       {
         q: 'Welche Daten erhebt TapLens?',
@@ -180,7 +169,7 @@ export const de: Dictionary = {
         {
           heading: '2. Grundprinzip: Deine Daten bleiben auf deinem Gerät',
           paragraphs: [
-            'Die Erweiterung TapLens speichert Match-Verlauf, Decks und Statistiken ausschließlich in deinem Browser (IndexedDB und `chrome.storage`). Diese Daten werden nicht an unsere Server übermittelt, es sei denn, du aktivierst den Cloud-Sync im Pro-Plan.',
+            'Die TapLens-Erweiterung speichert Match-Verlauf, Decks und Statistiken ausschließlich in deinem Browser (IndexedDB und `chrome.storage`). Diese Daten werden nie an unsere Server gesendet.',
           ],
           items: [],
         },
@@ -190,7 +179,6 @@ export const de: Dictionary = {
           items: [
             '**Anonyme Sideboard-Statistiken** (standardmäßig aktiviert, jederzeit deaktivierbar): ein- und ausgesidete Karten, Archetypen, Game-Nummer, Play/Draw, Ergebnis und ISO-Kalenderwoche. Sie enthalten keinen Benutzernamen, keine IP-Adresse und keine Geräte- oder Sitzungskennung. Es handelt sich um anonyme Daten, die zur Berechnung der aggregierten Empfehlungen der Community dienen. Die für die Übertragung der Anfrage erforderliche IP-Adresse wird nicht gespeichert. Die Übermittlung beruht auf unserem berechtigten Interesse, die Empfehlungen zu verbessern (Art. 6 Abs. 1 lit. f DSGVO): Du kannst jederzeit mit dem Opt-out-Schalter widersprechen, der jede Übermittlung sofort stoppt. In Firefox werden sie nur gesendet, wenn du zusätzlich die Berechtigung zur Datenerhebung erteilst.',
             '**Bug-Reports** (nur auf deine Initiative): Version der Erweiterung, Browsertyp und -version, Diagnoseereignisse, aus denen E-Mail-Adressen, URLs mit Parametern, IP-Adressen und Tokens entfernt wurden, sowie die von dir verfasste Beschreibung. Du kannst den Snapshot vor dem Senden prüfen. Rechtsgrundlage: deine Supportanfrage (Art. 6 Abs. 1 lit. b DSGVO).',
-            '**Pro-Konto und Zahlungen**: E-Mail-Adresse und Abonnementstatus; Zahlungsdaten werden direkt von Stripe verarbeitet und gelangen nie in unsere Systeme. Rechtsgrundlage: Vertragserfüllung (Art. 6 Abs. 1 lit. b DSGVO) und steuerrechtliche Pflichten (Art. 6 Abs. 1 lit. c DSGVO).',
             '**Update-E-Mails**: E-Mail-Adresse, nur mit deiner Einwilligung, die du jederzeit über den Link in jeder E-Mail widerrufen kannst (Art. 6 Abs. 1 lit. a DSGVO).',
             '**Website**: Die Website ist statisch und verwendet weder Profiling-Cookies noch Analysetools. Der Hosting-Anbieter kann technische Sicherheitsprotokolle (IP-Adresse, User-Agent) für die unbedingt erforderliche Dauer verarbeiten (Art. 6 Abs. 1 lit. f DSGVO, berechtigtes Interesse an der Sicherheit des Dienstes).',
           ],
@@ -198,14 +186,14 @@ export const de: Dictionary = {
         {
           heading: '4. Auftragsverarbeiter und Übermittlungen',
           paragraphs: [
-            'Wir setzen Anbieter ein, die als Auftragsverarbeiter gemäß Art. 28 DSGVO beauftragt sind: Cloudflare (Hosting der Website), Supabase (Authentifizierung, Pro-Sync und Bug-Reports, Region EU), Stripe (Zahlungen), Resend (E-Mail-Versand). Etwaige Übermittlungen in Länder außerhalb der EU erfolgen auf Grundlage des EU-US Data Privacy Framework oder von Standardvertragsklauseln.',
+            'Wir setzen Dienstleister als Auftragsverarbeiter nach Art. 28 DSGVO ein: Cloudflare (Website-Hosting), Supabase (anonyme Statistiken und Fehlerberichte, EU-Region), Resend (E-Mail-Versand). Übermittlungen außerhalb der EU stützen sich auf das EU-US Data Privacy Framework oder auf Standardvertragsklauseln.',
           ],
           items: [],
         },
         {
           heading: '5. Speicherdauer',
           paragraphs: [
-            'Lokale Daten bleiben auf deinem Gerät, bis du die Erweiterung deinstallierst oder sie in den Einstellungen löschst. Daten des Pro-Kontos werden für die Dauer des Abonnements und anschließend für die gesetzlich vorgeschriebenen Fristen aufbewahrt. Bug-Reports werden innerhalb von 12 Monaten nach ihrem Abschluss gelöscht.',
+            'Lokale Daten bleiben auf deinem Gerät, bis du die Erweiterung deinstallierst oder sie in den Einstellungen löschst. Die E-Mail-Adresse für Updates speichern wir, bis du dich abmeldest oder ihre Löschung verlangst. Fehlerberichte werden spätestens 12 Monate nach ihrem Abschluss gelöscht.',
           ],
           items: [],
         },
@@ -218,7 +206,9 @@ export const de: Dictionary = {
         },
         {
           heading: '7. Minderjährige',
-          paragraphs: ['Der Pro-Dienst richtet sich nicht an Kinder unter 14 Jahren.'],
+          paragraphs: [
+            'Update-E-Mails sind Personen vorbehalten, die in ihrem Land das Alter der digitalen Einwilligung erreicht haben (Art. 8 DSGVO; in Italien 14 Jahre). Die Erweiterung braucht kein Konto und fragt nicht nach deinem Alter.',
+          ],
           items: [],
         },
         {

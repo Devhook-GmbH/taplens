@@ -7,7 +7,7 @@ export const en = {
   meta: {
     title: 'TapLens — Free Magic match tracker, compatible with endstep.cc',
     description:
-      'Free extension for Chrome, Edge and Brave: automatically tracks your Magic: The Gathering matches, shows opponent cards, estimates their archetype and computes your draw odds in real time.',
+      'Free extension for Chrome, Edge and Brave, compatible with endstep.cc: a Magic: The Gathering match tracker with an in-game overlay. Opponent cards, archetype estimate and draw odds are rolling out release by release.',
     ogAlt: 'TapLens overlay with opponent archetype and draw probabilities',
   },
   skipLink: 'Skip to content',
@@ -23,7 +23,7 @@ export const en = {
     eyebrow: 'Browser extension · Free',
     compat: 'Compatible with',
     title: ['Play the game.', 'TapLens keeps the notes.'],
-    lede: 'Every match tracked automatically. Opponent cards, likely archetype and draw odds in an overlay that shrinks to an icon when you don’t need it.',
+    lede: 'Opponent cards, likely archetype and draw odds in an overlay that shrinks to an icon when you don’t need it. Rolling out release by release, free for everyone.',
     cta: 'Add to Chrome — it’s free',
     secondary: 'See features',
     trust: ['No account needed', 'Data stays on your device', 'Chrome · Edge · Brave'],
@@ -31,7 +31,8 @@ export const en = {
   },
   features: {
     title: 'Everything you need. Nothing you don’t.',
-    lede: 'The free plan includes more than other trackers charge for.',
+    lede: 'Everything is free. Features marked “Coming soon” arrive in the next releases.',
+    soon: 'Coming soon',
     items: [
       {
         kicker: 'Automatic',
@@ -67,13 +68,13 @@ export const en = {
     points: ['No tracking cookies', 'Diagnostic snapshots without personal data', 'One-click opt-out'],
   },
   pricing: {
-    title: 'Generous by default.',
-    lede: 'The complete tracker is free, forever. Pro adds the community’s collective intelligence.',
+    title: 'Free. All of it.',
+    lede: 'No paid plan and no limits: every feature, available today or coming soon, is free for everyone.',
     free: {
       name: 'Free',
       price: '€0',
       cadence: 'forever',
-      note: 'The whole tracker, no limits.',
+      note: 'Every feature, no limits.',
       cta: 'Install free',
       items: [
         'Automatic match detection',
@@ -81,23 +82,11 @@ export const en = {
         'Unlimited on-device history',
         'Win rate overall, per deck, play/draw',
         'PDF decklist and sideboard guide',
+        'Reminder before games 2 and 3: how you sided last time',
+        'Optional free account with cloud sync',
         'Bug reports with anonymous diagnostics',
       ],
     },
-    pro: {
-      name: 'Pro',
-      price: '€1.99',
-      cadence: 'per month',
-      note: 'For players who prep tournaments seriously.',
-      cta: 'Go Pro',
-      items: [
-        'Everything in Free',
-        'Pre-Game 2/3 reminder: how you sided last time',
-        'Recommended sideboarding from anonymous community data',
-        'Cloud sync across devices',
-      ],
-    },
-    lifetime: 'Also available as a one-time Lifetime licence.',
   },
   about: {
     title: 'Who builds TapLens',
@@ -113,7 +102,7 @@ export const en = {
     items: [
       {
         q: 'Is TapLens free?',
-        a: 'Yes. The complete tracker — automatic detection, overlay, unlimited history, stats and PDF export — is free forever. Pro (€1.99/month or Lifetime) adds community sideboard recommendations and cloud sync.',
+        a: 'Yes, completely: there is no paid plan. Every feature, available today or marked “Coming soon”, is free for everyone.',
       },
       {
         q: 'Which browsers are supported?',
@@ -125,7 +114,7 @@ export const en = {
       },
       {
         q: 'Where is my data stored?',
-        a: 'In your browser (IndexedDB), on your device. With Pro you can enable cloud sync, encrypted in transit.',
+        a: 'In your browser (IndexedDB), on your device. An optional free account to sync across devices is planned: it will stay off unless you turn it on.',
       },
       {
         q: 'What data does TapLens collect?',
@@ -174,7 +163,7 @@ export const en = {
         {
           heading: '2. General principle: your data stays on your device',
           paragraphs: [
-            'The TapLens extension stores match history, decks and statistics only in your browser (IndexedDB and `chrome.storage`). This data is not sent to our servers unless you enable cloud sync on the Pro plan.',
+            'The TapLens extension stores match history, decks and statistics only in your browser (IndexedDB and `chrome.storage`). This data is never sent to our servers.',
           ],
           items: [],
         },
@@ -184,7 +173,6 @@ export const en = {
           items: [
             '**Anonymous sideboard statistics** (on by default, can be turned off at any time): cards sided in/out, archetypes, game number, play/draw, result and ISO week. They contain no username, IP address, device or session identifier. They are anonymous data used to compute the community’s aggregated suggestions. The IP address needed to transport the request is not recorded. Their transmission is based on our legitimate interest in improving the suggestions (Art. 6(1)(f) GDPR): you can object at any time with the opt-out switch, which stops any sending immediately. In Firefox they are sent only if you also grant the data-collection permission.',
             '**Bug reports** (only on your initiative): extension version, browser type and version, diagnostic events scrubbed of e-mails, URLs with parameters, IPs and tokens, and the description you write. You can review the snapshot before sending it. Legal basis: your support request (Art. 6(1)(b) GDPR).',
-            '**Pro account and payments**: e-mail address and subscription status; payment data is processed directly by Stripe and never passes through our systems. Legal basis: performance of the contract (Art. 6(1)(b)) and tax obligations (Art. 6(1)(c)).',
             '**Update e-mails**: e-mail address, only with your consent, which you can withdraw at any time through the link in every e-mail (Art. 6(1)(a)).',
             '**Website**: the site is static and uses no profiling cookies or analytics tools. The hosting provider may process technical security logs (IP address, user agent) for the strictly necessary time (Art. 6(1)(f), legitimate interest in the security of the service).',
           ],
@@ -192,14 +180,14 @@ export const en = {
         {
           heading: '4. Processors and transfers',
           paragraphs: [
-            'We use providers appointed as processors under Art. 28 GDPR: Cloudflare (website hosting), Supabase (authentication, Pro sync and bug reports, EU region), Stripe (payments), Resend (e-mail delivery). Any transfer outside the EU relies on the EU-US Data Privacy Framework or Standard Contractual Clauses.',
+            'We use providers appointed as processors under Art. 28 GDPR: Cloudflare (website hosting), Supabase (anonymous statistics and bug reports, EU region), Resend (e-mail delivery). Any transfer outside the EU relies on the EU-US Data Privacy Framework or Standard Contractual Clauses.',
           ],
           items: [],
         },
         {
           heading: '5. Retention',
           paragraphs: [
-            'Local data stays on your device until you uninstall the extension or delete it in the settings. Pro account data is kept for the duration of the subscription and then for the periods required by law. Bug reports are deleted within 12 months of being closed.',
+            'Local data stays on your device until you uninstall the extension or delete it in the settings. The e-mail address for updates is kept until you unsubscribe or ask us to delete it. Bug reports are deleted within 12 months of being closed.',
           ],
           items: [],
         },
@@ -212,7 +200,9 @@ export const en = {
         },
         {
           heading: '7. Children',
-          paragraphs: ['The Pro service is not intended for children under 14.'],
+          paragraphs: [
+            'Update e-mails are reserved for people who have reached the age of digital consent in their country (Art. 8 GDPR; 14 in Italy). The extension needs no account and does not ask for your age.',
+          ],
           items: [],
         },
         {

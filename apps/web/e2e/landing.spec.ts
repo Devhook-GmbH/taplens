@@ -56,6 +56,15 @@ test.describe('landing page', () => {
     }
   });
 
+  test('one free plan, no paid tier, unreleased features labelled "Coming soon"', async ({ page }) => {
+    await page.goto('/es');
+    const pricing = page.locator('#pricing');
+    await expect(pricing.locator('article')).toHaveCount(1);
+    await expect(pricing).not.toContainText(/\bPro\b|1,99|Lifetime/);
+    await expect(pricing.locator('[data-soon]').first()).toHaveText('Próximamente');
+    await expect(page.locator('#features [data-soon]').first()).toBeVisible();
+  });
+
   test('FAQ works without JavaScript semantics (native details)', async ({ page }) => {
     await page.goto('/fr');
     const first = page.locator('#faq details').first();

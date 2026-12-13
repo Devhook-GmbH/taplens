@@ -1,15 +1,15 @@
 ---
 import { env } from '../config/env';
-import { type Locale, type Plan, t } from '../i18n';
+import { type Locale, t } from '../i18n';
+import { FREE_PLAN_AVAILABILITY, withAvailability } from '../lib/availability';
 
 interface Props {
   locale: Locale;
 }
 const dict = t(Astro.props.locale);
-const plans: Array<{ plan: Plan; featured: boolean }> = [
-  { plan: dict.pricing.free, featured: true },
-  { plan: dict.pricing.pro, featured: false },
-];
+// One plan: TapLens is entirely free. Items not shipped yet carry a "Coming soon" badge.
+const plan = dict.pricing.free;
+const items = withAvailability(plan.items, FREE_PLAN_AVAILABILITY);
 ---
 
 <section id="pricing" class="mx-auto max-w-6xl px-5 py-24">
@@ -17,33 +17,31 @@ const plans: Array<{ plan: Plan; featured: boolean }> = [
     <h2 class="text-balance-safe font-display text-4xl font-semibold tracking-[-0.03em] text-ink-50 sm:text-5xl">{dict.pricing.title}</h2>
     <p class="mt-4 text-lg text-ink-300">{dict.pricing.lede}</p>
   </div>
-  <div class="mx-auto mt-14 grid max-w-4xl gap-5 md:grid-cols-2">
-    {plans.map(({ plan, featured }) => (
-      <article class:list={['relative flex flex-col rounded-3xl border p-8', featured ? 'border-lens-400/30 bg-gradient-to-b from-lens-400/8 to-ink-900/60 shadow-glow' : 'border-white/8 bg-ink-900/60']}>
-        <h3 class="font-display text-xl font-semibold text-ink-50">{plan.name}</h3>
-        <p class="mt-1 text-sm text-ink-400">{plan.note}</p>
-        <p class="mt-6 flex items-baseline gap-2">
-          <span class="font-display text-5xl font-semibold tracking-tight text-ink-50">{plan.price}</span>
-          <span class="text-ink-400">{plan.cadence}</span>
-        </p>
-        <ul class="mt-8 flex-1 space-y-3 text-ink-200">
-          {plan.items.map((item) => (
-            <li class="flex gap-3">
-              <svg viewBox="0 0 16 16" class:list={['mt-1 size-4 shrink-0', featured ? 'text-lens-400' : 'text-ink-300']} aria-hidden="true"><path d="m3.5 8.5 3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" /></svg>
-              {item}
-            </li>
-          ))}
-        </ul>
-        <a
-          href={env.PUBLIC_CHROME_WEB_STORE_URL}
-          rel="noopener"
-          data-cta={`pricing-${plan.name.toLowerCase()}`}
-          class:list={['mt-10 rounded-full px-6 py-3 text-center font-semibold transition duration-300 ease-lens active:scale-[0.98]', featured ? 'bg-lens-400 text-ink-950 hover:bg-lens-300' : 'border border-white/12 text-ink-50 hover:bg-white/5']}
-        >
-          {plan.cta}
-        </a>
-      </article>
-    ))}
-  </div>
-  <p class="mt-6 text-center text-sm text-ink-400">{dict.pricing.lifetime}</p>
+  <article class="relative mx-auto mt-14 flex max-w-xl flex-col rounded-3xl border border-lens-400/30 bg-gradient-to-b from-lens-400/8 to-ink-900/60 p-8 shadow-glow">
+    <h3 class="font-display text-xl font-semibold text-ink-50">{plan.name}</h3>
+    <p class="mt-1 text-sm text-ink-400">{plan.note}</p>
+    <p class="mt-6 flex items-baseline gap-2">
+      <span class="font-display text-5xl font-semibold tracking-tight text-ink-50">{plan.price}</span>
+      <span class="text-ink-400">{plan.cadence}</span>
+    </p>
+    <ul class="mt-8 flex-1 space-y-3 text-ink-200">
+      {items.map(({ item, soon }) => (
+        <li class="flex gap-3">
+          <svg viewBox="0 0 16 16" class:list={['mt-1 size-4 shrink-0', soon ? 'text-ink-400' : 'text-lens-400']} aria-hidden="true"><path d="m3.5 8.5 3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" /></svg>
+          <span>
+            {item}
+            {soon && <span data-soon class="ml-2 inline-block rounded-full border border-warn-400/30 bg-warn-400/10 px-2 py-0.5 align-middle text-xs font-medium text-warn-400">{dict.features.soon}</span>}
+          </span>
+        </li>
+      ))}
+    </ul>
+    <a
+      href={env.PUBLIC_CHROME_WEB_STORE_URL}
+      rel="noopener"
+      data-cta="pricing-free"
+      class="mt-10 rounded-full bg-lens-400 px-6 py-3 text-center font-semibold text-ink-950 transition duration-300 ease-lens hover:bg-lens-300 active:scale-[0.98]"
+    >
+      {plan.cta}
+    </a>
+  </article>
 </section>

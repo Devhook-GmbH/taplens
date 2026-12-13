@@ -2,6 +2,7 @@ import { ENDSTEP_ORIGIN } from '@taplens/shared/endstep';
 import type { WebEnv } from '@taplens/shared/env';
 import { interpolate, LOCALE_NAMES } from '@taplens/shared/i18n';
 import { type Dictionary, localePath, locales } from '../i18n';
+import { FEATURE_AVAILABILITY, FREE_PLAN_AVAILABILITY, withAvailability } from './availability';
 
 /**
  * /llms.txt (https://llmstxt.org) — a concise, factual Markdown brief for generative engines (GEO).
@@ -19,13 +20,15 @@ export const buildLlmsTxt = (env: WebEnv, dict: Dictionary): string => {
     `It is a match tracker compatible with the endstep.cc web client (${ENDSTEP_ORIGIN}) and is not affiliated with Endstep or Wizards of the Coast.`,
     '',
     '## Features',
-    ...dict.features.items.map((item) => `- **${item.title}**: ${item.body}`),
+    'Everything is free: there is no paid plan. Items marked (coming soon) are not in the released extension yet.',
+    ...withAvailability(dict.features.items, FEATURE_AVAILABILITY).map(
+      ({ item, soon }) => `- **${item.title}**${soon ? ' (coming soon)' : ''}: ${item.body}`,
+    ),
     '',
-    '## Features (Free plan)',
-    ...dict.pricing.free.items.map((item) => `- ${item}`),
-    '',
-    `## Pro plan (${dict.pricing.pro.price} ${dict.pricing.pro.cadence}, or Lifetime)`,
-    ...dict.pricing.pro.items.map((item) => `- ${item}`),
+    `## Price: ${dict.pricing.free.price}, ${dict.pricing.free.cadence}`,
+    ...withAvailability(dict.pricing.free.items, FREE_PLAN_AVAILABILITY).map(
+      ({ item, soon }) => `- ${item}${soon ? ' (coming soon)' : ''}`,
+    ),
     '',
     '## Privacy',
     dict.privacy.body,

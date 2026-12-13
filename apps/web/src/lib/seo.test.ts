@@ -1,7 +1,9 @@
 import type { WebEnv } from '@taplens/shared/env';
 import { describe, expect, it } from 'vitest';
+import { dictionaries } from '../i18n';
 import { en } from '../i18n/en';
 import { it as itDict } from '../i18n/it';
+import { FEATURE_AVAILABILITY } from './availability';
 import { buildLlmsFullTxt, buildLlmsTxt } from './llms';
 import { AI_BOTS, robotsTxt } from './robots';
 import { homeJsonLd, serializeJsonLd } from './structured-data';
@@ -27,7 +29,9 @@ describe('structured data', () => {
     const app = graph[2] as Record<string, unknown>;
     expect(app.url).toBe('https://example.test');
     expect(app.isAccessibleForFree).toBe(true);
-    expect(app.featureList).toHaveLength(en.features.items.length);
+    // Nothing is advertised as a feature until it ships; the only offer is free.
+    expect(app.featureList).toBeUndefined();
+    expect(app.offers).toEqual({ '@type': 'Offer', name: 'Free', price: '0', priceCurrency: 'EUR' });
     expect(app.softwareRequirements).toContain('https://endstep.cc');
     expect(graph[4]).toMatchObject({
       about: { '@id': app['@id'] },
@@ -89,5 +93,23 @@ describe('GEO: llms-full.txt and robots.txt', () => {
     expect(txt.match(/^Disallow: \/admin$/gm)).toHaveLength(3);
     expect(txt).not.toMatch(/^Disallow: \/$/m);
     expect(txt.trimEnd().endsWith('Sitemap: https://example.test/sitemap-index.xml')).toBe(true);
+  });
+});
+
+describe('everything is free, and unreleased features are labelled', () => {
+  it('no paid plan anywhere in the generated GEO/SEO output, in any language', () => {
+    for (const dict of Object.values(dictionaries)) {
+      const out = [buildLlmsFullTxt(env, dict), serializeJsonLd(homeJsonLd(env, dict, 'en'))].join('\n');
+      expect(out).not.toMatch(/\bPro\b|1[.,]99|Lifetime|Stripe/);
+    }
+  });
+
+  it('llms.txt flags every feature that is not shipped yet', () => {
+    const txt = buildLlmsTxt(env, en);
+    en.features.items.forEach((item, i) => {
+      const soon = FEATURE_AVAILABILITY[i] !== 'live';
+      expect(txt).toContain(`- **${item.title}**${soon ? ' (coming soon)' : ''}:`);
+    });
+    expect(txt).toContain('- Bug reports with anonymous diagnostics\n');
   });
 });

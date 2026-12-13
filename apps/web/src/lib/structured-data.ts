@@ -2,6 +2,7 @@ import { ENDSTEP_ORIGIN } from '@taplens/shared/endstep';
 import type { WebEnv } from '@taplens/shared/env';
 import type { Dictionary, Locale } from '../i18n';
 import { htmlLang, localePath } from '../i18n';
+import { FEATURE_AVAILABILITY, withAvailability } from './availability';
 
 type JsonLd = Record<string, unknown>;
 
@@ -14,6 +15,9 @@ export const homeJsonLd = (env: WebEnv, dict: Dictionary, locale: Locale): JsonL
   const orgId = `${env.PUBLIC_COMPANY_URL}#organization`;
   const appId = `${env.PUBLIC_SITE_URL}#software`;
   const image = `${env.PUBLIC_SITE_URL}/og.png`;
+  const liveFeatures = withAvailability(dict.features.items, FEATURE_AVAILABILITY)
+    .filter(({ soon }) => !soon)
+    .map(({ item }) => `${item.title}: ${item.body}`);
   return {
     '@context': 'https://schema.org',
     '@graph': [
@@ -49,7 +53,8 @@ export const homeJsonLd = (env: WebEnv, dict: Dictionary, locale: Locale): JsonL
         image,
         screenshot: image,
         isAccessibleForFree: true,
-        featureList: dict.features.items.map((item) => `${item.title}: ${item.body}`),
+        // Only shipped features: search engines and AI answers must not advertise what is coming.
+        ...(liveFeatures.length > 0 && { featureList: liveFeatures }),
         softwareRequirements: `${ENDSTEP_ORIGIN} (web client)`,
         applicationCategory: 'BrowserApplication',
         applicationSubCategory: 'Game utility',
@@ -57,21 +62,8 @@ export const homeJsonLd = (env: WebEnv, dict: Dictionary, locale: Locale): JsonL
         inLanguage: htmlLang[locale],
         installUrl: env.PUBLIC_CHROME_WEB_STORE_URL,
         publisher: { '@id': orgId },
-        offers: [
-          { '@type': 'Offer', name: dict.pricing.free.name, price: '0', priceCurrency: 'EUR' },
-          {
-            '@type': 'Offer',
-            name: dict.pricing.pro.name,
-            price: '1.99',
-            priceCurrency: 'EUR',
-            priceSpecification: {
-              '@type': 'UnitPriceSpecification',
-              price: '1.99',
-              priceCurrency: 'EUR',
-              billingDuration: 'P1M',
-            },
-          },
-        ],
+        // TapLens is entirely free: a single zero-price offer.
+        offers: { '@type': 'Offer', name: dict.pricing.free.name, price: '0', priceCurrency: 'EUR' },
       },
       {
         '@type': 'FAQPage',

@@ -4,7 +4,7 @@ export const es: Dictionary = {
   meta: {
     title: 'TapLens — Tracker gratuito de partidas de Magic, compatible con endstep.cc',
     description:
-      'Extensión gratuita para Chrome, Edge y Brave: registra automáticamente tus partidas de Magic: The Gathering, muestra las cartas del rival, estima su arquetipo y calcula tus probabilidades de robo en tiempo real.',
+      'Extensión gratuita para Chrome, Edge y Brave, compatible con endstep.cc: un tracker de partidas de Magic: The Gathering con overlay en el juego. Las cartas del rival, la estimación del arquetipo y las probabilidades de robo llegan versión a versión.',
     ogAlt: 'Overlay de TapLens con el arquetipo del rival y las probabilidades de robo',
   },
   skipLink: 'Ir al contenido',
@@ -20,7 +20,7 @@ export const es: Dictionary = {
     eyebrow: 'Extensión de navegador · Gratis',
     compat: 'Compatible con',
     title: ['Tú juega la partida.', 'TapLens toma nota.'],
-    lede: 'Cada partida, registrada automáticamente. Cartas del rival, arquetipo probable y probabilidades de robo en un overlay que se reduce a un icono cuando no lo necesitas.',
+    lede: 'Cartas del rival, arquetipo probable y probabilidades de robo en un overlay que se reduce a un icono cuando no lo necesitas. Llegan versión a versión, gratis para todos.',
     cta: 'Añadir a Chrome — es gratis',
     secondary: 'Ver funciones',
     trust: ['Sin necesidad de cuenta', 'Tus datos se quedan en tu dispositivo', 'Chrome · Edge · Brave'],
@@ -28,7 +28,8 @@ export const es: Dictionary = {
   },
   features: {
     title: 'Todo lo que necesitas. Nada que sobre.',
-    lede: 'El plan gratuito incluye más de lo que otros trackers cobran.',
+    lede: 'Todo es gratis. Las funciones marcadas como «Próximamente» llegarán en las próximas versiones.',
+    soon: 'Próximamente',
     items: [
       {
         kicker: 'Automático',
@@ -72,13 +73,13 @@ export const es: Dictionary = {
     ],
   },
   pricing: {
-    title: 'Generoso por defecto.',
-    lede: 'El tracker completo es gratis, para siempre. Pro añade la inteligencia colectiva de la comunidad.',
+    title: 'Gratis. Todo.',
+    lede: 'Sin planes de pago ni límites: cada función, disponible hoy o próximamente, es gratuita para todos.',
     free: {
       name: 'Free',
       price: '0 €',
       cadence: 'para siempre',
-      note: 'Todo el tracker, sin límites.',
+      note: 'Todas las funciones, sin límites.',
       cta: 'Instalar gratis',
       items: [
         'Detección automática de partidas',
@@ -86,23 +87,11 @@ export const es: Dictionary = {
         'Historial ilimitado en tu dispositivo',
         'Winrate total, por mazo, empezando/robando',
         'Lista de mazo y guía de sideboard en PDF',
+        'Recordatorio antes del Game 2 y 3: cómo cambiaste el sideboard la última vez',
+        'Cuenta gratuita opcional con sincronización en la nube',
         'Informes de errores con diagnóstico anónimo',
       ],
     },
-    pro: {
-      name: 'Pro',
-      price: '1,99 €',
-      cadence: 'al mes',
-      note: 'Para quien prepara los torneos en serio.',
-      cta: 'Pásate a Pro',
-      items: [
-        'Todo lo del plan Free',
-        'Recordatorio antes del Game 2/3: cómo cambiaste el sideboard la última vez',
-        'Cambios de sideboard recomendados a partir de datos anónimos de la comunidad',
-        'Sincronización en la nube entre dispositivos',
-      ],
-    },
-    lifetime: 'También disponible como licencia Lifetime de pago único.',
   },
   about: {
     title: 'Quiénes somos',
@@ -118,7 +107,7 @@ export const es: Dictionary = {
     items: [
       {
         q: '¿TapLens es gratis?',
-        a: 'Sí. El tracker completo —detección automática, overlay, historial ilimitado, estadísticas y exportación a PDF— es gratis para siempre. Pro (1,99 € al mes o Lifetime) añade recomendaciones de sideboard de la comunidad y sincronización en la nube.',
+        a: 'Sí, por completo: no hay ningún plan de pago. Todas las funciones, disponibles hoy o marcadas como «Próximamente», son gratuitas para todos.',
       },
       {
         q: '¿Qué navegadores son compatibles?',
@@ -130,7 +119,7 @@ export const es: Dictionary = {
       },
       {
         q: '¿Dónde se guardan mis datos?',
-        a: 'En tu navegador (IndexedDB), en tu dispositivo. Con Pro puedes activar la sincronización en la nube, cifrada en tránsito.',
+        a: 'En tu navegador (IndexedDB), en tu dispositivo. Está prevista una cuenta gratuita y opcional para sincronizar dispositivos: seguirá desactivada hasta que tú la actives.',
       },
       {
         q: '¿Qué datos recopila TapLens?',
@@ -179,7 +168,7 @@ export const es: Dictionary = {
         {
           heading: '2. Principio general: tus datos se quedan en tu dispositivo',
           paragraphs: [
-            'La extensión TapLens guarda el historial de partidas, los mazos y las estadísticas exclusivamente en tu navegador (IndexedDB y `chrome.storage`). Estos datos no se envían a nuestros servidores, salvo que actives la sincronización en la nube del plan Pro.',
+            'La extensión TapLens guarda el historial de partidas, los mazos y las estadísticas solo en tu navegador (IndexedDB y `chrome.storage`). Estos datos nunca se envían a nuestros servidores.',
           ],
           items: [],
         },
@@ -189,7 +178,6 @@ export const es: Dictionary = {
           items: [
             '**Estadísticas anónimas de sideboard** (activadas por defecto, desactivables en cualquier momento): cartas que entran y salen del sideboard, arquetipos, número de game, si empiezas o robas, resultado y semana ISO. No contienen nombre de usuario, dirección IP ni identificadores de dispositivo o de sesión. Son datos anónimos y se utilizan para calcular las sugerencias agregadas de la comunidad. La dirección IP necesaria para transportar la solicitud no se registra. Su envío se basa en nuestro interés legítimo en mejorar las sugerencias (art. 6.1.f RGPD): puedes oponerte en cualquier momento con el interruptor de exclusión, que detiene de inmediato cualquier envío. En Firefox solo se envían si además concedes el permiso de recopilación de datos.',
             '**Informes de errores** (solo por iniciativa tuya): versión de la extensión, tipo y versión del navegador, eventos de diagnóstico depurados de direcciones de correo electrónico, URL con parámetros, IP y tokens, y la descripción que escribas. Puedes revisar el snapshot antes de enviarlo. Base jurídica: tu solicitud de asistencia (art. 6.1.b) RGPD).',
-            '**Cuenta Pro y pagos**: dirección de correo electrónico y estado de la suscripción; los datos de pago los trata directamente Stripe y nunca pasan por nuestros sistemas. Base jurídica: ejecución del contrato (art. 6.1.b) RGPD) y cumplimiento de obligaciones fiscales (art. 6.1.c) RGPD).',
             '**Correos electrónicos de actualizaciones**: dirección de correo electrónico, solo con tu consentimiento, que puedes retirar en cualquier momento mediante el enlace incluido en cada correo (art. 6.1.a) RGPD).',
             '**Sitio web**: el sitio es estático y no utiliza cookies de elaboración de perfiles ni herramientas de analítica. El proveedor de alojamiento puede tratar registros técnicos de seguridad (dirección IP, user agent) durante el tiempo estrictamente necesario (art. 6.1.f) RGPD, interés legítimo en la seguridad del servicio).',
           ],
@@ -197,14 +185,14 @@ export const es: Dictionary = {
         {
           heading: '4. Encargados del tratamiento y transferencias',
           paragraphs: [
-            'Recurrimos a proveedores designados encargados del tratamiento conforme al art. 28 RGPD: Cloudflare (alojamiento del sitio web), Supabase (autenticación, sincronización Pro e informes de errores, región UE), Stripe (pagos) y Resend (envío de correos electrónicos). Cualquier transferencia fuera de la UE se basa en el Marco de Privacidad de Datos UE-EE. UU. (EU-US Data Privacy Framework) o en cláusulas contractuales tipo.',
+            'Recurrimos a proveedores designados como encargados del tratamiento conforme al art. 28 RGPD: Cloudflare (alojamiento del sitio), Supabase (estadísticas anónimas e informes de errores, región UE), Resend (envío de correos). Cualquier transferencia fuera de la UE se basa en el Marco de Privacidad de Datos UE-EE. UU. o en Cláusulas Contractuales Tipo.',
           ],
           items: [],
         },
         {
           heading: '5. Conservación',
           paragraphs: [
-            'Los datos locales permanecen en tu dispositivo hasta que desinstales la extensión o los elimines desde los ajustes. Los datos de la cuenta Pro se conservan mientras dure la suscripción y, después, durante los plazos exigidos por la ley. Los informes de errores se eliminan en un plazo de 12 meses desde su cierre.',
+            'Los datos locales permanecen en tu dispositivo hasta que desinstalas la extensión o los eliminas en los ajustes. La dirección de correo para las novedades se conserva hasta que te das de baja o nos pides que la eliminemos. Los informes de errores se eliminan en un plazo de 12 meses desde su cierre.',
           ],
           items: [],
         },
@@ -217,7 +205,9 @@ export const es: Dictionary = {
         },
         {
           heading: '7. Menores',
-          paragraphs: ['El servicio Pro no está dirigido a menores de 14 años.'],
+          paragraphs: [
+            'Los correos de novedades están reservados a quienes hayan alcanzado la edad de consentimiento digital en su país (art. 8 RGPD; 14 años en Italia). La extensión no requiere cuenta ni te pregunta la edad.',
+          ],
           items: [],
         },
         {
