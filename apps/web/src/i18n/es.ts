@@ -65,11 +65,11 @@ export const es: Dictionary = {
   },
   privacy: {
     title: 'Privacidad desde el diseño, no como eslogan.',
-    body: 'Tus partidas viven en tu navegador. Las estadísticas anónimas de sideboard contienen solo cartas, arquetipos y resultados: nunca nombres de usuario, nunca direcciones IP. Puedes desactivarlas cuando quieras.',
+    body: 'Tus partidas viven en tu navegador. Las estadísticas anónimas de sideboard están desactivadas hasta que las actives y solo contienen cartas, arquetipos y resultados: nunca nombres de usuario, nunca direcciones IP.',
     points: [
       'Sin cookies de seguimiento',
       'Snapshots de diagnóstico sin datos personales',
-      'Desactivación con un clic',
+      'Estadísticas anónimas solo si las activas',
     ],
   },
   pricing: {
@@ -123,7 +123,7 @@ export const es: Dictionary = {
       },
       {
         q: '¿Qué datos recopila TapLens?',
-        a: 'Solo estadísticas anónimas de sideboard: cartas, arquetipos, número de game, si empiezas o robas y resultado. Ni nombres de usuario, ni direcciones IP, ni identificadores. Puedes desactivarlas en los ajustes.',
+        a: 'Nada, salvo que tú lo decidas. Si activas las estadísticas anónimas de sideboard en la extensión, solo envía cartas, arquetipos, número de game, si empiezas o robas y resultado: ni nombres de usuario, ni direcciones IP, ni identificadores. Puedes desactivarlas en cualquier momento.',
       },
       {
         q: '¿Cómo informo de un problema?',
@@ -176,7 +176,7 @@ export const es: Dictionary = {
           heading: '3. Datos tratados, finalidades y bases jurídicas',
           paragraphs: [],
           items: [
-            '**Estadísticas anónimas de sideboard** (activadas por defecto, desactivables en cualquier momento): cartas que entran y salen del sideboard, arquetipos, número de game, si empiezas o robas, resultado y semana ISO. No contienen nombre de usuario, dirección IP ni identificadores de dispositivo o de sesión. Son datos anónimos y se utilizan para calcular las sugerencias agregadas de la comunidad. La dirección IP necesaria para transportar la solicitud no se registra. Su envío se basa en nuestro interés legítimo en mejorar las sugerencias (art. 6.1.f RGPD): puedes oponerte en cualquier momento con el interruptor de exclusión, que detiene de inmediato cualquier envío. En Firefox solo se envían si además concedes el permiso de recopilación de datos.',
+            '**Estadísticas anónimas de sideboard** (desactivadas por defecto: solo se envían si las activas en la extensión): cartas que entran y salen del sideboard, arquetipos, número de game, si empiezas o robas, resultado y semana ISO. No contienen nombre de usuario, dirección IP ni identificadores de dispositivo o de sesión y solo sirven para calcular las sugerencias agregadas de la comunidad; la dirección IP necesaria para transportar la solicitud no se registra. Base jurídica: tu consentimiento (art. 6.1.a RGPD y art. 122 del Código de privacidad italiano, que transpone el art. 5.3 de la Directiva ePrivacy), que puedes retirar en cualquier momento con el mismo interruptor, sin que ello afecte a los envíos anteriores. En Firefox, además, solo se envían si concedes el permiso de recopilación de datos del navegador.',
             '**Informes de errores** (solo por iniciativa tuya): versión de la extensión, tipo y versión del navegador, eventos de diagnóstico depurados de direcciones de correo electrónico, URL con parámetros, IP y tokens, y la descripción que escribas. Puedes revisar el snapshot antes de enviarlo. Base jurídica: tu solicitud de asistencia (art. 6.1.b) RGPD).',
             '**Correos electrónicos de actualizaciones**: dirección de correo electrónico, solo con tu consentimiento, que puedes retirar en cualquier momento mediante el enlace incluido en cada correo (art. 6.1.a) RGPD).',
             '**Sitio web**: el sitio es estático y no utiliza cookies de elaboración de perfiles ni herramientas de analítica. El proveedor de alojamiento puede tratar registros técnicos de seguridad (dirección IP, user agent) durante el tiempo estrictamente necesario (art. 6.1.f) RGPD, interés legítimo en la seguridad del servicio).',
@@ -192,7 +192,7 @@ export const es: Dictionary = {
         {
           heading: '5. Conservación',
           paragraphs: [
-            'Los datos locales permanecen en tu dispositivo hasta que desinstalas la extensión o los eliminas en los ajustes. La dirección de correo para las novedades se conserva hasta que te das de baja o nos pides que la eliminemos. Los informes de errores se eliminan en un plazo de 12 meses desde su cierre.',
+            'Los datos locales permanecen en tu dispositivo hasta que desinstalas la extensión o los eliminas en los ajustes. Las estadísticas anónimas de sideboard se eliminan automáticamente 12 meses después de la semana a la que se refieren. La dirección de correo para las novedades se conserva hasta que te das de baja o nos pides que la eliminemos. Los informes de errores se eliminan en un plazo de 12 meses desde su cierre.',
           ],
           items: [],
         },
@@ -254,7 +254,7 @@ export const es: Dictionary = {
         {
           heading: 'Extensión',
           paragraphs: [
-            'La extensión guarda tus preferencias (por ejemplo, el estado del overlay, el idioma o la desactivación de las estadísticas) en `chrome.storage` en tu dispositivo. No son cookies y no se comparten.',
+            'La extensión guarda tus preferencias (por ejemplo, el estado del overlay, el idioma o tu elección sobre las estadísticas anónimas) en `chrome.storage` en tu dispositivo. No son cookies y no se comparten.',
           ],
           items: [],
         },

@@ -64,8 +64,12 @@ export const en = {
   },
   privacy: {
     title: 'Privacy by design, not by slogan.',
-    body: 'Your matches live in your browser. Anonymous sideboard stats contain only cards, archetypes and results — never usernames, never IP addresses. Turn them off anytime.',
-    points: ['No tracking cookies', 'Diagnostic snapshots without personal data', 'One-click opt-out'],
+    body: 'Your matches live in your browser. Anonymous sideboard stats are off until you turn them on, and contain only cards, archetypes and results — never usernames, never IP addresses.',
+    points: [
+      'No tracking cookies',
+      'Diagnostic snapshots without personal data',
+      'Anonymous stats only if you opt in',
+    ],
   },
   pricing: {
     title: 'Free. All of it.',
@@ -118,7 +122,7 @@ export const en = {
       },
       {
         q: 'What data does TapLens collect?',
-        a: 'Only anonymous sideboard statistics: cards, archetypes, game number, play/draw and result. No usernames, no IP addresses, no identifiers. You can opt out in settings.',
+        a: 'Nothing, unless you choose to. If you turn on anonymous sideboard statistics in the extension, it sends only cards, archetypes, game number, play/draw and result: no usernames, no IP addresses, no identifiers. You can turn them off at any time.',
       },
       {
         q: 'How do I report a problem?',
@@ -171,7 +175,7 @@ export const en = {
           heading: '3. Data processed, purposes and legal bases',
           paragraphs: [],
           items: [
-            '**Anonymous sideboard statistics** (on by default, can be turned off at any time): cards sided in/out, archetypes, game number, play/draw, result and ISO week. They contain no username, IP address, device or session identifier. They are anonymous data used to compute the community’s aggregated suggestions. The IP address needed to transport the request is not recorded. Their transmission is based on our legitimate interest in improving the suggestions (Art. 6(1)(f) GDPR): you can object at any time with the opt-out switch, which stops any sending immediately. In Firefox they are sent only if you also grant the data-collection permission.',
+            '**Anonymous sideboard statistics** (off by default: sent only if you turn them on in the extension): cards sided in/out, archetypes, game number, play/draw, result and ISO week. They contain no username, IP address, device or session identifier and are used only to compute the community’s aggregated suggestions; the IP address needed to transport the request is not recorded. Legal basis: your consent (Art. 6(1)(a) GDPR and Art. 122 of the Italian Privacy Code, which implements Art. 5(3) of the ePrivacy Directive), which you can withdraw at any time with the same switch, without affecting earlier sending. In Firefox they are also sent only if you grant the browser’s data-collection permission.',
             '**Bug reports** (only on your initiative): extension version, browser type and version, diagnostic events scrubbed of e-mails, URLs with parameters, IPs and tokens, and the description you write. You can review the snapshot before sending it. Legal basis: your support request (Art. 6(1)(b) GDPR).',
             '**Update e-mails**: e-mail address, only with your consent, which you can withdraw at any time through the link in every e-mail (Art. 6(1)(a)).',
             '**Website**: the site is static and uses no profiling cookies or analytics tools. The hosting provider may process technical security logs (IP address, user agent) for the strictly necessary time (Art. 6(1)(f), legitimate interest in the security of the service).',
@@ -187,7 +191,7 @@ export const en = {
         {
           heading: '5. Retention',
           paragraphs: [
-            'Local data stays on your device until you uninstall the extension or delete it in the settings. The e-mail address for updates is kept until you unsubscribe or ask us to delete it. Bug reports are deleted within 12 months of being closed.',
+            'Local data stays on your device until you uninstall the extension or delete it in the settings. Anonymous sideboard statistics are deleted automatically 12 months after the week they refer to. The e-mail address for updates is kept until you unsubscribe or ask us to delete it. Bug reports are deleted within 12 months of being closed.',
           ],
           items: [],
         },
@@ -249,7 +253,7 @@ export const en = {
         {
           heading: 'Extension',
           paragraphs: [
-            'The extension stores your preferences (for example the overlay state, the language or the statistics opt-out) in `chrome.storage` on your device. They are not cookies and are not shared.',
+            'The extension stores your preferences (for example the overlay state, the language or your choice about anonymous statistics) in `chrome.storage` on your device. They are not cookies and are not shared.',
           ],
           items: [],
         },

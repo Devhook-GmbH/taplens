@@ -65,11 +65,11 @@ export const de: Dictionary = {
   },
   privacy: {
     title: 'Datenschutz by Design, nicht als Slogan.',
-    body: 'Deine Matches leben in deinem Browser. Anonyme Sideboard-Statistiken enthalten nur Karten, Archetypen und Ergebnisse — niemals Benutzernamen, niemals IP-Adressen. Du kannst sie jederzeit deaktivieren.',
+    body: 'Deine Matches bleiben in deinem Browser. Anonyme Sideboard-Statistiken sind aus, bis du sie einschaltest, und enthalten nur Karten, Archetypen und Ergebnisse – nie Benutzernamen, nie IP-Adressen.',
     points: [
       'Keine Tracking-Cookies',
       'Diagnose-Snapshots ohne personenbezogene Daten',
-      'Opt-out mit einem Klick',
+      'Anonyme Statistiken nur mit deiner Zustimmung',
     ],
   },
   pricing: {
@@ -123,7 +123,7 @@ export const de: Dictionary = {
       },
       {
         q: 'Welche Daten erhebt TapLens?',
-        a: 'Nur anonyme Sideboard-Statistiken: Karten, Archetypen, Game-Nummer, Play/Draw und Ergebnis. Keine Benutzernamen, keine IP-Adressen, keine Kennungen. Du kannst sie in den Einstellungen deaktivieren.',
+        a: 'Nichts, außer du entscheidest dich dafür. Wenn du die anonymen Sideboard-Statistiken in der Erweiterung einschaltest, sendet sie nur Karten, Archetypen, Game-Nummer, Play/Draw und Ergebnis: keine Benutzernamen, keine IP-Adressen, keine Kennungen. Du kannst sie jederzeit ausschalten.',
       },
       {
         q: 'Wie melde ich ein Problem?',
@@ -177,7 +177,7 @@ export const de: Dictionary = {
           heading: '3. Verarbeitete Daten, Zwecke und Rechtsgrundlagen',
           paragraphs: [],
           items: [
-            '**Anonyme Sideboard-Statistiken** (standardmäßig aktiviert, jederzeit deaktivierbar): ein- und ausgesidete Karten, Archetypen, Game-Nummer, Play/Draw, Ergebnis und ISO-Kalenderwoche. Sie enthalten keinen Benutzernamen, keine IP-Adresse und keine Geräte- oder Sitzungskennung. Es handelt sich um anonyme Daten, die zur Berechnung der aggregierten Empfehlungen der Community dienen. Die für die Übertragung der Anfrage erforderliche IP-Adresse wird nicht gespeichert. Die Übermittlung beruht auf unserem berechtigten Interesse, die Empfehlungen zu verbessern (Art. 6 Abs. 1 lit. f DSGVO): Du kannst jederzeit mit dem Opt-out-Schalter widersprechen, der jede Übermittlung sofort stoppt. In Firefox werden sie nur gesendet, wenn du zusätzlich die Berechtigung zur Datenerhebung erteilst.',
+            '**Anonyme Sideboard-Statistiken** (standardmäßig aus: nur gesendet, wenn du sie in der Erweiterung einschaltest): ein- und ausgesidete Karten, Archetypen, Game-Nummer, Play/Draw, Ergebnis und ISO-Woche. Sie enthalten keinen Benutzernamen, keine IP-Adresse und keine Geräte- oder Sitzungskennung und dienen nur der Berechnung der aggregierten Community-Empfehlungen; die für den Transport der Anfrage nötige IP-Adresse wird nicht gespeichert. Rechtsgrundlage: deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO und Art. 122 des italienischen Datenschutzgesetzes, der Art. 5 Abs. 3 der ePrivacy-Richtlinie umsetzt), die du jederzeit mit demselben Schalter widerrufen kannst, ohne dass frühere Übermittlungen berührt werden. In Firefox werden sie zusätzlich nur gesendet, wenn du die Berechtigung des Browsers zur Datenerhebung erteilst.',
             '**Bug-Reports** (nur auf deine Initiative): Version der Erweiterung, Browsertyp und -version, Diagnoseereignisse, aus denen E-Mail-Adressen, URLs mit Parametern, IP-Adressen und Tokens entfernt wurden, sowie die von dir verfasste Beschreibung. Du kannst den Snapshot vor dem Senden prüfen. Rechtsgrundlage: deine Supportanfrage (Art. 6 Abs. 1 lit. b DSGVO).',
             '**Update-E-Mails**: E-Mail-Adresse, nur mit deiner Einwilligung, die du jederzeit über den Link in jeder E-Mail widerrufen kannst (Art. 6 Abs. 1 lit. a DSGVO).',
             '**Website**: Die Website ist statisch und verwendet weder Profiling-Cookies noch Analysetools. Der Hosting-Anbieter kann technische Sicherheitsprotokolle (IP-Adresse, User-Agent) für die unbedingt erforderliche Dauer verarbeiten (Art. 6 Abs. 1 lit. f DSGVO, berechtigtes Interesse an der Sicherheit des Dienstes).',
@@ -193,7 +193,7 @@ export const de: Dictionary = {
         {
           heading: '5. Speicherdauer',
           paragraphs: [
-            'Lokale Daten bleiben auf deinem Gerät, bis du die Erweiterung deinstallierst oder sie in den Einstellungen löschst. Die E-Mail-Adresse für Updates speichern wir, bis du dich abmeldest oder ihre Löschung verlangst. Fehlerberichte werden spätestens 12 Monate nach ihrem Abschluss gelöscht.',
+            'Lokale Daten bleiben auf deinem Gerät, bis du die Erweiterung deinstallierst oder sie in den Einstellungen löschst. Anonyme Sideboard-Statistiken werden 12 Monate nach der Woche, auf die sie sich beziehen, automatisch gelöscht. Die E-Mail-Adresse für Updates speichern wir, bis du dich abmeldest oder ihre Löschung verlangst. Fehlerberichte werden spätestens 12 Monate nach ihrem Abschluss gelöscht.',
           ],
           items: [],
         },
@@ -255,7 +255,7 @@ export const de: Dictionary = {
         {
           heading: 'Erweiterung',
           paragraphs: [
-            'Die Erweiterung speichert deine Einstellungen (zum Beispiel den Zustand des Overlays, die Sprache oder das Opt-out für Statistiken) in `chrome.storage` auf deinem Gerät. Das sind keine Cookies, und sie werden nicht weitergegeben.',
+            'Die Erweiterung speichert deine Einstellungen (zum Beispiel den Overlay-Zustand, die Sprache oder deine Wahl zu den anonymen Statistiken) in `chrome.storage` auf deinem Gerät. Das sind keine Cookies, und sie werden nicht geteilt.',
           ],
           items: [],
         },

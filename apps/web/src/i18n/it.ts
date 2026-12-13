@@ -65,11 +65,11 @@ export const it: Dictionary = {
   },
   privacy: {
     title: 'Privacy by design, non per slogan.',
-    body: 'Le tue partite vivono nel tuo browser. Le statistiche anonime sulle sidate contengono solo carte, archetipi ed esito: mai nomi utente, mai indirizzi IP. Puoi disattivarle quando vuoi.',
+    body: 'Le tue partite vivono nel tuo browser. Le statistiche anonime sulle sidate restano spente finché non le attivi e contengono solo carte, archetipi ed esiti: mai nomi utente, mai indirizzi IP.',
     points: [
       'Zero cookie di profilazione',
       'Snapshot diagnostici senza dati personali',
-      'Opt-out in un clic',
+      'Statistiche anonime solo se le attivi',
     ],
   },
   pricing: {
@@ -123,7 +123,7 @@ export const it: Dictionary = {
       },
       {
         q: 'Che dati raccoglie TapLens?',
-        a: 'Solo statistiche anonime sulle sidate: carte, archetipi, numero del game, mano/pesca ed esito. Nessun nome utente, nessun indirizzo IP, nessun identificativo. Puoi disattivarle dalle impostazioni.',
+        a: 'Nulla, a meno che non lo scelga tu. Se attivi le statistiche anonime sulle sidate nell’estensione, invia solo carte, archetipi, numero del game, mano/pesca ed esito: niente nomi utente, niente indirizzi IP, nessun identificativo. Puoi disattivarle in qualsiasi momento.',
       },
       {
         q: 'Come segnalo un problema?',
@@ -176,7 +176,7 @@ export const it: Dictionary = {
           heading: '3. Dati trattati, finalità e basi giuridiche',
           paragraphs: [],
           items: [
-            '**Statistiche anonime sulle sidate** (attive di default, disattivabili in qualsiasi momento): carte inserite/rimosse, archetipi, numero del game, mano/pesca, esito e settimana ISO. Non contengono nome utente, indirizzo IP, identificativi di dispositivo o di sessione. Sono dati anonimi e servono a calcolare i suggerimenti aggregati della community. L’indirizzo IP necessario al trasporto della richiesta non viene registrato. L’invio si basa sul nostro legittimo interesse a migliorare i suggerimenti (art. 6, par. 1, lett. f GDPR): puoi opporti in qualsiasi momento con l’interruttore di opt-out, che blocca subito ogni invio. In Firefox vengono inviate solo se concedi anche l’autorizzazione alla raccolta dati.',
+            '**Statistiche anonime sulle sidate** (disattivate di default: inviate solo se le attivi nell’estensione): carte entrate e uscite dal sideboard, archetipi, numero del game, mano o pesca, esito e settimana ISO. Non contengono nome utente, indirizzo IP né identificativi di dispositivo o di sessione e servono solo a calcolare i suggerimenti aggregati della community; l’indirizzo IP necessario al trasporto della richiesta non viene registrato. Base giuridica: il tuo consenso (art. 6, par. 1, lett. a GDPR e art. 122 del Codice privacy, che recepisce l’art. 5, par. 3 della direttiva ePrivacy), revocabile in qualsiasi momento con lo stesso interruttore, senza pregiudicare gli invii precedenti. In Firefox vengono inviate solo se concedi anche l’autorizzazione del browser alla raccolta dati.',
             '**Segnalazione bug** (solo su tua iniziativa): versione dell’estensione, tipo e versione del browser, eventi diagnostici ripuliti da email, URL con parametri, IP e token, e la descrizione che scrivi. Puoi rivedere lo snapshot prima dell’invio. Base giuridica: tua richiesta di assistenza (art. 6.1.b GDPR).',
             '**Email di aggiornamento**: indirizzo email, solo previo tuo consenso, revocabile in ogni momento tramite il link presente in ogni email (art. 6.1.a).',
             '**Sito web**: il sito è statico, non usa cookie di profilazione né strumenti di analisi. Il fornitore di hosting può trattare log tecnici di sicurezza (indirizzo IP, user agent) per il tempo strettamente necessario (art. 6.1.f, legittimo interesse alla sicurezza del servizio).',
@@ -192,7 +192,7 @@ export const it: Dictionary = {
         {
           heading: '5. Conservazione',
           paragraphs: [
-            'I dati locali restano sul tuo dispositivo finché non disinstalli l’estensione o non li elimini dalle impostazioni. L’indirizzo e-mail per gli aggiornamenti è conservato finché non annulli l’iscrizione o non ci chiedi di cancellarlo. Le segnalazioni di bug sono cancellate entro 12 mesi dalla chiusura.',
+            'I dati locali restano sul tuo dispositivo finché non disinstalli l’estensione o non li elimini dalle impostazioni. Le statistiche anonime sulle sidate sono cancellate automaticamente 12 mesi dopo la settimana a cui si riferiscono. L’indirizzo e-mail per gli aggiornamenti è conservato finché non annulli l’iscrizione o non ci chiedi di cancellarlo. Le segnalazioni di bug sono cancellate entro 12 mesi dalla chiusura.',
           ],
           items: [],
         },
@@ -254,7 +254,7 @@ export const it: Dictionary = {
         {
           heading: 'Estensione',
           paragraphs: [
-            'L’estensione salva le tue preferenze (ad esempio lo stato dell’overlay, la lingua o l’opt-out dalle statistiche) in `chrome.storage` sul tuo dispositivo. Non si tratta di cookie e queste informazioni non vengono condivise.',
+            'L’estensione salva le tue preferenze (ad esempio lo stato dell’overlay, la lingua o la tua scelta sulle statistiche anonime) in `chrome.storage` sul tuo dispositivo. Non si tratta di cookie e queste informazioni non vengono condivise.',
           ],
           items: [],
         },

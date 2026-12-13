@@ -65,11 +65,11 @@ export const fr: Dictionary = {
   },
   privacy: {
     title: 'Confidentialité dès la conception. Pas qu’un slogan.',
-    body: 'Vos matchs restent dans votre navigateur. Les statistiques de sideboard anonymes ne contiennent que des cartes, des archétypes et des résultats — jamais de noms d’utilisateur, jamais d’adresses IP. Désactivez-les quand vous le souhaitez.',
+    body: 'Vos parties restent dans votre navigateur. Les statistiques de sideboard anonymes sont désactivées tant que vous ne les activez pas et ne contiennent que cartes, archétypes et résultats — jamais de noms d’utilisateur, jamais d’adresses IP.',
     points: [
       'Aucun cookie de traçage',
       'Instantanés de diagnostic sans données personnelles',
-      'Désactivation en un clic',
+      'Statistiques anonymes uniquement si vous les activez',
     ],
   },
   pricing: {
@@ -123,7 +123,7 @@ export const fr: Dictionary = {
       },
       {
         q: 'Quelles données TapLens collecte-t-il ?',
-        a: 'Uniquement des statistiques de sideboard anonymes : cartes, archétypes, numéro de manche, commencer/piocher et résultat. Aucun nom d’utilisateur, aucune adresse IP, aucun identifiant. Vous pouvez les désactiver dans les paramètres.',
+        a: 'Rien, sauf si vous le choisissez. Si vous activez les statistiques de sideboard anonymes dans l’extension, elle n’envoie que les cartes, les archétypes, le numéro de manche, commencer/piocher et le résultat : aucun nom d’utilisateur, aucune adresse IP, aucun identifiant. Vous pouvez les désactiver à tout moment.',
       },
       {
         q: 'Comment signaler un problème ?',
@@ -177,7 +177,7 @@ export const fr: Dictionary = {
           heading: '3. Données traitées, finalités et bases juridiques',
           paragraphs: [],
           items: [
-            '**Statistiques de sideboard anonymes** (activées par défaut, désactivables à tout moment) : cartes entrées et sorties du sideboard, archétypes, numéro de manche, commencer/piocher, résultat et semaine ISO. Elles ne contiennent aucun nom d’utilisateur, aucune adresse IP ni aucun identifiant d’appareil ou de session. Il s’agit de données anonymes, utilisées pour calculer les suggestions agrégées de la communauté. L’adresse IP nécessaire à l’acheminement de la requête n’est pas enregistrée. Leur envoi repose sur notre intérêt légitime à améliorer les suggestions (art. 6, par. 1, point f du RGPD) : vous pouvez vous y opposer à tout moment avec l’interrupteur de désactivation, qui arrête immédiatement tout envoi. Dans Firefox, elles ne sont envoyées que si vous accordez aussi l’autorisation de collecte de données.',
+            '**Statistiques de sideboard anonymes** (désactivées par défaut : envoyées uniquement si vous les activez dans l’extension) : cartes entrées et sorties du sideboard, archétypes, numéro de manche, commencer/piocher, résultat et semaine ISO. Elles ne contiennent aucun nom d’utilisateur, aucune adresse IP ni aucun identifiant d’appareil ou de session et servent uniquement à calculer les suggestions agrégées de la communauté ; l’adresse IP nécessaire à l’acheminement de la requête n’est pas enregistrée. Base juridique : votre consentement (art. 6, par. 1, point a du RGPD et art. 122 du Code italien de la vie privée, qui transpose l’art. 5, par. 3 de la directive ePrivacy), que vous pouvez retirer à tout moment avec le même interrupteur, sans effet sur les envois antérieurs. Dans Firefox, elles ne sont en outre envoyées que si vous accordez l’autorisation de collecte de données du navigateur.',
             '**Signalements de bugs** (uniquement à votre initiative) : version de l’extension, type et version du navigateur, événements de diagnostic expurgés des adresses e-mail, des URL avec paramètres, des adresses IP et des jetons, ainsi que la description que vous rédigez. Vous pouvez vérifier l’instantané avant de l’envoyer. Base juridique : votre demande d’assistance (art. 6, paragraphe 1, point b) du RGPD).',
             '**E-mails de mise à jour** : adresse e-mail, uniquement avec votre consentement, que vous pouvez retirer à tout moment au moyen du lien figurant dans chaque e-mail (art. 6, paragraphe 1, point a) du RGPD).',
             '**Site web** : le site est statique et n’utilise ni cookies de profilage ni outils de mesure d’audience. L’hébergeur peut traiter des journaux techniques de sécurité (adresse IP, user agent) pendant la durée strictement nécessaire (art. 6, paragraphe 1, point f) du RGPD, intérêt légitime à assurer la sécurité du service).',
@@ -193,7 +193,7 @@ export const fr: Dictionary = {
         {
           heading: '5. Durée de conservation',
           paragraphs: [
-            'Les données locales restent sur votre appareil jusqu’à ce que vous désinstalliez l’extension ou les supprimiez dans les réglages. L’adresse e-mail pour les nouveautés est conservée jusqu’à votre désinscription ou jusqu’à ce que vous nous demandiez de la supprimer. Les signalements de bugs sont supprimés dans les 12 mois suivant leur clôture.',
+            'Les données locales restent sur votre appareil jusqu’à ce que vous désinstalliez l’extension ou les supprimiez dans les réglages. Les statistiques de sideboard anonymes sont supprimées automatiquement 12 mois après la semaine à laquelle elles se rapportent. L’adresse e-mail pour les nouveautés est conservée jusqu’à votre désinscription ou jusqu’à ce que vous nous demandiez de la supprimer. Les signalements de bugs sont supprimés dans les 12 mois suivant leur clôture.',
           ],
           items: [],
         },
@@ -255,7 +255,7 @@ export const fr: Dictionary = {
         {
           heading: 'Extension',
           paragraphs: [
-            'L’extension enregistre vos préférences (par exemple l’état de l’overlay, la langue ou la désactivation des statistiques) dans `chrome.storage` sur votre appareil. Ce ne sont pas des cookies et elles ne sont pas partagées.',
+            'L’extension enregistre vos préférences (par exemple l’état de l’overlay, la langue ou votre choix concernant les statistiques anonymes) dans `chrome.storage` sur votre appareil. Ce ne sont pas des cookies et elles ne sont pas partagées.',
           ],
           items: [],
         },
