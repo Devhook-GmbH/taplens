@@ -27,6 +27,11 @@ export const PUBLIC_CONTRACT = {
 /**
  * In-game DOM selectors. `null` = not yet mapped against an authenticated game session:
  * the detector stays idle and logs `detector.contract-unmapped` instead of guessing.
+ *
+ * PUBLIC INFORMATION ONLY. endstep.cc's terms forbid tools that "see hidden information or gain an
+ * unfair advantage": a selector may target only what both players can see on screen (battlefield,
+ * graveyards, exile, revealed cards, the visible game log, turn and result indicators). Never map
+ * the opponent's hand, library or any hidden zone, even if the DOM happens to expose it.
  */
 export interface GameSelectors {
   readonly board: string | null;
