@@ -52,6 +52,7 @@ const redirectScript = localeRedirectScript(locales, defaultLocale);
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="sitemap" href="/sitemap-index.xml" />
     <link rel="alternate" type="text/plain" title="LLM brief" href="/llms.txt" />
+    <link rel="alternate" type="text/plain" title="LLM full text" href="/llms-full.txt" />
 
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="TapLens" />
@@ -59,9 +60,17 @@ const redirectScript = localeRedirectScript(locales, defaultLocale);
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
     <meta property="og:image" content={ogImage} />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={dict.meta.ogAlt} />
     <meta property="og:locale" content={htmlLang[locale].replace('-', '_')} />
     {alternates && locales.filter((l) => l !== locale).map((l) => <meta property="og:locale:alternate" content={htmlLang[l].replace('-', '_')} />)}
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImage} />
+    <meta name="twitter:image:alt" content={dict.meta.ogAlt} />
 
     {jsonLd && <script is:inline type="application/ld+json" set:html={jsonLd} />}
   </head>

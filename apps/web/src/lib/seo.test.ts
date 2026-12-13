@@ -2,7 +2,8 @@ import type { WebEnv } from '@taplens/shared/env';
 import { describe, expect, it } from 'vitest';
 import { en } from '../i18n/en';
 import { it as itDict } from '../i18n/it';
-import { buildLlmsTxt } from './llms';
+import { buildLlmsFullTxt, buildLlmsTxt } from './llms';
+import { AI_BOTS, robotsTxt } from './robots';
 import { homeJsonLd, serializeJsonLd } from './structured-data';
 
 const env: WebEnv = {
@@ -22,9 +23,16 @@ describe('structured data', () => {
   it('builds a SoftwareApplication + FAQPage graph', () => {
     const graph = homeJsonLd(env, en, 'en')['@graph'] as Array<Record<string, unknown>>;
     const types = graph.map((node) => node['@type']);
-    expect(types).toEqual(['Organization', 'WebSite', 'SoftwareApplication', 'FAQPage']);
+    expect(types).toEqual(['Organization', 'WebSite', 'SoftwareApplication', 'FAQPage', 'WebPage']);
     const app = graph[2] as Record<string, unknown>;
     expect(app.url).toBe('https://example.test');
+    expect(app.isAccessibleForFree).toBe(true);
+    expect(app.featureList).toHaveLength(en.features.items.length);
+    expect(app.softwareRequirements).toContain('https://endstep.cc');
+    expect(graph[4]).toMatchObject({
+      about: { '@id': app['@id'] },
+      isPartOf: { '@id': 'https://example.test#website' },
+    });
     expect((graph[3]?.mainEntity as unknown[] | undefined)?.length).toBe(en.faq.items.length);
   });
 
@@ -54,5 +62,32 @@ describe('llms.txt', () => {
     for (const path of ['https://example.test ·', '/it', '/de/privacy', '/es', '/fr/privacy'])
       expect(txt).toContain(path);
     expect(txt).toContain('- [Home](https://example.test)');
+  });
+});
+
+describe('GEO: llms-full.txt and robots.txt', () => {
+  it('llms.txt links the company, the compatible client and the full text', () => {
+    const txt = buildLlmsTxt(env, en);
+    expect(txt).toContain('- [Example S.r.l.](https://company.example.test)');
+    expect(txt).toContain('(https://endstep.cc)');
+    expect(txt).toContain('https://example.test/llms-full.txt');
+    expect(txt).toContain('designed, developed and maintained by Example S.r.l.');
+  });
+
+  it('llms-full.txt carries the brief plus both legal texts with placeholders filled', () => {
+    const txt = buildLlmsFullTxt(env, en);
+    expect(txt.startsWith(buildLlmsTxt(env, en).trimEnd())).toBe(true);
+    for (const section of [...en.legal.privacy.sections, ...en.legal.cookie.sections])
+      expect(txt).toContain(`### ${section.heading}`);
+    expect(txt).toContain('privacy@example.test');
+    expect(txt).not.toMatch(/\{(company|address|vatId|privacyEmail)\}/);
+  });
+
+  it('robots.txt welcomes search and AI crawlers, hides /admin, and points to the sitemap', () => {
+    const txt = robotsTxt('https://example.test');
+    for (const bot of ['Googlebot', ...AI_BOTS, '*']) expect(txt).toContain(`User-agent: ${bot}\n`);
+    expect(txt.match(/^Disallow: \/admin$/gm)).toHaveLength(3);
+    expect(txt).not.toMatch(/^Disallow: \/$/m);
+    expect(txt.trimEnd().endsWith('Sitemap: https://example.test/sitemap-index.xml')).toBe(true);
   });
 });

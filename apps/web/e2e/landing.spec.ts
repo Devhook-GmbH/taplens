@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { hydrateIslands } from './helpers';
+import { hydrateIslands, isMobileViewport } from './helpers';
 
 test.describe('landing page', () => {
   test('renders hero, CTA and legal footer (EN default, IT localized)', async ({ page }) => {
@@ -9,6 +9,8 @@ test.describe('landing page', () => {
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Play the game.');
     await expect(page.locator('[data-cta="hero"]')).toHaveAttribute('href', /^https:\/\//);
     await expect(page.getByTestId('company-legal')).toContainText(/VAT IT\d{11}/);
+    // Positioning: compatibility statement with a direct link to the game client.
+    await expect(page.getByTestId('endstep-link')).toHaveAttribute('href', 'https://endstep.cc');
 
     await page.goto('/it');
     await expect(page.locator('html')).toHaveAttribute('lang', 'it-IT');
@@ -41,6 +43,19 @@ test.describe('landing page', () => {
     await expect(page.getByText('Counterspell')).toBeVisible();
   });
 
+  test('"About" section presents the company, reachable from the header', async ({ page }) => {
+    await page.goto('/it');
+    const about = page.locator('#about');
+    await expect(about.getByRole('heading', { level: 2, name: 'Chi siamo' })).toBeVisible();
+    await expect(about.getByTestId('about-company')).toHaveAttribute('href', /^https:\/\//);
+    await expect(about.getByRole('link', { name: /Scrivici/ })).toHaveAttribute('href', /^mailto:/);
+    // The header nav is desktop-only (md:flex); phones reach #about by scrolling.
+    if (!isMobileViewport(page.viewportSize())) {
+      await page.getByRole('navigation').getByRole('link', { name: 'Chi siamo' }).click();
+      await expect(page).toHaveURL(/\/it\/#about$/);
+    }
+  });
+
   test('FAQ works without JavaScript semantics (native details)', async ({ page }) => {
     await page.goto('/fr');
     const first = page.locator('#faq details').first();
@@ -52,7 +67,12 @@ test.describe('landing page', () => {
     const llms = await (await request.get('/llms.txt')).text();
     expect(llms).toMatch(/^# TapLens/);
     expect(llms).toContain('## Languages');
-    expect(await (await request.get('/robots.txt')).text()).toContain('Sitemap:');
+    const robots = await (await request.get('/robots.txt')).text();
+    expect(robots).toContain('Sitemap:');
+    expect(robots).toContain('User-agent: ClaudeBot');
+    const full = await (await request.get('/llms-full.txt')).text();
+    expect(full).toMatch(/^# TapLens/);
+    expect(full).toContain('## Privacy Policy');
     const sitemap = await (await request.get('/sitemap-0.xml')).text();
     for (const lang of ['en-US', 'it-IT', 'de-DE', 'es-ES', 'fr-FR'])
       expect(sitemap).toContain(`hreflang="${lang}"`);

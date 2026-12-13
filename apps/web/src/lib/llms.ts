@@ -1,5 +1,6 @@
+import { ENDSTEP_ORIGIN } from '@taplens/shared/endstep';
 import type { WebEnv } from '@taplens/shared/env';
-import { LOCALE_NAMES } from '@taplens/shared/i18n';
+import { interpolate, LOCALE_NAMES } from '@taplens/shared/i18n';
 import { type Dictionary, localePath, locales } from '../i18n';
 
 /**
@@ -15,7 +16,10 @@ export const buildLlmsTxt = (env: WebEnv, dict: Dictionary): string => {
     `> ${dict.meta.description}`,
     '',
     `TapLens is a Manifest V3 browser extension by ${env.PUBLIC_COMPANY_LEGAL_NAME} (${env.PUBLIC_COMPANY_URL}).`,
-    'It is compatible with the endstep.cc web client and is not affiliated with Endstep or Wizards of the Coast.',
+    `It is a match tracker compatible with the endstep.cc web client (${ENDSTEP_ORIGIN}) and is not affiliated with Endstep or Wizards of the Coast.`,
+    '',
+    '## Features',
+    ...dict.features.items.map((item) => `- **${item.title}**: ${item.body}`),
     '',
     '## Features (Free plan)',
     ...dict.pricing.free.items.map((item) => `- ${item}`),
@@ -25,6 +29,10 @@ export const buildLlmsTxt = (env: WebEnv, dict: Dictionary): string => {
     '',
     '## Privacy',
     dict.privacy.body,
+    '',
+    '## About',
+    ...dict.about.body.map((p) => interpolate(p, { company: env.PUBLIC_COMPANY_LEGAL_NAME })),
+    `Website: ${env.PUBLIC_COMPANY_URL}`,
     '',
     '## FAQ',
     ...dict.faq.items.flatMap((item) => [`### ${item.q}`, item.a, '']),
@@ -37,6 +45,9 @@ export const buildLlmsTxt = (env: WebEnv, dict: Dictionary): string => {
     '',
     '## Links',
     `- [Home](${url(env, '/')})`,
+    `- [Full text for LLMs (features, FAQ, privacy and cookie policy)](${url(env, '/llms-full.txt')})`,
+    `- [${env.PUBLIC_COMPANY_LEGAL_NAME}](${env.PUBLIC_COMPANY_URL})`,
+    `- [endstep.cc (compatible game client)](${ENDSTEP_ORIGIN})`,
     `- [Install from the Chrome Web Store](${env.PUBLIC_CHROME_WEB_STORE_URL})`,
     `- [Privacy Policy](${url(env, '/privacy')})`,
     `- [Cookie Policy](${url(env, '/cookie')})`,
@@ -45,3 +56,46 @@ export const buildLlmsTxt = (env: WebEnv, dict: Dictionary): string => {
   ];
   return lines.join('\n');
 };
+
+/** Legal texts as Markdown: the dictionary markup is already Markdown; only placeholders are filled. */
+const legalMarkdown = (env: WebEnv, doc: Dictionary['legal']['privacy'] | Dictionary['legal']['cookie']) => {
+  const params = {
+    company: env.PUBLIC_COMPANY_LEGAL_NAME,
+    address: env.PUBLIC_COMPANY_ADDRESS,
+    vatId: env.PUBLIC_COMPANY_VAT_ID,
+    privacyEmail: env.PUBLIC_PRIVACY_EMAIL,
+  };
+  return doc.sections.flatMap((section) => [
+    `### ${section.heading}`,
+    ...section.paragraphs.map((p) => interpolate(p, params)),
+    ...section.items.map((item) => `- ${interpolate(item, params)}`),
+    '',
+  ]);
+};
+
+/**
+ * /llms-full.txt — the complete site content in one Markdown file, so a generative engine can
+ * answer (and cite) without crawling every page: brief + pricing details + legal texts.
+ */
+export const buildLlmsFullTxt = (env: WebEnv, dict: Dictionary): string =>
+  [
+    buildLlmsTxt(env, dict).trimEnd(),
+    '',
+    '## Product details',
+    `- ${dict.hero.lede}`,
+    ...dict.hero.trust.map((item) => `- ${item}`),
+    ...dict.privacy.points.map((item) => `- ${item}`),
+    '',
+    `## ${dict.legal.privacy.title}`,
+    `Source: ${url(env, '/privacy')}. ${dict.legal.reviewNote}`,
+    '',
+    ...legalMarkdown(env, dict.legal.privacy),
+    `## ${dict.legal.cookie.title}`,
+    `Source: ${url(env, '/cookie')}`,
+    '',
+    ...legalMarkdown(env, dict.legal.cookie),
+    '## Legal notice',
+    `${env.PUBLIC_COMPANY_LEGAL_NAME}, ${env.PUBLIC_COMPANY_ADDRESS}, ${dict.footer.vat} ${env.PUBLIC_COMPANY_VAT_ID}.`,
+    dict.footer.disclaimer,
+    '',
+  ].join('\n');

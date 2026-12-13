@@ -1,13 +1,19 @@
+import { ENDSTEP_ORIGIN } from '@taplens/shared/endstep';
 import type { WebEnv } from '@taplens/shared/env';
 import type { Dictionary, Locale } from '../i18n';
 import { htmlLang, localePath } from '../i18n';
 
 type JsonLd = Record<string, unknown>;
 
-/** schema.org graph for the home page: Organization + WebSite + SoftwareApplication + FAQPage. */
+/**
+ * schema.org graph for the home page: Organization + WebSite + SoftwareApplication + FAQPage +
+ * WebPage, cross-linked by @id so search and generative engines resolve one entity per thing.
+ */
 export const homeJsonLd = (env: WebEnv, dict: Dictionary, locale: Locale): JsonLd => {
   const url = `${env.PUBLIC_SITE_URL}${localePath(locale)}`.replace(/\/$/, '');
   const orgId = `${env.PUBLIC_COMPANY_URL}#organization`;
+  const appId = `${env.PUBLIC_SITE_URL}#software`;
+  const image = `${env.PUBLIC_SITE_URL}/og.png`;
   return {
     '@context': 'https://schema.org',
     '@graph': [
@@ -19,6 +25,12 @@ export const homeJsonLd = (env: WebEnv, dict: Dictionary, locale: Locale): JsonL
         vatID: env.PUBLIC_COMPANY_VAT_ID,
         email: env.PUBLIC_CONTACT_EMAIL,
         address: env.PUBLIC_COMPANY_ADDRESS,
+        contactPoint: {
+          '@type': 'ContactPoint',
+          contactType: 'customer support',
+          email: env.PUBLIC_CONTACT_EMAIL,
+          availableLanguage: Object.values(htmlLang),
+        },
       },
       {
         '@type': 'WebSite',
@@ -30,9 +42,15 @@ export const homeJsonLd = (env: WebEnv, dict: Dictionary, locale: Locale): JsonL
       },
       {
         '@type': 'SoftwareApplication',
+        '@id': appId,
         name: 'TapLens',
         url,
         description: dict.meta.description,
+        image,
+        screenshot: image,
+        isAccessibleForFree: true,
+        featureList: dict.features.items.map((item) => `${item.title}: ${item.body}`),
+        softwareRequirements: `${ENDSTEP_ORIGIN} (web client)`,
         applicationCategory: 'BrowserApplication',
         applicationSubCategory: 'Game utility',
         operatingSystem: 'Chrome, Microsoft Edge, Brave (Chromium, Manifest V3)',
@@ -62,6 +80,18 @@ export const homeJsonLd = (env: WebEnv, dict: Dictionary, locale: Locale): JsonL
           name: item.q,
           acceptedAnswer: { '@type': 'Answer', text: item.a },
         })),
+      },
+      {
+        '@type': 'WebPage',
+        '@id': `${url}#webpage`,
+        url,
+        name: dict.meta.title,
+        description: dict.meta.description,
+        inLanguage: htmlLang[locale],
+        isPartOf: { '@id': `${env.PUBLIC_SITE_URL}#website` },
+        about: { '@id': appId },
+        primaryImageOfPage: image,
+        publisher: { '@id': orgId },
       },
     ],
   };
