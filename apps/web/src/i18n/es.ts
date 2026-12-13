@@ -176,7 +176,7 @@ export const es: Dictionary = {
           heading: '3. Datos tratados, finalidades y bases jurídicas',
           paragraphs: [],
           items: [
-            '**Estadísticas anónimas de sideboard** (activadas por defecto, desactivables en cualquier momento): cartas que entran y salen del sideboard, arquetipos, número de game, si empiezas o robas, resultado y semana ISO. No contienen nombre de usuario, dirección IP ni identificadores de dispositivo o de sesión. Son datos anónimos y se utilizan para calcular las sugerencias agregadas de la comunidad. La dirección IP necesaria para transportar la solicitud no se registra.',
+            '**Estadísticas anónimas de sideboard** (activadas por defecto, desactivables en cualquier momento): cartas que entran y salen del sideboard, arquetipos, número de game, si empiezas o robas, resultado y semana ISO. No contienen nombre de usuario, dirección IP ni identificadores de dispositivo o de sesión. Son datos anónimos y se utilizan para calcular las sugerencias agregadas de la comunidad. La dirección IP necesaria para transportar la solicitud no se registra. Su envío se basa en nuestro interés legítimo en mejorar las sugerencias (art. 6.1.f RGPD): puedes oponerte en cualquier momento con el interruptor de exclusión, que detiene de inmediato cualquier envío. En Firefox solo se envían si además concedes el permiso de recopilación de datos.',
             '**Informes de errores** (solo por iniciativa tuya): versión de la extensión, tipo y versión del navegador, eventos de diagnóstico depurados de direcciones de correo electrónico, URL con parámetros, IP y tokens, y la descripción que escribas. Puedes revisar el snapshot antes de enviarlo. Base jurídica: tu solicitud de asistencia (art. 6.1.b) RGPD).',
             '**Cuenta Pro y pagos**: dirección de correo electrónico y estado de la suscripción; los datos de pago los trata directamente Stripe y nunca pasan por nuestros sistemas. Base jurídica: ejecución del contrato (art. 6.1.b) RGPD) y cumplimiento de obligaciones fiscales (art. 6.1.c) RGPD).',
             '**Correos electrónicos de actualizaciones**: dirección de correo electrónico, solo con tu consentimiento, que puedes retirar en cualquier momento mediante el enlace incluido en cada correo (art. 6.1.a) RGPD).',
@@ -207,6 +207,20 @@ export const es: Dictionary = {
         {
           heading: '7. Menores',
           paragraphs: ['El servicio Pro no está dirigido a menores de 14 años.'],
+          items: [],
+        },
+        {
+          heading: '8. Decisiones automatizadas y carácter voluntario de los datos',
+          paragraphs: [
+            'TapLens no toma decisiones basadas únicamente en el tratamiento automatizado, incluida la elaboración de perfiles (art. 22 RGPD). Facilitar datos es voluntario: la extensión funciona por completo sin enviarnos nada.',
+          ],
+          items: [],
+        },
+        {
+          heading: '9. Cambios en esta política',
+          paragraphs: [
+            'Publicamos cada cambio en esta página y actualizamos la fecha de la parte superior. Si un cambio afecta al tratamiento de datos ya recogidos, te pediremos el consentimiento cuando la ley lo exija.',
+          ],
           items: [],
         },
       ],

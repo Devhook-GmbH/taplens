@@ -177,7 +177,7 @@ export const de: Dictionary = {
           heading: '3. Verarbeitete Daten, Zwecke und Rechtsgrundlagen',
           paragraphs: [],
           items: [
-            '**Anonyme Sideboard-Statistiken** (standardmäßig aktiviert, jederzeit deaktivierbar): ein- und ausgesidete Karten, Archetypen, Game-Nummer, Play/Draw, Ergebnis und ISO-Kalenderwoche. Sie enthalten keinen Benutzernamen, keine IP-Adresse und keine Geräte- oder Sitzungskennung. Es handelt sich um anonyme Daten, die zur Berechnung der aggregierten Empfehlungen der Community dienen. Die für die Übertragung der Anfrage erforderliche IP-Adresse wird nicht gespeichert.',
+            '**Anonyme Sideboard-Statistiken** (standardmäßig aktiviert, jederzeit deaktivierbar): ein- und ausgesidete Karten, Archetypen, Game-Nummer, Play/Draw, Ergebnis und ISO-Kalenderwoche. Sie enthalten keinen Benutzernamen, keine IP-Adresse und keine Geräte- oder Sitzungskennung. Es handelt sich um anonyme Daten, die zur Berechnung der aggregierten Empfehlungen der Community dienen. Die für die Übertragung der Anfrage erforderliche IP-Adresse wird nicht gespeichert. Die Übermittlung beruht auf unserem berechtigten Interesse, die Empfehlungen zu verbessern (Art. 6 Abs. 1 lit. f DSGVO): Du kannst jederzeit mit dem Opt-out-Schalter widersprechen, der jede Übermittlung sofort stoppt. In Firefox werden sie nur gesendet, wenn du zusätzlich die Berechtigung zur Datenerhebung erteilst.',
             '**Bug-Reports** (nur auf deine Initiative): Version der Erweiterung, Browsertyp und -version, Diagnoseereignisse, aus denen E-Mail-Adressen, URLs mit Parametern, IP-Adressen und Tokens entfernt wurden, sowie die von dir verfasste Beschreibung. Du kannst den Snapshot vor dem Senden prüfen. Rechtsgrundlage: deine Supportanfrage (Art. 6 Abs. 1 lit. b DSGVO).',
             '**Pro-Konto und Zahlungen**: E-Mail-Adresse und Abonnementstatus; Zahlungsdaten werden direkt von Stripe verarbeitet und gelangen nie in unsere Systeme. Rechtsgrundlage: Vertragserfüllung (Art. 6 Abs. 1 lit. b DSGVO) und steuerrechtliche Pflichten (Art. 6 Abs. 1 lit. c DSGVO).',
             '**Update-E-Mails**: E-Mail-Adresse, nur mit deiner Einwilligung, die du jederzeit über den Link in jeder E-Mail widerrufen kannst (Art. 6 Abs. 1 lit. a DSGVO).',
@@ -208,6 +208,20 @@ export const de: Dictionary = {
         {
           heading: '7. Minderjährige',
           paragraphs: ['Der Pro-Dienst richtet sich nicht an Kinder unter 14 Jahren.'],
+          items: [],
+        },
+        {
+          heading: '8. Automatisierte Entscheidungen und Freiwilligkeit',
+          paragraphs: [
+            'TapLens trifft keine ausschließlich auf automatisierter Verarbeitung beruhenden Entscheidungen, einschließlich Profiling (Art. 22 DSGVO). Die Bereitstellung von Daten ist freiwillig: Die Erweiterung funktioniert vollständig, ohne uns etwas zu senden.',
+          ],
+          items: [],
+        },
+        {
+          heading: '9. Änderungen dieser Erklärung',
+          paragraphs: [
+            'Wir veröffentlichen jede Änderung auf dieser Seite und aktualisieren das Datum oben. Betrifft eine Änderung die Verarbeitung bereits erhobener Daten, holen wir deine Einwilligung ein, soweit das Gesetz dies verlangt.',
+          ],
           items: [],
         },
       ],

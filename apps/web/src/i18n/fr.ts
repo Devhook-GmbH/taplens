@@ -177,7 +177,7 @@ export const fr: Dictionary = {
           heading: '3. Données traitées, finalités et bases juridiques',
           paragraphs: [],
           items: [
-            '**Statistiques de sideboard anonymes** (activées par défaut, désactivables à tout moment) : cartes entrées et sorties du sideboard, archétypes, numéro de manche, commencer/piocher, résultat et semaine ISO. Elles ne contiennent aucun nom d’utilisateur, aucune adresse IP ni aucun identifiant d’appareil ou de session. Il s’agit de données anonymes, utilisées pour calculer les suggestions agrégées de la communauté. L’adresse IP nécessaire à l’acheminement de la requête n’est pas enregistrée.',
+            '**Statistiques de sideboard anonymes** (activées par défaut, désactivables à tout moment) : cartes entrées et sorties du sideboard, archétypes, numéro de manche, commencer/piocher, résultat et semaine ISO. Elles ne contiennent aucun nom d’utilisateur, aucune adresse IP ni aucun identifiant d’appareil ou de session. Il s’agit de données anonymes, utilisées pour calculer les suggestions agrégées de la communauté. L’adresse IP nécessaire à l’acheminement de la requête n’est pas enregistrée. Leur envoi repose sur notre intérêt légitime à améliorer les suggestions (art. 6, par. 1, point f du RGPD) : vous pouvez vous y opposer à tout moment avec l’interrupteur de désactivation, qui arrête immédiatement tout envoi. Dans Firefox, elles ne sont envoyées que si vous accordez aussi l’autorisation de collecte de données.',
             '**Signalements de bugs** (uniquement à votre initiative) : version de l’extension, type et version du navigateur, événements de diagnostic expurgés des adresses e-mail, des URL avec paramètres, des adresses IP et des jetons, ainsi que la description que vous rédigez. Vous pouvez vérifier l’instantané avant de l’envoyer. Base juridique : votre demande d’assistance (art. 6, paragraphe 1, point b) du RGPD).',
             '**Compte Pro et paiements** : adresse e-mail et statut de l’abonnement ; les données de paiement sont traitées directement par Stripe et ne transitent jamais par nos systèmes. Base juridique : exécution du contrat (art. 6, paragraphe 1, point b) du RGPD) et respect des obligations fiscales (art. 6, paragraphe 1, point c) du RGPD).',
             '**E-mails de mise à jour** : adresse e-mail, uniquement avec votre consentement, que vous pouvez retirer à tout moment au moyen du lien figurant dans chaque e-mail (art. 6, paragraphe 1, point a) du RGPD).',
@@ -208,6 +208,20 @@ export const fr: Dictionary = {
         {
           heading: '7. Mineurs',
           paragraphs: ['Le service Pro n’est pas destiné aux enfants de moins de 14 ans.'],
+          items: [],
+        },
+        {
+          heading: '8. Décisions automatisées et caractère facultatif des données',
+          paragraphs: [
+            'TapLens ne prend aucune décision fondée exclusivement sur un traitement automatisé, y compris le profilage (art. 22 du RGPD). La fourniture de données est facultative : l’extension fonctionne entièrement sans rien nous envoyer.',
+          ],
+          items: [],
+        },
+        {
+          heading: '9. Modifications de cette politique',
+          paragraphs: [
+            'Nous publions chaque modification sur cette page en mettant à jour la date en haut. Si une modification concerne le traitement de données déjà collectées, nous vous demanderons votre consentement lorsque la loi l’exige.',
+          ],
           items: [],
         },
       ],

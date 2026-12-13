@@ -170,7 +170,7 @@ export const it: Dictionary = {
           heading: '3. Dati trattati, finalità e basi giuridiche',
           paragraphs: [],
           items: [
-            '**Statistiche anonime sulle sidate** (attive di default, disattivabili in qualsiasi momento): carte inserite/rimosse, archetipi, numero del game, mano/pesca, esito e settimana ISO. Non contengono nome utente, indirizzo IP, identificativi di dispositivo o di sessione. Sono dati anonimi e servono a calcolare i suggerimenti aggregati della community. L’indirizzo IP necessario al trasporto della richiesta non viene registrato.',
+            '**Statistiche anonime sulle sidate** (attive di default, disattivabili in qualsiasi momento): carte inserite/rimosse, archetipi, numero del game, mano/pesca, esito e settimana ISO. Non contengono nome utente, indirizzo IP, identificativi di dispositivo o di sessione. Sono dati anonimi e servono a calcolare i suggerimenti aggregati della community. L’indirizzo IP necessario al trasporto della richiesta non viene registrato. L’invio si basa sul nostro legittimo interesse a migliorare i suggerimenti (art. 6, par. 1, lett. f GDPR): puoi opporti in qualsiasi momento con l’interruttore di opt-out, che blocca subito ogni invio. In Firefox vengono inviate solo se concedi anche l’autorizzazione alla raccolta dati.',
             '**Segnalazione bug** (solo su tua iniziativa): versione dell’estensione, tipo e versione del browser, eventi diagnostici ripuliti da email, URL con parametri, IP e token, e la descrizione che scrivi. Puoi rivedere lo snapshot prima dell’invio. Base giuridica: tua richiesta di assistenza (art. 6.1.b GDPR).',
             '**Account Pro e pagamenti**: indirizzo email e stato dell’abbonamento; i dati di pagamento sono trattati direttamente da Stripe e non transitano dai nostri sistemi. Base giuridica: esecuzione del contratto (art. 6.1.b) e obblighi fiscali (art. 6.1.c).',
             '**Email di aggiornamento**: indirizzo email, solo previo tuo consenso, revocabile in ogni momento tramite il link presente in ogni email (art. 6.1.a).',
@@ -201,6 +201,20 @@ export const it: Dictionary = {
         {
           heading: '7. Minori',
           paragraphs: ['Il servizio Pro non è destinato a minori di 14 anni.'],
+          items: [],
+        },
+        {
+          heading: '8. Decisioni automatizzate e natura facoltativa dei dati',
+          paragraphs: [
+            'TapLens non adotta decisioni basate unicamente su trattamenti automatizzati, compresa la profilazione (art. 22 GDPR). Il conferimento dei dati è facoltativo: l’estensione funziona completamente senza inviarci nulla.',
+          ],
+          items: [],
+        },
+        {
+          heading: '9. Modifiche a questa informativa',
+          paragraphs: [
+            'Pubblichiamo ogni modifica su questa pagina aggiornando la data in alto. Se una modifica riguarda il trattamento di dati già raccolti, ti chiederemo il consenso nei casi previsti dalla legge.',
+          ],
           items: [],
         },
       ],

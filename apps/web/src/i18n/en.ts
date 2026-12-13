@@ -165,7 +165,7 @@ export const en = {
           heading: '3. Data processed, purposes and legal bases',
           paragraphs: [],
           items: [
-            '**Anonymous sideboard statistics** (on by default, can be turned off at any time): cards sided in/out, archetypes, game number, play/draw, result and ISO week. They contain no username, IP address, device or session identifier. They are anonymous data used to compute the community’s aggregated suggestions. The IP address needed to transport the request is not recorded.',
+            '**Anonymous sideboard statistics** (on by default, can be turned off at any time): cards sided in/out, archetypes, game number, play/draw, result and ISO week. They contain no username, IP address, device or session identifier. They are anonymous data used to compute the community’s aggregated suggestions. The IP address needed to transport the request is not recorded. Their transmission is based on our legitimate interest in improving the suggestions (Art. 6(1)(f) GDPR): you can object at any time with the opt-out switch, which stops any sending immediately. In Firefox they are sent only if you also grant the data-collection permission.',
             '**Bug reports** (only on your initiative): extension version, browser type and version, diagnostic events scrubbed of e-mails, URLs with parameters, IPs and tokens, and the description you write. You can review the snapshot before sending it. Legal basis: your support request (Art. 6(1)(b) GDPR).',
             '**Pro account and payments**: e-mail address and subscription status; payment data is processed directly by Stripe and never passes through our systems. Legal basis: performance of the contract (Art. 6(1)(b)) and tax obligations (Art. 6(1)(c)).',
             '**Update e-mails**: e-mail address, only with your consent, which you can withdraw at any time through the link in every e-mail (Art. 6(1)(a)).',
@@ -196,6 +196,20 @@ export const en = {
         {
           heading: '7. Children',
           paragraphs: ['The Pro service is not intended for children under 14.'],
+          items: [],
+        },
+        {
+          heading: '8. Automated decisions and optional data',
+          paragraphs: [
+            'TapLens takes no decision based solely on automated processing, including profiling (Art. 22 GDPR). Providing data is optional: the extension works fully without sending anything to us.',
+          ],
+          items: [],
+        },
+        {
+          heading: '9. Changes to this policy',
+          paragraphs: [
+            'We publish every change on this page and update the date at the top. If a change affects how data already collected is processed, we will ask for your consent where the law requires it.',
+          ],
           items: [],
         },
       ],
