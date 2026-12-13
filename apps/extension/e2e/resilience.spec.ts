@@ -83,7 +83,7 @@ test.describe('TapLens extension — unhappy paths', () => {
     expect(snapshot.events.map((e: { code: string }) => e.code)).toContain('storage.corrupt-row');
   });
 
-  test('unmapped game selectors: overlay stays idle and the condition is logged for diagnostics', async ({
+  test('outside a game (lobby): overlay stays idle, nothing is observed or logged as an error', async ({
     context,
     extensionId,
   }) => {
@@ -93,15 +93,13 @@ test.describe('TapLens extension — unhappy paths', () => {
 
     const popup = await context.newPage();
     await openPopup(popup, extensionId);
-    await expect
-      .poll(async () => {
-        const { res } = await rpc<{ events: Array<{ code: string }> }>(popup, 'diagnostics:snapshot', {
-          userAgent: 'x',
-          isBrave: false,
-        });
-        return res?.events.map((e) => e.code) ?? [];
-      })
-      .toContain('detector.contract-unmapped');
+    const { res } = await rpc<{ events: Array<{ code: string }> }>(popup, 'diagnostics:snapshot', {
+      userAgent: 'x',
+      isBrave: false,
+    });
+    const codes = res?.events.map((e) => e.code) ?? [];
+    expect(codes).not.toContain('detector.contract-unmapped');
+    expect(codes).not.toContain('detector.contract-broken');
   });
 
   test('the overlay survives a host page that re-renders its DOM aggressively', async ({ context }) => {

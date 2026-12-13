@@ -1,6 +1,6 @@
 import { type ArchetypeEstimator, libraryDrawOdds } from '@taplens/shared';
+import type { GameSnapshot } from '@taplens/shared/endstep/tracker';
 import type { OverlayViewModel } from '@taplens/ui';
-import type { DetectorState } from '../detection/match-detector';
 
 const countCards = (names: readonly string[]) => {
   const counts = new Map<string, number>();
@@ -10,20 +10,20 @@ const countCards = (names: readonly string[]) => {
 
 /** Pure mapping from domain state to what the overlay renders (presentation model). */
 export const toOverlayViewModel = (
-  state: DetectorState,
+  game: GameSnapshot | null,
   estimator: ArchetypeEstimator,
   library: ReadonlyMap<string, number> = new Map(),
-  game?: { number: number; onThePlay: boolean },
 ): OverlayViewModel => {
-  if (state.kind !== 'in-game') return { status: 'idle', opponentCards: [], archetypes: [], draws: [] };
+  if (!game) return { status: 'idle', opponentCards: [], archetypes: [], draws: [] };
   const librarySize = [...library.values()].reduce((sum, n) => sum + n, 0);
   return {
     status: 'in-game',
-    ...(game ? { gameNumber: game.number, onThePlay: game.onThePlay } : {}),
+    gameNumber: game.gameNumber,
+    onThePlay: game.onThePlay,
     librarySize,
-    opponentCards: countCards(state.opponentCards),
+    opponentCards: countCards(game.opponentCards),
     archetypes: estimator
-      .estimate(state.opponentCards)
+      .estimate(game.opponentCards)
       .map(({ archetypeId, name, confidence }) => ({ id: archetypeId, name, confidence })),
     draws: libraryDrawOdds(library)
       .slice(0, 8)

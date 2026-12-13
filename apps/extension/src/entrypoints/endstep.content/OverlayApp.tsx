@@ -2,9 +2,9 @@ import { SignatureArchetypeEstimator } from '@taplens/shared';
 import { Overlay } from '@taplens/ui';
 import { useEffect, useMemo, useState } from 'react';
 import { seedArchetypes } from '../../lib/archetypes/seed';
-import type { DetectorState, MatchDetector } from '../../lib/detection/match-detector';
 import { type LanguagePreference, useLocale } from '../../lib/i18n';
 import { toOverlayViewModel } from '../../lib/overlay/view-model';
+import type { GameStore } from '../../lib/tracking/endstep-tracking';
 
 const estimator = new SignatureArchetypeEstimator(seedArchetypes);
 
@@ -16,12 +16,13 @@ export interface CollapsedPreference {
 }
 
 export const OverlayApp = ({
-  detector,
+  game,
   preference,
   language,
   languages,
 }: {
-  detector: MatchDetector;
+  /** The game in progress, from the endstep.cc adapter (null between games). */
+  game: GameStore;
   preference: CollapsedPreference;
   /** Shared UI-language preference: changing it in the popup re-renders the overlay instantly. */
   language: LanguagePreference;
@@ -29,10 +30,10 @@ export const OverlayApp = ({
   languages: readonly string[];
 }) => {
   const { locale } = useLocale(language, languages);
-  const [state, setState] = useState<DetectorState>(detector.current);
+  const [current, setCurrent] = useState(game.current);
   const [collapsed, setCollapsed] = useState<boolean | undefined>(undefined);
 
-  useEffect(() => detector.subscribe(setState), [detector]);
+  useEffect(() => game.subscribe(setCurrent), [game]);
 
   useEffect(() => {
     // Storage unavailable (quota, extension context invalidated…) ⇒ fall back to expanded, in memory.
@@ -47,7 +48,7 @@ export const OverlayApp = ({
     }
   }, [preference]);
 
-  const model = useMemo(() => toOverlayViewModel(state, estimator), [state]);
+  const model = useMemo(() => toOverlayViewModel(current, estimator), [current]);
 
   // Avoid a flash of the expanded panel before the persisted preference is read.
   if (collapsed === undefined) return null;

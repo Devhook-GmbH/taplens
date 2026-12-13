@@ -1,88 +1,147 @@
-import { describe, expect, it, vi } from 'vitest';
-import { MatchDetector } from './match-detector';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { type DetectorState, MatchDetector } from './match-detector';
 
-const selectors = {
-  board: '[data-test="board"]',
-  opponentName: '[data-test="opp-name"]',
-  opponentCardZones: '[data-test="opp-card"]',
-  gameLog: '[data-test="log"]',
-  turnIndicator: '[data-test="turn"]',
-};
-
+/** Anonymised skeleton of the real game screen (captured 2026-12-13, viewer seat 0). */
+const GAME_HTML = readFileSync(resolve('src/lib/detection/fixtures/endstep-game.html'), 'utf8');
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+const microtask = (cb: () => void) => queueMicrotask(cb);
 
-const mount = () => {
-  const root = document.createElement('div');
-  document.body.append(root);
-  return root;
+const page = () => {
+  const app = document.createElement('div');
+  app.id = 'root';
+  document.body.append(app);
+  return app;
+};
+const mountGame = (app: HTMLElement) => {
+  app.insertAdjacentHTML('beforeend', GAME_HTML);
+  return app.querySelector('[data-testid="game-root"]') as HTMLElement;
 };
 
-describe('MatchDetector', () => {
-  it('stays passive when the selector contract is unmapped', () => {
-    const detector = new MatchDetector(document.body);
-    const listener = vi.fn();
-    detector.subscribe(listener);
+afterEach(() => {
+  document.body.innerHTML = '';
+  vi.restoreAllMocks();
+});
+
+describe('MatchDetector (DOM side of the adapter)', () => {
+  it('reads the viewer seat from the real game screen when it is already mounted', () => {
+    mountGame(page());
+    const detector = new MatchDetector(document, undefined, { schedule: microtask });
     detector.start();
-    expect(detector.current).toEqual({ kind: 'unmapped' });
-    expect(listener).toHaveBeenCalledTimes(1);
+    expect(detector.current).toEqual({ kind: 'in-game', viewerSeat: '0' });
   });
 
-  it('treats a partially mapped contract as unmapped', () => {
-    const detector = new MatchDetector(mount(), { ...selectors, opponentCardZones: null });
+  it('never observes the document: only game-root and its parent’s direct children', () => {
+    const observe = vi.spyOn(MutationObserver.prototype, 'observe');
+    const app = page();
+    const detector = new MatchDetector(document, undefined, { schedule: microtask });
     detector.start();
-    expect(detector.current.kind).toBe('unmapped');
-  });
-
-  it('emits in-game state with opponent cards and returns to idle', async () => {
-    const root = mount();
-    const detector = new MatchDetector(root, selectors);
-    const states: string[] = [];
-    detector.subscribe((s) =>
-      states.push(s.kind === 'in-game' ? `in-game:${s.opponentCards.join(',')}` : s.kind),
-    );
-    detector.start();
-    detector.start(); // idempotent
-
-    root.innerHTML =
-      '<div data-test="board"><span data-test="opp-card" aria-label="Lightning Bolt"></span><span data-test="opp-card"> </span></div>';
-    await flush();
-    root
-      .querySelector('[data-test="board"]')
-      ?.insertAdjacentHTML('beforeend', '<span data-test="opp-card">Ponder</span>');
-    await flush();
-    root.innerHTML = '';
-    await flush();
-
-    expect(states).toEqual(['idle', 'in-game:Lightning Bolt', 'in-game:Lightning Bolt,Ponder', 'idle']);
-    detector.stop();
-  });
-
-  it('degrades to contract-broken on invalid selectors and stops observing', async () => {
-    const root = mount();
-    const detector = new MatchDetector(root, { ...selectors, board: 'div[[' });
-    const listener = vi.fn();
-    detector.subscribe(listener);
-    detector.start();
-
-    // Browsers report SyntaxError; DOM shims may report a generic DOMException.
-    expect(detector.current).toMatchObject({
-      kind: 'contract-broken',
-      reason: expect.stringMatching(/SyntaxError|DOMException/),
+    expect(observe).not.toHaveBeenCalled(); // no game yet: nothing observed, no polling
+    const root = mountGame(app);
+    detector.noteGameActivity();
+    return flush().then(() => {
+      const targets = observe.mock.calls.map(([target, options]) => [target, options?.subtree === true]);
+      expect(targets).toEqual([
+        [root, true],
+        [app, false],
+      ]);
+      expect(targets.some(([t]) => t === document.body || t === document.documentElement)).toBe(false);
     });
-    root.innerHTML = '<div></div>';
-    await flush();
-    expect(listener).toHaveBeenCalledTimes(2); // initial idle + broken, no re-evaluation storm
   });
 
-  it('unsubscribes listeners', async () => {
-    const root = mount();
-    const detector = new MatchDetector(root, selectors);
-    const listener = vi.fn();
-    const unsubscribe = detector.subscribe(listener);
-    unsubscribe();
+  it('finds a game screen mounted after the first game message, then goes idle when it is removed', async () => {
+    const app = page();
+    const detector = new MatchDetector(document, undefined, { schedule: microtask });
+    const states: DetectorState[] = [];
+    detector.subscribe((s) => states.push(s));
     detector.start();
-    root.innerHTML = '<div data-test="board"></div>';
+    detector.noteGameActivity(); // traffic arrives before React mounted the screen
     await flush();
-    expect(listener).toHaveBeenCalledTimes(1);
+    const root = mountGame(app);
+    detector.noteGameActivity();
+    await flush();
+    root.remove();
+    await flush();
+    expect(states.map((s) => (s.kind === 'in-game' ? `in-game:${s.viewerSeat}` : s.kind))).toEqual([
+      'idle',
+      'in-game:0',
+      'idle',
+    ]);
+  });
+
+  it('follows a seat change and coalesces a burst of mutations into one evaluation per frame', async () => {
+    const root = mountGame(page());
+    const frames: Array<() => void> = [];
+    const detector = new MatchDetector(document, undefined, { schedule: (cb) => frames.push(cb) });
+    const listener = vi.fn();
+    detector.subscribe(listener);
+    detector.start();
+    const own = root.querySelector('[data-board-view="own"]') as HTMLElement;
+    for (let i = 0; i < 200; i++) own.setAttribute('data-board-seat', String(i % 2));
+    own.setAttribute('data-board-seat', '1');
+    await flush();
+    expect(frames).toHaveLength(1); // one scheduled evaluation for the whole burst
+    frames.shift()?.();
+    expect(detector.current).toEqual({ kind: 'in-game', viewerSeat: '1' });
+    expect(listener).toHaveBeenCalledTimes(3); // initial idle, seat 0, seat 1
+  });
+
+  it('reports a null seat for an unexpected value instead of guessing', () => {
+    const root = mountGame(page());
+    root.querySelector('[data-board-view="own"]')?.setAttribute('data-board-seat', 'spectator');
+    const detector = new MatchDetector(document, undefined, { schedule: microtask });
+    detector.start();
+    expect(detector.current).toEqual({ kind: 'in-game', viewerSeat: null });
+  });
+
+  it('gives up looking after the frame budget when no game screen ever appears', () => {
+    page();
+    const frames: Array<() => void> = [];
+    const detector = new MatchDetector(document, undefined, {
+      schedule: (cb) => frames.push(cb),
+      maxLookupFrames: 3,
+    });
+    detector.start();
+    detector.noteGameActivity();
+    detector.noteGameActivity(); // already looking: no second loop
+    let runs = 0;
+    while (frames.length > 0 && runs < 10) {
+      frames.shift()?.();
+      runs += 1;
+    }
+    expect(runs).toBe(3);
+    expect(detector.current).toEqual({ kind: 'idle' });
+  });
+
+  it('stays passive with an unmapped contract and stops on a broken one', () => {
+    mountGame(page());
+    const unmapped = new MatchDetector(document, { gameRoot: null, ownBoard: null });
+    unmapped.start();
+    unmapped.noteGameActivity();
+    expect(unmapped.current).toEqual({ kind: 'unmapped' });
+
+    const broken = new MatchDetector(
+      document,
+      { gameRoot: 'div[[', ownBoard: '[x]' },
+      { schedule: microtask },
+    );
+    broken.start();
+    expect(broken.current).toMatchObject({ kind: 'contract-broken', reason: expect.any(String) });
+    broken.noteGameActivity();
+    expect(broken.current.kind).toBe('contract-broken');
+  });
+
+  it('a stopped detector disconnects its observers and ignores further activity', async () => {
+    const root = mountGame(page());
+    const detector = new MatchDetector(document, undefined, { schedule: microtask });
+    const listener = vi.fn();
+    detector.subscribe(listener);
+    detector.start();
+    detector.stop();
+    root.remove();
+    detector.noteGameActivity();
+    await flush();
+    expect(listener).toHaveBeenCalledTimes(2); // idle, in-game — nothing after stop
   });
 });

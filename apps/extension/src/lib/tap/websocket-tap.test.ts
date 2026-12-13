@@ -1,0 +1,130 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { BridgeEnvelopeSchema } from '@taplens/shared/endstep/bridge';
+import { describe, expect, it, vi } from 'vitest';
+import { installWebSocketTap, type TapWindow } from './websocket-tap';
+
+const fixture = JSON.parse(
+  readFileSync(resolve('../../packages/shared/src/endstep/fixtures/game-stream-bo3.json'), 'utf8'),
+) as { frames: unknown[] };
+
+/** Minimal stand-in for the browser WebSocket: records listeners, lets tests deliver frames. */
+class FakeSocket extends EventTarget {
+  static instances: FakeSocket[] = [];
+  readonly sent: unknown[] = [];
+  constructor(
+    readonly url: string,
+    readonly protocols?: string | string[],
+  ) {
+    super();
+    FakeSocket.instances.push(this);
+  }
+  send(data: unknown) {
+    this.sent.push(data);
+  }
+  deliver(data: unknown) {
+    this.dispatchEvent(new MessageEvent('message', { data }));
+  }
+}
+
+const setup = () => {
+  FakeSocket.instances = [];
+  const posted: Array<{ message: unknown; origin: string }> = [];
+  const win: TapWindow = {
+    WebSocket: FakeSocket as unknown as typeof WebSocket,
+    postMessage: (message, origin) => posted.push({ message, origin }),
+    location: { origin: 'https://endstep.cc' },
+  };
+  installWebSocketTap(win);
+  const open = (url: string) => new win.WebSocket(url) as unknown as FakeSocket;
+  return { win, posted, open };
+};
+
+describe('installWebSocketTap (MAIN world, passive)', () => {
+  it('creates every socket with the native constructor, arguments untouched', () => {
+    const { open } = setup();
+    const socket = open('wss://endstep.cc/ws?mv=1&cap=reauth');
+    expect(socket).toBeInstanceOf(FakeSocket);
+    expect(socket.url).toBe('wss://endstep.cc/ws?mv=1&cap=reauth');
+    socket.send('{"type":"PING"}');
+    expect(socket.sent).toEqual(['{"type":"PING"}']); // nothing intercepted on the way out
+  });
+
+  it('never listens to auth, lobby or profile sockets', () => {
+    const { open, posted } = setup();
+    const auth = open('wss://endstep.cc/ws?mv=1&cap=reauth');
+    const spy = vi.spyOn(auth, 'addEventListener');
+    auth.deliver(JSON.stringify({ type: 'REAUTH_OK', payload: { cellCredential: { bearer: 'secret' } } }));
+    auth.deliver(JSON.stringify(fixture.frames[0]));
+    expect(spy).not.toHaveBeenCalled();
+    expect(posted).toEqual([]);
+  });
+
+  it('posts only allow-listed public facts from the game socket, to the page’s own origin', () => {
+    const { open, posted } = setup();
+    const game = open('wss://c1.endstep.cc/play/forge-b-m-1/ws');
+    for (const frame of fixture.frames) game.deliver(JSON.stringify(frame));
+    game.deliver(JSON.stringify({ type: 'REAUTH_OK', protocolVersion: 1, payload: { bearer: 'secret' } }));
+    game.deliver('{"type":"PONG"}');
+    expect(posted.length).toBeGreaterThan(5);
+    for (const { message, origin } of posted) {
+      expect(origin).toBe('https://endstep.cc');
+      expect(BridgeEnvelopeSchema.safeParse(message).success).toBe(true);
+    }
+    expect(JSON.stringify(posted)).not.toMatch(/bearer|secret|ticket|matchId|gameId|Hidden card/);
+  });
+
+  it('does not alter the frames the page receives', () => {
+    const { open } = setup();
+    const game = open('wss://c1.endstep.cc/play/x/ws');
+    const seen: unknown[] = [];
+    game.addEventListener('message', (e) => seen.push((e as MessageEvent).data));
+    const frame = JSON.stringify(fixture.frames[0]);
+    game.deliver(frame);
+    expect(seen).toEqual([frame]);
+  });
+
+  it('on an unsupported protocol version: one silent notice, then the listener is gone', () => {
+    const { open, posted } = setup();
+    const game = open('wss://c1.endstep.cc/play/x/ws');
+    const remove = vi.spyOn(game, 'removeEventListener');
+    const error = vi.spyOn(console, 'error');
+    const warn = vi.spyOn(console, 'warn');
+    game.deliver(
+      JSON.stringify({
+        type: 'GAME_EVENT',
+        protocolVersion: 2,
+        payload: { type: 'GAME_STARTED', playerIndex: '0' },
+      }),
+    );
+    game.deliver(JSON.stringify(fixture.frames[0]));
+    expect(posted.map((p) => (p.message as { kind: string }).kind)).toEqual(['unsupported-protocol']);
+    expect(remove).toHaveBeenCalledWith('message', expect.any(Function));
+    expect(error).not.toHaveBeenCalled();
+    expect(warn).not.toHaveBeenCalled();
+    // Game sockets opened afterwards are not listened to either.
+    const next = open('wss://c1.endstep.cc/play/y/ws');
+    next.deliver(JSON.stringify(fixture.frames[0]));
+    expect(posted).toHaveLength(1);
+  });
+
+  it('never throws into the page, even if posting fails or the URL is odd', () => {
+    FakeSocket.instances = [];
+    const win: TapWindow = {
+      WebSocket: FakeSocket as unknown as typeof WebSocket,
+      postMessage: () => {
+        throw new Error('window closed');
+      },
+      location: { origin: 'https://endstep.cc' },
+    };
+    installWebSocketTap(win);
+    const odd = {
+      toString: () => {
+        throw new Error('bad url');
+      },
+    };
+    expect(() => new win.WebSocket(odd as unknown as string)).not.toThrow();
+    const game = new win.WebSocket('wss://c1.endstep.cc/play/x/ws') as unknown as FakeSocket;
+    expect(() => game.deliver(JSON.stringify(fixture.frames[0]))).not.toThrow();
+  });
+});

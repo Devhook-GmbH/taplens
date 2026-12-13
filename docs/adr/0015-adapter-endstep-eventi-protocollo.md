@@ -1,6 +1,6 @@
 # ADR-0015 — Adapter endstep.cc: eventi del protocollo + attributi semantici
 
-**Stato:** proposta · 2026-12-13 (in attesa di conferma su §Decisione, punto 1)
+**Stato:** accettata · 2026-12-13 (implementata: `apps/extension/src/lib/tap`, `lib/tracking`, `packages/shared/src/endstep`)
 
 **Contesto.** Ispezione di una partita di pratica contro il bot (sessione guest, Bo3) su endstep.cc,
 sola lettura. Fixture anonimizzate: `packages/shared/src/endstep/fixtures/game-stream-bo3.json`
@@ -24,13 +24,15 @@ sola lettura. Fixture anonimizzate: `packages/shared/src/endstep/fixtures/game-s
 - **Termini di endstep.cc:** vietati strumenti che rivelano informazioni nascoste o danno un
   vantaggio sleale.
 
-**Decisione (proposta).**
+**Decisione.**
 1. **Fonte primaria: eventi del protocollo**, letti da uno script `world: 'MAIN'` che avvolge
-   `WebSocket` **solo** per i socket `/play/` e **solo** in ricezione; ogni messaggio passa da uno
-   schema Zod a lista bianca (`GAME_EVENT` dei tipi sopra, `matchScore`) e solo la proiezione
-   pubblica raggiunge il content script isolato (`postMessage` con canale dedicato, rivalidata
-   lì). Messaggi grezzi, credenziali e ticket non escono mai dallo script; `protocolVersion`
-   diverso da quello del contratto ⇒ `contract-broken`, rilevatore passivo.
+   `WebSocket` (Proxy sul costruttore, nessun payload alterato) **solo** per i socket `/play/` e
+   **solo** in ricezione; ogni messaggio passa da una proiezione a lista bianca in TypeScript puro
+   (`projectFrame`, nessuna dipendenza: script di ~3 KB) e solo i fatti pubblici raggiungono il
+   content script isolato (`postMessage` verso la propria origine), dove sono rivalidati con schemi
+   Zod `strictObject`. Messaggi grezzi, credenziali e ticket non escono mai dallo script;
+   `protocolVersion` diverso da quello del contratto ⇒ il listener si rimuove e il tracking si
+   spegne in silenzio (una sola riga diagnostica, nessun output in console).
 2. **DOM solo per ciò che non è nel flusso:** presenza della partita e posto del giocatore
    (`[data-board-view="own"][data-board-seat]`), con un unico `MutationObserver` limitato a
    `game-root` (mai `document.body`), raggruppato con `requestAnimationFrame`, nessun polling.

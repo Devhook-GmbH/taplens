@@ -11,6 +11,7 @@ import { MatchDetector } from '../../lib/detection/match-detector';
 import { browserLanguages, parsePreference } from '../../lib/i18n';
 import { sendMessage } from '../../lib/messaging';
 import { localePreference, overlayCollapsed } from '../../lib/settings';
+import { createEndstepTracking } from '../../lib/tracking/endstep-tracking';
 import { OverlayApp } from './OverlayApp';
 
 const report = (level: 'info' | 'warn' | 'error', code: string, message: string) =>
@@ -19,11 +20,19 @@ const report = (level: 'info' | 'warn' | 'error', code: string, message: string)
 
 export default defineContentScript({
   matches: [...ENDSTEP_MATCH_PATTERNS],
-  runAt: 'document_idle',
+  // document_start: the bridge must listen before the MAIN-world tap posts its first game message
+  // (a page opened directly on a running game). The overlay itself mounts once the DOM is ready.
+  runAt: 'document_start',
   cssInjectionMode: 'ui',
 
   async main(ctx) {
-    const detector = new MatchDetector(document.body);
+    const detector = new MatchDetector(document);
+    const tracking = createEndstepTracking({
+      win: window,
+      detector,
+      saveMatch: (match) => sendMessage('match:save', match),
+      report,
+    });
     detector.subscribe((state) => {
       if (state.kind === 'unmapped') {
         report(
@@ -35,6 +44,12 @@ export default defineContentScript({
         report('error', 'detector.contract-broken', `selectors unusable on this page (${state.reason})`);
       }
     });
+
+    if (document.readyState === 'loading') {
+      await new Promise<void>((resolve) =>
+        document.addEventListener('DOMContentLoaded', () => resolve(), { once: true }),
+      );
+    }
     detector.start();
 
     const languages = browserLanguages(() => browser.i18n.getUILanguage());
@@ -59,7 +74,7 @@ export default defineContentScript({
             onError={(error) => report('error', 'overlay.render-failed', error.name)}
           >
             <OverlayApp
-              detector={detector}
+              game={tracking.game}
               preference={overlayCollapsed}
               language={localePreference}
               languages={languages}
@@ -70,6 +85,7 @@ export default defineContentScript({
       },
       onRemove(root) {
         root?.unmount();
+        tracking.dispose();
         detector.stop();
       },
     });

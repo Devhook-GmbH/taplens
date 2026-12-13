@@ -6,12 +6,8 @@ import { toOverlayViewModel } from './view-model';
 const estimator = new SignatureArchetypeEstimator(seedArchetypes);
 
 describe('toOverlayViewModel', () => {
-  it.each([
-    { kind: 'unmapped' } as const,
-    { kind: 'idle' } as const,
-    { kind: 'contract-broken', reason: 'SyntaxError' } as const,
-  ])('falls back to the idle overlay for $kind', (state) => {
-    expect(toOverlayViewModel(state, estimator)).toEqual({
+  it('falls back to the idle overlay between games', () => {
+    expect(toOverlayViewModel(null, estimator)).toEqual({
       status: 'idle',
       opponentCards: [],
       archetypes: [],
@@ -19,21 +15,26 @@ describe('toOverlayViewModel', () => {
     });
   });
 
-  it('handles an in-game state with no cards and an empty library', () => {
-    const model = toOverlayViewModel({ kind: 'in-game', opponentCards: [] }, estimator);
-    expect(model).toMatchObject({ status: 'in-game', librarySize: 0, archetypes: [], draws: [] });
-    expect(model.gameNumber).toBeUndefined();
+  it('handles a game with no cards seen yet and an empty library', () => {
+    const model = toOverlayViewModel({ gameNumber: 1, onThePlay: true, opponentCards: [] }, estimator);
+    expect(model).toMatchObject({
+      status: 'in-game',
+      gameNumber: 1,
+      onThePlay: true,
+      librarySize: 0,
+      archetypes: [],
+      draws: [],
+    });
   });
 
   it('aggregates opponent cards, estimates archetypes and computes draw odds', () => {
     const model = toOverlayViewModel(
-      { kind: 'in-game', opponentCards: ['Goblin Guide', 'Lava Spike', 'Goblin Guide'] },
+      { gameNumber: 2, onThePlay: false, opponentCards: ['Goblin Guide', 'Lava Spike', 'Goblin Guide'] },
       estimator,
       new Map([
         ['Island', 6],
         ['Counterspell', 4],
       ]),
-      { number: 2, onThePlay: false },
     );
     expect(model.status).toBe('in-game');
     expect(model.gameNumber).toBe(2);
