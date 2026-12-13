@@ -16,10 +16,13 @@
    torna col mazzo), mostrate nell'overlay dal game 2 e tra un game e l'altro per l'archetipo stimato
    (confidenza ≥ 50%); export PDF locale (lista + guide) con un writer PDF interno da ~2 KB caricato
    on demand.
-6. Invio telemetria (solo con opt-in esplicito, ADR-0014) → Edge Function `telemetry-ingest`; vista aggregata.
+6. ✅ Conferma rapida dell'archetipo avversario a fine match (overlay: prime 3 stime + "Salta"),
+   che alimenta i grafici; invio telemetria solo con opt-in esplicito (ADR-0014) → Edge Function
+   `telemetry-ingest`. Da fare: vista aggregata/suggerimenti della community.
 7. Account gratuito e facoltativo (ADR-0013): Supabase Auth, sync `synced_matches`, box pre-Game 2/3
    "come hai sidato l'ultima volta" + sidata consigliata. Nessun piano a pagamento.
-8. Catalogo archetipi versionato servito dal backend (sostituisce `lib/archetypes/seed.ts`).
+8. Catalogo archetipi: ✅ catalogo iniziale ampliato (30 archetipi: Pauper, Modern, Premodern,
+   Legacy, Pioneer). Da fare: versione servita dal backend (sostituisce `lib/archetypes/seed.ts`).
 9. Landing: pagina `/support`, iscrizione newsletter (double opt-in Resend), versioni EN delle pagine
    legali.
 10. Pubblicazione anche su Edge Add-ons (`wxt submit` supporta `EDGE_*`).

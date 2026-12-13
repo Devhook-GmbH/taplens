@@ -41,6 +41,8 @@ export const es: ExtensionMessages = {
     deckNone: 'Ningún mazo seleccionado',
     deckImport: 'Importar un mazo',
     deckImportTitle: 'Importar un mazo',
+    deckArchetype: 'Arquetipo del mazo (opcional)',
+    deckArchetypeNone: 'Sin indicar',
     deckName: 'Nombre',
     deckFormat: 'Formato',
     deckFormatOther: 'Otro',

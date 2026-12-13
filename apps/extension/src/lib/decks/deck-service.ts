@@ -12,6 +12,8 @@ export interface DeckImportInput {
   readonly name: string;
   readonly format: string;
   readonly text: string;
+  /** The deck's own archetype (optional; needed for anonymous sideboard telemetry). */
+  readonly archetypeId?: string;
 }
 
 export type DeckImportResult =
@@ -35,6 +37,7 @@ export const importDeck = (
     id: deps.newId(),
     name: input.name.trim() || 'Deck',
     format: FormatSchema.catch('other').parse(input.format),
+    ...(input.archetypeId ? { archetypeId: input.archetypeId } : {}),
     mainboard: parsed.mainboard,
     sideboard: parsed.sideboard,
     createdAt: at,

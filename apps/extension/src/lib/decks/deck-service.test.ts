@@ -41,6 +41,9 @@ describe('importDeck', () => {
       reason: 'empty',
       problems: [],
     });
+    expect(
+      importDeck({ name: 'x', format: 'pauper', text: '1 Opt', archetypeId: 'pauper-dimir-terror' }, deps),
+    ).toMatchObject({ ok: true, deck: { archetypeId: 'pauper-dimir-terror' } });
     const fallback = importDeck({ name: '   ', format: 'oathbreaker', text: '1 Opt' }, deps);
     expect(fallback).toMatchObject({ ok: true, deck: { name: 'Deck', format: 'other' } });
     const tooBig = importDeck(

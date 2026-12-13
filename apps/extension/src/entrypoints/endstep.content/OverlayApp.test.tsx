@@ -207,4 +207,38 @@ describe('<OverlayApp />', () => {
     await waitFor(() => expect(active).toHaveBeenCalled());
     expect(screen.queryByRole('region', { name: /Sideboard plan/ })).not.toBeInTheDocument();
   });
+
+  it('after a match asks for the opponent archetype from the cards seen and forwards the answer', async () => {
+    const user = userEvent.setup();
+    const pending = gameStore() as unknown as { store: GameStore };
+    let current: { matchId: string; opponentCards: string[] } | null = {
+      matchId: 'm1',
+      opponentCards: ['Goblin Guide', 'Lava Spike'],
+    };
+    const confirm = vi.fn();
+    const dismiss = vi.fn();
+    const store = {
+      get current() {
+        return current;
+      },
+      subscribe: (cb: (v: typeof current) => void) => {
+        cb(current);
+        return () => undefined;
+      },
+    };
+    render(
+      <OverlayApp
+        game={pending.store}
+        confirmation={{ store, confirm, dismiss }}
+        language={languagePort().port}
+        languages={['en-US']}
+        preference={preference()}
+      />,
+    );
+    await user.click(await screen.findByRole('button', { name: /^Burn/ }));
+    expect(confirm).toHaveBeenCalledWith('modern-burn');
+    await user.click(screen.getByRole('button', { name: 'Skip' }));
+    expect(dismiss).toHaveBeenCalled();
+    current = null;
+  });
 });

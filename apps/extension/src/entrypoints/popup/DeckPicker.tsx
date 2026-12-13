@@ -1,4 +1,4 @@
-import { type Deck, deckSize, FormatSchema } from '@taplens/shared';
+import { type Archetype, type Deck, deckSize, FormatSchema } from '@taplens/shared';
 import { interpolate } from '@taplens/shared/i18n';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { DeckImportInput, DeckImportResult } from '../../lib/decks/deck-service';
@@ -30,10 +30,13 @@ export const DeckPicker = ({
   strings,
   api,
   active,
+  archetypes = [],
 }: {
   strings: Strings;
   api: DeckApi;
   active: ActiveDeckPort;
+  /** Catalogue for the optional deck archetype (used only by opt-in anonymous statistics). */
+  archetypes?: readonly Archetype[];
 }) => {
   const [decks, setDecks] = useState<Deck[]>([]);
   const [selected, setSelected] = useState('');
@@ -41,10 +44,12 @@ export const DeckPicker = ({
   const [name, setName] = useState('');
   const [format, setFormat] = useState<string>('modern');
   const [text, setText] = useState('');
+  const [archetypeId, setArchetypeId] = useState('');
   const [result, setResult] = useState<DeckImportResult | 'error' | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const ids = {
+    archetype: useId(),
     select: useId(),
     name: useId(),
     format: useId(),
@@ -88,7 +93,7 @@ export const DeckPicker = ({
 
   const save = async () => {
     try {
-      const outcome = await api.import({ name, format, text });
+      const outcome = await api.import({ name, format, text, ...(archetypeId ? { archetypeId } : {}) });
       setResult(outcome);
       if (!outcome.ok) return;
       await active.setValue(outcome.deck.id).catch(() => undefined);
@@ -115,6 +120,7 @@ export const DeckPicker = ({
     setOpen(false);
     setName('');
     setText('');
+    setArchetypeId('');
     setResult(null);
   };
 
@@ -231,6 +237,24 @@ export const DeckPicker = ({
                   {formatLabel(f, strings)}
                 </option>
               ))}
+            </select>
+            <label htmlFor={ids.archetype} className="block text-xs font-medium text-ink-300">
+              {strings.deckArchetype}
+            </label>
+            <select
+              id={ids.archetype}
+              value={archetypeId}
+              onChange={(event) => setArchetypeId(event.target.value)}
+              className="min-h-11 w-full cursor-pointer rounded-xl border border-white/10 bg-ink-800 px-2 text-sm text-ink-50"
+            >
+              <option value="">{strings.deckArchetypeNone}</option>
+              {archetypes
+                .filter((a) => a.format === format)
+                .map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
             </select>
             <label htmlFor={ids.list} className="block text-xs font-medium text-ink-300">
               {strings.deckList}

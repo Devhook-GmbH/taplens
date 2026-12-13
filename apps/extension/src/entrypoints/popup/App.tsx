@@ -3,6 +3,7 @@ import { LOCALE_NAMES, LOCALE_TAGS, LOCALES } from '@taplens/shared/i18n';
 import { LensIcon } from '@taplens/ui';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { browser } from 'wxt/browser';
+import { seedArchetypes } from '../../lib/archetypes/seed';
 import { env } from '../../lib/env';
 import { browserLanguages, type LanguagePreference, parsePreference, useLocale } from '../../lib/i18n';
 import { type StatsSummary, sendMessage } from '../../lib/messaging';
@@ -219,7 +220,7 @@ export const App = ({
         </dl>
       )}
 
-      <DeckPicker strings={strings} api={deckApi} active={activeDeckId} />
+      <DeckPicker strings={strings} api={deckApi} active={activeDeckId} archetypes={seedArchetypes} />
 
       <button
         type="button"

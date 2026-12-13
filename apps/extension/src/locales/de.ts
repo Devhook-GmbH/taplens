@@ -39,6 +39,8 @@ export const de: ExtensionMessages = {
     deckNone: 'Kein Deck ausgewählt',
     deckImport: 'Deck importieren',
     deckImportTitle: 'Deck importieren',
+    deckArchetype: 'Archetyp des Decks (optional)',
+    deckArchetypeNone: 'Nicht angegeben',
     deckName: 'Name',
     deckFormat: 'Format',
     deckFormatOther: 'Andere',

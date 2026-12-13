@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { seedArchetypes } from '../../lib/archetypes/seed';
 import { type LanguagePreference, useLocale } from '../../lib/i18n';
 import { toOverlayViewModel } from '../../lib/overlay/view-model';
-import type { GameStore } from '../../lib/tracking/endstep-tracking';
+import type { GameStore, PendingConfirmation, Store } from '../../lib/tracking/endstep-tracking';
 
 const estimator = new SignatureArchetypeEstimator(seedArchetypes);
 
@@ -26,6 +26,7 @@ export interface CollapsedPreference {
 export const OverlayApp = ({
   game,
   guides,
+  confirmation,
   preference,
   language,
   languages,
@@ -34,6 +35,12 @@ export const OverlayApp = ({
   game: GameStore;
   /** Sideboard guides (Step 4); optional so the overlay works without a deck or guides. */
   guides?: GuidePort;
+  /** Post-match archetype question (Step 5); optional. */
+  confirmation?: {
+    readonly store: Store<PendingConfirmation | null>;
+    confirm(archetypeId: string): void;
+    dismiss(): void;
+  };
   preference: CollapsedPreference;
   /** Shared UI-language preference: changing it in the popup re-renders the overlay instantly. */
   language: LanguagePreference;
@@ -83,7 +90,17 @@ export const OverlayApp = ({
     };
   }, [archetypeId, archetypeName, guides]);
 
-  const model = useMemo(() => toOverlayViewModel(current, estimator, undefined, guide), [current, guide]);
+  const [pending, setPending] = useState<PendingConfirmation | null>(confirmation?.store.current ?? null);
+  useEffect(() => confirmation?.store.subscribe(setPending), [confirmation]);
+
+  const model = useMemo(() => {
+    const base = toOverlayViewModel(current, estimator, undefined, guide);
+    if (current || !pending) return base;
+    const options = estimator
+      .estimate(pending.opponentCards, 3)
+      .map(({ archetypeId, name, confidence }) => ({ id: archetypeId, name, confidence }));
+    return options.length > 0 ? { ...base, confirm: { options } } : base;
+  }, [current, guide, pending]);
 
   // Avoid a flash of the expanded panel before the persisted preference is read.
   if (collapsed === undefined) return null;
@@ -92,6 +109,8 @@ export const OverlayApp = ({
     <Overlay
       model={model}
       locale={locale}
+      onConfirmArchetype={(id) => confirmation?.confirm(id)}
+      onDismissConfirm={() => confirmation?.dismiss()}
       collapsed={collapsed}
       onCollapsedChange={(next) => {
         setCollapsed(next);

@@ -127,3 +127,36 @@ describe('<Overlay /> sideboard plan (Step 4)', () => {
     expect(screen.getByText(/On the play/)).toBeInTheDocument();
   });
 });
+
+describe('<Overlay /> post-match archetype question (Step 5)', () => {
+  it('offers the top estimates and a skip, reporting the choice', async () => {
+    const user = userEvent.setup();
+    const onConfirm = vi.fn();
+    const onDismiss = vi.fn();
+    render(
+      <Overlay
+        placement="inline"
+        onConfirmArchetype={onConfirm}
+        onDismissConfirm={onDismiss}
+        model={{
+          status: 'idle',
+          opponentCards: [],
+          archetypes: [],
+          draws: [],
+          confirm: {
+            options: [
+              { id: 'pauper-affinity', name: 'Affinity', confidence: 0.7 },
+              { id: 'pauper-familiars', name: 'Familiars', confidence: 0.1 },
+            ],
+          },
+        }}
+      />,
+    );
+    const question = screen.getByRole('region', { name: 'Who was your opponent?' });
+    await user.click(screen.getByRole('button', { name: /Affinity/ }));
+    expect(onConfirm).toHaveBeenCalledWith('pauper-affinity');
+    await user.click(screen.getByRole('button', { name: 'Skip' }));
+    expect(onDismiss).toHaveBeenCalled();
+    expect(question).toHaveTextContent('70%');
+  });
+});

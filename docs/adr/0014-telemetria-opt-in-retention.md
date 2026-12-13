@@ -19,3 +19,10 @@ informazioni sul dispositivo: il consenso è la base più solida anche per dati 
 
 **Conseguenze.** Meno dati per i suggerimenti della community finché gli utenti non aderiscono;
 schema della telemetria invariato.
+
+**Invio (Step 5).** Gli eventi partono solo dopo che il giocatore ha confermato l'archetipo
+avversario a fine match, uno per game deciso dal game 2, e solo se il mazzo ha un archetipo
+indicato (campo facoltativo all'import). `sideIn`/`sideOut` sono il piano della guida del
+giocatore per quel matchup (vuoti senza guida): il protocollo del client non espone il sideboard
+reale. Schema e consenso invariati; verificato in E2E che senza opt-in non parte alcuna richiesta.
+

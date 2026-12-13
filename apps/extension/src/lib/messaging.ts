@@ -40,6 +40,8 @@ interface ProtocolMap {
   'guide:active'(opponentArchetypeId: string): SideboardGuide | null;
   'matches:list'(): Match[];
   'match:delete'(id: string): void;
+  /** The player confirmed the opponent archetype after a match (feeds charts and opt-in telemetry). */
+  'match:set-archetype'(input: { id: string; opponentArchetypeId: string }): void;
   'backup:export'(): Backup;
   'backup:import'(text: string): BackupImportResult;
   'stats:summary'(): StatsSummary;

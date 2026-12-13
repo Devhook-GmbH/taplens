@@ -40,6 +40,8 @@ export const en = {
     deckNone: 'No deck selected',
     deckImport: 'Import a deck',
     deckImportTitle: 'Import a deck',
+    deckArchetype: 'Deck archetype (optional)',
+    deckArchetypeNone: 'Not set',
     deckName: 'Name',
     deckFormat: 'Format',
     deckFormatOther: 'Other',

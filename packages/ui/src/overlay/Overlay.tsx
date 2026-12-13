@@ -15,6 +15,10 @@ export interface OverlayProps {
   /** `fixed` pins to the viewport corner (extension); `inline` flows in the page (landing demo). */
   readonly placement?: 'fixed' | 'inline';
   readonly defaultTab?: OverlayTab;
+  /** The player picked the opponent archetype in the post-match question. */
+  readonly onConfirmArchetype?: (archetypeId: string) => void;
+  /** The player skipped the post-match question. */
+  readonly onDismissConfirm?: () => void;
 }
 
 const cx = (...classes: Array<string | false | undefined>) => classes.filter(Boolean).join(' ');
@@ -32,6 +36,8 @@ export const Overlay = ({
   onCollapsedChange,
   placement = 'fixed',
   defaultTab = 'opponent',
+  onConfirmArchetype,
+  onDismissConfirm,
 }: OverlayProps) => {
   const [collapsedState, setCollapsedState] = useState(defaultCollapsed);
   const [tab, setTab] = useState<OverlayTab>(defaultTab);
@@ -151,7 +157,36 @@ export const Overlay = ({
       </header>
 
       {!inGame ? (
-        <p className="px-4 pb-5 text-sm leading-relaxed text-ink-300">{labels.idleHint}</p>
+        model.confirm && model.confirm.options.length > 0 ? (
+          <section aria-label={labels.confirmTitle} className="space-y-2 px-4 pb-4">
+            <p className="text-sm font-semibold text-ink-50">{labels.confirmTitle}</p>
+            <p className="text-xs text-ink-300">{labels.confirmHint}</p>
+            <div className="flex flex-col gap-1.5">
+              {model.confirm.options.map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  onClick={() => onConfirmArchetype?.(option.id)}
+                  className="flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-xl border border-white/8 bg-ink-800 px-3 text-left text-sm text-ink-100 transition hover:border-flare-400/40"
+                >
+                  <span>{option.name}</span>
+                  <span className="font-mono text-xs text-ink-300 tabular-nums">
+                    {percent.format(option.confidence)}
+                  </span>
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => onDismissConfirm?.()}
+                className="min-h-11 cursor-pointer rounded-xl px-3 text-sm text-ink-300 hover:bg-white/5"
+              >
+                {labels.confirmSkip}
+              </button>
+            </div>
+          </section>
+        ) : (
+          <p className="px-4 pb-5 text-sm leading-relaxed text-ink-300">{labels.idleHint}</p>
+        )
       ) : (
         <>
           <div

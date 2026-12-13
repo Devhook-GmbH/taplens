@@ -221,8 +221,8 @@ test.describe('match tracking on the game client (ADR-0015)', () => {
     await dashboard.goto(`chrome-extension://${extensionId}/dashboard.html`);
     const guides = dashboard.getByRole('region', { name: 'Sideboard guides' });
     await guides.getByLabel('Opponent archetype').selectOption('modern-burn');
-    await guides.getByLabel('In').fill('2 Kor Firewalker');
-    await guides.getByLabel('Out').fill('2 Lava Spike');
+    await guides.getByLabel('In', { exact: true }).fill('2 Kor Firewalker');
+    await guides.getByLabel('Out', { exact: true }).fill('2 Lava Spike');
     await guides.getByRole('button', { name: 'Save guide' }).click();
     await expect(guides.getByRole('status')).toHaveText('Guide saved.');
     const { violations } = await new AxeBuilder({ page: dashboard })
@@ -265,4 +265,62 @@ test.describe('match tracking on the game client (ADR-0015)', () => {
     release();
     await expect(plan).toBeHidden({ timeout: 10_000 }); // match over: back to idle
   });
+
+  for (const optIn of [true, false]) {
+    test(`Step 5: post-match archetype confirmation feeds the charts; telemetry ${optIn ? 'sent only after opt-in' : 'never sent without opt-in'}`, async ({
+      context,
+      extensionId,
+    }) => {
+      const ingested: unknown[] = [];
+      await context.route('**/telemetry-ingest', async (route) => {
+        ingested.push(route.request().postDataJSON());
+        await route.fulfill({ status: 202, contentType: 'application/json', body: '{}' });
+      });
+      const popup = await context.newPage();
+      await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+      if (optIn) {
+        await popup.getByRole('switch').click();
+        await expect(popup.getByRole('switch')).toHaveAttribute('aria-checked', 'true');
+      }
+      await popup.getByRole('button', { name: 'Import a deck' }).click();
+      const dialog = popup.getByRole('dialog', { name: 'Import a deck' });
+      await dialog.getByLabel('Name').fill('Burn');
+      await dialog.getByLabel('Format').selectOption('modern');
+      await dialog.getByLabel('Deck archetype (optional)').selectOption('modern-burn');
+      await dialog.getByLabel('Decklist').fill('20 Mountain\n4 Lava Spike\n4 Goblin Guide');
+      await dialog.getByRole('button', { name: 'Save deck' }).click();
+      await expect(popup.getByRole('status')).toHaveText('Deck saved and selected.');
+
+      const game = await replayRecordedGame(context);
+      const question = game.getByRole('region', { name: 'Who was your opponent?' });
+      await expect(question).toBeVisible({ timeout: 10_000 });
+      await question.getByRole('button', { name: /^Burn/ }).click();
+      await expect(question).toBeHidden();
+
+      const dashboard = await context.newPage();
+      await dashboard.goto(`chrome-extension://${extensionId}/dashboard.html`);
+      await expect(dashboard.getByLabel(/^Burn: 0% win rate over 1 matches/).last()).toBeVisible();
+
+      if (optIn) {
+        await expect.poll(() => ingested.length).toBe(1);
+        expect(ingested[0]).toEqual([
+          expect.objectContaining({
+            schemaVersion: 1,
+            format: 'modern',
+            playerArchetypeId: 'modern-burn',
+            opponentArchetypeId: 'modern-burn',
+            gameNumber: 2,
+            onThePlay: true,
+            sideIn: [],
+            sideOut: [],
+            result: 'loss',
+          }),
+        ]);
+        expect(JSON.stringify(ingested)).not.toMatch(/00000000|Goblin Guide|Mountain|guest|T\d\d:/);
+      } else {
+        await dashboard.waitForTimeout(1_000);
+        expect(ingested).toEqual([]);
+      }
+    });
+  }
 });

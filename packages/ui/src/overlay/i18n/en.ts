@@ -22,4 +22,7 @@ export const en = {
   sideboardPlan: 'Sideboard plan vs {archetype}',
   sideIn: 'In',
   sideOut: 'Out',
+  confirmTitle: 'Who was your opponent?',
+  confirmHint: 'Your answer makes your stats per archetype reliable.',
+  confirmSkip: 'Skip',
 } as const;

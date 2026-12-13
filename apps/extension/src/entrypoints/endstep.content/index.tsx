@@ -31,6 +31,8 @@ export default defineContentScript({
       win: window,
       detector,
       saveMatch: (match) => sendMessage('match:save', match),
+      setArchetype: (id, opponentArchetypeId) =>
+        sendMessage('match:set-archetype', { id, opponentArchetypeId }),
       report,
     });
     detector.subscribe((state) => {
@@ -76,6 +78,11 @@ export default defineContentScript({
             <OverlayApp
               game={tracking.game}
               guides={{ active: (archetypeId) => sendMessage('guide:active', archetypeId) }}
+              confirmation={{
+                store: tracking.confirmation,
+                confirm: (id) => void tracking.confirm(id),
+                dismiss: () => tracking.dismiss(),
+              }}
               preference={overlayCollapsed}
               language={localePreference}
               languages={languages}

@@ -16,6 +16,14 @@ export interface OverlayViewModel {
     readonly nextDraw: number;
   }>;
   readonly librarySize?: number;
+  /** After a match: ask the player which archetype the opponent played (top estimates). */
+  readonly confirm?: {
+    readonly options: ReadonlyArray<{
+      readonly id: string;
+      readonly name: string;
+      readonly confidence: number;
+    }>;
+  };
   /** Between games of a match (the next game has not started yet). */
   readonly between?: boolean;
   /** The player's own sideboard plan for the estimated matchup (from game 2 / between games). */

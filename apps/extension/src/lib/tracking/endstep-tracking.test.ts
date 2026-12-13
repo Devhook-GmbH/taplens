@@ -162,4 +162,106 @@ describe('endstep.cc tracking (bridge → detector → tracker → local history
     await flush();
     expect(report).toHaveBeenCalledWith('error', 'match.save-failed', expect.any(String));
   });
+
+  it('after a saved match asks for the opponent archetype; confirm, skip or a new game close it', async () => {
+    const app = document.createElement('div');
+    document.body.append(app);
+    app.insertAdjacentHTML('beforeend', GAME_HTML);
+    const detector = new MatchDetector(document, undefined, { schedule: (cb) => queueMicrotask(cb) });
+    const setArchetype = vi.fn(async () => undefined);
+    const tracking = createEndstepTracking({
+      win: window,
+      detector,
+      saveMatch: async () => undefined,
+      setArchetype,
+      report: vi.fn(),
+    });
+    detector.start();
+    const msg = (messages: unknown[]) =>
+      fromTap({ source: BRIDGE_SOURCE, version: 1, kind: 'messages', messages });
+    const bo1 = () => {
+      msg([
+        {
+          kind: 'score',
+          gameNumber: 1,
+          gamesPerMatch: 1,
+          winsBySeat: [0, 0],
+          isMatchOver: false,
+          active: true,
+          turnNumber: 0,
+          activeSeat: null,
+        },
+      ]);
+      msg([{ kind: 'game-started', firstSeat: '0' }]);
+      msg([{ kind: 'card-public', seat: '1', card: 'Thoughtcast' }]);
+      msg([{ kind: 'game-outcome', winnerSeat: '1' }]);
+    };
+    bo1();
+    await flush();
+    const pending = tracking.confirmation.current;
+    expect(pending).toMatchObject({ opponentCards: ['Thoughtcast'] });
+    await tracking.confirm('pauper-affinity');
+    expect(setArchetype).toHaveBeenCalledWith(pending?.matchId, 'pauper-affinity');
+    expect(tracking.confirmation.current).toBeNull();
+
+    bo1();
+    await flush();
+    expect(tracking.confirmation.current).not.toBeNull();
+    tracking.dismiss();
+    expect(tracking.confirmation.current).toBeNull();
+
+    bo1();
+    await flush();
+    msg([{ kind: 'game-started', firstSeat: '1' }]); // next match starts: the question expires
+    expect(tracking.confirmation.current).toBeNull();
+    tracking.dispose();
+  });
+
+  it('reports a failed archetype save without throwing', async () => {
+    const app = document.createElement('div');
+    document.body.append(app);
+    app.insertAdjacentHTML('beforeend', GAME_HTML);
+    const detector = new MatchDetector(document, undefined, { schedule: (cb) => queueMicrotask(cb) });
+    const report = vi.fn();
+    const tracking = createEndstepTracking({
+      win: window,
+      detector,
+      saveMatch: async () => undefined,
+      setArchetype: () => Promise.reject(new Error('x')),
+      report,
+    });
+    detector.start();
+    fromTap({
+      source: BRIDGE_SOURCE,
+      version: 1,
+      kind: 'messages',
+      messages: [
+        {
+          kind: 'score',
+          gameNumber: 1,
+          gamesPerMatch: 1,
+          winsBySeat: [0, 0],
+          isMatchOver: false,
+          active: true,
+          turnNumber: 0,
+          activeSeat: null,
+        },
+      ],
+    });
+    fromTap({
+      source: BRIDGE_SOURCE,
+      version: 1,
+      kind: 'messages',
+      messages: [{ kind: 'game-started', firstSeat: '0' }],
+    });
+    fromTap({
+      source: BRIDGE_SOURCE,
+      version: 1,
+      kind: 'messages',
+      messages: [{ kind: 'game-outcome', winnerSeat: '0' }],
+    });
+    await flush();
+    await tracking.confirm('pauper-affinity');
+    expect(report).toHaveBeenCalledWith('error', 'match.archetype-failed', expect.any(String));
+  });
 });

@@ -23,4 +23,7 @@ export const it: OverlayLabels = {
   sideboardPlan: 'Piano di sideboard contro {archetype}',
   sideIn: 'Dentro',
   sideOut: 'Fuori',
+  confirmTitle: 'Contro quale archetipo hai giocato?',
+  confirmHint: 'La tua risposta rende affidabili le statistiche per archetipo.',
+  confirmSkip: 'Salta',
 };

@@ -1,5 +1,5 @@
 import '../lib/zod-jitless';
-import { createBackup, parseBackup } from '@taplens/shared';
+import { createBackup, parseBackup, telemetryEventsFor } from '@taplens/shared';
 import { CONTRACT_VERSION } from '@taplens/shared/endstep';
 import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
@@ -89,6 +89,21 @@ export default defineBackground({
       return deckId ? ((await guides.find(deckId, data)) ?? null) : null;
     });
     onMessage('matches:list', () => matches.list());
+    onMessage('match:set-archetype', async ({ data }) => {
+      const match = await matches.get(data.id);
+      if (!match) return;
+      const confirmed = { ...match, opponentArchetypeId: data.opponentArchetypeId };
+      await matches.save(confirmed); // MatchSchema validates the id before anything is stored
+      const deck = confirmed.deckId ? await decks.get(confirmed.deckId) : undefined;
+      const guide = deck ? await guides.find(deck.id, data.opponentArchetypeId) : undefined;
+      const events = telemetryEventsFor(confirmed, deck, guide);
+      // TelemetryClient checks the opt-in (and Firefox permission) first and fails closed.
+      if (events.length > 0) {
+        const result = await telemetry.send(events);
+        if (result.status === 'failed')
+          await logger.log('warn', 'telemetry.send-failed', `telemetry ${result.reason}`);
+      }
+    });
     onMessage('match:delete', async ({ data }) => {
       await matches.remove(data);
     });

@@ -40,6 +40,8 @@ export const fr: ExtensionMessages = {
     deckNone: 'Aucun deck sélectionné',
     deckImport: 'Importer un deck',
     deckImportTitle: 'Importer un deck',
+    deckArchetype: 'Archétype du deck (facultatif)',
+    deckArchetypeNone: 'Non indiqué',
     deckName: 'Nom',
     deckFormat: 'Format',
     deckFormatOther: 'Autre',
