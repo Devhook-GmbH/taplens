@@ -8,3 +8,4 @@ export * from './match-session.ts';
 export * from './probability.ts';
 export * from './sanitize.ts';
 export * from './stats.ts';
+export * from './telemetry-events.ts';
