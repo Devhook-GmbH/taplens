@@ -5,8 +5,12 @@ export const overlayCollapsed = storage.defineItem<boolean>('local:overlay.colla
   fallback: false,
 });
 
-/** Anonymous sideboard telemetry is ON by default with explicit, one-click opt-out. */
-export const telemetryOptOut = storage.defineItem<boolean>('local:telemetry.optOut.v1', {
+/**
+ * Anonymous sideboard telemetry is OFF until the user turns it on: explicit opt-in (consent, EDPB
+ * Guidelines 2/2023 on Art. 5(3) ePrivacy). A new key on purpose: the former `telemetry.optOut.v1`
+ * (on by default) is never read, so an update can never opt anyone in.
+ */
+export const telemetryOptIn = storage.defineItem<boolean>('local:telemetry.optIn.v1', {
   fallback: false,
 });
 

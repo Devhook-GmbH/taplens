@@ -22,8 +22,8 @@ paths:
   enabled in every Vitest config (blocking on plain `pnpm test`). Packages may raise it, never lower it.
 - **Unhappy paths are mandatory**, not optional extras: corrupted/legacy data (validate on read, skip and
   report), storage quota (`StorageFullError`, logging never throws), unmapped or invalid selectors
-  (`unmapped` / `contract-broken`, detector goes passive), telemetry opt-out (no network call, fail
-  closed if the preference is unreadable), network errors/timeouts/HTTP errors (typed results, never
+  (`unmapped` / `contract-broken`, detector goes passive), telemetry without opt-in (no network call,
+  fail closed if the preference is unreadable), network errors/timeouts/HTTP errors (typed results, never
   thrown into gameplay), UI fallbacks (error boundary, explicit error + retry states, no endless spinners,
   landing usable without JS or with failed assets).
 - Tests must be deterministic: no real time/network/randomness without injection or fixtures.

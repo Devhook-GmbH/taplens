@@ -14,7 +14,8 @@ export const it: ExtensionMessages = {
     onTheDraw: 'Di pesca',
     empty: 'Ancora nessuna partita. Inizia a giocare: TapLens la traccerà in automatico.',
     telemetry: 'Condividi statistiche anonime sulle sidate',
-    telemetryHint: 'Solo carte, archetipi ed esiti. Niente nomi utente, niente IP.',
+    telemetryHint:
+      'Disattivate finché non le attivi. Solo carte, archetipi ed esiti: niente nomi utente, niente IP.',
     language: 'Lingua',
     languageAuto: 'Automatica (browser)',
     reportBug: 'Segnala un bug',

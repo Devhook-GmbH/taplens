@@ -2,7 +2,7 @@ import { SideboardTelemetryEventSchema } from '@taplens/shared';
 
 export type TelemetryResult =
   | { readonly status: 'sent'; readonly accepted: number }
-  | { readonly status: 'skipped'; readonly reason: 'opted-out' | 'empty' }
+  | { readonly status: 'skipped'; readonly reason: 'no-consent' | 'empty' }
   | { readonly status: 'rejected'; readonly reason: 'invalid-event' }
   | {
       readonly status: 'failed';
@@ -13,7 +13,8 @@ export type TelemetryResult =
 export interface TelemetryClientDeps {
   /** Full URL of the ingest Edge Function (built from validated env). */
   readonly endpoint: string;
-  readonly isOptedOut: () => Promise<boolean>;
+  /** True only when the user opted in (and, on Firefox, granted the data-collection permission). */
+  readonly hasConsent: () => Promise<boolean>;
   readonly fetch?: typeof fetch;
   readonly timeoutMs?: number;
 }
@@ -22,7 +23,7 @@ const MAX_BATCH = 10;
 
 /**
  * Sends anonymous sideboard events. Order of checks is a privacy guarantee:
- * opt-out → schema → network. It never throws: telemetry must not affect gameplay.
+ * consent → schema → network. It never throws: telemetry must not affect gameplay.
  */
 export class TelemetryClient {
   private readonly fetchImpl: typeof fetch;
@@ -34,7 +35,7 @@ export class TelemetryClient {
   }
 
   async send(events: readonly unknown[]): Promise<TelemetryResult> {
-    if (await this.optedOut()) return { status: 'skipped', reason: 'opted-out' };
+    if (!(await this.consented())) return { status: 'skipped', reason: 'no-consent' };
     if (events.length === 0) return { status: 'skipped', reason: 'empty' };
 
     const parsed = SideboardTelemetryEventSchema.array().max(MAX_BATCH).safeParse(events);
@@ -56,12 +57,12 @@ export class TelemetryClient {
     }
   }
 
-  /** Fail closed: if the preference cannot be read, behave as opted out. */
-  private async optedOut(): Promise<boolean> {
+  /** Fail closed: anything but an explicit `true` (including an unreadable preference) is "no". */
+  private async consented(): Promise<boolean> {
     try {
-      return await this.deps.isOptedOut();
+      return (await this.deps.hasConsent()) === true;
     } catch {
-      return true;
+      return false;
     }
   }
 }

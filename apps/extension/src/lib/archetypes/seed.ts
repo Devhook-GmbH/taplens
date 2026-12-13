@@ -1,7 +1,7 @@
 import type { Archetype } from '@taplens/shared';
 
 /**
- * Bundled seed catalogue so the Free plan works fully offline. The backend will publish an
+ * Bundled seed catalogue so the extension works fully offline. The backend will publish an
  * updated, versioned catalogue (see docs/roadmap.md); the estimator interface stays the same.
  */
 export const seedArchetypes: Archetype[] = [

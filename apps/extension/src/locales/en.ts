@@ -16,7 +16,7 @@ export const en = {
     onTheDraw: 'On the draw',
     empty: 'No matches yet. Start a game and TapLens will track it automatically.',
     telemetry: 'Share anonymous sideboard stats',
-    telemetryHint: 'Only cards, archetypes and results. No usernames, no IP.',
+    telemetryHint: 'Off unless you turn it on. Only cards, archetypes and results: no usernames, no IP.',
     language: 'Language',
     languageAuto: 'Automatic (browser)',
     reportBug: 'Report a bug',

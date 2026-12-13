@@ -14,7 +14,7 @@ Detailed, path-scoped rules live in `.claude/rules/`; step-by-step workflows in 
    `.env` locally) and is validated by Zod schemas in `packages/shared/src/env/`.
    → `.claude/rules/secrets-and-configuration.md`
 3. **Privacy by design.** Data stays on the device. Telemetry is anonymous (cards, archetypes, result —
-   never usernames/IP), opt-out, and its schema is a reviewed contract. Never use the "Endstep" mark in
+   never usernames/IP), explicit opt-in, kept 12 months, and its schema is a reviewed contract. Never use the "Endstep" mark in
    product naming. → `.claude/rules/privacy-gdpr-legal.md`
 4. **UI: zero clutter.** Clear hierarchy, keyboard-accessible, reduced-motion safe; the in-game overlay
    must always collapse to a single icon. → `.claude/rules/ui-ux.md`

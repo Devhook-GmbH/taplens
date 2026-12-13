@@ -7,7 +7,8 @@ in caso di discrepanze prevale la versione italiana".
 
 - [ ] Privacy policy: titolare, basi giuridiche, responsabili ex art. 28 (Cloudflare, Supabase,
       Resend), trasferimenti extra-UE, tempi di conservazione, diritti, minori.
-- [ ] Valutazione dell'anonimato effettivo della telemetria (WP29 Opinion 05/2014) ed eventuale LIA.
+- [ ] Valutazione dell'anonimato effettivo della telemetria (WP29 Opinion 05/2014);
+      base giuridica: consenso (opt-in, ADR-0014), conservazione 12 mesi.
 - [ ] Termini di servizio di un servizio interamente gratuito (nessun abbonamento, ADR-0013); account facoltativo.
 - [ ] Informativa e consenso per le email di aggiornamento (double opt-in).
 - [ ] Uso dei marchi: "compatibile con endstep.cc", disclaimer Wizards of the Coast (Fan Content Policy).

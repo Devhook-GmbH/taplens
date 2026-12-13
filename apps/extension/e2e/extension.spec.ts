@@ -46,10 +46,11 @@ test.describe('TapLens extension', () => {
 
     await expect(page.getByText(/No matches yet/)).toBeVisible();
 
+    // Opt-in: off on a fresh install, on only after an explicit click.
     const telemetry = page.getByRole('switch');
-    await expect(telemetry).toHaveAttribute('aria-checked', 'true');
-    await telemetry.click();
     await expect(telemetry).toHaveAttribute('aria-checked', 'false');
+    await telemetry.click();
+    await expect(telemetry).toHaveAttribute('aria-checked', 'true');
 
     await page.getByRole('button', { name: 'Report a bug' }).click();
     const snapshot = JSON.parse((await page.locator('pre').textContent()) ?? '{}');

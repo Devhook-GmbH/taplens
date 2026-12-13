@@ -18,7 +18,7 @@ export interface BugReportClientDeps {
 
 /**
  * Sends a bug report the user has reviewed and explicitly asked to send (not subject to the
- * telemetry opt-out: it is a support request, privacy policy §2). Schema + redaction run before any
+ * telemetry opt-in: it is a support request, privacy policy §3). Schema + redaction run before any
  * network call; it never throws.
  */
 export class BugReportClient {

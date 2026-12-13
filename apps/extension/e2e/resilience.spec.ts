@@ -119,15 +119,27 @@ test.describe('TapLens extension — unhappy paths', () => {
     await expect(page.getByRole('button', { name: 'Open TapLens' })).toBeVisible();
   });
 
-  test('telemetry: opt-out means no network call; network errors are reported, never thrown', async ({
+  test('telemetry: off until opted in (no network call), network errors reported, never thrown', async ({
     context,
     extensionId,
   }) => {
     // The ingest endpoint is unreachable in tests (route abort + non-routable test URL).
-    await context.route('**/telemetry-ingest', (route) => route.abort('connectionrefused'));
+    let ingestCalls = 0;
+    await context.route('**/telemetry-ingest', (route) => {
+      ingestCalls += 1;
+      return route.abort('connectionrefused');
+    });
     const page = await context.newPage();
     await openPopup(page, extensionId);
 
+    // Fresh install: OFF, and nothing leaves the device.
+    await expect(page.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
+    const before = await rpc(page, 'telemetry:send', [telemetryEvent]);
+    expect(before.res).toEqual({ status: 'skipped', reason: 'no-consent' });
+    expect(ingestCalls).toBe(0);
+
+    await page.getByRole('switch').click();
+    await expect(page.getByRole('switch')).toHaveAttribute('aria-checked', 'true');
     const online = await rpc(page, 'telemetry:send', [telemetryEvent]);
     expect(online.res).toEqual({ status: 'failed', reason: 'network' });
 
@@ -137,7 +149,7 @@ test.describe('TapLens extension — unhappy paths', () => {
     await page.getByRole('switch').click();
     await expect(page.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
     const optedOut = await rpc(page, 'telemetry:send', [telemetryEvent]);
-    expect(optedOut.res).toEqual({ status: 'skipped', reason: 'opted-out' });
+    expect(optedOut.res).toEqual({ status: 'skipped', reason: 'no-consent' });
 
     // The preference survives closing and reopening the popup.
     await page.reload();

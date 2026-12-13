@@ -6,7 +6,9 @@ import { browser } from 'wxt/browser';
 import { env } from '../../lib/env';
 import { browserLanguages, type LanguagePreference, parsePreference, useLocale } from '../../lib/i18n';
 import { type StatsSummary, sendMessage } from '../../lib/messaging';
-import { localePreference, telemetryOptOut } from '../../lib/settings';
+import { isFirefox } from '../../lib/platform';
+import { localePreference, telemetryOptIn } from '../../lib/settings';
+import { type PermissionsApi, requestTechnicalDataConsent } from '../../lib/telemetry/firefox-consent';
 import { extensionMessages } from '../../locales';
 
 type Stats = { status: 'loading' } | { status: 'ready'; data: StatsSummary } | { status: 'error' };
@@ -48,7 +50,9 @@ export const App = ({
   const formatRate = (rate: number | null) => (rate === null ? '—' : percent.format(rate));
 
   const [stats, setStats] = useState<Stats>({ status: 'loading' });
-  const [optOut, setOptOut] = useState(false);
+  // null until the stored preference is read: the switch stays disabled so a late read can never
+  // overwrite the user's click.
+  const [optIn, setOptIn] = useState<boolean | null>(null);
   const [snapshot, setSnapshot] = useState<DiagnosticSnapshot | null>(null);
   const [snapshotFailed, setSnapshotFailed] = useState(false);
   const [copy, setCopy] = useState<'idle' | 'copied' | 'failed'>('idle');
@@ -75,11 +79,11 @@ export const App = ({
 
   useEffect(() => {
     loadStats();
-    // Unreadable preference ⇒ show the privacy-safe state (opted out) rather than guessing "on".
-    telemetryOptOut
+    // Unreadable preference ⇒ show the privacy-safe state (off) rather than guessing "on".
+    telemetryOptIn
       .getValue()
-      .then(setOptOut)
-      .catch(() => setOptOut(true));
+      .then((value) => setOptIn(value === true))
+      .catch(() => setOptIn(false));
   }, [loadStats]);
 
   // The report opens as a native modal dialog: focus moves inside, Esc closes it and the browser
@@ -99,12 +103,20 @@ export const App = ({
   };
 
   const toggleTelemetry = async () => {
-    const next = !optOut;
-    setOptOut(next);
+    if (optIn === null) return;
+    const next = !optIn;
+    // Firefox: turning it on also needs the browser's data-collection permission, requested inside
+    // this click (before any await). Refused ⇒ stays off.
+    const firefoxConsent =
+      next && isFirefox
+        ? requestTechnicalDataConsent(browser.permissions as unknown as PermissionsApi)
+        : Promise.resolve(true);
+    setOptIn(next);
     try {
-      await telemetryOptOut.setValue(next);
+      if (!(await firefoxConsent)) throw new Error('data-collection permission refused');
+      await telemetryOptIn.setValue(next);
     } catch {
-      setOptOut(!next); // keep UI truthful if the write failed
+      setOptIn(!next); // keep UI truthful if consent was refused or the write failed
     }
   };
 
@@ -171,7 +183,7 @@ export const App = ({
           <button
             type="button"
             onClick={loadStats}
-            className="min-h-11 cursor-pointer rounded-full border border-white/10 px-4 text-sm text-ink-100 hover:bg-white/5"
+            className="min-h-11 cursor-pointer rounded-full disabled:cursor-wait border border-white/10 px-4 text-sm text-ink-100 hover:bg-white/5"
           >
             {strings.retry}
           </button>
@@ -210,12 +222,13 @@ export const App = ({
           id={telemetryId}
           type="button"
           role="switch"
-          aria-checked={!optOut}
+          aria-checked={optIn === true}
+          disabled={optIn === null}
           onClick={() => void toggleTelemetry()}
-          className={`relative mt-0.5 h-6 w-10 shrink-0 cursor-pointer rounded-full transition duration-300 ease-lens ${optOut ? 'bg-ink-600' : 'bg-lens-600'}`}
+          className={`relative mt-0.5 h-6 w-10 shrink-0 cursor-pointer rounded-full disabled:cursor-wait transition duration-300 ease-lens ${optIn ? 'bg-lens-600' : 'bg-ink-600'}`}
         >
           <span
-            className={`absolute top-0.5 left-0.5 size-5 rounded-full bg-ink-50 shadow transition-transform duration-300 ease-lens ${optOut ? '' : 'translate-x-4'}`}
+            className={`absolute top-0.5 left-0.5 size-5 rounded-full bg-ink-50 shadow transition-transform duration-300 ease-lens ${optIn ? 'translate-x-4' : ''}`}
           />
         </button>
       </div>
@@ -245,7 +258,7 @@ export const App = ({
           type="button"
           onClick={() => void prepareReport()}
           aria-haspopup="dialog"
-          className="min-h-11 w-full cursor-pointer rounded-full border border-white/10 text-sm text-ink-200 transition hover:bg-white/5"
+          className="min-h-11 w-full cursor-pointer rounded-full disabled:cursor-wait border border-white/10 text-sm text-ink-200 transition hover:bg-white/5"
         >
           {strings.reportBug}
         </button>
@@ -313,7 +326,7 @@ export const App = ({
                   type="button"
                   onClick={() => void sendReport()}
                   disabled={delivery === 'sending'}
-                  className="min-h-11 w-full cursor-pointer rounded-full bg-lens-400 text-sm font-semibold text-ink-950 transition hover:bg-lens-300 disabled:cursor-wait disabled:opacity-60"
+                  className="min-h-11 w-full cursor-pointer rounded-full disabled:cursor-wait bg-lens-400 text-sm font-semibold text-ink-950 transition hover:bg-lens-300 disabled:cursor-wait disabled:opacity-60"
                 >
                   {delivery === 'sending' ? strings.sending : strings.send}
                 </button>

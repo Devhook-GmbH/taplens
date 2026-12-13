@@ -14,7 +14,8 @@ export const fr: ExtensionMessages = {
     onTheDraw: 'En piochant',
     empty: 'Aucun match pour l’instant. Lancez une partie : TapLens la suivra automatiquement.',
     telemetry: 'Partager des stats de sideboard anonymes',
-    telemetryHint: 'Uniquement cartes, archétypes et résultats. Aucun nom d’utilisateur, aucune IP.',
+    telemetryHint:
+      'Désactivé tant que vous ne l’activez pas. Uniquement cartes, archétypes et résultats : aucun nom d’utilisateur, aucune IP.',
     language: 'Langue',
     languageAuto: 'Automatique (navigateur)',
     reportBug: 'Signaler un bug',

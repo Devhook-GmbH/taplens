@@ -14,15 +14,15 @@ const event = {
   result: 'loss',
 };
 
-const client = (overrides: { optedOut?: boolean | Error; fetch?: typeof fetch; timeoutMs?: number } = {}) => {
+const client = (overrides: { consent?: boolean | Error; fetch?: typeof fetch; timeoutMs?: number } = {}) => {
   const fetchMock = overrides.fetch ?? vi.fn(async () => new Response('{}', { status: 202 }));
   return {
     fetchMock,
     telemetry: new TelemetryClient({
       endpoint: 'https://api.example.test/telemetry-ingest',
-      isOptedOut: async () => {
-        if (overrides.optedOut instanceof Error) throw overrides.optedOut;
-        return overrides.optedOut ?? false;
+      hasConsent: async () => {
+        if (overrides.consent instanceof Error) throw overrides.consent;
+        return overrides.consent ?? true;
       },
       fetch: fetchMock as typeof fetch,
       ...(overrides.timeoutMs === undefined ? {} : { timeoutMs: overrides.timeoutMs }),
@@ -40,15 +40,26 @@ describe('TelemetryClient', () => {
     expect(JSON.parse(String(init?.body))).toEqual([event]);
   });
 
-  it('makes NO network call when the user opted out', async () => {
-    const { telemetry, fetchMock } = client({ optedOut: true });
-    await expect(telemetry.send([event])).resolves.toEqual({ status: 'skipped', reason: 'opted-out' });
+  it('makes NO network call without explicit consent (opt-in)', async () => {
+    const { telemetry, fetchMock } = client({ consent: false });
+    await expect(telemetry.send([event])).resolves.toEqual({ status: 'skipped', reason: 'no-consent' });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('fails closed (no network) when the preference cannot be read', async () => {
-    const { telemetry, fetchMock } = client({ optedOut: new Error('storage unavailable') });
-    await expect(telemetry.send([event])).resolves.toEqual({ status: 'skipped', reason: 'opted-out' });
+    const { telemetry, fetchMock } = client({ consent: new Error('storage unavailable') });
+    await expect(telemetry.send([event])).resolves.toEqual({ status: 'skipped', reason: 'no-consent' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('treats anything but an explicit true as no consent', async () => {
+    const fetchMock = vi.fn();
+    const telemetry = new TelemetryClient({
+      endpoint: 'https://api.example.test/t',
+      hasConsent: async () => 'yes' as unknown as boolean,
+      fetch: fetchMock as typeof fetch,
+    });
+    await expect(telemetry.send([event])).resolves.toEqual({ status: 'skipped', reason: 'no-consent' });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -100,7 +111,7 @@ describe('TelemetryClient', () => {
     const spy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { status: 202 }));
     const telemetry = new TelemetryClient({
       endpoint: 'https://api.example.test/t',
-      isOptedOut: async () => false,
+      hasConsent: async () => true,
     });
     await expect(telemetry.send([event])).resolves.toMatchObject({ status: 'sent' });
     spy.mockRestore();

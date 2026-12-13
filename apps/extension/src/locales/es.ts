@@ -14,7 +14,8 @@ export const es: ExtensionMessages = {
     onTheDraw: 'Robas',
     empty: 'Aún no hay partidas. Empieza a jugar y TapLens la registrará automáticamente.',
     telemetry: 'Compartir estadísticas anónimas de sideboard',
-    telemetryHint: 'Solo cartas, arquetipos y resultados. Ni nombres de usuario ni IP.',
+    telemetryHint:
+      'Desactivado hasta que lo actives. Solo cartas, arquetipos y resultados: ni nombres de usuario ni IP.',
     language: 'Idioma',
     languageAuto: 'Automático (navegador)',
     reportBug: 'Informar de un error',

@@ -6,9 +6,9 @@
                        │        │ typed messaging                                              │
                        │        ▼                                                              │
                        │ background SW (composition root) ─▶ Dexie/IndexedDB (storico locale)  │
-                       │ popup: statistiche, opt-out telemetria, "Segnala bug"                 │
+                       │ popup: statistiche, consenso telemetria, "Segnala bug"                 │
                        └────────┬───────────────────────────────────────────────────────────────┘
-                                │ solo: telemetria anonima (opt-out) · bug report (su richiesta) · account facoltativo: auth + sync
+                                │ solo: telemetria anonima (opt-in) · bug report (su richiesta) · account facoltativo: auth + sync
                                 ▼
                    Supabase (EU) — Edge Functions (Deno) + Postgres con RLS
  taplens.it ◀── Cloudflare Pages (direct upload da CI) ◀── apps/web (Astro statico)

@@ -10,7 +10,7 @@ import { env } from '../lib/env';
 import { StorageFullError } from '../lib/errors';
 import { onMessage } from '../lib/messaging';
 import { isFirefox } from '../lib/platform';
-import { overlayCollapsed, telemetryOptOut } from '../lib/settings';
+import { overlayCollapsed, telemetryOptIn } from '../lib/settings';
 import { computeStatsSummary } from '../lib/stats-service';
 import { hasTechnicalDataConsent, type PermissionsApi } from '../lib/telemetry/firefox-consent';
 import { TelemetryClient } from '../lib/telemetry/telemetry-client';
@@ -30,10 +30,10 @@ export default defineBackground({
     });
     const telemetry = new TelemetryClient({
       endpoint: `${env.WXT_API_BASE_URL}/telemetry-ingest`,
-      // Opt-out everywhere; on Firefox also the browser's optional data-collection consent (fail closed).
-      isOptedOut: async () =>
-        (await telemetryOptOut.getValue()) ||
-        (isFirefox && !(await hasTechnicalDataConsent(browser.permissions as unknown as PermissionsApi))),
+      // Explicit opt-in everywhere; on Firefox also the browser's optional data-collection permission.
+      hasConsent: async () =>
+        (await telemetryOptIn.getValue()) === true &&
+        (!isFirefox || (await hasTechnicalDataConsent(browser.permissions as unknown as PermissionsApi))),
     });
     const bugReports = new BugReportClient({ endpoint: `${env.WXT_API_BASE_URL}/bug-report-ingest` });
 

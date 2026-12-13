@@ -2,7 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
-import { localePreference, telemetryOptOut } from '../../lib/settings';
+import { localePreference, telemetryOptIn } from '../../lib/settings';
 
 const sendMessage = vi.hoisted(() => vi.fn());
 vi.mock('../../lib/messaging', () => ({ sendMessage }));
@@ -67,19 +67,33 @@ describe('popup <App />', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('toggles telemetry and persists the opt-out', async () => {
+  it('starts with telemetry OFF and persists the explicit opt-in (and opt-out again)', async () => {
     const user = userEvent.setup();
     respond({ 'stats:summary': async () => stats });
     render(<App />);
     const toggle = screen.getByRole('switch');
-    await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'true'));
-    await user.click(toggle);
     expect(toggle).toHaveAttribute('aria-checked', 'false');
-    expect(await telemetryOptOut.getValue()).toBe(true);
+    await waitFor(() => expect(toggle).toBeEnabled());
+    expect(await telemetryOptIn.getValue()).toBe(false);
+    await user.click(toggle);
+    await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'true'));
+    expect(await telemetryOptIn.getValue()).toBe(true);
+    await user.click(toggle);
+    await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'false'));
+    expect(await telemetryOptIn.getValue()).toBe(false);
+  });
+
+  it('never reads the legacy opt-out key: an old "not opted out" user is NOT opted in', async () => {
+    await fakeBrowser.storage.local.set({ 'telemetry.optOut.v1': false });
+    respond({ 'stats:summary': async () => stats });
+    render(<App />);
+    await waitFor(() => expect(screen.getByRole('switch')).toHaveAttribute('aria-checked', 'false'));
+    expect(await telemetryOptIn.getValue()).toBe(false);
   });
 
   it('shows telemetry as OFF when the preference cannot be read (privacy-safe default)', async () => {
-    vi.spyOn(telemetryOptOut, 'getValue').mockRejectedValueOnce(new Error('storage unavailable'));
+    await telemetryOptIn.setValue(true);
+    vi.spyOn(telemetryOptIn, 'getValue').mockRejectedValueOnce(new Error('storage unavailable'));
     respond({ 'stats:summary': async () => stats });
     render(<App />);
     await waitFor(() => expect(screen.getByRole('switch')).toHaveAttribute('aria-checked', 'false'));
@@ -87,13 +101,15 @@ describe('popup <App />', () => {
 
   it('reverts the switch when saving the preference fails', async () => {
     const user = userEvent.setup();
-    vi.spyOn(telemetryOptOut, 'setValue').mockRejectedValueOnce(new Error('QuotaExceededError'));
+    vi.spyOn(telemetryOptIn, 'setValue').mockRejectedValueOnce(new Error('QuotaExceededError'));
     respond({ 'stats:summary': async () => stats });
     render(<App />);
     const toggle = screen.getByRole('switch');
-    await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'true'));
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    await waitFor(() => expect(toggle).toBeEnabled());
     await user.click(toggle);
-    await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'true'));
+    await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'false'));
+    expect(await telemetryOptIn.getValue()).toBe(false);
   });
 
   it('builds the snapshot, copies it and opens the report form', async () => {

@@ -14,7 +14,8 @@ export const de: ExtensionMessages = {
     onTheDraw: 'Auf dem Draw',
     empty: 'Noch keine Matches. Starte ein Game und TapLens trackt es automatisch.',
     telemetry: 'Anonyme Sideboard-Statistiken teilen',
-    telemetryHint: 'Nur Karten, Archetypen und Ergebnisse. Keine Benutzernamen, keine IP.',
+    telemetryHint:
+      'Aus, bis du es einschaltest. Nur Karten, Archetypen und Ergebnisse: keine Benutzernamen, keine IP.',
     language: 'Sprache',
     languageAuto: 'Automatisch (Browser)',
     reportBug: 'Bug melden',

@@ -3,7 +3,7 @@ import { CardEntrySchema, FormatSchema } from './card.ts';
 import { GameResultSchema } from './match.ts';
 
 /**
- * Anonymous sideboard telemetry (opt-out, see docs/privacy-by-design.md).
+ * Anonymous sideboard telemetry (explicit opt-in, kept 12 months; see docs/privacy-by-design.md).
  *
  * PRIVACY CONTRACT — enforced by `z.strictObject` (unknown keys are rejected, not stripped):
  *  - only cards, archetypes, game number, play/draw and result;
