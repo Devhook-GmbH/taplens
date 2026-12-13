@@ -7,5 +7,6 @@ default è la telemetria sulle sidate, definita da uno schema Zod `strictObject`
 = rifiutate) senza identificativi e con granularità temporale settimanale; opt-out con un clic.
 Lo stesso schema valida l'ingest nella Edge Function (Deno) — un contratto, due runtime.
 
-**Conseguenze.** Nessun account per il piano Free; i suggerimenti Pro usano solo aggregati. Ogni
+**Conseguenze.** Nessun account obbligatorio; i suggerimenti della community usano solo aggregati
+(niente piano Pro: ADR-0013). Ogni
 modifica allo schema richiede review privacy e aggiornamento della privacy policy.

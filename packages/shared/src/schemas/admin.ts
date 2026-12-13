@@ -9,15 +9,14 @@ const count = z.number().int().nonnegative();
  */
 export const AdminOverviewRawSchema = z.strictObject({
   generatedAt: z.iso.datetime(),
-  /** Registered accounts (Pro/cloud). Free extension users are anonymous by design and not counted. */
+  /** Registered (optional, free) accounts. Extension users without one are anonymous and not counted. */
   accounts: z.strictObject({ total: count, active7d: count, active30d: count }),
   matches: z.strictObject({
     /** Anonymous sideboard telemetry rows (games 2+ of opted-in players). */
     telemetryGames: count,
-    /** Matches stored by Pro cloud sync. */
+    /** Matches stored by the optional cloud sync. */
     syncedMatches: count,
   }),
-  plans: z.strictObject({ free: count, proMonthly: count, proLifetime: count, activePro: count }),
   archetypes: z.array(z.strictObject({ archetypeId: z.string().min(1), games: count, wins: count })).max(50),
   sideboardWeeks: z.array(z.strictObject({ isoWeek: z.string(), events: count })).max(53),
   topSideInCards: z.array(z.strictObject({ name: z.string().min(1), copies: count })).max(50),
@@ -25,10 +24,8 @@ export const AdminOverviewRawSchema = z.strictObject({
 });
 export type AdminOverviewRaw = z.infer<typeof AdminOverviewRawSchema>;
 
-export const AdminOverviewSchema = AdminOverviewRawSchema.extend({
-  /** Active Pro accounts / registered accounts; null when there are no accounts yet. */
-  conversionRate: z.number().min(0).max(1).nullable(),
-});
+/** What the admin API returns: the validated aggregates as they are (TapLens has no paid plans). */
+export const AdminOverviewSchema = AdminOverviewRawSchema;
 export type AdminOverview = z.infer<typeof AdminOverviewSchema>;
 
 export const BugReportFilterSchema = z.enum(['open', 'resolved', 'all']);

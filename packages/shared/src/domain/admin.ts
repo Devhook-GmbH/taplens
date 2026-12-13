@@ -41,9 +41,6 @@ export const isAuthorizedAdmin = (identity: AdminIdentity, allowList: ReadonlySe
   identity.email !== null &&
   allowList.has(identity.email.trim().toLowerCase());
 
-export const conversionRate = (activePro: number, accounts: number): number | null =>
-  accounts > 0 ? Math.min(1, activePro / accounts) : null;
-
 /** Data access needed by the admin API (implemented with the caller's JWT, so RLS applies). */
 export interface AdminPorts {
   overview(): Promise<unknown>;
@@ -83,8 +80,7 @@ export const handleAdminRequest = async (input: {
       case 'overview': {
         const raw = AdminOverviewRawSchema.safeParse(await input.ports.overview());
         if (!raw.success) return fail(500, 'internal');
-        const rate = conversionRate(raw.data.plans.activePro, raw.data.accounts.total);
-        return { status: 200, body: { ...raw.data, conversionRate: rate } };
+        return { status: 200, body: raw.data };
       }
       case 'bug-reports.list': {
         const { status, limit } = request.data;

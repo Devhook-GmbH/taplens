@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   type AdminIdentity,
   type AdminPorts,
-  conversionRate,
   handleAdminRequest,
   isAuthorizedAdmin,
   parseAdminEmails,
@@ -16,7 +15,6 @@ const overview = {
   generatedAt: '2026-12-08T10:00:00.000Z',
   accounts: { total: 200, active7d: 40, active30d: 90 },
   matches: { telemetryGames: 1_234, syncedMatches: 321 },
-  plans: { free: 150, proMonthly: 30, proLifetime: 20, activePro: 45 },
   archetypes: [{ archetypeId: 'tron', games: 300, wins: 140 }],
   sideboardWeeks: [{ isoWeek: '2026-W49', events: 99 }],
   topSideInCards: [{ name: 'Path to Exile', copies: 12 }],
@@ -79,14 +77,6 @@ describe('isAuthorizedAdmin', () => {
   });
 });
 
-describe('conversionRate', () => {
-  it('is null without accounts and capped at 1', () => {
-    expect(conversionRate(0, 0)).toBeNull();
-    expect(conversionRate(45, 200)).toBe(0.225);
-    expect(conversionRate(5, 2)).toBe(1);
-  });
-});
-
 describe('AdminRequestSchema', () => {
   it('applies defaults and bounds', () => {
     expect(AdminRequestSchema.parse({ action: 'bug-reports.list' })).toEqual({
@@ -123,10 +113,18 @@ describe('handleAdminRequest', () => {
     expect(await call({ action: 'nonsense' })).toEqual({ status: 400, body: { error: 'invalid-request' } });
   });
 
-  it('returns the validated overview with the conversion rate', async () => {
+  it('returns the validated overview as is', async () => {
     const result = await call({ action: 'overview' });
-    expect(result.status).toBe(200);
-    expect(AdminOverviewSchema.parse(result.body)).toMatchObject({ conversionRate: 0.225 });
+    expect(result).toEqual({ status: 200, body: overview });
+    expect(AdminOverviewSchema.parse(result.body)).toEqual(overview);
+  });
+
+  it('rejects an overview that still reports paid plans (TapLens is free: no plans in the contract)', async () => {
+    const legacy = { ...overview, plans: { free: 1, proMonthly: 0, proLifetime: 0, activePro: 0 } };
+    expect(await call({ action: 'overview' }, ports({ overview: async () => legacy }))).toEqual({
+      status: 500,
+      body: { error: 'internal' },
+    });
   });
 
   it('refuses to forward an overview that does not match the contract', async () => {

@@ -46,23 +46,10 @@ export const OverviewPanel = ({ api, strings, fmt, refreshKey, onAuthFailure }: 
               hint={`${interpolate(strings.accountsActive30d, { n: fmt.number(state.data.accounts.active30d) })} · ${interpolate(strings.accountsTotal, { n: fmt.number(state.data.accounts.total) })}`}
             />
             <StatTile
-              label={strings.activePro}
-              value={fmt.number(state.data.plans.activePro)}
-              hint={interpolate(strings.activeProHint, {
-                monthly: fmt.number(state.data.plans.proMonthly),
-                lifetime: fmt.number(state.data.plans.proLifetime),
-              })}
-            />
-            <StatTile
-              label={strings.conversion}
-              value={fmt.percent(state.data.conversionRate)}
-              hint={strings.conversionHint}
-              accent
-            />
-            <StatTile
               label={strings.telemetryGames}
               value={fmt.number(state.data.matches.telemetryGames)}
               hint={strings.telemetryGamesHint}
+              accent
             />
             <StatTile label={strings.syncedMatches} value={fmt.number(state.data.matches.syncedMatches)} />
           </dl>

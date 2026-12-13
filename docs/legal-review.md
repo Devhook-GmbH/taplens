@@ -6,9 +6,9 @@ consulente prima della pubblicazione. Ogni pagina legale mostra la nota "bozza i
 in caso di discrepanze prevale la versione italiana".
 
 - [ ] Privacy policy: titolare, basi giuridiche, responsabili ex art. 28 (Cloudflare, Supabase,
-      Stripe, Resend), trasferimenti extra-UE, tempi di conservazione, diritti, minori.
+      Resend), trasferimenti extra-UE, tempi di conservazione, diritti, minori.
 - [ ] Valutazione dell'anonimato effettivo della telemetria (WP29 Opinion 05/2014) ed eventuale LIA.
-- [ ] Termini di servizio e condizioni di abbonamento Pro / Lifetime (diritto di recesso digitale).
+- [ ] Termini di servizio di un servizio interamente gratuito (nessun abbonamento, ADR-0013); account facoltativo.
 - [ ] Informativa e consenso per le email di aggiornamento (double opt-in).
 - [ ] Uso dei marchi: "compatibile con endstep.cc", disclaimer Wizards of the Coast (Fan Content Policy).
 - [ ] Dati societari completi nel footer (ragione sociale, sede, P.IVA, REA, capitale sociale).

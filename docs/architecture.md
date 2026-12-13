@@ -8,7 +8,7 @@
                        │ background SW (composition root) ─▶ Dexie/IndexedDB (storico locale)  │
                        │ popup: statistiche, opt-out telemetria, "Segnala bug"                 │
                        └────────┬───────────────────────────────────────────────────────────────┘
-                                │ solo: telemetria anonima (opt-out) · bug report (su richiesta) · Pro: auth + sync
+                                │ solo: telemetria anonima (opt-out) · bug report (su richiesta) · account facoltativo: auth + sync
                                 ▼
                    Supabase (EU) — Edge Functions (Deno) + Postgres con RLS
  taplens.it ◀── Cloudflare Pages (direct upload da CI) ◀── apps/web (Astro statico)
@@ -33,7 +33,7 @@ Auth e con l'Edge Function `admin-api`; logica e contratti in `packages/shared` 
 
 ## Pattern
 
-- **Ports & adapters** — `MatchRepository`, `ArchetypeEstimator`: le feature Pro (sync cloud, stima
+- **Ports & adapters** — `MatchRepository`, `ArchetypeEstimator`: le feature future (sync cloud, stima
   basata sulla community) sono nuovi adapter, non riscritture.
 - **Observer** — `MatchDetector` emette cambi di stato; con selettori non mappati resta passivo.
 - **Presentation model** — l'overlay riceve un `OverlayViewModel` calcolato da funzioni pure.

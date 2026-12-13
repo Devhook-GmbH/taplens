@@ -23,11 +23,7 @@ export const en = {
   accountsTotal: '{n} registered accounts',
   telemetryGames: 'Games in anonymous telemetry',
   telemetryGamesHint: 'Games 2+ from players who kept sharing on',
-  syncedMatches: 'Synced matches (Pro)',
-  activePro: 'Active Pro users',
-  activeProHint: '{monthly} monthly · {lifetime} lifetime (all time)',
-  conversion: 'Pro conversion',
-  conversionHint: 'Active Pro / registered accounts',
+  syncedMatches: 'Synced matches (cloud)',
   anonymousNote:
     'Free extension users are anonymous by design: “active accounts” only counts people with an account.',
   archetypesTitle: 'Most-faced opponent archetypes',

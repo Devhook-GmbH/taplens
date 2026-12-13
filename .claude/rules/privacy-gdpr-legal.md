@@ -1,7 +1,7 @@
 # Privacy, GDPR & legal
 
-- **Local-first:** match history, decks and stats live in IndexedDB on the user's device. Only Pro
-  cloud sync (explicit, authenticated) sends user data to Supabase (EU region, RLS on every table).
+- **Local-first:** match history, decks and stats live in IndexedDB on the user's device. Only the
+  optional cloud sync (explicit, authenticated, free account) sends user data to Supabase (EU region, RLS on every table).
 - **Anonymous telemetry contract** = `packages/shared/src/schemas/telemetry.ts` (`z.strictObject`):
   cards, archetypes, game number, play/draw, result, ISO week. Never add user ids, usernames,
   opponent names, IPs, precise timestamps, device or session identifiers. Any change to this

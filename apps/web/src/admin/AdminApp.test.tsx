@@ -78,10 +78,11 @@ describe('<AdminApp />', () => {
 
   it('renders KPIs, distributions and the privacy note', async () => {
     renderApp();
-    expect(await screen.findByText('22.5%')).toBeInTheDocument();
+    expect(await screen.findByText('Active accounts · 7 days')).toBeInTheDocument();
     expect(screen.getByText('Active accounts · 7 days').nextElementSibling).toHaveTextContent('40');
     expect(screen.getByText('1,234')).toBeInTheDocument();
-    expect(screen.getByText(/30 monthly · 20 lifetime/)).toBeInTheDocument();
+    // TapLens is free: no plan or conversion KPI is ever shown.
+    expect(screen.queryByText(/\bPro\b|conversion|lifetime/i)).not.toBeInTheDocument();
     expect(screen.getByText(/anonymous by design/)).toBeInTheDocument();
     const archetypes = screen
       .getByRole('heading', { name: 'Most-faced opponent archetypes' })
@@ -175,7 +176,7 @@ describe('<AdminApp />', () => {
       'Data is unavailable right now.',
     );
     await user.click(within(overviewSection).getByRole('button', { name: 'Retry' }));
-    expect(await screen.findByText('22.5%')).toBeInTheDocument();
+    expect(await screen.findByText('Active accounts · 7 days')).toBeInTheDocument();
   });
 
   it('returns to sign-in with a notice when the session expired', async () => {
@@ -190,7 +191,7 @@ describe('<AdminApp />', () => {
     const auth = fakeAuth();
     renderApp(auth, fakeApi({ listBugReports: () => Promise.resolve({ ok: false, reason: 'forbidden' }) }));
     expect(await screen.findByRole('heading', { name: 'Account not authorised' })).toBeInTheDocument();
-    expect(screen.queryByText('22.5%')).not.toBeInTheDocument();
+    expect(screen.queryByText('Active accounts · 7 days')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Sign out' }));
     expect(auth.signOut).toHaveBeenCalled();
     expect(screen.getByRole('heading', { name: 'Restricted area' })).toBeInTheDocument();

@@ -25,11 +25,7 @@ export const fr: AdminStrings = {
   accountsTotal: '{n} comptes inscrits',
   telemetryGames: 'Manches en télémétrie anonyme',
   telemetryGamesHint: 'Manches 2+ des joueurs ayant laissé le partage activé',
-  syncedMatches: 'Matchs synchronisés (Pro)',
-  activePro: 'Utilisateurs Pro actifs',
-  activeProHint: '{monthly} mensuels · {lifetime} Lifetime (depuis le début)',
-  conversion: 'Conversion Pro',
-  conversionHint: 'Pro actifs / comptes inscrits',
+  syncedMatches: 'Matchs synchronisés (cloud)',
   anonymousNote:
     'Les utilisateurs de l’extension gratuite sont anonymes par conception : les « comptes actifs » ne comptent que les personnes ayant un compte.',
   archetypesTitle: 'Archétypes adverses les plus rencontrés',

@@ -10,7 +10,7 @@ export interface ArchetypeEstimate {
 
 /**
  * Strategy interface: the local signature matcher ships in the Free plan; a community-data
- * estimator (Pro / backend) can implement the same contract without touching the UI.
+ * estimator (community data / backend) can implement the same contract without touching the UI.
  */
 export interface ArchetypeEstimator {
   estimate(seenCards: readonly string[], limit?: number): ArchetypeEstimate[];

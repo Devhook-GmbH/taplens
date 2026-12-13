@@ -40,12 +40,10 @@ const overview = (open: number) => ({
   generatedAt: '2026-12-08T10:00:00.000Z',
   accounts: { total: 200, active7d: 40, active30d: 90 },
   matches: { telemetryGames: 1234, syncedMatches: 321 },
-  plans: { free: 150, proMonthly: 30, proLifetime: 20, activePro: 45 },
   archetypes: [{ archetypeId: 'modern-tron', games: 300, wins: 140 }],
   sideboardWeeks: [{ isoWeek: '2026-W49', events: 99 }],
   topSideInCards: [{ name: 'Path to Exile', copies: 12 }],
   bugReports: { open, resolved: 1 - open },
-  conversionRate: 0.225,
 });
 
 const cors = {
@@ -129,7 +127,8 @@ test.describe('admin dashboard', () => {
     await signIn(page);
 
     await expect(page.getByRole('heading', { name: 'Panoramica' })).toBeVisible();
-    await expect(page.getByText('22,5%')).toBeVisible();
+    await expect(page.getByText('1234').or(page.getByText('1.234'))).toBeVisible();
+    await expect(page.getByText(/\bPro\b|Conversione/)).toHaveCount(0);
     await expect(page.getByText('modern-tron')).toBeVisible();
 
     await page.locator('summary', { hasText: 'Overlay froze after game 2' }).click();

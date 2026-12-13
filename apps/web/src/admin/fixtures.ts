@@ -5,7 +5,6 @@ export const fixtureOverview: AdminOverview = {
   generatedAt: '2026-12-08T10:00:00.000Z',
   accounts: { total: 200, active7d: 40, active30d: 90 },
   matches: { telemetryGames: 1234, syncedMatches: 321 },
-  plans: { free: 150, proMonthly: 30, proLifetime: 20, activePro: 45 },
   archetypes: [
     { archetypeId: 'modern-tron', games: 300, wins: 140 },
     { archetypeId: 'modern-murktide', games: 120, wins: 70 },
@@ -13,7 +12,6 @@ export const fixtureOverview: AdminOverview = {
   sideboardWeeks: [{ isoWeek: '2026-W49', events: 99 }],
   topSideInCards: [{ name: 'Path to Exile', copies: 12 }],
   bugReports: { open: 1, resolved: 0 },
-  conversionRate: 0.225,
 };
 
 export const fixtureReport: BugReport = {

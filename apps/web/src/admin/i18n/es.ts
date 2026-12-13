@@ -25,11 +25,7 @@ export const es: AdminStrings = {
   accountsTotal: '{n} cuentas registradas',
   telemetryGames: 'Games en la telemetría anónima',
   telemetryGamesHint: 'Games 2+ de jugadores que mantienen activado el envío',
-  syncedMatches: 'Partidas sincronizadas (Pro)',
-  activePro: 'Usuarios Pro activos',
-  activeProHint: '{monthly} mensuales · {lifetime} lifetime (histórico)',
-  conversion: 'Conversión a Pro',
-  conversionHint: 'Pro activos / cuentas registradas',
+  syncedMatches: 'Partidas sincronizadas (cloud)',
   anonymousNote:
     'Los usuarios de la extensión gratuita son anónimos por diseño: «cuentas activas» solo incluye a quienes tienen una cuenta.',
   archetypesTitle: 'Arquetipos rivales más enfrentados',

@@ -4,7 +4,7 @@
   React) → `packages/shared` (pure domain + schemas). Inner layers never import outer ones.
   `packages/shared` must stay framework-, DOM- and I/O-free so it runs in browser, Node and Deno.
 - **Ports & adapters:** depend on interfaces (`MatchRepository`, `ArchetypeEstimator`), implement
-  adapters at the edge (`DexieMatchRepository`, `SignatureArchetypeEstimator`). Pro features (cloud
+  adapters at the edge (`DexieMatchRepository`, `SignatureArchetypeEstimator`). Future features (cloud
   sync, community estimator) are new adapters, not rewrites.
 - **Composition root:** the extension background (`entrypoints/background.ts`) wires adapters to
   typed messages (`lib/messaging.ts`, `@webext-core/messaging`). Content scripts never touch

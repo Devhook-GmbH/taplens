@@ -25,11 +25,7 @@ export const it: AdminStrings = {
   accountsTotal: '{n} account registrati',
   telemetryGames: 'Partite in telemetria anonima',
   telemetryGamesHint: 'Game 2+ dei giocatori che non hanno disattivato la condivisione',
-  syncedMatches: 'Partite sincronizzate (Pro)',
-  activePro: 'Utenti Pro attivi',
-  activeProHint: '{monthly} mensili · {lifetime} a vita (totali)',
-  conversion: 'Conversione a Pro',
-  conversionHint: 'Pro attivi / account registrati',
+  syncedMatches: 'Partite sincronizzate (cloud)',
   anonymousNote:
     'Gli utenti free dell’estensione sono anonimi per design: gli “account attivi” contano solo chi ha un account.',
   archetypesTitle: 'Archetipi avversari più incontrati',

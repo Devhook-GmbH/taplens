@@ -25,11 +25,7 @@ export const de: AdminStrings = {
   accountsTotal: '{n} registrierte Konten',
   telemetryGames: 'Games in anonymer Telemetrie',
   telemetryGamesHint: 'Games 2+ von Spielern, die das Teilen aktiviert gelassen haben',
-  syncedMatches: 'Synchronisierte Matches (Pro)',
-  activePro: 'Aktive Pro-Nutzer',
-  activeProHint: '{monthly} monatlich · {lifetime} Lifetime (insgesamt)',
-  conversion: 'Pro-Conversion',
-  conversionHint: 'Aktive Pro / registrierte Konten',
+  syncedMatches: 'Synchronisierte Matches (cloud)',
   anonymousNote:
     'Nutzer der kostenlosen Erweiterung sind by Design anonym: „Aktive Konten“ zählt nur Personen mit Konto.',
   archetypesTitle: 'Häufigste gegnerische Archetypen',
