@@ -6,8 +6,8 @@ allineato alle regole della flotta in `Devhook-GmbH/infra-runners`).
 
 | Classe   | Job                                                                                         | `runs-on`                                                    |
 | -------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| `hosted` | tutti i job di `infra.yml`, `cd-backend.yml`, `cd-web.yml`, `release.yml`, ogni job con `environment:` e `ci.yml` › `quality-gates` (Lighthouse) | `ubuntu-latest` (runner GitHub effimeri)                     |
-| `heavy`  | `ci.yml` › `perf`, `e2e` (benchmark p99, E2E cross-browser)                                  | flotta, gruppo `github-runners`, label `github-runners-heavy` |
+| `hosted` | tutti i job di `infra.yml`, `cd-backend.yml`, `cd-web.yml`, `release.yml`, ogni job con `environment:`, `ci.yml` › `quality-gates` (Lighthouse) e `perf` (benchmark p99) | `ubuntu-latest` (runner GitHub effimeri)                     |
+| `heavy`  | `ci.yml` › `e2e` (E2E cross-browser)                                                        | flotta, gruppo `github-runners`, label `github-runners-heavy` |
 | `fleet`  | tutti gli altri: lint, typecheck, unit test, SAST, gitleaks, actionlint, `config-audit`, canary | flotta, gruppo `github-runners`, label `github-runners`       |
 
 Espressione della flotta (per `heavy` cambia solo la label):
@@ -21,15 +21,16 @@ runs-on: ${{ (github.event.pull_request.head.repo.fork || github.actor == 'depen
 - **PR da fork e run di `dependabot[bot]` → GitHub-hosted** (anche nei re-run, perché `github.actor`
   resta Dependabot). Il codice non fidato non tocca la flotta.
 - **Gruppo + label:** un job non può finire su un runner self-hosted estraneo. La corsia `heavy` è
-  ad ammissione controllata (pochi slot da 4 CPU per tutta l'organizzazione): solo E2E e il
-  benchmark del match tracker, il cui budget p99 ha senso solo su CPU dedicata (su uno slot generale
-  condiviso con altri job il p99 è salito da ~2 a 17,8 ms a parità di codice). Anche la corsia heavy
-  ha 2 slot per macchina e l'E2E in parallelo sposta il p99 (6,7 ms con max 25 ms e mediana 1,1 ms):
-  il benchmark misura quindi 3 round da 1.000 eventi e applica il budget invariato al round migliore,
-  perché l'interferenza aggiunge solo tempo mentre una regressione reale rallenta ogni round.
-- **Lighthouse su GitHub-hosted:** i punteggi Performance sono validi solo con `benchmarkIndex` ≥ 1000
-  (soglia di Lighthouse stesso); gli slot heavy della flotta misurano 369–916 e producono 0,69–0,92 su
-  pagine che in locale fanno 0,98–1,0. Soglie invariate, cambia solo l'host.
+  ad ammissione controllata (pochi slot da 4 CPU per tutta l'organizzazione): solo l'E2E.
+- **Gate a tempo su GitHub-hosted** (soglie invariate, cambia solo l'host):
+  - Lighthouse: i punteggi Performance sono validi solo con `benchmarkIndex` ≥ 1000 (soglia di
+    Lighthouse stesso); gli slot heavy della flotta misurano 369–916 e producono 0,69–0,92 su pagine
+    che in locale fanno 0,98–1,0.
+  - Benchmark `perf` (p99 < 5 ms, in locale 1,7 ms): su uno slot generale 17,8 ms; sulla corsia heavy
+    6,7 ms e poi 13,5 ms senza altri job nostri in parallelo (mediana raddoppiata, uno stallo di
+    474 ms, fallito anche il burst da 50 ms). Il test misura comunque 3 round da 1.000 eventi e
+    applica il budget al migliore: l'interferenza aggiunge solo tempo, una regressione reale rallenta
+    ogni round.
 - **Kill switch:** `gh variable set SELF_HOSTED_RUNNERS --body false` riporta tutti i job della flotta
   su `ubuntu-latest` al run successivo; `gh variable delete SELF_HOSTED_RUNNERS` torna alla flotta.
 

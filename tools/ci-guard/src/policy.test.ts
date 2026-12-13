@@ -408,6 +408,9 @@ describe('runner routing', () => {
     ).toEqual(Object.entries(HEAVY_JOBS).flatMap(([f, ids]) => ids.map((id) => `${f}:${id}`)));
     for (const key of ['ci.yml:quality', 'ci.yml:preflight', 'config-audit.yml:audit', 'canary.yml:canary'])
       expect(classes[key], key).toBe('fleet');
+    // Timing-based gates are unreliable on the shared fleet hosts (Lighthouse benchmarkIndex, perf p99).
+    for (const key of ['ci.yml:quality-gates', 'ci.yml:perf']) expect(classes[key], key).toBe('hosted');
+    expect(classes['ci.yml:e2e']).toBe('heavy');
   });
 });
 

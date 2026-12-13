@@ -47,16 +47,18 @@ export const HOSTED_WORKFLOWS: ReadonlySet<string> = new Set([
   'infra.yml',
   'release.yml',
 ]);
+/** Jobs on the heavy lane (at most RUNNER_HEAVY_SLOTS run at once across the org): cross-browser E2E. */
+export const HEAVY_JOBS: Readonly<Record<string, readonly string[]>> = { 'ci.yml': ['e2e'] };
 /**
- * Jobs on the heavy lane (at most RUNNER_HEAVY_SLOTS run at once across the org): E2E, plus the perf
- * benchmark, whose p99 budget needs a dedicated, unsaturated CPU window to be meaningful.
+ * Credential-free jobs that still run GitHub-hosted because their gates are timing-based:
+ * - `quality-gates`: Lighthouse scores are only valid with benchmarkIndex ≥ 1000 (Lighthouse's own
+ *   threshold); the fleet's heavy slots measured 369–916.
+ * - `perf`: the wall-clock p99 budget; on the heavy lane the median doubled versus local and a single
+ *   event stalled for 474 ms with no co-scheduled job of ours, so the host cannot time it reliably.
  */
-export const HEAVY_JOBS: Readonly<Record<string, readonly string[]>> = { 'ci.yml': ['perf', 'e2e'] };
-/**
- * Credential-free jobs that still run GitHub-hosted: Lighthouse scores are only valid on a host with
- * benchmarkIndex ≥ 1000 (Lighthouse's own threshold); the fleet's heavy slots measured 369–916.
- */
-export const HOSTED_JOBS: Readonly<Record<string, readonly string[]>> = { 'ci.yml': ['quality-gates'] };
+export const HOSTED_JOBS: Readonly<Record<string, readonly string[]>> = {
+  'ci.yml': ['quality-gates', 'perf'],
+};
 
 /** The runner class a job must use. */
 export const runnerClassOf = (file: string, id: string, job: Job): RunnerClass => {
