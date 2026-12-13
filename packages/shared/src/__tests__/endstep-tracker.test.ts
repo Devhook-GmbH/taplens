@@ -67,7 +67,29 @@ describe('EndstepMatchTracker on the recorded Bo3 (viewer seat 0, conceded 0–2
     t.handle({ kind: 'game-started', firstSeat: '0' });
     t.handle({ kind: 'card-public', seat: '1', card: 'Counterspell' });
     t.handle({ kind: 'card-public', seat: '0', card: 'Island' });
-    expect(t.game).toEqual({ gameNumber: 1, onThePlay: true, opponentCards: ['Counterspell'] });
+    expect(t.game).toEqual({
+      gameNumber: 1,
+      onThePlay: true,
+      phase: 'playing',
+      opponentCards: ['Counterspell'],
+    });
+    t.handle({ kind: 'game-outcome', winnerSeat: '0' });
+    // Between games the match stays visible (next game, cards of the whole match so far).
+    expect(t.game).toEqual({
+      gameNumber: 2,
+      onThePlay: true,
+      phase: 'between',
+      opponentCards: ['Counterspell'],
+    });
+    t.handle({ kind: 'game-started', firstSeat: '1' });
+    t.handle({ kind: 'card-public', seat: '1', card: 'Brainstorm' });
+    t.handle({ kind: 'card-public', seat: '1', card: 'Counterspell' });
+    expect(t.game).toEqual({
+      gameNumber: 2,
+      onThePlay: false,
+      phase: 'playing',
+      opponentCards: ['Counterspell', 'Brainstorm'],
+    });
   });
 
   it('a Bo1 completes after one game; leaving mid-match saves what was decided', () => {

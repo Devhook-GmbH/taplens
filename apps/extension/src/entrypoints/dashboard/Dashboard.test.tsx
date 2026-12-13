@@ -65,6 +65,9 @@ const setup = (
           decks: [deck],
         }) as const,
     ),
+    listGuides: vi.fn(async () => []),
+    saveGuide: vi.fn(async () => ({ ok: false, reason: 'no-deck', problems: [] }) as const),
+    deleteGuide: vi.fn(async () => undefined),
     importBackup: vi.fn(async (text: string) =>
       text.includes('"app":"taplens"')
         ? ({ ok: true, matches: 3, decks: 1, skipped: 1 } as const)
@@ -110,12 +113,24 @@ describe('<Dashboard />', () => {
       'section',
     ) as HTMLElement;
     expect(within(historySection).getAllByRole('row')).toHaveLength(3); // header + 2
-    await user.selectOptions(screen.getByLabelText('Deck'), 'Mono Red');
+    await user.selectOptions(
+      within(screen.getByRole('group', { name: 'Filters' })).getByLabelText('Deck'),
+      'Mono Red',
+    );
     expect(screen.getAllByRole('definition')[0]).toHaveTextContent('1');
-    await user.selectOptions(screen.getByLabelText('Result'), 'loss');
+    await user.selectOptions(
+      within(screen.getByRole('group', { name: 'Filters' })).getByLabelText('Result'),
+      'loss',
+    );
     expect(screen.getByText('No matches for these filters.')).toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText('Deck'), 'All');
-    await user.selectOptions(screen.getByLabelText('Format'), 'modern');
+    await user.selectOptions(
+      within(screen.getByRole('group', { name: 'Filters' })).getByLabelText('Deck'),
+      'All',
+    );
+    await user.selectOptions(
+      within(screen.getByRole('group', { name: 'Filters' })).getByLabelText('Format'),
+      'modern',
+    );
     expect(screen.getAllByRole('definition')[0]).toHaveTextContent('1');
   });
 

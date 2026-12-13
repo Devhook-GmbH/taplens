@@ -6,8 +6,10 @@ import { defineBackground } from 'wxt/utils/define-background';
 import { BugReportClient } from '../lib/bug-report/bug-report-client';
 import { TapLensDatabase } from '../lib/db/database';
 import { DexieDeckRepository } from '../lib/db/deck-repository';
+import { DexieGuideRepository } from '../lib/db/guide-repository';
 import { DexieMatchRepository } from '../lib/db/match-repository';
 import { importDeck, withActiveDeck } from '../lib/decks/deck-service';
+import { buildGuide } from '../lib/decks/guide-service';
 import { buildSnapshot, DiagnosticLogger } from '../lib/diagnostics/logger';
 import { env } from '../lib/env';
 import { StorageFullError } from '../lib/errors';
@@ -63,6 +65,29 @@ export default defineBackground({
       if (result.ok) await decks.save(result.deck);
       return result;
     });
+    const guides = new DexieGuideRepository(db, (id, issues) => {
+      void logger.log(
+        'warn',
+        'storage.corrupt-row',
+        `guide row skipped (id=${String(id)}, issues=${issues})`,
+      );
+    });
+    onMessage('guides:list', ({ data }) => guides.listForDeck(data));
+    onMessage('guide:save', async ({ data }) => {
+      const result = buildGuide(data, await decks.get(data.deckId), {
+        now: () => new Date(),
+        newId: () => crypto.randomUUID(),
+      });
+      if (!result.ok) return result;
+      return { ...result, guide: await guides.save(result.guide) };
+    });
+    onMessage('guide:delete', async ({ data }) => {
+      await guides.remove(data);
+    });
+    onMessage('guide:active', async ({ data }) => {
+      const deckId = await activeDeckId.getValue().catch(() => '');
+      return deckId ? ((await guides.find(deckId, data)) ?? null) : null;
+    });
     onMessage('matches:list', () => matches.list());
     onMessage('match:delete', async ({ data }) => {
       await matches.remove(data);
@@ -89,6 +114,7 @@ export default defineBackground({
     });
     onMessage('deck:delete', async ({ data }) => {
       await decks.remove(data);
+      await guides.removeForDeck(data);
       if ((await activeDeckId.getValue().catch(() => '')) === data) await activeDeckId.setValue('');
     });
     onMessage('diagnostics:log', async ({ data }) => {

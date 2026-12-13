@@ -80,3 +80,50 @@ describe('<Overlay />', () => {
     expect(screen.getByText('No cards seen yet')).toBeInTheDocument();
   });
 });
+
+describe('<Overlay /> sideboard plan (Step 4)', () => {
+  it('shows the plan for the estimated matchup and "between games" in the header', () => {
+    render(
+      <Overlay
+        placement="inline"
+        model={{
+          status: 'in-game',
+          gameNumber: 2,
+          between: true,
+          opponentCards: [{ name: 'Thoughtcast', count: 1 }],
+          archetypes: [{ id: 'pauper-affinity', name: 'Affinity', confidence: 0.8 }],
+          draws: [],
+          sideboard: {
+            archetype: 'Affinity',
+            in: [{ name: 'Gorilla Shaman', count: 2 }],
+            out: [{ name: 'Lava Spike', count: 2 }],
+            notes: 'Keep Pyroblast on the draw',
+          },
+        }}
+      />,
+    );
+    expect(screen.getByText(/Between games/)).toBeInTheDocument();
+    const plan = screen.getByRole('region', { name: 'Sideboard plan vs Affinity' });
+    expect(plan).toHaveTextContent('+2 Gorilla Shaman');
+    expect(plan).toHaveTextContent('−2 Lava Spike');
+    expect(plan).toHaveTextContent('Keep Pyroblast on the draw');
+  });
+
+  it('shows no plan section without a guide (zero clutter)', () => {
+    render(
+      <Overlay
+        placement="inline"
+        model={{
+          status: 'in-game',
+          gameNumber: 1,
+          onThePlay: true,
+          opponentCards: [],
+          archetypes: [],
+          draws: [],
+        }}
+      />,
+    );
+    expect(screen.queryByRole('region', { name: /Sideboard plan/ })).not.toBeInTheDocument();
+    expect(screen.getByText(/On the play/)).toBeInTheDocument();
+  });
+});

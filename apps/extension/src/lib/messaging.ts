@@ -1,7 +1,15 @@
-import type { Backup, BugReportSubmission, Deck, DiagnosticSnapshot, Match } from '@taplens/shared';
+import type {
+  Backup,
+  BugReportSubmission,
+  Deck,
+  DiagnosticSnapshot,
+  Match,
+  SideboardGuide,
+} from '@taplens/shared';
 import { defineExtensionMessaging } from '@webext-core/messaging';
 import type { BugReportResult } from './bug-report/bug-report-client';
 import type { DeckImportInput, DeckImportResult } from './decks/deck-service';
+import type { GuideInput, GuideSaveResult } from './decks/guide-service';
 import type { TelemetryResult } from './telemetry/telemetry-client';
 
 export interface StatsSummary {
@@ -25,6 +33,11 @@ interface ProtocolMap {
   'deck:list'(): Deck[];
   'deck:import'(input: DeckImportInput): DeckImportResult;
   'deck:delete'(id: string): void;
+  'guides:list'(deckId: string): SideboardGuide[];
+  'guide:save'(input: GuideInput): GuideSaveResult;
+  'guide:delete'(id: string): void;
+  /** The guide of the active deck against an archetype (overlay, between games). */
+  'guide:active'(opponentArchetypeId: string): SideboardGuide | null;
   'matches:list'(): Match[];
   'match:delete'(id: string): void;
   'backup:export'(): Backup;

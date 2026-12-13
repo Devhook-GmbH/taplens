@@ -1,4 +1,5 @@
 import {
+  type Archetype,
   type Backup,
   type Deck,
   FormatSchema,
@@ -16,10 +17,11 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { type LanguagePreference, useLocale } from '../../lib/i18n';
 import type { BackupImportResult } from '../../lib/messaging';
 import { extensionMessages } from '../../locales';
+import { type GuidesApi, GuidesPanel } from './GuidesPanel';
 import { WinRateBars, type WinRateRow } from './WinRateBars';
 
 /** Background operations the dashboard needs (typed messages in production, fakes in tests). */
-export interface DashboardApi {
+export interface DashboardApi extends GuidesApi {
   listMatches(): Promise<Match[]>;
   listDecks(): Promise<Deck[]>;
   deleteMatch(id: string): Promise<void>;
@@ -47,10 +49,13 @@ export const Dashboard = ({
   api,
   language,
   languages,
+  archetypes = [],
 }: {
   api: DashboardApi;
   language: LanguagePreference;
   languages: readonly string[];
+  /** Archetype catalogue (bundled seed today): names for charts and sideboard guides. */
+  archetypes?: readonly Archetype[];
 }) => {
   const { locale } = useLocale(language, languages);
   const s = extensionMessages[locale].dashboard;
@@ -283,7 +288,9 @@ export const Dashboard = ({
               title={s.byArchetype}
               strings={s}
               percent={percent}
-              rows={rows(summary.byOpponentArchetype, (k) => (k === 'unassigned' ? s.unknownArchetype : k))}
+              rows={rows(summary.byOpponentArchetype, (k) =>
+                k === 'unassigned' ? s.unknownArchetype : (archetypes.find((a) => a.id === k)?.name ?? k),
+              )}
             />
           </div>
 
@@ -383,6 +390,16 @@ export const Dashboard = ({
             )}
           </section>
         </>
+      )}
+
+      {load.status === 'ready' && (
+        <GuidesPanel
+          strings={s}
+          decks={decks}
+          archetypes={archetypes}
+          api={api}
+          formatDate={(d) => new Intl.DateTimeFormat(tag, { dateStyle: 'long' }).format(d)}
+        />
       )}
 
       <section aria-labelledby={`${ids.history}-data`} className="space-y-3 rounded-2xl bg-ink-900 p-4">

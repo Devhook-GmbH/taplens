@@ -1,10 +1,13 @@
 import { MatchSession, type MatchSessionDeps, type SessionEvent } from '../domain/match-session.ts';
 import type { PublicGameMessage } from './protocol.ts';
 
-/** What the overlay shows about the game in progress. */
+/** What the overlay shows about the match in progress. */
 export interface GameSnapshot {
+  /** The game being played, or the next one while `phase` is 'between'. */
   readonly gameNumber: number;
   readonly onThePlay: boolean;
+  readonly phase: 'playing' | 'between';
+  /** Opponent cards seen in public zones across the whole match so far (first seen first). */
   readonly opponentCards: readonly string[];
 }
 
@@ -86,10 +89,15 @@ export class EndstepMatchTracker {
 
   get game(): GameSnapshot | null {
     const match = this.session.current;
-    const game = this.session.gameInProgress ? match?.games.at(-1) : undefined;
-    return game
-      ? { gameNumber: game.number, onThePlay: game.onThePlay, opponentCards: game.opponentCardsSeen }
-      : null;
+    const last = match?.games.at(-1);
+    if (!match || !last) return null;
+    const playing = this.session.gameInProgress;
+    return {
+      gameNumber: playing ? last.number : last.number + 1,
+      onThePlay: last.onThePlay,
+      phase: playing ? 'playing' : 'between',
+      opponentCards: [...new Set(match.games.flatMap((g) => g.opponentCardsSeen))],
+    };
   }
 
   /**

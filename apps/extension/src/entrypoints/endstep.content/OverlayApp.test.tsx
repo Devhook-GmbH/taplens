@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { LanguagePreference } from '../../lib/i18n';
@@ -131,9 +131,80 @@ describe('<OverlayApp />', () => {
       />,
     );
     await screen.findByText('Waiting for a match');
-    game.push({ gameNumber: 2, onThePlay: false, opponentCards: ['Goblin Guide', 'Lava Spike'] });
+    game.push({
+      gameNumber: 2,
+      onThePlay: false,
+      phase: 'playing',
+      opponentCards: ['Goblin Guide', 'Lava Spike'],
+    });
     expect(await screen.findByText('Goblin Guide')).toBeInTheDocument();
     game.push(null);
     expect(await screen.findByText('Waiting for a match')).toBeInTheDocument();
+  });
+
+  it('between games, looks up the guide for a confident estimate and shows the plan', async () => {
+    const game = gameStore({
+      gameNumber: 2,
+      onThePlay: true,
+      phase: 'between',
+      opponentCards: ['Goblin Guide', 'Lava Spike', 'Rift Bolt'],
+    });
+    const active = vi.fn(async (archetypeId: string) =>
+      archetypeId === 'modern-burn'
+        ? {
+            id: '00000000-0000-4000-8000-000000000001',
+            deckId: '00000000-0000-4000-8000-000000000002',
+            opponentArchetypeId: 'modern-burn',
+            plan: { in: [{ name: 'Kor Firewalker', count: 2 }], out: [{ name: 'Opt', count: 2 }] },
+            notes: '',
+            updatedAt: '2026-12-13T22:00:00.000Z',
+          }
+        : null,
+    );
+    render(
+      <OverlayApp
+        game={game.store}
+        guides={{ active }}
+        language={languagePort().port}
+        languages={['en-US']}
+        preference={preference()}
+      />,
+    );
+    expect(await screen.findByRole('region', { name: 'Sideboard plan vs Burn' })).toHaveTextContent(
+      '+2 Kor Firewalker',
+    );
+    expect(active).toHaveBeenCalledWith('modern-burn');
+  });
+
+  it('never looks up a guide in game 1 or for an unsure estimate, and survives a failing lookup', async () => {
+    const active = vi.fn(async () => null);
+    const game = gameStore({
+      gameNumber: 1,
+      onThePlay: true,
+      phase: 'playing',
+      opponentCards: ['Goblin Guide', 'Lava Spike'],
+    });
+    render(
+      <OverlayApp
+        game={game.store}
+        guides={{ active }}
+        language={languagePort().port}
+        languages={['en-US']}
+        preference={preference()}
+      />,
+    );
+    await screen.findByText('Goblin Guide');
+    game.push({ gameNumber: 2, onThePlay: true, phase: 'between', opponentCards: ['Island'] });
+    await screen.findByText(/Between games/);
+    expect(active).not.toHaveBeenCalled();
+    active.mockRejectedValueOnce(new Error('background restarting'));
+    game.push({
+      gameNumber: 2,
+      onThePlay: true,
+      phase: 'between',
+      opponentCards: ['Goblin Guide', 'Lava Spike', 'Rift Bolt'],
+    });
+    await waitFor(() => expect(active).toHaveBeenCalled());
+    expect(screen.queryByRole('region', { name: /Sideboard plan/ })).not.toBeInTheDocument();
   });
 });

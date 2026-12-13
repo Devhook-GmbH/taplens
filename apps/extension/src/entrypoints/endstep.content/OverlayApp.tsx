@@ -1,4 +1,4 @@
-import { SignatureArchetypeEstimator } from '@taplens/shared';
+import { type SideboardGuide, SignatureArchetypeEstimator } from '@taplens/shared';
 import { Overlay } from '@taplens/ui';
 import { useEffect, useMemo, useState } from 'react';
 import { seedArchetypes } from '../../lib/archetypes/seed';
@@ -7,6 +7,14 @@ import { toOverlayViewModel } from '../../lib/overlay/view-model';
 import type { GameStore } from '../../lib/tracking/endstep-tracking';
 
 const estimator = new SignatureArchetypeEstimator(seedArchetypes);
+
+/** Port for the active deck's guide against an archetype (background message in production). */
+export interface GuidePort {
+  active(opponentArchetypeId: string): Promise<SideboardGuide | null>;
+}
+
+/** A guide is looked up only for a confident estimate (avoids flashing the wrong plan). */
+const GUIDE_CONFIDENCE = 0.5;
 
 /** Port for the persisted collapsed preference (chrome.storage in production, fakes in tests). */
 export interface CollapsedPreference {
@@ -17,12 +25,15 @@ export interface CollapsedPreference {
 
 export const OverlayApp = ({
   game,
+  guides,
   preference,
   language,
   languages,
 }: {
   /** The game in progress, from the endstep.cc adapter (null between games). */
   game: GameStore;
+  /** Sideboard guides (Step 4); optional so the overlay works without a deck or guides. */
+  guides?: GuidePort;
   preference: CollapsedPreference;
   /** Shared UI-language preference: changing it in the popup re-renders the overlay instantly. */
   language: LanguagePreference;
@@ -48,7 +59,31 @@ export const OverlayApp = ({
     }
   }, [preference]);
 
-  const model = useMemo(() => toOverlayViewModel(current, estimator), [current]);
+  const wantsPlan = current !== null && (current.phase === 'between' || current.gameNumber >= 2);
+  const top = useMemo(
+    () => (current ? estimator.estimate(current.opponentCards, 1)[0] : undefined),
+    [current],
+  );
+  const archetypeId = wantsPlan && top && top.confidence >= GUIDE_CONFIDENCE ? top.archetypeId : null;
+  const [guide, setGuide] = useState<{ archetypeName: string; guide: SideboardGuide } | null>(null);
+  const archetypeName = top?.name ?? '';
+
+  useEffect(() => {
+    setGuide(null);
+    if (!archetypeId || !guides) return;
+    let live = true;
+    Promise.resolve()
+      .then(() => guides.active(archetypeId))
+      .then((found) => {
+        if (live && found) setGuide({ archetypeName, guide: found });
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [archetypeId, archetypeName, guides]);
+
+  const model = useMemo(() => toOverlayViewModel(current, estimator, undefined, guide), [current, guide]);
 
   // Avoid a flash of the expanded panel before the persisted preference is read.
   if (collapsed === undefined) return null;

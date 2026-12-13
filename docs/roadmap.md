@@ -12,7 +12,10 @@
    per mazzo/formato/archetipo (barre accessibili + tabella), mano vs pesca, storico con dettaglio
    ed eliminazione confermata, backup JSON (export/import validato) ed export CSV; axe a zero
    violazioni. Da fare: conferma dell'archetipo avversario a fine match (oggi "Non confermato").
-5. Export PDF lista torneo + guida sideboard (generazione locale).
+5. ✅ Guide di sideboard per mazzo × archetipo (dashboard: dentro/fuori/note, avvisi se il piano non
+   torna col mazzo), mostrate nell'overlay dal game 2 e tra un game e l'altro per l'archetipo stimato
+   (confidenza ≥ 50%); export PDF locale (lista + guide) con un writer PDF interno da ~2 KB caricato
+   on demand.
 6. Invio telemetria (solo con opt-in esplicito, ADR-0014) → Edge Function `telemetry-ingest`; vista aggregata.
 7. Account gratuito e facoltativo (ADR-0013): Supabase Auth, sync `synced_matches`, box pre-Game 2/3
    "come hai sidato l'ultima volta" + sidata consigliata. Nessun piano a pagamento.

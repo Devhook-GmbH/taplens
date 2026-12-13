@@ -19,4 +19,8 @@ export const es: OverlayLabels = {
   library: '{n} cartas en la biblioteca',
   copiesLeft: 'Quedan {n}',
   unavailable: 'TapLens no está disponible temporalmente',
+  betweenGames: 'Entre games',
+  sideboardPlan: 'Plan de sideboard contra {archetype}',
+  sideIn: 'Entran',
+  sideOut: 'Salen',
 };

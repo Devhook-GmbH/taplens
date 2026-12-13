@@ -16,6 +16,15 @@ export interface OverlayViewModel {
     readonly nextDraw: number;
   }>;
   readonly librarySize?: number;
+  /** Between games of a match (the next game has not started yet). */
+  readonly between?: boolean;
+  /** The player's own sideboard plan for the estimated matchup (from game 2 / between games). */
+  readonly sideboard?: {
+    readonly archetype: string;
+    readonly in: ReadonlyArray<{ readonly name: string; readonly count: number }>;
+    readonly out: ReadonlyArray<{ readonly name: string; readonly count: number }>;
+    readonly notes: string;
+  };
 }
 
 export type OverlayTab = 'opponent' | 'draws';

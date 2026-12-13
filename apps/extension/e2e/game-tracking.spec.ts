@@ -203,4 +203,66 @@ test.describe('match tracking on the game client (ADR-0015)', () => {
     await dialog.getByRole('button', { name: 'Delete match' }).click();
     await expect(dashboard.getByText(/No matches yet/)).toBeVisible();
   });
+
+  test('Step 4: a sideboard guide made in the dashboard appears in the overlay from game 2, and exports as PDF', async ({
+    context,
+    extensionId,
+  }) => {
+    const popup = await context.newPage();
+    await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+    await popup.getByRole('button', { name: 'Import a deck' }).click();
+    const importDialog = popup.getByRole('dialog', { name: 'Import a deck' });
+    await importDialog.getByLabel('Name').fill('Mono Red');
+    await importDialog.getByLabel('Decklist').fill('20 Mountain\n4 Lava Spike\n\n3 Kor Firewalker');
+    await importDialog.getByRole('button', { name: 'Save deck' }).click();
+    await expect(popup.getByRole('status')).toHaveText('Deck saved and selected.');
+
+    const dashboard = await context.newPage();
+    await dashboard.goto(`chrome-extension://${extensionId}/dashboard.html`);
+    const guides = dashboard.getByRole('region', { name: 'Sideboard guides' });
+    await guides.getByLabel('Opponent archetype').selectOption('modern-burn');
+    await guides.getByLabel('In').fill('2 Kor Firewalker');
+    await guides.getByLabel('Out').fill('2 Lava Spike');
+    await guides.getByRole('button', { name: 'Save guide' }).click();
+    await expect(guides.getByRole('status')).toHaveText('Guide saved.');
+    const { violations } = await new AxeBuilder({ page: dashboard })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(violations.map((v) => v.id)).toEqual([]);
+    const [download] = await Promise.all([
+      dashboard.waitForEvent('download'),
+      guides.getByRole('button', { name: /Download PDF/ }).click(),
+    ]);
+    expect(download.suggestedFilename()).toBe('mono-red.pdf');
+    const path = await download.path();
+    expect(readFileSync(path).subarray(0, 8).toString('latin1')).toBe('%PDF-1.4');
+
+    // Replay the Bo3 but hold the last game open: game 2 is on screen with Burn estimated.
+    const lastOutcome = frames.findLastIndex(
+      (f) => (f as { payload?: { type?: string } }).payload?.type === 'GAME_OUTCOME',
+    );
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await context.routeWebSocket(/wss:\/\/endstep\.cc\/ws/, () => undefined);
+    await context.routeWebSocket(/wss:\/\/c1\.endstep\.cc\/play\/.*\/ws/, async (ws) => {
+      for (const [i, frame] of frames.entries()) {
+        if (i === lastOutcome) await held;
+        ws.send(JSON.stringify(frame));
+        await new Promise((r) => setTimeout(r, 5));
+      }
+    });
+    const game = await context.newPage();
+    await game.route(`${ENDSTEP_ORIGIN}/game/**`, (route) =>
+      route.fulfill({ status: 200, contentType: 'text/html', body: gamePage }),
+    );
+    await game.goto(`${ENDSTEP_ORIGIN}/game/00000000-0000-4000-8000-000000000004`);
+    const plan = game.getByRole('region', { name: 'Sideboard plan vs Burn' });
+    await expect(plan).toBeVisible({ timeout: 10_000 });
+    await expect(plan).toContainText('+2 Kor Firewalker');
+    await expect(plan).toContainText('−2 Lava Spike');
+    release();
+    await expect(plan).toBeHidden({ timeout: 10_000 }); // match over: back to idle
+  });
 });

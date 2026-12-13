@@ -75,6 +75,7 @@ export default defineContentScript({
           >
             <OverlayApp
               game={tracking.game}
+              guides={{ active: (archetypeId) => sendMessage('guide:active', archetypeId) }}
               preference={overlayCollapsed}
               language={localePreference}
               languages={languages}

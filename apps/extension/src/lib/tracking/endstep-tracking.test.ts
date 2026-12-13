@@ -80,7 +80,12 @@ describe('endstep.cc tracking (bridge → detector → tracker → local history
       kind: 'messages',
       messages: [{ kind: 'card-public', seat: '1', card: 'Opt' }],
     });
-    expect(tracking.game.current).toEqual({ gameNumber: 1, onThePlay: false, opponentCards: ['Opt'] });
+    expect(tracking.game.current).toEqual({
+      gameNumber: 1,
+      onThePlay: false,
+      phase: 'playing',
+      opponentCards: ['Opt'],
+    });
     expect(seen.at(0)).toBeNull();
   });
 

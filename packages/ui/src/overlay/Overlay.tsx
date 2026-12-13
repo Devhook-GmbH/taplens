@@ -121,10 +121,14 @@ export const Overlay = ({
             <p className="flex items-center gap-2 text-sm font-semibold tracking-tight">
               <span className="size-1.5 animate-pulse-dot rounded-full bg-lens-400" />
               {interpolate(labels.game, { n: model.gameNumber })}
-              {model.onThePlay !== undefined && (
-                <span className="font-normal text-ink-300">
-                  · {model.onThePlay ? labels.onThePlay : labels.onTheDraw}
-                </span>
+              {model.between ? (
+                <span className="font-normal text-ink-300">· {labels.betweenGames}</span>
+              ) : (
+                model.onThePlay !== undefined && (
+                  <span className="font-normal text-ink-300">
+                    · {model.onThePlay ? labels.onThePlay : labels.onTheDraw}
+                  </span>
+                )
               )}
             </p>
           ) : (
@@ -227,10 +231,49 @@ const SectionTitle = ({ children }: { children: string }) => (
   <h2 className="mb-2 text-[0.6875rem] font-semibold tracking-[0.12em] text-ink-400 uppercase">{children}</h2>
 );
 
+const PlanList = ({
+  title,
+  cards,
+  sign,
+}: {
+  title: string;
+  cards: ReadonlyArray<{ name: string; count: number }>;
+  sign: string;
+}) => (
+  <div>
+    <p className="text-[0.6875rem] font-medium tracking-wide text-ink-300 uppercase">{title}</p>
+    <ul className="mt-1 space-y-0.5 text-xs text-ink-100">
+      {cards.map((card) => (
+        <li key={card.name}>
+          <span className="font-mono tabular-nums text-lens-300">
+            {sign}
+            {card.count}
+          </span>{' '}
+          {card.name}
+        </li>
+      ))}
+    </ul>
+  </div>
+);
+
 const OpponentPanel = ({ model, labels, percent }: PanelProps) => {
   const [top, ...rest] = model.archetypes;
+  const plan = model.sideboard;
   return (
     <div className="space-y-4">
+      {plan && (
+        <section
+          aria-label={interpolate(labels.sideboardPlan, { archetype: plan.archetype })}
+          className="rounded-xl border border-lens-400/20 bg-lens-400/6 p-3"
+        >
+          <SectionTitle>{interpolate(labels.sideboardPlan, { archetype: plan.archetype })}</SectionTitle>
+          <div className="grid grid-cols-2 gap-3">
+            <PlanList title={labels.sideIn} cards={plan.in} sign="+" />
+            <PlanList title={labels.sideOut} cards={plan.out} sign="−" />
+          </div>
+          {plan.notes && <p className="mt-2 text-xs leading-relaxed text-ink-200">{plan.notes}</p>}
+        </section>
+      )}
       {top && (
         <div>
           <SectionTitle>{labels.likelyArchetype}</SectionTitle>

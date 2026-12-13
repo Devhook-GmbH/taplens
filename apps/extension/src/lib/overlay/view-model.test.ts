@@ -16,7 +16,10 @@ describe('toOverlayViewModel', () => {
   });
 
   it('handles a game with no cards seen yet and an empty library', () => {
-    const model = toOverlayViewModel({ gameNumber: 1, onThePlay: true, opponentCards: [] }, estimator);
+    const model = toOverlayViewModel(
+      { gameNumber: 1, onThePlay: true, phase: 'playing', opponentCards: [] },
+      estimator,
+    );
     expect(model).toMatchObject({
       status: 'in-game',
       gameNumber: 1,
@@ -29,7 +32,12 @@ describe('toOverlayViewModel', () => {
 
   it('aggregates opponent cards, estimates archetypes and computes draw odds', () => {
     const model = toOverlayViewModel(
-      { gameNumber: 2, onThePlay: false, opponentCards: ['Goblin Guide', 'Lava Spike', 'Goblin Guide'] },
+      {
+        gameNumber: 2,
+        onThePlay: false,
+        phase: 'playing',
+        opponentCards: ['Goblin Guide', 'Lava Spike', 'Goblin Guide'],
+      },
       estimator,
       new Map([
         ['Island', 6],
@@ -45,5 +53,48 @@ describe('toOverlayViewModel', () => {
     expect(model.archetypes[0]?.id).toBe('modern-burn');
     expect(model.librarySize).toBe(10);
     expect(model.draws[0]).toEqual({ card: 'Island', copiesLeft: 6, nextDraw: 0.6 });
+  });
+
+  it('adds the sideboard plan from game 2 or between games only', () => {
+    const guide = {
+      archetypeName: 'Burn',
+      guide: {
+        id: '00000000-0000-4000-8000-000000000001',
+        deckId: '00000000-0000-4000-8000-000000000002',
+        opponentArchetypeId: 'modern-burn',
+        plan: { in: [{ name: 'Kor Firewalker', count: 2 }], out: [{ name: 'Opt', count: 2 }] },
+        notes: 'Side out cantrips',
+        updatedAt: '2026-12-13T22:00:00.000Z',
+      },
+    };
+    const game1 = toOverlayViewModel(
+      { gameNumber: 1, onThePlay: true, phase: 'playing', opponentCards: ['Goblin Guide'] },
+      estimator,
+      undefined,
+      guide,
+    );
+    expect(game1.sideboard).toBeUndefined();
+    const between = toOverlayViewModel(
+      { gameNumber: 2, onThePlay: true, phase: 'between', opponentCards: ['Goblin Guide'] },
+      estimator,
+      undefined,
+      guide,
+    );
+    expect(between).toMatchObject({
+      between: true,
+      sideboard: {
+        archetype: 'Burn',
+        in: [{ name: 'Kor Firewalker', count: 2 }],
+        notes: 'Side out cantrips',
+      },
+    });
+    const game2 = toOverlayViewModel(
+      { gameNumber: 2, onThePlay: false, phase: 'playing', opponentCards: [] },
+      estimator,
+      undefined,
+      guide,
+    );
+    expect(game2.sideboard?.archetype).toBe('Burn');
+    expect(game2.between).toBeUndefined();
   });
 });

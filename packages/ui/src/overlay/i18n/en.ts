@@ -18,4 +18,8 @@ export const en = {
   library: '{n} cards in library',
   copiesLeft: '{n} left',
   unavailable: 'TapLens is temporarily unavailable',
+  betweenGames: 'Between games',
+  sideboardPlan: 'Sideboard plan vs {archetype}',
+  sideIn: 'In',
+  sideOut: 'Out',
 } as const;

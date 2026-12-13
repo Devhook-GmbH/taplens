@@ -19,4 +19,8 @@ export const it: OverlayLabels = {
   library: '{n} carte nel grimorio',
   copiesLeft: '{n} rimaste',
   unavailable: 'TapLens non è disponibile al momento',
+  betweenGames: 'Tra un game e l’altro',
+  sideboardPlan: 'Piano di sideboard contro {archetype}',
+  sideIn: 'Dentro',
+  sideOut: 'Fuori',
 };

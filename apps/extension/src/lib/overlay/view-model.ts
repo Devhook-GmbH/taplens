@@ -1,4 +1,4 @@
-import { type ArchetypeEstimator, libraryDrawOdds } from '@taplens/shared';
+import { type ArchetypeEstimator, libraryDrawOdds, type SideboardGuide } from '@taplens/shared';
 import type { GameSnapshot } from '@taplens/shared/endstep/tracker';
 import type { OverlayViewModel } from '@taplens/ui';
 
@@ -13,6 +13,8 @@ export const toOverlayViewModel = (
   game: GameSnapshot | null,
   estimator: ArchetypeEstimator,
   library: ReadonlyMap<string, number> = new Map(),
+  /** The player's guide for the estimated matchup; shown from game 2 or between games only. */
+  guide?: { archetypeName: string; guide: SideboardGuide } | null,
 ): OverlayViewModel => {
   if (!game) return { status: 'idle', opponentCards: [], archetypes: [], draws: [] };
   const librarySize = [...library.values()].reduce((sum, n) => sum + n, 0);
@@ -20,6 +22,17 @@ export const toOverlayViewModel = (
     status: 'in-game',
     gameNumber: game.gameNumber,
     onThePlay: game.onThePlay,
+    ...(game.phase === 'between' ? { between: true } : {}),
+    ...(guide && (game.phase === 'between' || game.gameNumber >= 2)
+      ? {
+          sideboard: {
+            archetype: guide.archetypeName,
+            in: guide.guide.plan.in,
+            out: guide.guide.plan.out,
+            notes: guide.guide.notes,
+          },
+        }
+      : {}),
     librarySize,
     opponentCards: countCards(game.opponentCards),
     archetypes: estimator
