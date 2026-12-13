@@ -6,6 +6,13 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: >-
+          Re-ship an EXISTING release (e.g. extension-v0.2.0) whose build/publish failed: it must
+          already be a GitHub Release on main. Leave empty for a normal release-please run.
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -21,8 +28,9 @@ jobs:
       contents: write
       pull-requests: write
     outputs:
-      created: ${{ steps.rp.outputs['apps/extension--release_created'] }}
-      tag: ${{ steps.rp.outputs['apps/extension--tag_name'] }}
+      # A release-please release, or a validated re-ship of an existing one (workflow_dispatch tag).
+      created: ${{ steps.rp.outputs['apps/extension--release_created'] || steps.reship.outputs.created }}
+      tag: ${{ steps.rp.outputs['apps/extension--tag_name'] || steps.reship.outputs.tag }}
     steps:
       - name: Fail-fast — required configuration
         shell: bash
@@ -78,6 +86,22 @@ jobs:
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+      - name: Validate a re-ship request (existing release, tagged commit on main)
+        id: reship
+        if: github.event_name == 'workflow_dispatch' && inputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^extension-v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::tag must look like extension-vX.Y.Z"; exit 1; }
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json tagName >/dev/null \
+            || { echo "::error::$TAG is not a GitHub Release: only existing releases can be re-shipped"; exit 1; }
+          status=$(gh api "repos/${GITHUB_REPOSITORY}/compare/${TAG}...main" --jq .status)
+          [[ "$status" == "identical" || "$status" == "ahead" ]] \
+            || { echo "::error::$TAG is not on main ($status) — refusing to ship it"; exit 1; }
+          echo "Re-shipping $TAG (on main: $status)."
+          { echo "created=true"; echo "tag=$TAG"; } >> "$GITHUB_OUTPUT"
 
   build:
     needs: release-please
@@ -113,6 +137,10 @@ jobs:
         with:
           name: extension-zip
           path: apps/extension/.output/taplens-*-chrome.zip
+          # WXT writes to the hidden .output/ folder, which upload-artifact skips by default: the
+          # extension-v0.2.0 build uploaded nothing and only warned. A missing zip now fails here.
+          include-hidden-files: true
+          if-no-files-found: error
           retention-days: 30
 
   publish-chrome:
