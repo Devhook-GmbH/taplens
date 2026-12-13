@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { BRIDGE_SOURCE, BRIDGE_VERSION } from './protocol.ts';
 
 export { BRIDGE_SOURCE, BRIDGE_VERSION };
@@ -11,23 +11,31 @@ export { BRIDGE_SOURCE, BRIDGE_VERSION };
  * network or other sites.
  */
 
-const Seat = z.string().regex(/^[0-7]$/);
-const Count = z.number().int().min(0).max(99);
+const Seat = z.string().check(z.regex(/^[0-7]$/));
+const Count = z.int().check(z.minimum(0), z.maximum(99));
 
 export const PublicGameMessageSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('game-started'), firstSeat: Seat }),
-  z.strictObject({ kind: z.literal('turn-began'), seat: Seat, turnNumber: z.number().int().min(1).max(999) }),
-  z.strictObject({ kind: z.literal('card-public'), seat: Seat, card: z.string().trim().min(1).max(200) }),
-  z.strictObject({ kind: z.literal('game-outcome'), winnerSeat: Seat.nullable() }),
+  z.strictObject({
+    kind: z.literal('turn-began'),
+    seat: Seat,
+    turnNumber: z.int().check(z.minimum(1), z.maximum(999)),
+  }),
+  z.strictObject({
+    kind: z.literal('card-public'),
+    seat: Seat,
+    card: z.string().check(z.trim(), z.minLength(1), z.maxLength(200)),
+  }),
+  z.strictObject({ kind: z.literal('game-outcome'), winnerSeat: z.nullable(Seat) }),
   z.strictObject({
     kind: z.literal('score'),
     gameNumber: Count,
     gamesPerMatch: Count,
-    winsBySeat: z.array(Count).min(1).max(8),
+    winsBySeat: z.array(Count).check(z.minLength(1), z.maxLength(8)),
     isMatchOver: z.boolean(),
     active: z.boolean(),
-    turnNumber: z.number().int().min(0).max(999).nullable(),
-    activeSeat: Seat.nullable(),
+    turnNumber: z.nullable(z.int().check(z.minimum(0), z.maximum(999))),
+    activeSeat: z.nullable(Seat),
   }),
 ]);
 
@@ -36,7 +44,7 @@ export const BridgeEnvelopeSchema = z.discriminatedUnion('kind', [
     source: z.literal(BRIDGE_SOURCE),
     version: z.literal(BRIDGE_VERSION),
     kind: z.literal('messages'),
-    messages: z.array(PublicGameMessageSchema).min(1).max(20),
+    messages: z.array(PublicGameMessageSchema).check(z.minLength(1), z.maxLength(20)),
   }),
   z.strictObject({
     source: z.literal(BRIDGE_SOURCE),

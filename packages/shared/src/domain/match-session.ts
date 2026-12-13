@@ -1,5 +1,6 @@
-import { type Format, FormatSchema } from '../schemas/card.ts';
-import { type GameResult, type Match, MatchSchema } from '../schemas/match.ts';
+import type { Format } from '../schemas/card.ts';
+import { isFormat } from '../schemas/formats.ts';
+import type { GameResult, Match } from '../schemas/match.ts';
 
 /**
  * What the detector reports about the game client, already translated from the DOM. Only PUBLIC
@@ -85,7 +86,7 @@ export class MatchSession {
       this.match = {
         id: this.deps.newId(),
         startedAt: this.deps.now().toISOString(),
-        format: FormatSchema.catch('other').parse(format ?? 'other'),
+        format: isFormat(format) ? format : 'other',
         games: [],
       };
     }
@@ -129,15 +130,15 @@ export class MatchSession {
 
   private finish(): SessionEvent {
     const { wins, losses } = this.tally();
-    const candidate: Match = {
+    const match: Match = {
       ...(this.match as Match),
       endedAt: this.deps.now().toISOString(),
       result: wins > losses ? 'win' : losses > wins ? 'loss' : 'draw',
     };
     this.reset();
-    const parsed = MatchSchema.safeParse(candidate);
-    // Unreachable with the guards above; never hand an invalid match to persistence.
-    return parsed.success ? { type: 'match-completed', match: parsed.data } : { type: 'match-discarded' };
+    // Valid by construction (guards above); persistence validates again with MatchSchema before any
+    // write. No schema import here keeps Zod out of the in-game bundle.
+    return { type: 'match-completed', match };
   }
 
   private discard(): SessionEvent {

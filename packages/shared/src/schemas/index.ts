@@ -4,6 +4,7 @@ export * from './bug-report.ts';
 export * from './card.ts';
 export * from './deck.ts';
 export * from './diagnostics.ts';
+export * from './formats.ts';
 export * from './guide.ts';
 export * from './match.ts';
 export * from './telemetry.ts';
