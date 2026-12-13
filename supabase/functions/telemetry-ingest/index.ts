@@ -2,33 +2,18 @@
 // Reuses the exact Zod privacy contract shipped to the extension — one schema, two runtimes.
 import { createClient } from '@supabase/supabase-js';
 import { SideboardTelemetryEventSchema } from '../../../packages/shared/src/schemas/telemetry.ts';
+import { allowedOrigin, jsonResponder, parseOrigins } from '../_shared/http.ts';
 
 const MAX_BODY_BYTES = 8 * 1024;
 const MAX_EVENTS_PER_REQUEST = 10;
 
-const json = (status: number, body: unknown, origin: string | null) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: {
-      'content-type': 'application/json',
-      // Extension origins only (chrome-extension://<id>); configured via Function secrets.
-      'access-control-allow-origin': origin ?? 'null',
-      'access-control-allow-methods': 'POST, OPTIONS',
-      'access-control-allow-headers': 'content-type',
-      vary: 'origin',
-    },
-  });
+// Extension origins only (chrome-extension://<id>); configured via Function secrets.
+const json = jsonResponder({ allowHeaders: 'content-type' });
 
-const allowedOrigins = new Set(
-  (Deno.env.get('TELEMETRY_ALLOWED_ORIGINS') ?? '')
-    .split(',')
-    .map((o) => o.trim())
-    .filter(Boolean),
-);
+const allowedOrigins = parseOrigins(Deno.env.get('TELEMETRY_ALLOWED_ORIGINS'));
 
 Deno.serve(async (req) => {
-  const origin = req.headers.get('origin');
-  const allowed = origin !== null && allowedOrigins.has(origin) ? origin : null;
+  const allowed = allowedOrigin(req, allowedOrigins);
 
   if (req.method === 'OPTIONS') return json(allowed ? 204 : 403, null, allowed);
   if (req.method !== 'POST') return json(405, { error: 'method_not_allowed' }, allowed);

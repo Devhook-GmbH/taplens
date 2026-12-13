@@ -12,31 +12,16 @@ import {
   handleAdminRequest,
   parseAdminEmails,
 } from '../../../packages/shared/src/domain/admin.ts';
+import { allowedOrigin, jsonResponder, parseOrigins } from '../_shared/http.ts';
 
 const MAX_BODY_BYTES = 4 * 1024;
 const REPORT_COLUMNS = 'id, created_at, status, resolved_at, description, snapshot';
 
 const allowList = parseAdminEmails(Deno.env.get('ADMIN_EMAILS'));
 // The landing origin that serves /admin (set from vars.PUBLIC_SITE_URL by the backend workflow).
-const allowedOrigins = new Set(
-  (Deno.env.get('ADMIN_ALLOWED_ORIGINS') ?? '')
-    .split(',')
-    .map((o) => o.trim())
-    .filter(Boolean),
-);
+const allowedOrigins = parseOrigins(Deno.env.get('ADMIN_ALLOWED_ORIGINS'));
 
-const json = (status: number, body: unknown, origin: string | null) =>
-  new Response(body === null ? null : JSON.stringify(body), {
-    status,
-    headers: {
-      'content-type': 'application/json',
-      'cache-control': 'no-store',
-      'access-control-allow-origin': origin ?? 'null',
-      'access-control-allow-methods': 'POST, OPTIONS',
-      'access-control-allow-headers': 'authorization, apikey, content-type',
-      vary: 'origin',
-    },
-  });
+const json = jsonResponder({ allowHeaders: 'authorization, apikey, content-type', noStore: true });
 
 /** Throws only an error code: database messages may contain identifiers and are never logged or returned. */
 const check = <T>(result: { data: T; error: { code?: string } | null }): T => {
@@ -48,8 +33,7 @@ const check = <T>(result: { data: T; error: { code?: string } | null }): T => {
 };
 
 Deno.serve(async (req) => {
-  const origin = req.headers.get('origin');
-  const allowed = origin !== null && allowedOrigins.has(origin) ? origin : null;
+  const allowed = allowedOrigin(req, allowedOrigins);
 
   if (req.method === 'OPTIONS') return json(allowed ? 204 : 403, null, allowed);
   if (req.method !== 'POST') return json(405, { error: 'method_not_allowed' }, allowed);

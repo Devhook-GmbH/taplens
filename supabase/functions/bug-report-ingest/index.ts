@@ -3,33 +3,18 @@
 // two runtimes, and the server never trusts the client's redaction.
 import { createClient } from '@supabase/supabase-js';
 import { sanitizeBugReportSubmission } from '../../../packages/shared/src/domain/bug-report.ts';
+import { allowedOrigin, jsonResponder, parseOrigins } from '../_shared/http.ts';
 
 // 100 diagnostic events × ≤ 500 chars + metadata + 1 000-char description, with headroom.
 const MAX_BODY_BYTES = 96 * 1024;
 
-const json = (status: number, body: unknown, origin: string | null) =>
-  new Response(body === null ? null : JSON.stringify(body), {
-    status,
-    headers: {
-      'content-type': 'application/json',
-      // Extension origins only (chrome-extension://<id>), shared with telemetry-ingest.
-      'access-control-allow-origin': origin ?? 'null',
-      'access-control-allow-methods': 'POST, OPTIONS',
-      'access-control-allow-headers': 'content-type',
-      vary: 'origin',
-    },
-  });
+// Extension origins only (chrome-extension://<id>), shared with telemetry-ingest.
+const json = jsonResponder({ allowHeaders: 'content-type' });
 
-const allowedOrigins = new Set(
-  (Deno.env.get('TELEMETRY_ALLOWED_ORIGINS') ?? '')
-    .split(',')
-    .map((o) => o.trim())
-    .filter(Boolean),
-);
+const allowedOrigins = parseOrigins(Deno.env.get('TELEMETRY_ALLOWED_ORIGINS'));
 
 Deno.serve(async (req) => {
-  const origin = req.headers.get('origin');
-  const allowed = origin !== null && allowedOrigins.has(origin) ? origin : null;
+  const allowed = allowedOrigin(req, allowedOrigins);
 
   if (req.method === 'OPTIONS') return json(allowed ? 204 : 403, null, allowed);
   if (req.method !== 'POST') return json(405, { error: 'method_not_allowed' }, allowed);

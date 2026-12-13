@@ -351,7 +351,7 @@ jobs:
           TF_VAR_state_encryption_passphrase: validate-only-not-a-secret
 
   backend:
-    name: Edge Functions type-check (Deno)
+    name: Edge Functions type-check + tests (Deno)
     runs-on: ${{ (github.event.pull_request.head.repo.fork || github.actor == 'dependabot[bot]' || vars.SELF_HOSTED_RUNNERS == 'false') && 'ubuntu-latest' || fromJSON('{"group":"github-runners","labels":["github-runners"]}') }}
     timeout-minutes: 10
     steps:
@@ -362,6 +362,7 @@ jobs:
         with:
           deno-version: v2.x
       - run: deno check --config supabase/functions/deno.json supabase/functions/*/index.ts
+      - run: deno test --config supabase/functions/deno.json supabase/functions/_shared/
 
   workflows:
     name: Workflow lint (actionlint)
