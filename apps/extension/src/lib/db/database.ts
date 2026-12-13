@@ -1,4 +1,4 @@
-import type { DiagnosticEvent, Match } from '@taplens/shared';
+import type { Deck, DiagnosticEvent, Match } from '@taplens/shared';
 import Dexie, { type EntityTable } from 'dexie';
 
 export interface DiagnosticRow extends DiagnosticEvent {
@@ -13,6 +13,7 @@ export interface DiagnosticRow extends DiagnosticEvent {
 export class TapLensDatabase extends Dexie {
   matches!: EntityTable<Match, 'id'>;
   diagnostics!: EntityTable<DiagnosticRow, 'id'>;
+  decks!: EntityTable<Deck, 'id'>;
 
   constructor(name = 'taplens') {
     super(name);
@@ -20,5 +21,7 @@ export class TapLensDatabase extends Dexie {
       matches: 'id, startedAt, deckId, opponentArchetypeId, format',
       diagnostics: '++id, ts, level',
     });
+    // v2: imported decklists (Step 2). Additive: existing tables and rows are untouched.
+    this.version(2).stores({ decks: 'id, name, updatedAt' });
   }
 }

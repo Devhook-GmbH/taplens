@@ -19,3 +19,6 @@ export const telemetryOptIn = storage.defineItem<boolean>('local:telemetry.optIn
  * choice from the popup. Shared by popup and overlay, so a change applies everywhere instantly.
  */
 export const localePreference = storage.defineItem<string>('local:ui.locale.v1', { fallback: 'auto' });
+
+/** The deck the player is playing (id of a stored deck, '' = none). Read by the background on save. */
+export const activeDeckId = storage.defineItem<string>('local:deck.active.v1', { fallback: '' });

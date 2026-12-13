@@ -7,9 +7,10 @@ import { env } from '../../lib/env';
 import { browserLanguages, type LanguagePreference, parsePreference, useLocale } from '../../lib/i18n';
 import { type StatsSummary, sendMessage } from '../../lib/messaging';
 import { isFirefox } from '../../lib/platform';
-import { localePreference, telemetryOptIn } from '../../lib/settings';
+import { activeDeckId, localePreference, telemetryOptIn } from '../../lib/settings';
 import { type PermissionsApi, requestTechnicalDataConsent } from '../../lib/telemetry/firefox-consent';
 import { extensionMessages } from '../../locales';
+import { type DeckApi, DeckPicker } from './DeckPicker';
 
 type Stats = { status: 'loading' } | { status: 'ready'; data: StatsSummary } | { status: 'error' };
 
@@ -34,6 +35,13 @@ const Notice = ({ children }: { children: string }) => (
 );
 
 const uiLanguage = () => browser.i18n.getUILanguage();
+
+/** Deck operations live in the background (IndexedDB); the popup only sends typed messages. */
+const deckApi: DeckApi = {
+  list: () => sendMessage('deck:list'),
+  import: (input) => sendMessage('deck:import', input),
+  remove: (id) => sendMessage('deck:delete', id),
+};
 
 export const App = ({
   language = localePreference as LanguagePreference,
@@ -183,7 +191,7 @@ export const App = ({
           <button
             type="button"
             onClick={loadStats}
-            className="min-h-11 cursor-pointer rounded-full disabled:cursor-wait border border-white/10 px-4 text-sm text-ink-100 hover:bg-white/5"
+            className="min-h-11 cursor-pointer rounded-full border border-white/10 px-4 text-sm text-ink-100 hover:bg-white/5"
           >
             {strings.retry}
           </button>
@@ -210,6 +218,8 @@ export const App = ({
           />
         </dl>
       )}
+
+      <DeckPicker strings={strings} api={deckApi} active={activeDeckId} />
 
       <div className="flex items-start gap-3 rounded-2xl bg-ink-900 p-3">
         <div className="flex-1">
@@ -258,7 +268,7 @@ export const App = ({
           type="button"
           onClick={() => void prepareReport()}
           aria-haspopup="dialog"
-          className="min-h-11 w-full cursor-pointer rounded-full disabled:cursor-wait border border-white/10 text-sm text-ink-200 transition hover:bg-white/5"
+          className="min-h-11 w-full cursor-pointer rounded-full border border-white/10 text-sm text-ink-200 transition hover:bg-white/5"
         >
           {strings.reportBug}
         </button>
@@ -326,7 +336,7 @@ export const App = ({
                   type="button"
                   onClick={() => void sendReport()}
                   disabled={delivery === 'sending'}
-                  className="min-h-11 w-full cursor-pointer rounded-full disabled:cursor-wait bg-lens-400 text-sm font-semibold text-ink-950 transition hover:bg-lens-300 disabled:cursor-wait disabled:opacity-60"
+                  className="min-h-11 w-full cursor-pointer rounded-full bg-lens-400 text-sm font-semibold text-ink-950 transition hover:bg-lens-300 disabled:cursor-wait disabled:opacity-60"
                 >
                   {delivery === 'sending' ? strings.sending : strings.send}
                 </button>

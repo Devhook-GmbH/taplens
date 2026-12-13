@@ -4,7 +4,10 @@
    semantici (`GAME_SELECTORS`, `PROTOCOL_CONTRACT`); fixture anonimizzate.
 2. ✅ Ciclo di vita del match (`MatchSession`): game 1–5, mano/pesca, concessione, salvataggio via
    `match:save`. Da fare: conferma rapida archetipo a fine match.
-3. Import mazzo (lista testuale) → libreria per le probabilità di pescata in tempo reale.
+3. ✅ Import mazzo (lista testuale: endstep.cc, Arena, MTGO), mazzo attivo dal popup, collegato a
+   ogni match salvato. Da fare: probabilità di pescata esatte — gli eventi del protocollo non
+   nominano le carte pescate, serve uno specchio minimo della propria mano da `GAME_STATE` +
+   patch `GAME_DELTA` (solo il proprio posto).
 4. Statistiche avanzate nel popup/pagina opzioni (per mazzo, per archetipo, mano vs pesca).
 5. Export PDF lista torneo + guida sideboard (generazione locale).
 6. Invio telemetria (solo con opt-in esplicito, ADR-0014) → Edge Function `telemetry-ingest`; vista aggregata.

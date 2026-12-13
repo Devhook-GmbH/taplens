@@ -4,13 +4,15 @@ import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
 import { BugReportClient } from '../lib/bug-report/bug-report-client';
 import { TapLensDatabase } from '../lib/db/database';
+import { DexieDeckRepository } from '../lib/db/deck-repository';
 import { DexieMatchRepository } from '../lib/db/match-repository';
+import { importDeck, withActiveDeck } from '../lib/decks/deck-service';
 import { buildSnapshot, DiagnosticLogger } from '../lib/diagnostics/logger';
 import { env } from '../lib/env';
 import { StorageFullError } from '../lib/errors';
 import { onMessage } from '../lib/messaging';
 import { isFirefox } from '../lib/platform';
-import { overlayCollapsed, telemetryOptIn } from '../lib/settings';
+import { activeDeckId, overlayCollapsed, telemetryOptIn } from '../lib/settings';
 import { computeStatsSummary } from '../lib/stats-service';
 import { hasTechnicalDataConsent, type PermissionsApi } from '../lib/telemetry/firefox-consent';
 import { TelemetryClient } from '../lib/telemetry/telemetry-client';
@@ -37,9 +39,15 @@ export default defineBackground({
     });
     const bugReports = new BugReportClient({ endpoint: `${env.WXT_API_BASE_URL}/bug-report-ingest` });
 
+    const decks = new DexieDeckRepository(db, (id, issues) => {
+      void logger.log('warn', 'storage.corrupt-row', `deck row skipped (id=${String(id)}, issues=${issues})`);
+    });
+
     onMessage('match:save', async ({ data }) => {
       try {
-        await matches.save(data);
+        const deckId = await activeDeckId.getValue().catch(() => '');
+        const deck = deckId ? await decks.get(deckId) : undefined;
+        await matches.save(withActiveDeck(data, deck));
       } catch (error) {
         if (error instanceof StorageFullError) {
           await logger.log('error', 'storage.quota-exceeded', 'match not saved: storage quota exceeded');
@@ -48,6 +56,16 @@ export default defineBackground({
       }
     });
     onMessage('stats:summary', () => computeStatsSummary(matches));
+    onMessage('deck:list', () => decks.list());
+    onMessage('deck:import', async ({ data }) => {
+      const result = importDeck(data, { now: () => new Date(), newId: () => crypto.randomUUID() });
+      if (result.ok) await decks.save(result.deck);
+      return result;
+    });
+    onMessage('deck:delete', async ({ data }) => {
+      await decks.remove(data);
+      if ((await activeDeckId.getValue().catch(() => '')) === data) await activeDeckId.setValue('');
+    });
     onMessage('diagnostics:log', async ({ data }) => {
       await logger.log(data.level, data.code, data.message);
     });

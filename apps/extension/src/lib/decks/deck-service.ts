@@ -1,0 +1,55 @@
+import {
+  type Deck,
+  type DecklistProblem,
+  DeckSchema,
+  type Format,
+  FormatSchema,
+  type Match,
+  parseDecklist,
+} from '@taplens/shared';
+
+export interface DeckImportInput {
+  readonly name: string;
+  readonly format: string;
+  readonly text: string;
+}
+
+export type DeckImportResult =
+  | { readonly ok: true; readonly deck: Deck }
+  | {
+      readonly ok: false;
+      readonly reason: 'empty' | 'invalid';
+      readonly problems: readonly DecklistProblem[];
+    };
+
+/** Parses and validates a pasted decklist into a Deck (pure: clock and id injected). */
+export const importDeck = (
+  input: DeckImportInput,
+  deps: { now: () => Date; newId: () => string },
+): DeckImportResult => {
+  const parsed = parseDecklist(input.text);
+  if (parsed.problems.length > 0) return { ok: false, reason: 'invalid', problems: parsed.problems };
+  if (parsed.mainboard.length === 0) return { ok: false, reason: 'empty', problems: [] };
+  const at = deps.now().toISOString();
+  const candidate = {
+    id: deps.newId(),
+    name: input.name.trim() || 'Deck',
+    format: FormatSchema.catch('other').parse(input.format),
+    mainboard: parsed.mainboard,
+    sideboard: parsed.sideboard,
+    createdAt: at,
+    updatedAt: at,
+  };
+  const result = DeckSchema.safeParse(candidate);
+  return result.success ? { ok: true, deck: result.data } : { ok: false, reason: 'invalid', problems: [] };
+};
+
+/**
+ * Links a completed match to the deck the player had selected (unless the match already names
+ * one), and takes the deck's format when the game client did not report a known one.
+ */
+export const withActiveDeck = (match: Match, deck: Deck | undefined): Match => {
+  if (!deck || match.deckId) return match;
+  const format: Format = match.format === 'other' ? deck.format : match.format;
+  return { ...match, deckId: deck.id, format };
+};

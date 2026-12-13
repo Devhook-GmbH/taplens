@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { Page } from '@playwright/test';
 import { ENDSTEP_ORIGIN } from '@taplens/shared/endstep';
 import { expect, test } from './fixtures';
 
@@ -24,6 +25,41 @@ const gamePage = `<!doctype html><html><head><title>Game</title></head><body><di
     game.addEventListener('message', (e) => { window.__framesSeenByPage = (window.__framesSeenByPage || 0) + 1; });
   }, 300);
 </script></body></html>`;
+
+/** Calls the real background through the @webext-core/messaging wire format. */
+const rpc = <T>(page: Page, type: string, data?: unknown) =>
+  page.evaluate(
+    ([t, d]) =>
+      new Promise<{ res?: T }>((resolve) =>
+        (
+          globalThis as unknown as {
+            chrome: { runtime: { sendMessage: (m: unknown, cb: (r: { res?: T }) => void) => void } };
+          }
+        ).chrome.runtime.sendMessage({ id: 1, type: t, data: d, timestamp: Date.now() }, resolve),
+      ),
+    [type, data] as const,
+  );
+
+const replayRecordedGame = async (context: import('@playwright/test').BrowserContext) => {
+  await context.routeWebSocket(/wss:\/\/endstep\.cc\/ws/, () => undefined);
+  await context.routeWebSocket(/wss:\/\/c1\.endstep\.cc\/play\/.*\/ws/, async (ws) => {
+    for (const frame of frames) {
+      ws.send(JSON.stringify(frame));
+      await new Promise((r) => setTimeout(r, 5));
+    }
+  });
+  const page = await context.newPage();
+  await page.route(`${ENDSTEP_ORIGIN}/game/**`, (route) =>
+    route.fulfill({ status: 200, contentType: 'text/html', body: gamePage }),
+  );
+  await page.goto(`${ENDSTEP_ORIGIN}/game/00000000-0000-4000-8000-000000000002`);
+  await expect
+    .poll(() =>
+      page.evaluate(() => (window as unknown as { __framesSeenByPage?: number }).__framesSeenByPage ?? 0),
+    )
+    .toBe(frames.length);
+  return page;
+};
 
 test.describe('match tracking on the game client (ADR-0015)', () => {
   test('a recorded Bo3 is tracked passively and saved to local history', async ({ context, extensionId }) => {
@@ -90,5 +126,33 @@ test.describe('match tracking on the game client (ADR-0015)', () => {
     await popup.goto(`chrome-extension://${extensionId}/popup.html`);
     await expect(popup.getByText(/No matches yet/)).toBeVisible();
     expect(errors).toEqual([]);
+  });
+
+  test('Step 2: a deck imported in the popup is linked to the next tracked match', async ({
+    context,
+    extensionId,
+  }) => {
+    const popup = await context.newPage();
+    await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+    await popup.getByRole('button', { name: 'Import a deck' }).click();
+    const dialog = popup.getByRole('dialog', { name: 'Import a deck' });
+    await dialog.getByLabel('Name').fill('Mono Red');
+    await dialog.getByLabel('Format').selectOption('pauper');
+    await dialog.getByLabel('Decklist').fill('20 Mountain\n4 Goblin Guide\n4 Lightning Bolt\n\n2 Pyroblast');
+    await dialog.getByRole('button', { name: 'Save deck' }).click();
+    await expect(popup.getByRole('status')).toHaveText('Deck saved and selected.');
+    await expect(popup.getByText('Pauper · 28 cards')).toBeVisible();
+
+    await replayRecordedGame(context);
+
+    await expect
+      .poll(
+        async () =>
+          (await rpc<{ matches: number; byDeck: Array<{ played: number }> }>(popup, 'stats:summary')).res,
+      )
+      .toMatchObject({ matches: 1, byDeck: [{ played: 1 }] });
+    const decks = (await rpc<Array<{ id: string; name: string }>>(popup, 'deck:list')).res ?? [];
+    const summary = (await rpc<{ byDeck: Array<{ deckId: string }> }>(popup, 'stats:summary')).res;
+    expect(summary?.byDeck[0]?.deckId).toBe(decks[0]?.id);
   });
 });

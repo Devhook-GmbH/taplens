@@ -1,6 +1,7 @@
-import type { BugReportSubmission, DiagnosticSnapshot, Match } from '@taplens/shared';
+import type { BugReportSubmission, Deck, DiagnosticSnapshot, Match } from '@taplens/shared';
 import { defineExtensionMessaging } from '@webext-core/messaging';
 import type { BugReportResult } from './bug-report/bug-report-client';
+import type { DeckImportInput, DeckImportResult } from './decks/deck-service';
 import type { TelemetryResult } from './telemetry/telemetry-client';
 
 export interface StatsSummary {
@@ -17,6 +18,9 @@ export interface StatsSummary {
 /** Typed RPC between content script / popup and the background service worker. */
 interface ProtocolMap {
   'match:save'(match: Match): void;
+  'deck:list'(): Deck[];
+  'deck:import'(input: DeckImportInput): DeckImportResult;
+  'deck:delete'(id: string): void;
   'stats:summary'(): StatsSummary;
   'diagnostics:log'(event: { level: 'info' | 'warn' | 'error'; code: string; message: string }): void;
   'diagnostics:snapshot'(input: { userAgent: string; isBrave: boolean }): DiagnosticSnapshot;
