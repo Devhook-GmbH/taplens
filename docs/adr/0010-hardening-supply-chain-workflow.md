@@ -12,7 +12,9 @@ non partiva finché le Variables di produzione non erano configurate.
   gli ecosistemi), `blockExoticSubdeps: true` (transitive solo dal registry), `trustPolicy:
   no-downgrade` (rifiuta versioni con provenance più debole delle precedenti).
 - **Tool di CI pinnati:** action a SHA (già in vigore), immagini Docker per digest `@sha256`, CLI
-  scaricate dalle action a versione fissa (`supabase/setup-cli`, `wranglerVersion`), mai `latest`.
+  a versione fissa, mai `latest`: Supabase CLI da `supabase/setup-cli`; `wrangler` come devDependency
+  esatta di `@taplens/web` (lockfile con hash di integrità e cooldown, nessuna action di terze parti
+  vede il token Cloudflare).
 - **Secrets al minimo privilegio:** solo nell'`env` dello step che li usa, mai a livello di workflow o
   di job (le action di terze parti dello stesso job non li vedono).
 - **Niente script injection:** nessuna espressione `${{ }}` dentro `run:` (eccetto `matrix.*`): i valori
