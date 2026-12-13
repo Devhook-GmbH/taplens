@@ -60,7 +60,9 @@ ignoredBuiltDependencies:
 
 # Security overrides for transitive build/test tooling (Dependabot alerts). Only same-API upgrades:
 # css-what < 8.1.0 (GHSA-4x64-245j-54h4, GHSA-2xp8-p559-r942, GHSA-9j36-46c5-8qff) via svgo/cheerio,
-# minimatch 10.x < 11.0.8 (GHSA-c859-jr93-m5j4) via web-ext. Remove once upstream ranges include them.
+# minimatch 10.x < 11.0.8 (GHSA-c859-jr93-m5j4) via web-ext, ws 8.x < 8.23.0 (GHSA-37g9-w4hg-h9qr)
+# pinned exactly by miniflare (wrangler). Remove once upstream ranges include them.
 overrides:
   "css-what@<8.1.0": "^8.1.0"
   "minimatch@>=10.0.0 <11.0.8": "^11.0.10"
+  "ws@>=8.0.0 <8.23.0": "^8.23.1"
