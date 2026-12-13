@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { checkFileBudgets, checkLandingWeight } from './budgets.ts';
 import { listFiles } from './fs-utils.ts';
 import { checkSecurityHeaders } from './headers.ts';
+import { checkInlineCsp } from './inline-csp.ts';
 import { checkInternalLinks } from './links.ts';
 
 /**
@@ -33,6 +34,12 @@ sections.push([
   'Security headers (_headers)',
   ['HSTS · CSP · nosniff · Referrer · Permissions · framing'],
   headers,
+]);
+
+sections.push([
+  'Inline scripts/styles vs CSP (meta + _headers)',
+  ['every inline hash allowed by both policies'],
+  checkInlineCsp(webDist),
 ]);
 
 const out = (line: string) => process.stdout.write(`${line}\n`);

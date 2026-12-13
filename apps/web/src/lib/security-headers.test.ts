@@ -1,6 +1,17 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { adminHeadersRule, siteCsp, withConnectSrc } from './security-headers';
+import {
+  adminHeadersRule,
+  completeMetaCsp,
+  inlineScriptHashes,
+  mergeHashes,
+  metaCspHashes,
+  sha256Source,
+  siteCsp,
+  withConnectSrc,
+  withInlineHashes,
+  withSiteInlineHashes,
+} from './security-headers';
 
 const headers = readFileSync(new URL('../../public/_headers', import.meta.url), 'utf8');
 
@@ -32,5 +43,54 @@ describe('admin security headers', () => {
     expect(rule).not.toContain('/some/path');
     expect(rule).toContain('Cache-Control: no-store');
     expect(rule).toContain('X-Robots-Tag: noindex, nofollow');
+  });
+});
+
+describe('inline hashes shared by the <meta> and the header CSP', () => {
+  const page = (meta: string, body: string) =>
+    `<html><head><meta http-equiv="content-security-policy" content="${meta}">${body}</head></html>`;
+  const redirect = 'location.replace("/it")';
+  const island = 'customElements.define("astro-island",class{})';
+
+  it('hashes inline scripts exactly as browsers do, skipping JSON-LD and external scripts', () => {
+    expect(sha256Source('alert(1)')).toBe("'sha256-bhHHL3z2vDgxUt0W3dWQOrprscmda2Y5pLsLg4GF+pI='");
+    const html = `<script>${redirect}</script><script type="application/ld+json">{}</script><script src="/a.js"></script><script type="module">${island}</script>`;
+    expect(inlineScriptHashes(html)).toEqual([sha256Source(redirect), sha256Source(island)]);
+  });
+
+  it('completes a meta CSP with the inline scripts Astro did not hash (is:inline set:html)', () => {
+    const astroHash = sha256Source(island);
+    const html = page(
+      `script-src 'self' ${astroHash}; style-src 'self' 'sha256-s';`,
+      `<script>${redirect}</script><script>${island}</script>`,
+    );
+    const { html: done, hashes } = completeMetaCsp(html);
+    expect(hashes.script).toEqual([astroHash, sha256Source(redirect)]);
+    expect(hashes.style).toEqual(["'sha256-s'"]);
+    expect(metaCspHashes(done).script).toContain(sha256Source(redirect));
+    expect(done).toContain("style-src 'self' 'sha256-s';\">");
+    // Idempotent, and pages without a meta CSP are untouched.
+    expect(completeMetaCsp(done).html).toBe(done);
+    expect(completeMetaCsp('<p>x</p>')).toEqual({ html: '<p>x</p>', hashes: { script: [], style: [] } });
+  });
+
+  it('merges page hashes into the site-wide header CSP without unsafe-inline', () => {
+    const hashes = mergeHashes([
+      { script: ["'sha256-b'", "'sha256-a'"], style: ["'sha256-s'"] },
+      { script: ["'sha256-a'"], style: [] },
+    ]);
+    expect(hashes).toEqual({ script: ["'sha256-a'", "'sha256-b'"], style: ["'sha256-s'"] });
+    const csp = siteCsp(withSiteInlineHashes(headers, hashes));
+    expect(csp).toMatch(
+      /^default-src 'self'; script-src 'self' 'sha256-a' 'sha256-b'; style-src 'self' 'sha256-s'; /,
+    );
+    expect(csp).not.toContain('unsafe-inline');
+    // Existing directives are replaced in place, and /admin inherits the hashes.
+    expect(withInlineHashes("default-src 'self'; script-src 'self' 'x'", hashes)).toBe(
+      "default-src 'self'; script-src 'self' 'sha256-a' 'sha256-b'; style-src 'self' 'sha256-s'",
+    );
+    expect(adminHeadersRule(withSiteInlineHashes(headers, hashes), 'https://ref.supabase.co')).toContain(
+      "script-src 'self' 'sha256-a' 'sha256-b'",
+    );
   });
 });

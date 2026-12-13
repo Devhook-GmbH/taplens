@@ -1,4 +1,4 @@
-import { appendFileSync, existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import react from '@astrojs/react';
 import sitemap from '@astrojs/sitemap';
 import tailwindcss from '@tailwindcss/vite';
@@ -10,7 +10,12 @@ import type { AstroIntegration } from 'astro';
 import { defineConfig } from 'astro/config';
 import { adminStrings } from './src/admin/i18n';
 import { dictionaries } from './src/i18n';
-import { adminHeadersRule } from './src/lib/security-headers';
+import {
+  adminHeadersRule,
+  completeMetaCsp,
+  mergeHashes,
+  withSiteInlineHashes,
+} from './src/lib/security-headers';
 
 // Values come from GitHub `vars.*` in CI or an untracked .env locally — never from source.
 // Local dev: an untracked .env is loaded; variables already set (CI) always take precedence.
@@ -60,6 +65,8 @@ export default defineConfig({
   },
   security: {
     // Generates per-page script/style hashes in a CSP <meta>; complemented by public/_headers.
+    // `is:inline set:html` scripts are not hashed by Astro: taplens:security-headers completes the
+    // <meta> of every built page with them.
     csp: true,
   },
   integrations: [
@@ -70,17 +77,35 @@ export default defineConfig({
       filter: (page) => !page.includes('/404') && !page.includes('/admin'),
     }),
     {
-      // /admin needs connect-src to the Supabase project; every other page stays first-party only.
-      name: 'taplens:admin-headers',
+      // The header CSP must allow the same inline hashes as Astro's <meta> CSP (both are enforced),
+      // then /admin gets connect-src to the Supabase project; every other page stays first-party only.
+      name: 'taplens:security-headers',
       hooks: {
         'astro:build:done': ({ dir }) => {
           const file = new URL('_headers', dir);
-          appendFileSync(file, adminHeadersRule(readFileSync(file, 'utf8'), gate.env().PUBLIC_SUPABASE_URL));
+          const pages = readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((f) =>
+            f.endsWith('.html'),
+          );
+          const hashes = mergeHashes(
+            pages.map((page) => {
+              const url = new URL(page, dir);
+              const original = readFileSync(url, 'utf8');
+              const { html, hashes: pageHashes } = completeMetaCsp(original);
+              if (html !== original) writeFileSync(url, html);
+              return pageHashes;
+            }),
+          );
+          const headers = withSiteInlineHashes(readFileSync(file, 'utf8'), hashes);
+          writeFileSync(file, headers + adminHeadersRule(headers, gate.env().PUBLIC_SUPABASE_URL));
         },
       },
     },
   ],
   vite: {
     plugins: [tailwindcss()],
+    build: {
+      // Small font subsets would otherwise be inlined as data: URIs, which `font-src 'self'` blocks.
+      assetsInlineLimit: (file) => (/\.woff2?$/.test(file) ? false : undefined),
+    },
   },
 });
