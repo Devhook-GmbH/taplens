@@ -1,4 +1,5 @@
 ---
+import { ENDSTEP_ORIGIN } from '@taplens/shared/endstep';
 import { env } from '../config/env';
 import { type Locale, t } from '../i18n';
 import { OverlayDemo } from './OverlayDemo';
@@ -8,6 +9,8 @@ interface Props {
 }
 const { locale } = Astro.props;
 const dict = t(locale);
+// Compatibility statement only (trademark rule): the game client's public origin from the integration contract.
+const endstepHost = new URL(ENDSTEP_ORIGIN).host;
 // Abstract "battlefield": card silhouettes at different heights; purely decorative.
 const board = [
   [0, 1, 1, 0, 1],
@@ -35,7 +38,10 @@ const board = [
     <div class="min-w-0">
       <p class="reveal mb-6 inline-flex items-center gap-2 rounded-full border border-lens-400/20 bg-lens-400/5 px-3 py-1 text-xs font-medium tracking-wide text-lens-300 [--i:0]">
         <span class="size-1.5 animate-pulse-dot rounded-full bg-lens-400"></span>
-        {dict.hero.eyebrow}
+        <span>
+          {dict.hero.eyebrow} · {dict.hero.compat}
+          <a href={ENDSTEP_ORIGIN} rel="noopener external" data-testid="endstep-link" class="font-semibold text-lens-300 underline decoration-lens-400/50 underline-offset-4 transition hover:text-ink-50 hover:decoration-lens-300">{endstepHost}</a>
+        </span>
       </p>
       <h1 class="reveal text-balance-safe font-display text-5xl leading-[0.95] font-semibold tracking-[-0.035em] text-ink-50 sm:text-6xl lg:text-7xl [--i:1]">
         {dict.hero.title[0]}<br />

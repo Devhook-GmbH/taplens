@@ -2,7 +2,7 @@ import type { Dictionary } from './types';
 
 export const de: Dictionary = {
   meta: {
-    title: 'TapLens — Automatischer Magic-Match-Tracker für deinen Browser',
+    title: 'TapLens — Kostenloser Magic-Match-Tracker, kompatibel mit endstep.cc',
     description:
       'Kostenlose Erweiterung für Chrome, Edge und Brave: Trackt deine Matches in Magic: The Gathering automatisch, zeigt die Karten deines Gegners, schätzt seinen Archetyp und berechnet deine Ziehwahrscheinlichkeiten in Echtzeit.',
     ogAlt: 'TapLens-Overlay mit gegnerischem Archetyp und Ziehwahrscheinlichkeiten',
@@ -13,10 +13,12 @@ export const de: Dictionary = {
     features: 'Funktionen',
     pricing: 'Preise',
     faq: 'FAQ',
+    about: 'Über uns',
     cta: 'Zu Chrome hinzufügen',
   },
   hero: {
     eyebrow: 'Browser-Erweiterung · Kostenlos',
+    compat: 'Kompatibel mit',
     title: ['Du spielst.', 'TapLens schreibt mit.'],
     lede: 'Jedes Match automatisch getrackt. Gegnerische Karten, wahrscheinlicher Archetyp und Ziehwahrscheinlichkeiten in einem Overlay, das sich zum Icon verkleinert, wenn du es nicht brauchst.',
     cta: 'Zu Chrome hinzufügen — kostenlos',
@@ -101,6 +103,15 @@ export const de: Dictionary = {
       ],
     },
     lifetime: 'Auch als Lifetime-Lizenz mit Einmalzahlung erhältlich.',
+  },
+  about: {
+    title: 'Über uns',
+    body: [
+      'TapLens wird von {company} entworfen, entwickelt und gepflegt.',
+      'Es ist ein unabhängiges Projekt, nicht verbunden mit Endstep oder Wizards of the Coast. Support, Fehlermeldungen und Datenschutzanfragen bearbeitet unser Team direkt, ohne Zwischenstellen.',
+    ],
+    company: 'Website von {company} besuchen',
+    contact: 'Schreib uns',
   },
   faq: {
     title: 'Häufige Fragen',

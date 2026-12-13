@@ -2,7 +2,7 @@ import type { Dictionary } from './types';
 
 export const es: Dictionary = {
   meta: {
-    title: 'TapLens — Tracker automático de partidas de Magic en tu navegador',
+    title: 'TapLens — Tracker gratuito de partidas de Magic, compatible con endstep.cc',
     description:
       'Extensión gratuita para Chrome, Edge y Brave: registra automáticamente tus partidas de Magic: The Gathering, muestra las cartas del rival, estima su arquetipo y calcula tus probabilidades de robo en tiempo real.',
     ogAlt: 'Overlay de TapLens con el arquetipo del rival y las probabilidades de robo',
@@ -13,10 +13,12 @@ export const es: Dictionary = {
     features: 'Funciones',
     pricing: 'Precios',
     faq: 'Preguntas',
+    about: 'Quiénes somos',
     cta: 'Añadir a Chrome',
   },
   hero: {
     eyebrow: 'Extensión de navegador · Gratis',
+    compat: 'Compatible con',
     title: ['Tú juega la partida.', 'TapLens toma nota.'],
     lede: 'Cada partida, registrada automáticamente. Cartas del rival, arquetipo probable y probabilidades de robo en un overlay que se reduce a un icono cuando no lo necesitas.',
     cta: 'Añadir a Chrome — es gratis',
@@ -101,6 +103,15 @@ export const es: Dictionary = {
       ],
     },
     lifetime: 'También disponible como licencia Lifetime de pago único.',
+  },
+  about: {
+    title: 'Quiénes somos',
+    body: [
+      'TapLens está diseñado, desarrollado y mantenido por {company}.',
+      'Es un proyecto independiente, no afiliado a Endstep ni a Wizards of the Coast. El soporte, los informes de errores y las solicitudes de privacidad los gestiona directamente nuestro equipo, sin intermediarios.',
+    ],
+    company: 'Visita el sitio de {company}',
+    contact: 'Escríbenos',
   },
   faq: {
     title: 'Preguntas frecuentes',

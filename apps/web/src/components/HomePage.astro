@@ -3,6 +3,7 @@ import { env } from '../config/env';
 import { type Locale, t } from '../i18n';
 import Base from '../layouts/Base.astro';
 import { homeJsonLd, serializeJsonLd } from '../lib/structured-data';
+import About from './About.astro';
 import Faq from './Faq.astro';
 import Features from './Features.astro';
 import Hero from './Hero.astro';
@@ -25,6 +26,7 @@ const dict = t(locale);
     <Features locale={locale} />
     <PrivacyBand locale={locale} />
     <Pricing locale={locale} />
+    <About locale={locale} />
     <Faq locale={locale} />
   </main>
   <SiteFooter locale={locale} />

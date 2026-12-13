@@ -5,15 +5,23 @@
  */
 export const en = {
   meta: {
-    title: 'TapLens — Automatic Magic match tracker for your browser',
+    title: 'TapLens — Free Magic match tracker, compatible with endstep.cc',
     description:
       'Free extension for Chrome, Edge and Brave: automatically tracks your Magic: The Gathering matches, shows opponent cards, estimates their archetype and computes your draw odds in real time.',
     ogAlt: 'TapLens overlay with opponent archetype and draw probabilities',
   },
   skipLink: 'Skip to content',
-  nav: { label: 'Main', features: 'Features', pricing: 'Pricing', faq: 'FAQ', cta: 'Add to Chrome' },
+  nav: {
+    label: 'Main',
+    features: 'Features',
+    pricing: 'Pricing',
+    faq: 'FAQ',
+    about: 'About',
+    cta: 'Add to Chrome',
+  },
   hero: {
     eyebrow: 'Browser extension · Free',
+    compat: 'Compatible with',
     title: ['Play the game.', 'TapLens keeps the notes.'],
     lede: 'Every match tracked automatically. Opponent cards, likely archetype and draw odds in an overlay that shrinks to an icon when you don’t need it.',
     cta: 'Add to Chrome — it’s free',
@@ -90,6 +98,15 @@ export const en = {
       ],
     },
     lifetime: 'Also available as a one-time Lifetime licence.',
+  },
+  about: {
+    title: 'Who builds TapLens',
+    body: [
+      'TapLens is designed, developed and maintained by {company}.',
+      'It is an independent project, not affiliated with Endstep or Wizards of the Coast. Support, bug reports and privacy requests are handled directly by our team, without intermediaries.',
+    ],
+    company: 'Visit the {company} website',
+    contact: 'Write to us',
   },
   faq: {
     title: 'Frequently asked questions',

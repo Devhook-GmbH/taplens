@@ -2,15 +2,23 @@ import type { Dictionary } from './types';
 
 export const it: Dictionary = {
   meta: {
-    title: 'TapLens — Tracker automatico delle partite di Magic nel browser',
+    title: 'TapLens — Tracker gratuito delle partite di Magic, compatibile con endstep.cc',
     description:
       'Estensione gratuita per Chrome, Edge e Brave: traccia in automatico le tue partite di Magic: The Gathering, mostra le carte avversarie, stima l’archetipo e calcola le probabilità di pescata in tempo reale.',
     ogAlt: 'Overlay di TapLens con archetipo avversario e probabilità di pescata',
   },
   skipLink: 'Vai al contenuto',
-  nav: { label: 'Principale', features: 'Funzioni', pricing: 'Prezzi', faq: 'FAQ', cta: 'Aggiungi a Chrome' },
+  nav: {
+    label: 'Principale',
+    features: 'Funzioni',
+    pricing: 'Prezzi',
+    faq: 'FAQ',
+    about: 'Chi siamo',
+    cta: 'Aggiungi a Chrome',
+  },
   hero: {
     eyebrow: 'Estensione browser · Gratis',
+    compat: 'Compatibile con',
     title: ['Gioca la partita.', 'Al resto pensa TapLens.'],
     lede: 'Ogni match tracciato in automatico. Carte avversarie, archetipo probabile e probabilità di pescata in un overlay che si riduce a un’icona quando non ti serve.',
     cta: 'Aggiungi a Chrome — è gratis',
@@ -95,6 +103,15 @@ export const it: Dictionary = {
       ],
     },
     lifetime: 'Disponibile anche come licenza Lifetime con pagamento unico.',
+  },
+  about: {
+    title: 'Chi siamo',
+    body: [
+      'TapLens è progettato, sviluppato e mantenuto da {company}.',
+      'È un progetto indipendente, non affiliato a Endstep né a Wizards of the Coast. Assistenza, segnalazioni di bug e richieste privacy sono gestite direttamente dal nostro team, senza intermediari.',
+    ],
+    company: 'Visita il sito di {company}',
+    contact: 'Scrivici',
   },
   faq: {
     title: 'Domande frequenti',

@@ -1,0 +1,47 @@
+---
+import { interpolate } from '@taplens/shared/i18n';
+import { env } from '../config/env';
+import { type Locale, t } from '../i18n';
+
+interface Props {
+  locale: Locale;
+}
+const dict = t(Astro.props.locale);
+// Company identity comes from configuration (zero hardcoding); copy from the dictionaries.
+const company = env.PUBLIC_COMPANY_LEGAL_NAME;
+---
+
+<!-- "Who we are": the company behind TapLens, mirrored in the Organization JSON-LD and /llms.txt. -->
+<section id="about" class="border-y border-white/5 bg-ink-900/40">
+  <div class="mx-auto grid max-w-6xl gap-10 px-5 py-20 md:grid-cols-[1.2fr_1fr] md:items-center">
+    <div>
+      <h2 class="text-balance-safe font-display text-3xl font-semibold tracking-[-0.03em] text-ink-50 sm:text-4xl">{dict.about.title}</h2>
+      {dict.about.body.map((paragraph) => <p class="mt-4 max-w-xl text-lg leading-relaxed text-ink-300">{interpolate(paragraph, { company })}</p>)}
+    </div>
+    <ul class="space-y-3">
+      <li>
+        <a
+          href={env.PUBLIC_COMPANY_URL}
+          rel="noopener"
+          data-testid="about-company"
+          class="group flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-white/6 bg-ink-950/60 px-5 py-4 text-ink-100 transition duration-300 ease-lens hover:border-lens-400/30 hover:text-ink-50"
+        >
+          {interpolate(dict.about.company, { company })}
+          <span aria-hidden="true" class="text-lens-400 transition-transform duration-300 ease-lens group-hover:translate-x-1">→</span>
+        </a>
+      </li>
+      <li>
+        <a
+          href={`mailto:${env.PUBLIC_CONTACT_EMAIL}`}
+          class="group flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-white/6 bg-ink-950/60 px-5 py-4 text-ink-100 transition duration-300 ease-lens hover:border-lens-400/30 hover:text-ink-50"
+        >
+          <span class="min-w-0">
+            {dict.about.contact}
+            <span class="block break-all text-sm text-ink-400">{env.PUBLIC_CONTACT_EMAIL}</span>
+          </span>
+          <span aria-hidden="true" class="text-lens-400 transition-transform duration-300 ease-lens group-hover:translate-x-1">→</span>
+        </a>
+      </li>
+    </ul>
+  </div>
+</section>
