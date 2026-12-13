@@ -10,6 +10,13 @@ import {
 
 const MAX_TABS = 150;
 
+/**
+ * WebKit runs axe-core and long Tab walks several times slower than Chromium/Firefox on the shared
+ * CI heavy lane (4 vCPU, parallel workers): give it 3× the timeout. The gate itself is unchanged —
+ * zero violations, every assertion still blocking.
+ */
+test.slow(({ browserName }) => browserName === 'webkit', 'axe-core / long Tab walks are CPU-heavy on WebKit');
+
 test.describe('keyboard navigation', () => {
   test.skip(({ viewport }) => isMobileViewport(viewport), 'keyboard flows run on the desktop projects');
 

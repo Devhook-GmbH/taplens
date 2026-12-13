@@ -3,6 +3,13 @@ import { LOCALES } from '@taplens/shared/i18n';
 import { expectNoAxeViolations, hydrateIslands, publicPages } from './helpers';
 
 /** Blocking WCAG 2.1 AA gate: every page, every language, every engine and viewport. */
+/**
+ * WebKit runs axe-core and long Tab walks several times slower than Chromium/Firefox on the shared
+ * CI heavy lane (4 vCPU, parallel workers): give it 3× the timeout. The gate itself is unchanged —
+ * zero violations, every assertion still blocking.
+ */
+test.slow(({ browserName }) => browserName === 'webkit', 'axe-core / long Tab walks are CPU-heavy on WebKit');
+
 test.describe('accessibility (axe, zero violations)', () => {
   for (const { locale, path } of publicPages()) {
     test(`${path} [${locale}]`, async ({ page }) => {
