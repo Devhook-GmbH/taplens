@@ -25,6 +25,7 @@ export interface PerformanceSummary {
   readonly matches: Record;
   readonly byDeck: ReadonlyMap<string, Record>;
   readonly byOpponentArchetype: ReadonlyMap<string, Record>;
+  readonly byFormat: ReadonlyMap<string, Record>;
   /** Game-level split: on the play vs on the draw. */
   readonly onThePlay: Record;
   readonly onTheDraw: Record;
@@ -38,6 +39,7 @@ export const summarizePerformance = (matches: readonly Match[]): PerformanceSumm
   const draw = emptyRecord();
   const byDeck = new Map<string, ReturnType<typeof emptyRecord>>();
   const byArchetype = new Map<string, ReturnType<typeof emptyRecord>>();
+  const byFormat = new Map<string, ReturnType<typeof emptyRecord>>();
 
   const bucket = (map: Map<string, ReturnType<typeof emptyRecord>>, key: string) => {
     let record = map.get(key);
@@ -56,6 +58,7 @@ export const summarizePerformance = (matches: readonly Match[]): PerformanceSumm
     tally(total, match.result);
     tally(bucket(byDeck, match.deckId ?? UNASSIGNED), match.result);
     tally(bucket(byArchetype, match.opponentArchetypeId ?? UNASSIGNED), match.result);
+    tally(bucket(byFormat, match.format), match.result);
   }
 
   const finalizeMap = (map: Map<string, ReturnType<typeof emptyRecord>>) =>
@@ -65,6 +68,7 @@ export const summarizePerformance = (matches: readonly Match[]): PerformanceSumm
     matches: finalize(total),
     byDeck: finalizeMap(byDeck),
     byOpponentArchetype: finalizeMap(byArchetype),
+    byFormat: finalizeMap(byFormat),
     onThePlay: finalize(play),
     onTheDraw: finalize(draw),
   };
