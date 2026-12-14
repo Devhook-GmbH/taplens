@@ -174,7 +174,7 @@ describe('protocol projection of the format label', () => {
     });
     expect(state({ matchScore: { gameFormat: 'HISTORIC_BRAWL' } })).toEqual({
       kind: 'messages',
-      messages: [{ kind: 'match-format', format: 'commander' }],
+      messages: [{ kind: 'match-format', format: 'brawl' }],
     });
     expect(state({ format: 'my secret lobby name' })).toEqual({ kind: 'ignored' });
     expect(state({ format: 42 })).toEqual({ kind: 'ignored' });

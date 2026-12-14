@@ -5,7 +5,8 @@ import { isLegalIn, type LegalityFormat } from './legality.ts';
 /**
  * Format of a match, deterministic and explainable (ADR-0019), in this order:
  *  1. the game client says it (protocol payload, normalised below);
- *  2. the deck size says it (≥ 98 cards: Commander/Brawl family; ≤ 45: limited);
+ *  2. the deck size says it (≥ 98 cards: Commander, or Brawl when archetype evidence says so;
+ *     ≤ 45: limited);
  *  3. card legality: the narrowest constructed format in which every card seen is legal, using the
  *     catalogue's legality table (unknown cards are ignored); archetype evidence breaks ties;
  *  4. otherwise 'other'. The player can always correct it (dashboard).
@@ -22,14 +23,19 @@ export interface FormatDetection {
 }
 
 const ALIASES: ReadonlyArray<readonly [RegExp, FormatName]> = [
-  [/^(?:historic |standard |pauper )?brawl$|^commander|^edh$|^duel ?commander$|^cedh$/, 'commander'],
+  [/^(?:historic |standard |arena )?brawl$/, 'brawl'],
+  [/^commander|^edh$|^duel ?commander$|^cedh$/, 'commander'],
   [/^(?:pauper|pdh)$/, 'pauper'],
   [/^standard$/, 'standard'],
   [/^pioneer$/, 'pioneer'],
   [/^modern$/, 'modern'],
   [/^legacy$/, 'legacy'],
   [/^vintage$/, 'vintage'],
+  [/^historic$/, 'historic'],
+  [/^timeless$/, 'timeless'],
+  [/^alchemy$/, 'alchemy'],
   [/^premodern$/, 'premodern'],
+  [/^penny(?: dreadful)?$/, 'penny'],
   [/^(?:limited|draft|sealed|booster ?draft|cube)$/, 'limited'],
 ];
 
@@ -52,7 +58,14 @@ export const formatFromDeckSize = (size: number | null | undefined): FormatName 
   return null;
 };
 
-/** Constructed formats from narrowest to widest card pool; ties resolve in this order. */
+/**
+ * Constructed formats tried by the legality step, in this order: the first one in which every known
+ * card is legal wins (archetype evidence can pick another candidate). Paper/MTGO formats come first,
+ * narrowest pool to widest, so adding the Arena formats and Penny Dreadful never changed a detection:
+ * they win only when no earlier format allows every card (Alchemy rebalanced cards, Arena-only
+ * cards) or when archetype evidence points to them. Singleton formats (Commander, Brawl) are found
+ * by the deck size, never by legality.
+ */
 export const FORMAT_PRECEDENCE: readonly LegalityFormat[] = [
   'standard',
   'pioneer',
@@ -61,6 +74,10 @@ export const FORMAT_PRECEDENCE: readonly LegalityFormat[] = [
   'premodern',
   'legacy',
   'vintage',
+  'alchemy',
+  'historic',
+  'timeless',
+  'penny',
 ];
 
 export interface FormatEvidence {
@@ -102,10 +119,18 @@ export const legalCandidates = (
   return FORMAT_PRECEDENCE.filter((format) => masks.every((mask) => isLegalIn(mask, format)));
 };
 
+/** 100-card singleton formats, told apart only by archetype evidence (Commander by default). */
+const SINGLETON_FAMILY: readonly FormatName[] = ['commander', 'brawl'];
+
 export const detectFormat = (evidence: FormatEvidence): FormatDetection => {
   const fromProtocol = normalizeFormatName(evidence.protocolFormat);
   if (fromProtocol) return { format: fromProtocol, source: 'protocol', candidates: [fromProtocol] };
   const fromSize = formatFromDeckSize(evidence.deckSize);
+  if (fromSize === 'commander') {
+    const guess = evidence.archetypeFormat?.(SINGLETON_FAMILY) ?? null;
+    const format = guess === 'brawl' ? 'brawl' : 'commander';
+    return { format, source: guess === 'brawl' ? 'archetype' : 'deck-size', candidates: SINGLETON_FAMILY };
+  }
   if (fromSize) return { format: fromSize, source: 'deck-size', candidates: [fromSize] };
   const candidates = legalCandidates(evidence.cards, evidence.legality);
   const [narrowest] = candidates;

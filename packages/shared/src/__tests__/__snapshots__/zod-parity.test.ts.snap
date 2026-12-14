@@ -44,7 +44,7 @@ exports[`validation contract fingerprint (zod → zod/mini parity) > ArchetypeSc
 {
   "cases": 281,
   "ok": 62,
-  "sha256": "02f3443a817ee41009b001c3ca55be563b7302593ddbf728fe3ca9da248d2c64",
+  "sha256": "970f72e0777f91a9c66f581be49c941804d4058ef5179d2caf02278725c73273",
 }
 `;
 
@@ -116,7 +116,7 @@ exports[`validation contract fingerprint (zod → zod/mini parity) > DeckSchema 
 {
   "cases": 527,
   "ok": 95,
-  "sha256": "4f45384438800ba0608d285f52735b7f15fd60adf4b29aecfe1c51504b1ab88f",
+  "sha256": "55bb09dba0c7572794d63a3370079499bc849ed9c503f6b48f3f462bd147bce0",
 }
 `;
 
@@ -140,7 +140,7 @@ exports[`validation contract fingerprint (zod → zod/mini parity) > FormatSchem
 {
   "cases": 34,
   "ok": 2,
-  "sha256": "6cbbffe9524293d4184ea7ab2b631d62bb27fc00016da7ec69516dec45c65469",
+  "sha256": "5c5f78fe3b9ef76870e1d31cad547a9930ecccfc505c9829e77622a5c8e810b9",
 }
 `;
 
@@ -172,7 +172,7 @@ exports[`validation contract fingerprint (zod → zod/mini parity) > MatchSchema
 {
   "cases": 526,
   "ok": 55,
-  "sha256": "92a7e4d0543a517b150e2162d5358a232e1d4f9a3c058b4e33247159a29f467d",
+  "sha256": "4db9c2fe31926863dea7a6ddc3ef0c7fdb453262e55a0ecfcc076116b6834005",
 }
 `;
 
@@ -196,7 +196,7 @@ exports[`validation contract fingerprint (zod → zod/mini parity) > SideboardTe
 {
   "cases": 597,
   "ok": 95,
-  "sha256": "76e01f46d4ee294011277254a73423429eb4f17020053118459aa169a102e56a",
+  "sha256": "ec00122f2fb7929a0f8051b7b749b0ace57129880a060180ea502da013de3a59",
 }
 `;
 

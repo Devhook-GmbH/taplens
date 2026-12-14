@@ -16,9 +16,18 @@ const classifier = new MetagameClassifier(catalogue);
 describe('format detection', () => {
   it('normalises protocol labels to our formats only', () => {
     expect(normalizeFormatName('Standard')).toBe('standard');
-    expect(normalizeFormatName('HISTORIC_BRAWL')).toBe('commander');
-    expect(normalizeFormatName('standard-brawl')).toBe('commander');
+    expect(normalizeFormatName('HISTORIC_BRAWL')).toBe('brawl');
+    expect(normalizeFormatName('standard-brawl')).toBe('brawl');
+    expect(normalizeFormatName('Brawl')).toBe('brawl');
     expect(normalizeFormatName('Commander')).toBe('commander');
+    expect(normalizeFormatName('duel commander')).toBe('commander');
+    expect(normalizeFormatName('Historic')).toBe('historic');
+    expect(normalizeFormatName('TIMELESS')).toBe('timeless');
+    expect(normalizeFormatName('alchemy')).toBe('alchemy');
+    expect(normalizeFormatName('Penny Dreadful')).toBe('penny');
+    expect(normalizeFormatName('penny_dreadful')).toBe('penny');
+    expect(normalizeFormatName('Vintage')).toBe('vintage');
+    expect(normalizeFormatName('Premodern')).toBe('premodern');
     expect(normalizeFormatName('pauper')).toBe('pauper');
     expect(normalizeFormatName('Booster Draft')).toBe('limited');
     expect(normalizeFormatName('Pioneer')).toBe('pioneer');
@@ -85,5 +94,57 @@ describe('format detection', () => {
     expect(plain.candidates).toContain('legacy');
     const ignored = detectFormat({ cards, legality: catalogue.legality, archetypeFormat: () => 'standard' });
     expect(ignored.source).toBe('legality');
+  });
+
+  it('tries the Arena formats and Penny Dreadful only after the paper ones', () => {
+    const legality = {
+      'Std Card': encodeLegality([
+        'standard',
+        'pioneer',
+        'modern',
+        'legacy',
+        'vintage',
+        'alchemy',
+        'historic',
+        'timeless',
+      ]),
+      'A-Rebalanced Card': encodeLegality(['alchemy', 'historic', 'timeless']),
+      'Arena Only Card': encodeLegality(['historic', 'timeless']),
+      'Cheap Card': encodeLegality(['legacy', 'vintage', 'penny']),
+      'Penny Only Card': encodeLegality(['penny']),
+    };
+    expect(detectFormat({ cards: ['Std Card'], legality }).format).toBe('standard');
+    expect(detectFormat({ cards: ['Std Card', 'A-Rebalanced Card'], legality })).toMatchObject({
+      format: 'alchemy',
+      candidates: ['alchemy', 'historic', 'timeless'],
+    });
+    expect(detectFormat({ cards: ['Arena Only Card'], legality }).format).toBe('historic');
+    expect(detectFormat({ cards: ['Cheap Card'], legality }).format).toBe('legacy');
+    expect(detectFormat({ cards: ['Penny Only Card'], legality }).format).toBe('penny');
+    expect(detectFormat({ cards: ['Cheap Card'], legality, archetypeFormat: () => 'penny' })).toMatchObject({
+      format: 'penny',
+      source: 'archetype',
+    });
+  });
+
+  it('tells Brawl from Commander in a 100-card deck only on archetype evidence', () => {
+    const legality = catalogue.legality;
+    expect(detectFormat({ deckSize: 100, cards: [], legality })).toEqual({
+      format: 'commander',
+      source: 'deck-size',
+      candidates: ['commander', 'brawl'],
+    });
+    expect(
+      detectFormat({ deckSize: 100, cards: [], legality, archetypeFormat: () => 'brawl' }),
+    ).toMatchObject({
+      format: 'brawl',
+      source: 'archetype',
+    });
+    expect(
+      detectFormat({ deckSize: 100, cards: [], legality, archetypeFormat: () => 'modern' }),
+    ).toMatchObject({
+      format: 'commander',
+      source: 'deck-size',
+    });
   });
 });

@@ -108,8 +108,11 @@ describe('catalogue build (weekly refresh)', () => {
         vintage: 'restricted',
         legacy: 'banned',
         alchemy: 'legal',
+        penny: 'legal',
+        brawl: 'not_legal',
+        gladiator: 'legal',
       }),
-    ).toBe(encodeLegality(['modern', 'vintage']));
+    ).toBe(encodeLegality(['modern', 'vintage', 'alchemy', 'penny']));
     expect(
       ScryfallCollectionSchema.safeParse({ data: [{ name: 'X', legalities: {} }], object: 'list' }).success,
     ).toBe(true);

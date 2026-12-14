@@ -1,7 +1,7 @@
 import * as z from 'zod/mini';
 import type { Archetype } from '../schemas/archetype.ts';
 import { CardNameSchema, FormatSchema } from '../schemas/card.ts';
-import type { FormatName } from '../schemas/formats.ts';
+import { type FormatName, isFormat } from '../schemas/formats.ts';
 import { LEGALITY_MAX } from './legality.ts';
 
 /**
@@ -13,6 +13,21 @@ import { LEGALITY_MAX } from './legality.ts';
 export const CATALOGUE_SCHEMA_VERSION = 1 as const;
 export const MAX_CATALOGUE_ARCHETYPES_PER_FORMAT = 80;
 export const MAX_CATALOGUE_LEGALITY_ENTRIES = 6_000;
+
+/**
+ * Forward compatibility: a newer catalogue may add formats or legality bits. A released extension
+ * drops the format keys it does not know and ignores unknown bits instead of rejecting the whole
+ * document, so it keeps adopting newer catalogues after the contract grows (append-only).
+ */
+const KnownFormatsOnly = z.pipe(
+  z.record(z.string(), z.unknown()),
+  z.transform((formats) => Object.fromEntries(Object.entries(formats).filter(([key]) => isFormat(key)))),
+);
+const LEGALITY_BIT_LIMIT = 0x7fff_ffff;
+const LegalityMaskSchema = z.pipe(
+  z.number().check(z.int(), z.gte(0), z.lte(LEGALITY_BIT_LIMIT)),
+  z.transform((mask) => mask & LEGALITY_MAX),
+);
 
 const ArchetypeIdSchema = z.string().check(z.maxLength(80), z.regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/));
 
@@ -35,12 +50,16 @@ export const MetagameCatalogueSchema = z
     version: z.string().check(z.regex(/^\d{4}-\d{2}-\d{2}(?:\.\d{1,3})?$/)),
     /** Where the archetype definitions came from (free text, shown in the dashboard). */
     source: z.string().check(z.trim(), z.minLength(1), z.maxLength(200)),
-    formats: z.partialRecord(
-      FormatSchema,
-      z.array(CatalogueArchetypeSchema).check(z.maxLength(MAX_CATALOGUE_ARCHETYPES_PER_FORMAT)),
+    /** Unknown format keys (added by a newer contract) are dropped, not rejected. */
+    formats: z.pipe(
+      KnownFormatsOnly,
+      z.partialRecord(
+        FormatSchema,
+        z.array(CatalogueArchetypeSchema).check(z.maxLength(MAX_CATALOGUE_ARCHETYPES_PER_FORMAT)),
+      ),
     ),
-    /** Legality bitmask (legality.ts) by card name, for format inference from the cards seen. */
-    legality: z.record(CardNameSchema, z.number().check(z.int(), z.gte(0), z.lte(LEGALITY_MAX))).check(
+    /** Legality bitmask (legality.ts) by card name, for format inference; unknown bits ignored. */
+    legality: z.record(CardNameSchema, LegalityMaskSchema).check(
       z.refine((map) => Object.keys(map).length <= MAX_CATALOGUE_LEGALITY_ENTRIES, {
         message: `at most ${MAX_CATALOGUE_LEGALITY_ENTRIES} legality entries`,
       }),
