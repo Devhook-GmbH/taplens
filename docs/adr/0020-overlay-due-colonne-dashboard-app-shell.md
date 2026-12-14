@@ -34,7 +34,8 @@ chiaro, e una pagina sola diventa lunga con mazzi, guide e backup.
    focus. Import della lista anche dalla dashboard: lo stesso dialog del popup, condiviso.
 5. **Select personalizzato** (combobox "select-only" WAI-ARIA APG) al posto dei `<select>` nativi nella
    dashboard e nel dialog di import. Il popup del select è `position: fixed`, quindi non viene tagliato
-   da tabelle o dialog, e si chiude se la pagina scorre. L'opzione attiva resta visibile scorrendo la
+   da tabelle o dialog, e segue il controllo se la pagina scorre: si chiude solo quando il controllo
+   esce dalla finestra. L'opzione attiva resta visibile scorrendo la
    lista stessa: `scrollIntoView` scorrerebbe anche la pagina.
 6. **Tema chiaro / scuro / sistema**: `data-theme` su `<html>` e una tavolozza adattiva con
    `light-dark()` in `adaptive-theme.css`, importata solo dalle pagine dell'estensione. Overlay e landing

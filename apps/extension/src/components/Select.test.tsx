@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -127,5 +127,33 @@ describe('<Select /> (select-only combobox)', () => {
     await user.click(combobox);
     await user.click(screen.getByRole('option', { name: 'Modern' }));
     expect(combobox).toHaveTextContent('Format: Modern');
+  });
+
+  it('follows its control when the page scrolls, and closes once the control leaves the viewport', async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    const combobox = screen.getByRole('combobox', { name: 'Format' });
+    const rect = (top: number) =>
+      vi.spyOn(combobox, 'getBoundingClientRect').mockReturnValue({
+        top,
+        bottom: top + 40,
+        left: 20,
+        right: 220,
+        width: 200,
+        height: 40,
+        x: 20,
+        y: top,
+        toJSON: () => ({}),
+      });
+    rect(100);
+    await user.click(combobox);
+    rect(60);
+    fireEvent.scroll(window);
+    expect(screen.getByRole('listbox')).toHaveStyle({ top: '104px', left: '20px' }); // moved with it
+    fireEvent.scroll(screen.getByRole('listbox')); // scrolling the list itself
+    expect(combobox).toHaveAttribute('aria-expanded', 'true');
+    rect(-200);
+    fireEvent.scroll(window);
+    expect(combobox).toHaveAttribute('aria-expanded', 'false');
   });
 });

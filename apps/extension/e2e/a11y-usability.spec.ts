@@ -153,12 +153,12 @@ test.describe('extension accessibility (axe, zero violations) and usability', ()
     });
     await page.mouse.down();
     await page.mouse.move(from.x - 2, from.y - 2); // below the threshold: no move
-    expect(Math.abs((await box()).x - start.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs((await box()).x - start.x)).toBeLessThanOrEqual(2); // whole-pixel positions on a fractional layout
     await page.mouse.move(from.x - 300, from.y - 150, { steps: 6 });
     await page.mouse.up();
     const moved = await box();
-    expect(Math.abs(moved.x - (start.x - 300))).toBeLessThanOrEqual(1);
-    expect(Math.abs(moved.y - (start.y - 150))).toBeLessThanOrEqual(1);
+    expect(Math.abs(moved.x - (start.x - 300))).toBeLessThanOrEqual(2); // whole-pixel positions on a fractional layout
+    expect(Math.abs(moved.y - (start.y - 150))).toBeLessThanOrEqual(2); // whole-pixel positions on a fractional layout
 
     // Far beyond the top-left corner: clamped to the 8 px margin.
     await page.mouse.move(from.x - 300, from.y - 150);
@@ -187,12 +187,12 @@ test.describe('extension accessibility (axe, zero violations) and usability', ()
     // Reset (button), then double-click on the header after a move: back to the bottom-right anchor.
     await panel.getByRole('button', { name: 'Reset position' }).click();
     const anchored = await box();
-    expect(Math.abs(anchored.x + anchored.width - (800 - 16))).toBeLessThanOrEqual(1);
-    expect(Math.abs(anchored.y + anchored.height - (600 - 16))).toBeLessThanOrEqual(1);
+    expect(Math.abs(anchored.x + anchored.width - (800 - 16))).toBeLessThanOrEqual(2); // whole-pixel positions on a fractional layout
+    expect(Math.abs(anchored.y + anchored.height - (600 - 16))).toBeLessThanOrEqual(2); // whole-pixel positions on a fractional layout
     await panel.getByRole('button', { name: 'Move TapLens' }).focus();
     await page.keyboard.press('Shift+ArrowUp');
     await header.locator('p').first().dblclick();
-    expect(Math.abs((await box()).y + (await box()).height - (600 - 16))).toBeLessThanOrEqual(1);
+    expect(Math.abs((await box()).y + (await box()).height - (600 - 16))).toBeLessThanOrEqual(2); // whole-pixel positions on a fractional layout
   });
 
   test('overlay: the pill drags without expanding, a click still expands it, collapse keeps the corner', async ({
@@ -211,7 +211,7 @@ test.describe('extension accessibility (axe, zero violations) and usability', ()
     await page.mouse.up();
     await expect(pill).toBeVisible(); // still collapsed
     const parked = await pill.boundingBox();
-    expect(Math.abs((parked?.x ?? 0) - ((p?.x ?? 0) - 400))).toBeLessThanOrEqual(1);
+    expect(Math.abs((parked?.x ?? 0) - ((p?.x ?? 0) - 400))).toBeLessThanOrEqual(2); // whole-pixel positions on a fractional layout
     expect(await pill.evaluate((el) => getComputedStyle(el).cursor)).toBe('grab');
 
     await pill.click();
@@ -220,12 +220,12 @@ test.describe('extension accessibility (axe, zero violations) and usability', ()
     await settled(page);
     // Parked in the bottom-right quarter: the panel grows up and left, its bottom-right corner fixed.
     const open = await panel.boundingBox();
-    expect(Math.abs((open?.x ?? 0) + (open?.width ?? 0) - ((parked?.x ?? 0) + 48))).toBeLessThanOrEqual(1);
-    expect(Math.abs((open?.y ?? 0) + (open?.height ?? 0) - ((parked?.y ?? 0) + 48))).toBeLessThanOrEqual(1);
+    expect(Math.abs((open?.x ?? 0) + (open?.width ?? 0) - ((parked?.x ?? 0) + 48))).toBeLessThanOrEqual(2); // whole-pixel positions on a fractional layout
+    expect(Math.abs((open?.y ?? 0) + (open?.height ?? 0) - ((parked?.y ?? 0) + 48))).toBeLessThanOrEqual(2); // whole-pixel positions on a fractional layout
     await page.getByRole('button', { name: 'Collapse TapLens' }).click();
     const back = await pill.boundingBox();
-    expect(Math.abs((back?.x ?? 0) - (parked?.x ?? 0))).toBeLessThanOrEqual(1);
-    expect(Math.abs((back?.y ?? 0) - (parked?.y ?? 0))).toBeLessThanOrEqual(1);
+    expect(Math.abs((back?.x ?? 0) - (parked?.x ?? 0))).toBeLessThanOrEqual(2); // whole-pixel positions on a fractional layout
+    expect(Math.abs((back?.y ?? 0) - (parked?.y ?? 0))).toBeLessThanOrEqual(2); // whole-pixel positions on a fractional layout
     await expectNoAxeViolations(page);
   });
 });

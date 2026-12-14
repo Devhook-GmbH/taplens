@@ -76,7 +76,7 @@ export const Select = <T extends string>({
   const selected = options.find((o) => o.value === value);
 
   // Keeps the active option visible by scrolling the list itself: scrollIntoView would also scroll
-  // the page, which closes the popup (see below).
+  // the page around the popup.
   useEffect(() => {
     const box = list.current;
     const option = document.getElementById(`${id}-option-${current}`);
@@ -86,18 +86,22 @@ export const Select = <T extends string>({
       box.scrollTop = option.offsetTop + option.offsetHeight - box.clientHeight;
   }, [open, current, id]);
 
-  // A fixed popup would drift from its control: scrolling the page (not the list) or resizing closes it.
+  // The fixed popup follows its control when the page scrolls or resizes (a stray wheel turn, or
+  // assistive tech scrolling content into view, must not close it); it closes only once the
+  // control has left the viewport. Scrolling the list itself changes nothing.
   useEffect(() => {
     if (!open) return;
-    const close = (event: Event) => {
+    const follow = (event: Event) => {
       if (event.target instanceof Node && list.current?.contains(event.target)) return;
-      setOpen(false);
+      const anchor = combobox.current?.getBoundingClientRect();
+      if (!anchor || anchor.bottom < 0 || anchor.top > window.innerHeight) setOpen(false);
+      else setPlace(placeList(anchor));
     };
-    window.addEventListener('scroll', close, true);
-    window.addEventListener('resize', close);
+    window.addEventListener('scroll', follow, true);
+    window.addEventListener('resize', follow);
     return () => {
-      window.removeEventListener('scroll', close, true);
-      window.removeEventListener('resize', close);
+      window.removeEventListener('scroll', follow, true);
+      window.removeEventListener('resize', follow);
     };
   }, [open]);
 
