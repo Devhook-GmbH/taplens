@@ -187,6 +187,7 @@ export const en = {
             '**Bug reports** (only on your initiative): extension version, browser type and version, diagnostic events scrubbed of e-mails, URLs with parameters, IPs and tokens, and the description you write. You can review the snapshot before sending it. Legal basis: your support request (Art. 6(1)(b) GDPR).',
             '**Update e-mails**: e-mail address, only with your consent, which you can withdraw at any time through the link in every e-mail (Art. 6(1)(a)).',
             '**Website**: the site is static and uses no profiling cookies or analytics tools. The hosting provider may process technical security logs (IP address, user agent) for the strictly necessary time (Art. 6(1)(f), legitimate interest in the security of the service).',
+            '**Archetype catalogue updates**: at most once a day and never during a match, the extension downloads the public archetype catalogue from our website, to recognise decks and formats offline. The request carries no personal data, cookies, identifiers or game data; as for any visit to the website, the hosting provider may process the IP address in technical security logs for the strictly necessary time (Art. 6(1)(f) GDPR, legitimate interest in keeping the feature up to date and the service secure).',
           ],
         },
         {

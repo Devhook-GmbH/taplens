@@ -188,6 +188,7 @@ export const it: Dictionary = {
             '**Segnalazione bug** (solo su tua iniziativa): versione dell’estensione, tipo e versione del browser, eventi diagnostici ripuliti da email, URL con parametri, IP e token, e la descrizione che scrivi. Puoi rivedere lo snapshot prima dell’invio. Base giuridica: tua richiesta di assistenza (art. 6.1.b GDPR).',
             '**Email di aggiornamento**: indirizzo email, solo previo tuo consenso, revocabile in ogni momento tramite il link presente in ogni email (art. 6.1.a).',
             '**Sito web**: il sito è statico, non usa cookie di profilazione né strumenti di analisi. Il fornitore di hosting può trattare log tecnici di sicurezza (indirizzo IP, user agent) per il tempo strettamente necessario (art. 6.1.f, legittimo interesse alla sicurezza del servizio).',
+            '**Aggiornamento del catalogo degli archetipi**: al massimo una volta al giorno e mai durante un match, l’estensione scarica dal nostro sito il catalogo pubblico degli archetipi, per riconoscere mazzi e formati senza connessione. La richiesta non contiene dati personali, cookie, identificativi né dati di gioco; come per ogni visita al sito, il fornitore di hosting può trattare l’indirizzo IP nei log tecnici di sicurezza per il tempo strettamente necessario (art. 6.1.f GDPR, legittimo interesse a mantenere aggiornata la funzione e sicuro il servizio).',
           ],
         },
         {

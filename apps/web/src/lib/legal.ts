@@ -8,7 +8,7 @@ export interface LegalSection {
 }
 
 /** "Last updated" of the legal pages as published today. */
-export const LEGAL_UPDATED = '2026-12-13';
+export const LEGAL_UPDATED = '2026-12-14';
 /**
  * "Last updated" of the privacy policy once the optional account ships (ADR-0017): the date of the
  * account text. If that text changes, or legal review amends it before the flag goes on, bump it.

@@ -18,3 +18,14 @@
 
 /llms-full.txt
   Cache-Control: public, max-age=3600
+
+# Metagame catalogue (ADR-0019): public data the extension's background reads at most once a day,
+# cross-origin. Revalidated by ETag (the browser cache sends If-None-Match; unchanged = 304), so
+# ETag is exposed; no credentials, no cookies, no preflight. Same file is the extension's offline seed.
+/meta/*
+  ! Cross-Origin-Resource-Policy
+  Cross-Origin-Resource-Policy: cross-origin
+  Access-Control-Allow-Origin: *
+  Access-Control-Expose-Headers: ETag
+  Cache-Control: public, max-age=0, must-revalidate
+  X-Robots-Tag: noindex

@@ -189,6 +189,7 @@ export const de: Dictionary = {
             '**Bug-Reports** (nur auf deine Initiative): Version der Erweiterung, Browsertyp und -version, Diagnoseereignisse, aus denen E-Mail-Adressen, URLs mit Parametern, IP-Adressen und Tokens entfernt wurden, sowie die von dir verfasste Beschreibung. Du kannst den Snapshot vor dem Senden prüfen. Rechtsgrundlage: deine Supportanfrage (Art. 6 Abs. 1 lit. b DSGVO).',
             '**Update-E-Mails**: E-Mail-Adresse, nur mit deiner Einwilligung, die du jederzeit über den Link in jeder E-Mail widerrufen kannst (Art. 6 Abs. 1 lit. a DSGVO).',
             '**Website**: Die Website ist statisch und verwendet weder Profiling-Cookies noch Analysetools. Der Hosting-Anbieter kann technische Sicherheitsprotokolle (IP-Adresse, User-Agent) für die unbedingt erforderliche Dauer verarbeiten (Art. 6 Abs. 1 lit. f DSGVO, berechtigtes Interesse an der Sicherheit des Dienstes).',
+            '**Aktualisierung des Archetyp-Katalogs**: Höchstens einmal täglich und nie während eines Matches lädt die Erweiterung den öffentlichen Archetyp-Katalog von unserer Website, um Decks und Formate offline zu erkennen. Die Anfrage enthält keine personenbezogenen Daten, Cookies, Kennungen oder Spieldaten; wie bei jedem Website-Besuch kann der Hosting-Anbieter die IP-Adresse in technischen Sicherheitsprotokollen für die unbedingt erforderliche Dauer verarbeiten (Art. 6 Abs. 1 lit. f DSGVO, berechtigtes Interesse an einer aktuellen Funktion und der Sicherheit des Dienstes).',
           ],
         },
         {
