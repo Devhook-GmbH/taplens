@@ -46,6 +46,17 @@ export interface OverlayViewModel {
       readonly confidence?: number;
     }>;
   };
+  /**
+   * Spectator mode: the viewer is watching someone else's game. It is never recorded and there are
+   * no draw odds (no library of their own): only the public cards of each player, for this game.
+   */
+  readonly spectator?: {
+    readonly players: ReadonlyArray<{
+      /** 1-based player number (seat order). */
+      readonly number: number;
+      readonly cards: ReadonlyArray<{ readonly name: string; readonly count: number }>;
+    }>;
+  };
   /** Between games of a match (the next game has not started yet). */
   readonly between?: boolean;
   /** The player's own sideboard plan for the estimated matchup (from game 2 / between games). */

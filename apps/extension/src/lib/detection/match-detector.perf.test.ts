@@ -236,7 +236,7 @@ describe('MatchDetector under an intense game (1 000 DOM events inside game-root
     expect(best.events).toBe(EVENTS);
     expect(best.p99Ms).toBeLessThan(PER_EVENT_BUDGET_MS);
     expect(best.maxMs).toBeLessThan(LONG_TASK_MS);
-    expect(last).toEqual({ kind: 'in-game', viewerSeat: '0' });
+    expect(last).toEqual({ kind: 'in-game', viewerSeat: '0', spectator: false });
     detector.stop();
     board.root.remove();
   });
@@ -271,7 +271,7 @@ describe('MatchDetector under an intense game (1 000 DOM events inside game-root
     expect(scheduled).toBe(1);
     expect(emissions).toBe(1);
     expect(processingMs).toBeLessThan(LONG_TASK_MS);
-    expect(detector.current).toEqual({ kind: 'in-game', viewerSeat: '1' });
+    expect(detector.current).toEqual({ kind: 'in-game', viewerSeat: '1', spectator: false });
     detector.stop();
     board.root.remove();
   });

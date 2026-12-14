@@ -42,4 +42,6 @@ export const it: OverlayLabels = {
   moveHint:
     'Trascinalo, oppure usa le frecce (Maiusc per passi più lunghi). Doppio clic per rimetterlo al suo posto.',
   resetPosition: 'Ripristina posizione',
+  spectatorNotice: 'Modalità spettatore — la partita non verrà registrata',
+  spectatorPlayer: 'Giocatore {n}',
 };

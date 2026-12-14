@@ -89,6 +89,7 @@ export default defineContentScript({
             <OverlayApp
               game={tracking.game}
               library={tracking.library}
+              spectator={tracking.spectator}
               guides={{ active: (archetypeId) => sendMessage('guide:active', archetypeId) }}
               catalogue={catalogue}
               confirmation={{

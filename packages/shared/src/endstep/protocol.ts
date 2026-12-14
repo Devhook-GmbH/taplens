@@ -12,6 +12,10 @@ import { PROTOCOL_CONTRACT } from './contract.ts';
  * Own cards (ADR-0016): the server sends each player their own hand by name and every other hand as
  * hidden placeholders. A hand is projected only when the server sent it in full (every card named,
  * none face down), i.e. only the viewer's own; an opponent's hand never produces anything.
+ *
+ * Spectator mode: when the viewer is not one of the players (explicit flag in a full state, or every
+ * player's hand sent only as hidden placeholders), a `spectator` message tells the tracker that no
+ * seat is the viewer's: the match is then shown but never recorded.
  */
 
 /** Tag of the window messages the tap posts to the isolated content script (see bridge.ts). */
@@ -40,6 +44,11 @@ export type PublicGameMessage =
   | { readonly kind: 'card-public'; readonly seat: string; readonly card: string }
   /** The match format, when the client names it (only our format names, never free text). */
   | { readonly kind: 'match-format'; readonly format: FormatName }
+  /**
+   * The viewer is watching, not playing: no seat is theirs. `flag` = the client said so;
+   * `hidden-hands` = every player's hand arrived as hidden placeholders only.
+   */
+  | { readonly kind: 'spectator'; readonly reason: 'flag' | 'hidden-hands' }
   /** A game ended; `winnerSeat` null = draw. */
   | { readonly kind: 'game-outcome'; readonly winnerSeat: string | null }
   /** Match score and turn snapshot (from full states, e.g. when attaching mid-game). */
@@ -272,10 +281,53 @@ const projectFormat = (p: Dict): PublicGameMessage | null => {
   return null;
 };
 
+const isHiddenCard = (c: unknown): boolean =>
+  isDict(c) && (c.faceDown === true || c.name === PROTOCOL_CONTRACT.hiddenCardName);
+
+/**
+ * Is the viewer a spectator? An explicit flag wins; otherwise every listed player must hold a
+ * non-empty hand sent in full length but only as hidden placeholders. A player with an empty or
+ * absent hand gives no evidence (a hellbent viewer, or a trimmed state): never a false spectator.
+ */
+const projectSpectator = (p: Dict): PublicGameMessage | null => {
+  const flagged =
+    PROTOCOL_CONTRACT.spectatorFlagKeys.some((key) => p[key] === true) ||
+    PROTOCOL_CONTRACT.viewerRoleKeys.some((key) => {
+      const role = p[key];
+      return (
+        typeof role === 'string' &&
+        (PROTOCOL_CONTRACT.spectatorRoles as readonly string[]).includes(role.trim().toLowerCase())
+      );
+    });
+  if (flagged) return { kind: 'spectator', reason: 'flag' };
+  const players = Array.isArray(p.players) ? p.players : [];
+  const allHidden =
+    players.length >= 2 &&
+    players.every((player) => {
+      if (!isDict(player)) return false;
+      const handSize = count(player.handSize);
+      return (
+        handSize !== null &&
+        handSize > 0 &&
+        Array.isArray(player.hand) &&
+        player.hand.length === handSize &&
+        player.hand.every(isHiddenCard)
+      );
+    });
+  return allHidden ? { kind: 'spectator', reason: 'hidden-hands' } : null;
+};
+
 const projectState = (p: Dict): PublicGameMessage[] => {
+  const spectator = projectSpectator(p);
   const score = projectScore(p);
   const format = projectFormat(p);
-  return [...(score ? [score] : []), ...(format ? [format] : []), ...projectOwnCards(p)];
+  // Spectator first: the tracker must know before it reads anything else of this state.
+  return [
+    ...(spectator ? [spectator] : []),
+    ...(score ? [score] : []),
+    ...(format ? [format] : []),
+    ...(spectator ? [] : projectOwnCards(p)),
+  ];
 };
 
 /** Projects one incoming frame of the game socket. Never throws. */

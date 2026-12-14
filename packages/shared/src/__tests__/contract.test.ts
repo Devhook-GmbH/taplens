@@ -10,7 +10,8 @@ describe('endstep contract', () => {
 
   it('is unmapped as soon as one hook is missing', () => {
     expect(isGameContractMapped({ ...GAME_SELECTORS, ownBoard: null })).toBe(false);
-    expect(isGameContractMapped({ gameRoot: '', ownBoard: 'x' })).toBe(false);
+    expect(isGameContractMapped({ gameRoot: '', ownBoard: 'x', spectatorRoot: 'x' })).toBe(false);
+    expect(isGameContractMapped({ ...GAME_SELECTORS, spectatorRoot: null })).toBe(false);
   });
 
   it('reads only public zones and pins one protocol version', () => {

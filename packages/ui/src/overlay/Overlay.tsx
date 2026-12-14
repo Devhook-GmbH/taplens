@@ -152,7 +152,13 @@ export const Overlay = ({
         >
           <LensIcon className="size-6 transition-transform duration-500 ease-lens group-hover:rotate-45" />
           {inGame && (
-            <span className="absolute top-1 right-1 size-2.5 animate-pulse-dot rounded-full bg-lens-400 ring-2 ring-ink-900" />
+            <span
+              className={cx(
+                'absolute top-1 right-1 size-2.5 rounded-full ring-2 ring-ink-900',
+                // Spectating: a quiet dot, nothing is being recorded.
+                model.spectator ? 'bg-ink-300' : 'animate-pulse-dot bg-lens-400',
+              )}
+            />
           )}
         </button>
         {moveHint}
@@ -206,7 +212,12 @@ export const Overlay = ({
         <div className="min-w-0 flex-1">
           {inGame && model.gameNumber !== undefined ? (
             <p className="flex items-center gap-2 text-sm font-semibold tracking-tight">
-              <span className="size-1.5 animate-pulse-dot rounded-full bg-lens-400" />
+              <span
+                className={cx(
+                  'size-1.5 rounded-full',
+                  model.spectator ? 'bg-ink-300' : 'animate-pulse-dot bg-lens-400',
+                )}
+              />
               {interpolate(labels.game, { n: model.gameNumber })}
               {model.between ? (
                 <span className="font-normal text-ink-300">· {labels.betweenGames}</span>
@@ -251,8 +262,27 @@ export const Overlay = ({
         </button>
       </header>
       {moveHint}
+      {model.spectator && (
+        <p
+          role="status"
+          className="mx-3 mb-2.5 flex w-fit items-center gap-2 rounded-full border border-ink-50/10 bg-ink-800 px-3 py-1 text-xs text-ink-200"
+        >
+          <EyeIcon className="size-3.5 shrink-0 text-ink-300" />
+          {labels.spectatorNotice}
+        </p>
+      )}
 
-      {!inGame ? (
+      {model.spectator ? (
+        inGame && (
+          <div className="grid gap-2 px-3 pb-3 @lg:grid-cols-2">
+            {model.spectator.players.map((player) => (
+              <Column key={player.number} title={interpolate(labels.spectatorPlayer, { n: player.number })}>
+                <CardChips cards={player.cards} labels={labels} />
+              </Column>
+            ))}
+          </div>
+        )
+      ) : !inGame ? (
         model.confirm && model.confirm.options.length > 0 ? (
           <section aria-label={labels.confirmTitle} className="space-y-2 px-4 pb-4">
             <p className="text-sm font-semibold text-ink-50">{labels.confirmTitle}</p>
@@ -575,22 +605,40 @@ const OpponentColumn = ({
       )}
       <div className="mt-3">
         <SectionTitle>{labels.cardsSeen}</SectionTitle>
-        {model.opponentCards.length === 0 ? (
-          <p className="text-sm text-ink-300">{labels.noCardsYet}</p>
-        ) : (
-          <ul className="flex flex-wrap gap-1.5">
-            {model.opponentCards.map((card) => (
-              <li
-                key={card.name}
-                className="rounded-md border border-ink-50/6 bg-ink-800 px-2 py-1 text-xs text-ink-100"
-              >
-                {card.name}
-                {card.count > 1 && <span className="ml-1 font-mono text-flare-300">×{card.count}</span>}
-              </li>
-            ))}
-          </ul>
-        )}
+        <CardChips cards={model.opponentCards} labels={labels} />
       </div>
     </>
   );
 };
+
+/** Cards seen in public zones, as chips (copies counted). */
+const CardChips = ({ cards, labels }: { cards: OverlayViewModel['opponentCards']; labels: OverlayLabels }) =>
+  cards.length === 0 ? (
+    <p className="text-sm text-ink-300">{labels.noCardsYet}</p>
+  ) : (
+    <ul className="flex flex-wrap gap-1.5">
+      {cards.map((card) => (
+        <li
+          key={card.name}
+          className="rounded-md border border-ink-50/6 bg-ink-800 px-2 py-1 text-xs text-ink-100"
+        >
+          {card.name}
+          {card.count > 1 && <span className="ml-1 font-mono text-flare-300">×{card.count}</span>}
+        </li>
+      ))}
+    </ul>
+  );
+
+/** Spectator mode marker (decorative: the notice next to it says it in words). */
+const EyeIcon = ({ className }: { className: string }) => (
+  <svg viewBox="0 0 16 16" className={className} aria-hidden="true">
+    <path
+      d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8Z"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      strokeLinejoin="round"
+    />
+    <circle cx="8" cy="8" r="2" fill="currentColor" />
+  </svg>
+);

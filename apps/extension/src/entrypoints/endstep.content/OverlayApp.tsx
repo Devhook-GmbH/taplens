@@ -8,12 +8,13 @@ import { formatDisplayName } from '@taplens/shared/formats';
 import { Overlay, type OverlayPosition, parseOverlayPosition } from '@taplens/ui';
 import { useEffect, useMemo, useState } from 'react';
 import { type LanguagePreference, useLocale } from '../../lib/i18n';
-import { estimateScope, toOverlayViewModel } from '../../lib/overlay/view-model';
+import { estimateScope, toOverlayViewModel, toSpectatorViewModel } from '../../lib/overlay/view-model';
 import { type ThemePort, useThemePreference } from '../../lib/theme';
 import type {
   GameStore,
   LibraryStore,
   PendingConfirmation,
+  SpectatorStore,
   Store,
 } from '../../lib/tracking/endstep-tracking';
 
@@ -66,6 +67,7 @@ export interface CollapsedPreference {
 export const OverlayApp = ({
   game,
   library,
+  spectator,
   guides,
   catalogue,
   confirmation,
@@ -80,6 +82,8 @@ export const OverlayApp = ({
   game: GameStore;
   /** The viewer's library for exact draw odds (ADR-0016); optional: without it, no odds. */
   library?: LibraryStore;
+  /** The game being watched in spectator mode (never recorded); optional. */
+  spectator?: SpectatorStore;
   /** Sideboard guides (Step 4); optional so the overlay works without a deck or guides. */
   guides?: GuidePort;
   /** Metagame catalogue for archetype estimates (ADR-0019); optional: without it, no estimates. */
@@ -108,6 +112,8 @@ export const OverlayApp = ({
   const [collapsed, setCollapsed] = useState<boolean | undefined>(undefined);
 
   useEffect(() => game.subscribe(setCurrent), [game]);
+  const [spectated, setSpectated] = useState(spectator?.current ?? null);
+  useEffect(() => spectator?.subscribe(setSpectated), [spectator]);
   const [estimator, setEstimator] = useState<ArchetypeEstimator>(NO_ESTIMATES);
   const [loadedCatalogue, setLoadedCatalogue] = useState<MetagameCatalogue | null>(null);
   useEffect(() => {
@@ -242,6 +248,7 @@ export const OverlayApp = ({
   useEffect(() => confirmation?.store.subscribe(setPending), [confirmation]);
 
   const model = useMemo(() => {
+    if (spectated) return toSpectatorViewModel(spectated);
     const base = toOverlayViewModel(current, estimator, libraryView, guide, {
       deck: deckInfo,
       override: chosen,
@@ -259,7 +266,7 @@ export const OverlayApp = ({
         ].slice(0, 3)
       : estimates;
     return choices.length > 0 ? { ...base, confirm: { options: choices } } : base;
-  }, [current, estimator, guide, libraryView, pending, deckInfo, chosen, options]);
+  }, [spectated, current, estimator, guide, libraryView, pending, deckInfo, chosen, options]);
 
   // Avoid a flash of the expanded panel before the persisted preference is read.
   if (collapsed === undefined || stored === undefined) return null;

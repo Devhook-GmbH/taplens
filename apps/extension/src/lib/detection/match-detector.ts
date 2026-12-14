@@ -1,12 +1,20 @@
-import { GAME_SELECTORS, type GameSelectors, isGameContractMapped } from '@taplens/shared/endstep';
+import {
+  GAME_ATTRIBUTES,
+  GAME_SELECTORS,
+  type GameSelectors,
+  isGameContractMapped,
+} from '@taplens/shared/endstep';
 
 export type DetectorState =
   | { readonly kind: 'unmapped' }
   /** Hooks are mapped but unusable on this page (site changed): passive until reload. */
   | { readonly kind: 'contract-broken'; readonly reason: string }
   | { readonly kind: 'idle' }
-  /** A game screen is mounted; `viewerSeat` is the player's own seat index, when readable. */
-  | { readonly kind: 'in-game'; readonly viewerSeat: string | null };
+  /**
+   * A game screen is mounted; `viewerSeat` is the player's own seat index, when readable.
+   * `spectator`: the page says the viewer is watching someone else's game (never recorded).
+   */
+  | { readonly kind: 'in-game'; readonly viewerSeat: string | null; readonly spectator: boolean };
 
 type Listener = (state: DetectorState) => void;
 
@@ -108,7 +116,7 @@ export class MatchDetector {
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ['data-board-seat', 'data-board-view'],
+      attributeFilter: [...GAME_ATTRIBUTES],
     });
     if (gameRoot.parentNode) {
       this.outer = new MutationObserver(() => this.queueEvaluation());
@@ -145,7 +153,14 @@ export class MatchDetector {
     const own = this.query(gameRoot, this.selectors.ownBoard);
     if (own === undefined) return;
     const seat = own?.getAttribute('data-board-seat') ?? null;
-    this.emit({ kind: 'in-game', viewerSeat: seat !== null && SEAT.test(seat) ? seat : null });
+    const spectator = this.matches(gameRoot, this.selectors.spectatorRoot);
+    if (spectator === undefined) return;
+    this.emit({
+      kind: 'in-game',
+      // A spectator has no seat: never hand one out, whatever the board shows.
+      viewerSeat: !spectator && seat !== null && SEAT.test(seat) ? seat : null,
+      spectator,
+    });
   }
 
   /** querySelector that degrades instead of throwing: `undefined` = contract broken (now stopped). */
@@ -160,11 +175,25 @@ export class MatchDetector {
     }
   }
 
+  /** Element.matches that degrades like `query`: `undefined` = contract broken (now stopped). */
+  private matches(element: Element, selector: string | null): boolean | undefined {
+    if (!selector) return false;
+    try {
+      return element.matches(selector);
+    } catch (error) {
+      this.detach();
+      this.emit({ kind: 'contract-broken', reason: error instanceof Error ? error.name : 'unknown' });
+      return undefined;
+    }
+  }
+
   private emit(next: DetectorState): void {
     const same =
       next.kind === this.state.kind &&
       (next.kind !== 'in-game' ||
-        (this.state.kind === 'in-game' && this.state.viewerSeat === next.viewerSeat));
+        (this.state.kind === 'in-game' &&
+          this.state.viewerSeat === next.viewerSeat &&
+          this.state.spectator === next.spectator));
     if (same) return;
     this.state = next;
     for (const listener of this.listeners) listener(next);

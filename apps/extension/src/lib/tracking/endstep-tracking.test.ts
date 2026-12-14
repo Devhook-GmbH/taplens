@@ -381,3 +381,146 @@ describe('saved decks from the game client (ADR-0022)', () => {
     tracking.dispose();
   });
 });
+
+describe('spectator mode (a watched match is shown, never recorded)', () => {
+  type Frame = { type: string; payload?: Record<string, unknown> };
+  /** The recorded Bo3 as a spectator receives it: both hands only as hidden placeholders. */
+  const spectatedFrames = fixture.frames.map((frame) => {
+    const f = frame as Frame;
+    if ((f.type !== 'GAME_STATE' && f.type !== 'GAME_OVER') || !Array.isArray(f.payload?.players)) return f;
+    return {
+      ...f,
+      payload: {
+        ...f.payload,
+        players: (f.payload.players as Array<{ handSize: number }>).map((p) => ({
+          ...p,
+          hand: Array.from({ length: p.handSize }, () => ({ name: 'Hidden card', faceDown: true })),
+        })),
+      },
+    };
+  });
+  const replayFrames = (frames: readonly unknown[]) => {
+    for (const frame of frames) {
+      const p = projectFrame(JSON.stringify(frame));
+      if (p.kind === 'messages')
+        fromTap({ source: BRIDGE_SOURCE, version: 1, kind: 'messages', messages: p.messages });
+    }
+  };
+  const spectate = () => {
+    const app = document.createElement('div');
+    document.body.append(app);
+    app.insertAdjacentHTML('beforeend', GAME_HTML);
+    return app;
+  };
+  const compose = (deps: Partial<Parameters<typeof createEndstepTracking>[0]> = {}) => {
+    const detector = new MatchDetector(document, undefined, { schedule: (cb) => queueMicrotask(cb) });
+    const saveMatch = vi.fn(async () => undefined);
+    const syncDeckLibrary = vi.fn(async () => undefined);
+    const setArchetype = vi.fn(async () => undefined);
+    const report = vi.fn();
+    const tracking = createEndstepTracking({
+      win: window,
+      detector,
+      saveMatch,
+      syncDeckLibrary,
+      setArchetype,
+      report,
+      ...deps,
+    });
+    detector.start();
+    return { detector, saveMatch, syncDeckLibrary, setArchetype, report, tracking };
+  };
+
+  it('the page’s spectator flag: a whole Bo3 is never saved, the overlay shows public cards only', async () => {
+    const app = spectate();
+    app.querySelector('[data-testid="game-root"]')?.setAttribute('data-spectate', 'true');
+    const { saveMatch, setArchetype, report, tracking } = compose();
+    const firstOutcome = fixture.frames.findIndex((f) => (f as Frame).payload?.type === 'GAME_OUTCOME');
+    replayFrames(fixture.frames.slice(0, firstOutcome));
+    await flush();
+    expect(tracking.game.current).toBeNull();
+    expect(tracking.spectator.current).toEqual({
+      gameNumber: 1,
+      phase: 'playing',
+      seats: [{ seat: '1', cards: ['Mountain', 'Goblin Guide'] }],
+    });
+    expect(tracking.library.current).toEqual({ status: 'unavailable', reason: 'waiting' });
+
+    replayFrames(fixture.frames.slice(firstOutcome));
+    expect(tracking.spectator.current).toEqual({ gameNumber: 2, phase: 'waiting', seats: [] });
+    app.querySelector('[data-testid="game-root"]')?.remove(); // the viewer leaves the game screen
+    await flush();
+    expect(saveMatch).not.toHaveBeenCalled();
+    expect(tracking.confirmation.current).toBeNull();
+    await tracking.confirm('modern-burn'); // nothing pending: no archetype, hence no telemetry
+    expect(setArchetype).not.toHaveBeenCalled();
+    expect(tracking.spectator.current).toBeNull();
+    expect(report).toHaveBeenCalledTimes(1);
+    expect(report).toHaveBeenCalledWith('info', 'tracking.spectator', expect.any(String));
+    tracking.dispose();
+  });
+
+  it('the stream alone (every hand hidden) is enough, even when the page shows an own board', async () => {
+    const app = spectate(); // data-spectate="false", own board on seat 0
+    const { saveMatch, tracking } = compose();
+    replayFrames(spectatedFrames);
+    app.querySelector('[data-testid="game-root"]')?.remove();
+    await flush();
+    expect(saveMatch).not.toHaveBeenCalled();
+    expect(tracking.game.current).toBeNull();
+    tracking.dispose();
+  });
+
+  it('a session that emitted a completed match while spectating is still dropped (second lock)', async () => {
+    const app = spectate();
+    app.querySelector('[data-testid="game-root"]')?.setAttribute('data-spectate', 'true');
+    const { saveMatch, tracking } = compose();
+    await flush();
+    // Even a forged game-over sequence for "seat 0" cannot reach storage.
+    fromTap({
+      source: BRIDGE_SOURCE,
+      version: 1,
+      kind: 'messages',
+      messages: [
+        { kind: 'game-started', firstSeat: '0' },
+        { kind: 'game-outcome', winnerSeat: '0' },
+        { kind: 'game-started', firstSeat: '0' },
+        { kind: 'game-outcome', winnerSeat: '0' },
+      ],
+    });
+    await flush();
+    expect(saveMatch).not.toHaveBeenCalled();
+    tracking.dispose();
+  });
+
+  it('no saved-decks sync while spectating; it resumes on the next game screen as a player', async () => {
+    const app = spectate();
+    const root = app.querySelector('[data-testid="game-root"]');
+    root?.setAttribute('data-spectate', 'true');
+    const { saveMatch, syncDeckLibrary, tracking } = compose();
+    await flush();
+    const deck = {
+      id: 'es-1',
+      name: 'Somebody’s deck',
+      format: 'modern',
+      folder: '',
+      mainboard: [{ name: 'Lightning Bolt', count: 4 }],
+      sideboard: [],
+    };
+    fromTap({ source: BRIDGE_SOURCE, version: 1, kind: 'deck-library', decks: [deck] });
+    await flush();
+    expect(syncDeckLibrary).not.toHaveBeenCalled();
+
+    root?.remove(); // leaves the watched game…
+    await flush();
+    const next = spectate(); // …and plays one: tracked as usual
+    expect(next.querySelector('[data-spectate="false"]')).not.toBeNull();
+    await flush();
+    replayFrames(fixture.frames);
+    await flush(); // the detector finds the new game screen and its seat
+    next.querySelector('[data-testid="game-root"]')?.remove();
+    await flush();
+    expect(saveMatch).toHaveBeenCalledTimes(1);
+    tracking.dispose();
+  });
+});

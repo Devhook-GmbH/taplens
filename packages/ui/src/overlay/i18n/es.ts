@@ -42,4 +42,6 @@ export const es: OverlayLabels = {
   moveHint:
     'Arrástralo o usa las flechas (Mayús para pasos más largos). Doble clic para devolverlo a su sitio.',
   resetPosition: 'Restablecer posición',
+  spectatorNotice: 'Modo espectador — la partida no se registrará',
+  spectatorPlayer: 'Jugador {n}',
 };

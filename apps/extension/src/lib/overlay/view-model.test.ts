@@ -1,7 +1,7 @@
 import { MetagameClassifier } from '@taplens/shared';
 import { describe, expect, it } from 'vitest';
 import { seedCatalogue } from '../metagame/seed';
-import { estimateScope, toOverlayViewModel } from './view-model';
+import { estimateScope, toOverlayViewModel, toSpectatorViewModel } from './view-model';
 
 const estimator = new MetagameClassifier(seedCatalogue);
 
@@ -167,5 +167,47 @@ describe('estimateScope', () => {
     expect(
       toOverlayViewModel(game, estimator, undefined, null, { options: [] }).archetypeOptions,
     ).toBeUndefined();
+  });
+});
+
+describe('toSpectatorViewModel (spectator mode: never recorded, no odds)', () => {
+  it('shows each player’s public cards with copies, and nothing of the player’s own panel', () => {
+    const model = toSpectatorViewModel({
+      gameNumber: 2,
+      phase: 'playing',
+      seats: [{ seat: '1', cards: ['Opt', 'Island'] }],
+    });
+    expect(model).toEqual({
+      status: 'in-game',
+      gameNumber: 2,
+      opponentCards: [],
+      archetypes: [],
+      draws: [],
+      spectator: {
+        players: [
+          { number: 1, cards: [] },
+          {
+            number: 2,
+            cards: [
+              { name: 'Opt', count: 1 },
+              { name: 'Island', count: 1 },
+            ],
+          },
+        ],
+      },
+    });
+    expect(model).not.toHaveProperty('drawsUnavailable');
+    expect(model).not.toHaveProperty('onThePlay');
+  });
+
+  it('between games and before any game: the notice stays, no cards are kept', () => {
+    expect(toSpectatorViewModel({ gameNumber: 3, phase: 'between', seats: [] })).toMatchObject({
+      status: 'in-game',
+      gameNumber: 3,
+      between: true,
+    });
+    const waiting = toSpectatorViewModel({ gameNumber: 1, phase: 'waiting', seats: [] });
+    expect(waiting.status).toBe('idle');
+    expect(waiting.spectator?.players.every((p) => p.cards.length === 0)).toBe(true);
   });
 });

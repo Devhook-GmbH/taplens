@@ -40,4 +40,6 @@ export const en = {
   move: 'Move TapLens',
   moveHint: 'Drag it, or use the arrow keys (Shift for bigger steps). Double-click to put it back.',
   resetPosition: 'Reset position',
+  spectatorNotice: 'Spectator mode — match won’t be recorded',
+  spectatorPlayer: 'Player {n}',
 } as const;

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { LanguagePreference } from '../../lib/i18n';
 import { seedCatalogue } from '../../lib/metagame/seed';
-import type { GameStore } from '../../lib/tracking/endstep-tracking';
+import type { GameStore, SpectatorStore } from '../../lib/tracking/endstep-tracking';
 import {
   type CataloguePort,
   type CollapsedPreference,
@@ -436,5 +436,45 @@ describe('<OverlayApp />', () => {
     act(() => notify?.(null));
     game.push({ gameNumber: 1, onThePlay: true, phase: 'playing', opponentCards: [], format: 'modern' });
     expect(((await screen.findByLabelText('Set the archetype')) as HTMLSelectElement).value).toBe('');
+  });
+  it('spectator mode wins over everything else: notice and public cards, no deck, odds or question', async () => {
+    let push: ((value: SpectatorStore['current']) => void) | undefined;
+    let current: SpectatorStore['current'] = { gameNumber: 1, phase: 'playing', seats: [] };
+    const spectator: SpectatorStore = {
+      get current() {
+        return current;
+      },
+      subscribe(cb) {
+        push = cb;
+        cb(current);
+        return () => undefined;
+      },
+    };
+    const deckActive = vi.fn(async () => ({ name: 'Mono Red', size: 60 }));
+    render(
+      <OverlayApp
+        game={detector()}
+        spectator={spectator}
+        catalogue={catalogue}
+        deck={{ active: deckActive }}
+        language={languagePort().port}
+        languages={['en-US']}
+        preference={preference()}
+      />,
+    );
+    expect(await screen.findByText('Spectator mode — match won’t be recorded')).toBeInTheDocument();
+    act(() => {
+      current = { gameNumber: 1, phase: 'playing', seats: [{ seat: '0', cards: ['Mountain'] }] };
+      push?.(current);
+    });
+    expect(screen.getByRole('region', { name: 'Player 1' })).toHaveTextContent('Mountain');
+    expect(screen.queryByText('Mono Red')).not.toBeInTheDocument();
+    expect(screen.queryByText('Next draw')).not.toBeInTheDocument();
+    act(() => {
+      current = null; // left the watched game
+      push?.(current);
+    });
+    expect(screen.queryByText(/Spectator mode/)).not.toBeInTheDocument();
+    expect(screen.getByText('Waiting for a match')).toBeInTheDocument();
   });
 });

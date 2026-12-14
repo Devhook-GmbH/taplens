@@ -5,7 +5,7 @@ import {
   type SideboardGuide,
 } from '@taplens/shared';
 import type { LibraryView } from '@taplens/shared/endstep/own-library';
-import type { GameSnapshot } from '@taplens/shared/endstep/tracker';
+import type { GameSnapshot, SpectatedGame } from '@taplens/shared/endstep/tracker';
 import type { OverlayViewModel } from '@taplens/ui';
 
 const countCards = (names: readonly string[]) => {
@@ -77,5 +77,27 @@ export const toOverlayViewModel = (
       copiesLeft,
       nextDraw,
     })),
+  };
+};
+
+/**
+ * Spectator mode (the viewer watches someone else's game): never recorded, no draw odds, no
+ * estimate or plan — only each player's public cards of the current game. Both players of a
+ * two-seat game always get a column, even before their first card.
+ */
+export const toSpectatorViewModel = (spectated: SpectatedGame): OverlayViewModel => {
+  const bySeat = new Map(spectated.seats.map(({ seat, cards }) => [Number(seat), cards]));
+  const lastSeat = Math.max(1, ...bySeat.keys());
+  const players = Array.from({ length: lastSeat + 1 }, (_, seat) => ({
+    number: seat + 1,
+    cards: countCards(bySeat.get(seat) ?? []),
+  }));
+  const base = { opponentCards: [], archetypes: [], draws: [], spectator: { players } } as const;
+  if (spectated.phase === 'waiting') return { status: 'idle', ...base };
+  return {
+    status: 'in-game',
+    gameNumber: spectated.gameNumber,
+    ...(spectated.phase === 'between' ? { between: true } : {}),
+    ...base,
   };
 };

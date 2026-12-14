@@ -7,7 +7,7 @@
  *
  * Trademark note: "Endstep" may appear only in compatibility statements, never in product naming.
  */
-export const CONTRACT_VERSION = '2026.12.13';
+export const CONTRACT_VERSION = '2026.12.14';
 
 export const ENDSTEP_ORIGIN = 'https://endstep.cc';
 
@@ -40,12 +40,22 @@ export interface GameSelectors {
   readonly gameRoot: string | null;
   /** The viewer's own board, carrying the seat index in `data-board-seat`. */
   readonly ownBoard: string | null;
+  /**
+   * Matched against the game root itself: the viewer is watching someone else's game (spectator
+   * mode). The client renders `data-spectate="false"` on its game root while playing (2026-12-13
+   * fixture); a spectated game is then never recorded, whatever seat the own board shows.
+   */
+  readonly spectatorRoot: string | null;
 }
 
 export const GAME_SELECTORS: GameSelectors = {
   gameRoot: '[data-testid="game-root"]',
   ownBoard: '[data-board-view="own"][data-board-seat]',
+  spectatorRoot: '[data-spectate="true"]',
 };
+
+/** Attributes the detector watches on the game screen (seat and spectator changes, nothing else). */
+export const GAME_ATTRIBUTES = ['data-board-seat', 'data-board-view', 'data-spectate'] as const;
 
 export const isGameContractMapped = (selectors: GameSelectors = GAME_SELECTORS): boolean =>
   Object.values(selectors).every((value) => typeof value === 'string' && value.length > 0);
@@ -75,4 +85,14 @@ export const PROTOCOL_CONTRACT = {
    * (normalizeFormatName). Without it, the format is inferred from deck size and card legality.
    */
   formatKeys: ['format', 'gameFormat', 'formatName'],
+  /**
+   * Spectator mode (the viewer is not one of the players). Not present in the 2026-12-13 captures
+   * (played matches): kept as an allow-list so an explicit flag wins when the client sends one —
+   * a boolean `true` under one of `spectatorFlagKeys`, or a role under `viewerRoleKeys` equal to
+   * one of `spectatorRoles` (case-insensitive). Without them, a full state in which EVERY player's
+   * hand is sent only as hidden placeholders means no seat is the viewer's: spectator as well.
+   */
+  spectatorFlagKeys: ['isSpectator', 'spectator', 'spectating', 'isSpectating'],
+  viewerRoleKeys: ['viewerRole', 'role'],
+  spectatorRoles: ['spectator', 'spectating', 'observer'],
 } as const;

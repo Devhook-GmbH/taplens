@@ -29,7 +29,7 @@ describe('MatchDetector (DOM side of the adapter)', () => {
     mountGame(page());
     const detector = new MatchDetector(document, undefined, { schedule: microtask });
     detector.start();
-    expect(detector.current).toEqual({ kind: 'in-game', viewerSeat: '0' });
+    expect(detector.current).toEqual({ kind: 'in-game', viewerSeat: '0', spectator: false });
   });
 
   it('never observes the document: only game-root and its parent’s direct children', () => {
@@ -83,7 +83,7 @@ describe('MatchDetector (DOM side of the adapter)', () => {
     await flush();
     expect(frames).toHaveLength(1); // one scheduled evaluation for the whole burst
     frames.shift()?.();
-    expect(detector.current).toEqual({ kind: 'in-game', viewerSeat: '1' });
+    expect(detector.current).toEqual({ kind: 'in-game', viewerSeat: '1', spectator: false });
     expect(listener).toHaveBeenCalledTimes(3); // initial idle, seat 0, seat 1
   });
 
@@ -92,7 +92,38 @@ describe('MatchDetector (DOM side of the adapter)', () => {
     root.querySelector('[data-board-view="own"]')?.setAttribute('data-board-seat', 'spectator');
     const detector = new MatchDetector(document, undefined, { schedule: microtask });
     detector.start();
-    expect(detector.current).toEqual({ kind: 'in-game', viewerSeat: null });
+    expect(detector.current).toEqual({ kind: 'in-game', viewerSeat: null, spectator: false });
+  });
+
+  it('spectator mode: the page flag wins over the own board, and no seat is ever handed out', () => {
+    const root = mountGame(page());
+    root.setAttribute('data-spectate', 'true'); // the own board still says seat 0
+    const detector = new MatchDetector(document, undefined, { schedule: microtask });
+    detector.start();
+    expect(detector.current).toEqual({ kind: 'in-game', viewerSeat: null, spectator: true });
+  });
+
+  it('follows the spectator flag when the client flips it on the mounted game screen', async () => {
+    const root = mountGame(page());
+    const frames: Array<() => void> = [];
+    const detector = new MatchDetector(document, undefined, { schedule: (cb) => frames.push(cb) });
+    detector.start();
+    expect(detector.current).toEqual({ kind: 'in-game', viewerSeat: '0', spectator: false });
+    root.setAttribute('data-spectate', 'true');
+    await flush();
+    frames.shift()?.();
+    expect(detector.current).toEqual({ kind: 'in-game', viewerSeat: null, spectator: true });
+  });
+
+  it('stops on a spectator hook that is not a valid selector', () => {
+    mountGame(page());
+    const detector = new MatchDetector(
+      document,
+      { gameRoot: '[data-testid="game-root"]', ownBoard: '[data-board-view="own"]', spectatorRoot: 'a[[' },
+      { schedule: microtask },
+    );
+    detector.start();
+    expect(detector.current).toMatchObject({ kind: 'contract-broken' });
   });
 
   it('gives up looking after the frame budget when no game screen ever appears', () => {
@@ -116,14 +147,14 @@ describe('MatchDetector (DOM side of the adapter)', () => {
 
   it('stays passive with an unmapped contract and stops on a broken one', () => {
     mountGame(page());
-    const unmapped = new MatchDetector(document, { gameRoot: null, ownBoard: null });
+    const unmapped = new MatchDetector(document, { gameRoot: null, ownBoard: null, spectatorRoot: null });
     unmapped.start();
     unmapped.noteGameActivity();
     expect(unmapped.current).toEqual({ kind: 'unmapped' });
 
     const broken = new MatchDetector(
       document,
-      { gameRoot: 'div[[', ownBoard: '[x]' },
+      { gameRoot: 'div[[', ownBoard: '[x]', spectatorRoot: '[x]' },
       { schedule: microtask },
     );
     broken.start();

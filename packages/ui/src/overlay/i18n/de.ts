@@ -42,4 +42,6 @@ export const de: OverlayLabels = {
   moveHint:
     'Ziehen oder mit den Pfeiltasten bewegen (Umschalt für größere Schritte). Doppelklick setzt es zurück.',
   resetPosition: 'Position zurücksetzen',
+  spectatorNotice: 'Zuschauermodus — das Match wird nicht aufgezeichnet',
+  spectatorPlayer: 'Spieler {n}',
 };

@@ -71,6 +71,14 @@ export class MatchSession {
     return this.match ? structuredClone(this.match) : null;
   }
 
+  /**
+   * Forgets the match in progress without a trace and without an event (spectator mode: the
+   * viewer was never one of the players, so there is nothing to save or discard).
+   */
+  abandon(): void {
+    this.reset();
+  }
+
   observe(observation: MatchObservation): SessionEvent | null {
     switch (observation.type) {
       case 'game-started':

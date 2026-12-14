@@ -326,4 +326,45 @@ describe('<Overlay /> post-match archetype question (Step 5)', () => {
     expect(onDismiss).toHaveBeenCalled();
     expect(question).toHaveTextContent('70%');
   });
+  it('spectator mode: one status notice, each player’s public cards, no deck panel or odds', () => {
+    render(
+      <Overlay
+        model={{
+          status: 'in-game',
+          gameNumber: 1,
+          opponentCards: [],
+          archetypes: [],
+          draws: [],
+          spectator: {
+            players: [
+              { number: 1, cards: [{ name: 'Mountain', count: 2 }] },
+              { number: 2, cards: [] },
+            ],
+          },
+        }}
+      />,
+    );
+    expect(screen.getByRole('status')).toHaveTextContent('Spectator mode — match won’t be recorded');
+    expect(screen.getByRole('region', { name: 'Player 1' })).toHaveTextContent('Mountain×2');
+    expect(screen.getByRole('region', { name: 'Player 2' })).toHaveTextContent('No cards seen yet');
+    expect(screen.queryByRole('region', { name: 'My deck' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Opponent' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Next draw')).not.toBeInTheDocument();
+    expect(screen.queryByText(/On the (play|draw)/)).not.toBeInTheDocument();
+  });
+
+  it('spectator mode while no game is on screen: the notice instead of the tracking hint, in every language', () => {
+    const model = {
+      status: 'idle',
+      opponentCards: [],
+      archetypes: [],
+      draws: [],
+      spectator: { players: [] },
+    } as const;
+    const { rerender } = render(<Overlay model={model} />);
+    expect(screen.getByRole('status')).toHaveTextContent(/Spectator mode/);
+    expect(screen.queryByText(/starts tracking/)).not.toBeInTheDocument();
+    rerender(<Overlay model={model} locale="it" />);
+    expect(screen.getByRole('status')).toHaveTextContent('Modalità spettatore');
+  });
 });
