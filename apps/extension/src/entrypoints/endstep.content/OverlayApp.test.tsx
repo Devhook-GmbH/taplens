@@ -118,6 +118,39 @@ describe('<OverlayApp />', () => {
     expect(await screen.findByRole('button', { name: 'Open TapLens' })).toBeInTheDocument();
   });
 
+  it('wears the shared theme and repaints live when it changes in the dashboard (no reload)', async () => {
+    const theme = languagePort('light'); // same string-port shape as the theme preference
+    const { container } = render(
+      <OverlayApp
+        game={detector()}
+        preference={preference()}
+        language={languagePort().port}
+        languages={['en-US']}
+        theme={theme.port}
+      />,
+    );
+    await screen.findByText('Waiting for a match');
+    const scope = () => container.querySelector('[data-theme]');
+    await waitFor(() => expect(scope()).toHaveAttribute('data-theme', 'light'));
+    act(() => theme.emit('endstep'));
+    expect(scope()).toHaveAttribute('data-theme', 'endstep');
+    act(() => theme.emit('neon')); // unknown value: the default palette, never a broken overlay
+    expect(scope()).toHaveAttribute('data-theme', 'dark');
+  });
+
+  it('is dark without a theme preference', async () => {
+    const { container } = render(
+      <OverlayApp
+        game={detector()}
+        preference={preference()}
+        language={languagePort().port}
+        languages={['en-US']}
+      />,
+    );
+    await screen.findByText('Waiting for a match');
+    expect(container.querySelector('[data-theme]')).toHaveAttribute('data-theme', 'dark');
+  });
+
   it('follows the shared language preference and switches instantly when it changes', async () => {
     const lang = languagePort('auto');
     render(

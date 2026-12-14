@@ -4,8 +4,8 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { pickOption } from '../../components/test-utils';
 import type { LanguagePreference } from '../../lib/i18n';
+import type { ThemePort } from '../../lib/theme';
 import { Dashboard, type DashboardApi } from './Dashboard';
-import type { ThemePort } from './theme';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const revision = '00000000-0000-4000-8000-0000000000ee';
@@ -51,11 +51,20 @@ const about = {
   companyUrl: 'https://company.example.test',
 };
 
-const themePort = (initial = 'system'): ThemePort & { setValue: ReturnType<typeof vi.fn> } => ({
-  getValue: vi.fn(async () => initial),
-  setValue: vi.fn(async () => undefined),
-  watch: vi.fn(() => () => undefined),
-});
+const themePort = (
+  initial = 'dark',
+): ThemePort & { setValue: ReturnType<typeof vi.fn>; emit: (value: string) => void } => {
+  let listener: ((value: string) => void) | undefined;
+  return {
+    getValue: vi.fn(async () => initial),
+    setValue: vi.fn(async () => undefined),
+    watch: vi.fn((callback: (value: string) => void) => {
+      listener = callback;
+      return () => undefined;
+    }),
+    emit: (value) => listener?.(value),
+  };
+};
 
 const setup = (
   matches: Match[] = [match(1), match(2, { result: 'loss', format: 'modern', deckId: undefined as never })],
@@ -136,11 +145,11 @@ afterEach(() => {
 });
 
 describe('<Dashboard /> app shell', () => {
-  it('shows the empty state with an import call to action; backup tools stay in Data & settings', async () => {
+  it('shows the empty state with an import call to action; backup tools live in Settings', async () => {
     setup([]);
     expect(await screen.findByText(/No matches yet/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Import from text' })).toBeInTheDocument();
-    await userEvent.setup().click(within(nav()).getByRole('link', { name: 'Data & settings' }));
+    await userEvent.setup().click(within(nav()).getByRole('link', { name: 'Settings' }));
     expect(screen.getByRole('button', { name: 'Export backup (JSON)' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Export history (CSV)' })).toBeDisabled();
   });
@@ -169,16 +178,31 @@ describe('<Dashboard /> app shell', () => {
     expect(within(nav()).getByRole('link', { name: 'Matches' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('heading', { name: 'History' })).toBeInTheDocument();
 
-    history.replaceState(null, '', '#guides');
+    history.replaceState(null, '', '#sideboard');
     act(() => {
       window.dispatchEvent(new HashChangeEvent('hashchange'));
     });
-    expect(screen.getByRole('heading', { level: 1, name: 'Sideboard guides' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Sideboard' })).toBeInTheDocument();
+  });
+
+  it('has exactly five sections, and the 0.3.0 links #guides and #data still land on them', async () => {
+    setup(undefined, { view: 'guides' });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sideboard' })).toBeInTheDocument();
+    expect(
+      within(nav())
+        .getAllByRole('link')
+        .map((l) => l.textContent),
+    ).toEqual(['Overview', 'Matches', 'Decks', 'Sideboard', 'Settings']);
+    history.replaceState(null, '', '#data');
+    act(() => {
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument();
   });
 
   it('opens on the section in the URL', async () => {
     setup(undefined, { view: 'decks' });
-    expect(await screen.findByRole('heading', { level: 1, name: 'Decks & revisions' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Decks' })).toBeInTheDocument();
   });
 
   it('credits the publisher and links out safely; shows the version', async () => {
@@ -198,36 +222,64 @@ describe('<Dashboard /> app shell', () => {
     }
   });
 
-  it('switches Light / Dark / System, persists it and restores a stored choice', async () => {
+  it('offers Dark / Light / Endstep / System in Settings, persists the choice and restores it', async () => {
     const user = userEvent.setup();
-    const theme = themePort('dark');
-    setup(undefined, { theme });
+    const theme = themePort('light');
+    setup(undefined, { theme, view: 'settings' });
     const group = await screen.findByRole('group', { name: 'Theme' });
-    await waitFor(() => expect(document.documentElement.dataset.theme).toBe('dark'));
-    expect(within(group).getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true');
-    await user.click(within(group).getByRole('button', { name: 'Light' }));
-    expect(document.documentElement.dataset.theme).toBe('light');
-    expect(theme.setValue).toHaveBeenCalledWith('light');
-    await user.click(within(group).getByRole('button', { name: 'System' }));
+    await waitFor(() => expect(document.documentElement.dataset.theme).toBe('light'));
+    expect(within(group).getAllByRole('radio')).toHaveLength(4);
+    expect(within(group).getByRole('radio', { name: /^Light/ })).toBeChecked();
+    await user.click(within(group).getByRole('radio', { name: /^Tabletop/ }));
+    expect(document.documentElement.dataset.theme).toBe('endstep');
+    expect(theme.setValue).toHaveBeenCalledWith('endstep');
+    await user.click(within(group).getByRole('radio', { name: /^System/ }));
     expect(document.documentElement.dataset.theme).toBe('system');
+    await user.click(within(group).getByRole('radio', { name: /^Dark/ }));
+    expect(theme.setValue).toHaveBeenLastCalledWith('dark');
   });
 
-  it('falls back to the system theme for an unreadable or unknown stored value', async () => {
+  it('follows a theme change made in another view (popup, another tab) without a reload', async () => {
+    const theme = themePort('dark');
+    setup(undefined, { theme, view: 'settings' });
+    const group = await screen.findByRole('group', { name: 'Theme' });
+    await waitFor(() => expect(theme.watch).toHaveBeenCalled());
+    act(() => theme.emit('endstep'));
+    expect(document.documentElement.dataset.theme).toBe('endstep');
+    expect(within(group).getByRole('radio', { name: /^Tabletop/ })).toBeChecked();
+  });
+
+  it('uses the dark default for an unknown stored value or without storage', async () => {
     const theme = themePort('neon');
     setup(undefined, { theme });
-    await screen.findByRole('group', { name: 'Theme' });
+    await screen.findByRole('heading', { level: 1, name: 'Overview' });
     await waitFor(() => expect(theme.getValue).toHaveBeenCalled());
-    expect(document.documentElement.dataset.theme).toBe('system');
+    expect(document.documentElement.dataset.theme).toBe('dark');
   });
 
-  it('switches the language from the header', async () => {
+  it('keeps Settings usable when the history cannot be loaded', async () => {
+    setup(undefined, { failFirstLoad: true, view: 'settings' });
+    expect(await screen.findByRole('group', { name: 'Theme' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Language' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Export backup (JSON)' })).toBeInTheDocument();
+    expect(screen.queryByText('Your history could not be loaded.')).not.toBeInTheDocument();
+  });
+
+  it('shows the telemetry opt-in in Settings, off until the player turns it on', async () => {
+    setup(undefined, { view: 'settings' });
+    const toggle = await screen.findByRole('switch', { name: 'Share anonymous sideboard stats' });
+    await waitFor(() => expect(toggle).toBeEnabled());
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+  });
+
+  it('switches the language in Settings', async () => {
     const user = userEvent.setup();
     const setValue = vi.fn(async () => undefined);
-    setup(undefined, { lang: { ...language, getValue: async () => 'auto', setValue } });
-    await screen.findByRole('heading', { level: 1, name: 'Overview' });
+    setup(undefined, { lang: { ...language, getValue: async () => 'auto', setValue }, view: 'settings' });
+    await screen.findByRole('heading', { level: 1, name: 'Settings' });
     await pickOption(user, screen.getByRole('combobox', { name: 'Language' }), 'Deutsch');
     expect(setValue).toHaveBeenCalledWith('de');
-    expect(screen.getByRole('heading', { level: 1, name: 'Übersicht' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Einstellungen' })).toBeInTheDocument();
   });
 
   it('opens the narrow-screen drawer and closes it after navigating', async () => {
@@ -235,16 +287,16 @@ describe('<Dashboard /> app shell', () => {
     setup();
     await user.click(await screen.findByRole('button', { name: 'Open menu' }));
     const drawer = await screen.findByRole('dialog', { name: 'Dashboard sections' });
-    await user.click(within(drawer).getByRole('link', { name: 'Sideboard guides' }));
+    await user.click(within(drawer).getByRole('link', { name: 'Sideboard' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(screen.getByRole('heading', { level: 1, name: 'Sideboard guides' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Sideboard' })).toBeInTheDocument();
   });
 
-  it('imports a decklist from the dashboard and shows it under Decks & revisions', async () => {
+  it('imports a decklist from the dashboard and shows it under Decks', async () => {
     const user = userEvent.setup();
     const { api } = setup();
     await screen.findByRole('heading', { level: 1, name: 'Overview' });
-    await user.click(within(nav()).getByRole('link', { name: 'Decks & revisions' }));
+    await user.click(within(nav()).getByRole('link', { name: 'Decks' }));
     await user.click(screen.getByRole('button', { name: 'Import from text' }));
     const dialog = await screen.findByRole('dialog', { name: 'Import from text' });
     await user.type(within(dialog).getByLabelText('Name'), 'Kuldotha');
@@ -376,7 +428,7 @@ describe('<Dashboard /> data and settings', () => {
     });
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
-    setup(undefined, { view: 'data' });
+    setup(undefined, { view: 'settings' });
     await user.click(await screen.findByRole('button', { name: 'Export backup (JSON)' }));
     await user.click(screen.getByRole('button', { name: 'Export history (CSV)' }));
     expect(click).toHaveBeenCalledTimes(2);
@@ -388,7 +440,7 @@ describe('<Dashboard /> data and settings', () => {
 
   it('imports a backup and reports counts, or rejects a foreign file', async () => {
     const user = userEvent.setup();
-    setup(undefined, { view: 'data' });
+    setup(undefined, { view: 'settings' });
     const input = await screen.findByLabelText('Import a backup');
     await user.upload(
       input,

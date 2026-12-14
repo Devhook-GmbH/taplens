@@ -9,6 +9,7 @@ import { Overlay, type OverlayPosition, parseOverlayPosition } from '@taplens/ui
 import { useEffect, useMemo, useState } from 'react';
 import { type LanguagePreference, useLocale } from '../../lib/i18n';
 import { estimateScope, toOverlayViewModel } from '../../lib/overlay/view-model';
+import { type ThemePort, useThemePreference } from '../../lib/theme';
 import type {
   GameStore,
   LibraryStore,
@@ -73,6 +74,7 @@ export const OverlayApp = ({
   deck,
   language,
   languages,
+  theme: themePort,
 }: {
   /** The game in progress, from the endstep.cc adapter (null between games). */
   game: GameStore;
@@ -97,8 +99,11 @@ export const OverlayApp = ({
   language: LanguagePreference;
   /** Browser languages in priority order (used while the preference is "auto"). */
   languages: readonly string[];
+  /** Shared colour theme: switching it in the dashboard repaints the overlay live; default dark. */
+  theme?: ThemePort;
 }) => {
   const { locale } = useLocale(language, languages);
+  const { theme } = useThemePreference(themePort);
   const [current, setCurrent] = useState(game.current);
   const [collapsed, setCollapsed] = useState<boolean | undefined>(undefined);
 
@@ -259,23 +264,26 @@ export const OverlayApp = ({
   // Avoid a flash of the expanded panel before the persisted preference is read.
   if (collapsed === undefined || stored === undefined) return null;
 
+  // `display: contents`: the wrapper only scopes the theme variables, it adds no box to the layout.
   return (
-    <Overlay
-      model={model}
-      locale={locale}
-      onConfirmArchetype={(id) => confirmation?.confirm(id)}
-      onDismissConfirm={() => confirmation?.dismiss()}
-      onOverrideArchetype={setOverride}
-      position={stored}
-      onPositionChange={(next) => {
-        setStored(next);
-        position?.setValue(next).catch(() => undefined);
-      }}
-      collapsed={collapsed}
-      onCollapsedChange={(next) => {
-        setCollapsed(next);
-        preference.setValue(next).catch(() => undefined);
-      }}
-    />
+    <div data-theme={theme} className="contents">
+      <Overlay
+        model={model}
+        locale={locale}
+        onConfirmArchetype={(id) => confirmation?.confirm(id)}
+        onDismissConfirm={() => confirmation?.dismiss()}
+        onOverrideArchetype={setOverride}
+        position={stored}
+        onPositionChange={(next) => {
+          setStored(next);
+          position?.setValue(next).catch(() => undefined);
+        }}
+        collapsed={collapsed}
+        onCollapsedChange={(next) => {
+          setCollapsed(next);
+          preference.setValue(next).catch(() => undefined);
+        }}
+      />
+    </div>
   );
 };

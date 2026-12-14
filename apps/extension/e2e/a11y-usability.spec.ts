@@ -72,6 +72,48 @@ test.describe('extension accessibility (axe, zero violations) and usability', ()
     await page.getByRole('button', { name: 'Open TapLens' }).click();
   });
 
+  test('overlay and popup pass axe in Dark, Light and Endstep; the open overlay repaints live', async ({
+    context,
+    extensionId,
+  }) => {
+    test.setTimeout(90_000); // 3 themes × (overlay expanded + collapsed + popup) axe audits
+    const settings = await context.newPage();
+    await settings.goto(`chrome-extension://${extensionId}/popup.html`);
+    const setTheme = (theme: string) =>
+      settings.evaluate(
+        (t) =>
+          (
+            globalThis as unknown as {
+              chrome: { storage: { local: { set: (v: unknown) => Promise<void> } } };
+            }
+          ).chrome.storage.local.set({ 'dashboard.theme.v1': t }),
+        theme,
+      );
+    const game = await context.newPage();
+    await openGame(game);
+    const panel = game.getByRole('region', { name: 'TapLens' });
+    const background = () => panel.evaluate((el) => getComputedStyle(el).backgroundColor);
+    const seen = new Set<string>();
+
+    for (const theme of ['dark', 'light', 'endstep'] as const) {
+      await setTheme(theme);
+      // No reload: chrome.storage.onChanged reaches the content script and the popup page.
+      await expect(game.locator('[data-theme]')).toHaveAttribute('data-theme', theme);
+      await expect(settings.locator('html')).toHaveAttribute('data-theme', theme);
+      await settled(game);
+      seen.add(await background());
+      await expectNoAxeViolations(game);
+      await game.getByRole('button', { name: 'Collapse TapLens' }).click();
+      await expect(game.getByRole('button', { name: 'Open TapLens' })).toBeVisible();
+      await expectNoAxeViolations(game);
+      await game.getByRole('button', { name: 'Open TapLens' }).click();
+      await expect(panel).toBeVisible();
+      await expectNoAxeViolations(settings);
+    }
+    expect(seen.size).toBe(3); // each palette really paints the panel
+    await setTheme('dark');
+  });
+
   test('overlay: keyboard reachable, Esc collapses to the icon, focus never lost', async ({ context }) => {
     const page = await context.newPage();
     await openGame(page);

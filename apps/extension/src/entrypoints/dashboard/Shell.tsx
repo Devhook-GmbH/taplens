@@ -1,13 +1,11 @@
-import { LOCALE_NAMES, LOCALE_TAGS, LOCALES, type Locale, type LocalePreference } from '@taplens/shared/i18n';
+import type { Locale } from '@taplens/shared/i18n';
 import { LensIcon } from '@taplens/ui';
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
-import { Select } from '../../components/Select';
 import type { ExtensionMessages } from '../../locales';
-import { THEMES, type ThemePreference } from './theme';
 
 type Strings = ExtensionMessages['dashboard'];
 
-export const VIEWS = ['overview', 'matches', 'decks', 'guides', 'data'] as const;
+export const VIEWS = ['overview', 'matches', 'decks', 'sideboard', 'settings'] as const;
 export type View = (typeof VIEWS)[number];
 
 /** Product and publisher links (validated env, composed in main.tsx). */
@@ -26,14 +24,9 @@ const ICONS: Record<View, string> = {
   overview: 'M2.5 13.5h11M4.5 11V7.5M8 11V3.5M11.5 11V6',
   matches: 'M3 4h10M3 8h10M3 12h6',
   decks: 'M5 2.5h7.5v9M3.5 4.5h7v9h-7z',
-  guides: 'M3.5 2.5h9v11h-9zM6 5.5h4M6 8h4M6 10.5h2',
-  data: 'M3 4c0-1 2.2-1.5 5-1.5s5 .5 5 1.5v8c0 1-2.2 1.5-5 1.5S3 13 3 12zM3 4c0 1 2.2 1.5 5 1.5S13 5 13 4M3 8c0 1 2.2 1.5 5 1.5S13 9 13 8',
-};
-const THEME_ICONS: Record<ThemePreference, string> = {
-  light:
-    'M8 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1',
-  dark: 'M13 9.5A5.5 5.5 0 0 1 6.5 3 5.5 5.5 0 1 0 13 9.5z',
-  system: 'M2.5 3.5h11v7h-11zM6 13.5h4M8 10.5v3',
+  sideboard: 'M2.5 5.5h10l-2.5-2.5M13.5 10.5h-10l2.5 2.5',
+  settings:
+    'M6.9 1.5h2.2l.4 1.8 1.2.5 1.6-1 1.6 1.6-1 1.6.5 1.2 1.8.4v2.2l-1.8.4-.5 1.2 1 1.6-1.6 1.6-1.6-1-1.2.5-.4 1.8H6.9l-.4-1.8-1.2-.5-1.6 1-1.6-1.6 1-1.6-.5-1.2-1.8-.4V6.9l1.8-.4.5-1.2-1-1.6 1.6-1.6 1.6 1 1.2-.5zM8 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',
 };
 
 const Icon = ({ d, className = 'size-4' }: { d: string; className?: string }) => (
@@ -69,8 +62,8 @@ const viewLabel = (view: View, s: Strings) =>
     overview: s.navOverview,
     matches: s.navMatches,
     decks: s.navDecks,
-    guides: s.navGuides,
-    data: s.navData,
+    sideboard: s.navSideboard,
+    settings: s.navSettings,
   })[view];
 
 /** Logo, sections and the publisher credit: the desktop sidebar and the narrow-screen drawer. */
@@ -145,44 +138,9 @@ const SidebarContent = ({
   );
 };
 
-/** Light / Dark / System as three toggle buttons (one pressed). */
-const ThemeToggle = ({
-  s,
-  theme,
-  onChange,
-}: {
-  s: Strings;
-  theme: ThemePreference;
-  onChange: (theme: ThemePreference) => void;
-}) => {
-  const names = { light: s.themeLight, dark: s.themeDark, system: s.themeSystem };
-  return (
-    <fieldset className="flex rounded-full border border-ink-50/12 bg-ink-900 p-0.5">
-      <legend className="sr-only">{s.theme}</legend>
-      {THEMES.map((t) => (
-        <button
-          key={t}
-          type="button"
-          aria-pressed={theme === t}
-          aria-label={names[t]}
-          title={names[t]}
-          onClick={() => onChange(t)}
-          className={cx(
-            'grid size-9 cursor-pointer place-items-center rounded-full transition duration-200 ease-lens pointer-coarse:size-11',
-            ring,
-            theme === t ? 'bg-ink-700 text-ink-50' : 'text-ink-300 hover:text-ink-50',
-          )}
-        >
-          <Icon d={THEME_ICONS[t]} />
-        </button>
-      ))}
-    </fieldset>
-  );
-};
-
 /**
- * App shell: a 240px sidebar (a modal drawer below `md`), a sticky header with the view title, the
- * storage status, the theme and the language, and the main region. Section changes move focus to the
+ * App shell: a 240px sidebar (a modal drawer below `md`), a sticky header with the view title and the
+ * storage status, and the main region (theme and language live in Settings). Section changes move focus to the
  * new title so screen readers announce it.
  */
 export const Shell = ({
@@ -194,10 +152,6 @@ export const Shell = ({
   title,
   subtitle,
   status,
-  theme,
-  onTheme,
-  language,
-  onLanguage,
   headingRef,
   children,
 }: {
@@ -209,10 +163,6 @@ export const Shell = ({
   title: string;
   subtitle: string;
   status: { tone: 'ok' | 'busy' | 'error'; text: string };
-  theme: ThemePreference;
-  onTheme: (theme: ThemePreference) => void;
-  language: LocalePreference;
-  onLanguage: (language: LocalePreference) => void;
   headingRef: RefObject<HTMLHeadingElement | null>;
   children: ReactNode;
 }) => {
@@ -288,18 +238,6 @@ export const Shell = ({
               />
               {status.text}
             </p>
-            <ThemeToggle s={s} theme={theme} onChange={onTheme} />
-            <Select
-              label={s.language}
-              hideLabel
-              className="w-40"
-              value={language}
-              onChange={onLanguage}
-              options={[
-                { value: 'auto', label: s.languageAuto },
-                ...LOCALES.map((l) => ({ value: l, label: LOCALE_NAMES[l], lang: LOCALE_TAGS[l] })),
-              ]}
-            />
           </div>
         </header>
         <main id="main" tabIndex={-1} className="@container flex-1 space-y-6 px-4 py-6 outline-none md:px-8">

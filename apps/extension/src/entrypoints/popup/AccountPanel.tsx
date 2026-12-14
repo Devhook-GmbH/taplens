@@ -40,7 +40,7 @@ const PROBLEM: Partial<Record<RequestCodeResult | VerifyResult, Problem>> = {
 const button =
   'min-h-11 cursor-pointer rounded-full px-4 text-sm font-medium transition disabled:cursor-wait disabled:opacity-60';
 const input =
-  'min-h-11 w-full rounded-xl border border-white/10 bg-ink-800 px-3 text-sm text-ink-50 placeholder:text-ink-400';
+  'min-h-11 w-full rounded-xl border border-ink-50/10 bg-ink-800 px-3 text-sm text-ink-50 placeholder:text-ink-400';
 
 /**
  * Body of the optional free account + cloud sync section (Step 6, ADR-0017). Loaded on demand by
@@ -176,7 +176,7 @@ export const AccountPanel = ({
             <button
               type="button"
               onClick={() => setCodeSent(false)}
-              className={`${button} border border-white/10 text-ink-200`}
+              className={`${button} border border-ink-50/10 text-ink-200`}
             >
               {strings.accountOtherEmail}
             </button>
@@ -217,7 +217,7 @@ export const AccountPanel = ({
               type="button"
               disabled={busy}
               onClick={() => void run(async () => api.signOut().then(refresh))}
-              className={`${button} border border-white/10 text-ink-200`}
+              className={`${button} border border-ink-50/10 text-ink-200`}
             >
               {strings.accountSignOut}
             </button>

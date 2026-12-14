@@ -67,14 +67,14 @@ const match = (n: number, overrides: Partial<Match> = {}): Match => ({
 const VIEWS = [
   ['overview', 'Overview'],
   ['matches', 'Matches'],
-  ['decks', 'Decks & revisions'],
-  ['guides', 'Sideboard guides'],
-  ['data', 'Data & settings'],
+  ['decks', 'Decks'],
+  ['sideboard', 'Sideboard'],
+  ['settings', 'Settings'],
 ] as const;
 
 test.describe('dashboard app shell', () => {
-  test('every section passes axe in the light and in the dark theme', async ({ context, extensionId }) => {
-    test.setTimeout(120_000); // 2 themes × (5 sections + 2 popups) axe audits
+  test('every section passes axe in the Dark, Light and Endstep themes', async ({ context, extensionId }) => {
+    test.setTimeout(180_000); // 3 themes × (5 sections + 2 popups) axe audits
     const page = await context.newPage();
     await page.goto(`chrome-extension://${extensionId}/dashboard.html`);
     const backup = createBackup(
@@ -86,7 +86,7 @@ test.describe('dashboard app shell', () => {
     expect(imported.res).toMatchObject({ ok: true, matches: 3 });
     await page.reload();
 
-    for (const theme of ['light', 'dark'] as const) {
+    for (const theme of ['dark', 'light', 'endstep'] as const) {
       await page.evaluate(
         (t) =>
           (
@@ -121,23 +121,29 @@ test.describe('dashboard app shell', () => {
     }
   });
 
-  test('the theme follows the system until the player picks one, and is remembered', async ({
+  test('dark by default; Settings switches the theme, System follows the OS, the choice is remembered', async ({
     context,
     extensionId,
   }) => {
     const page = await context.newPage();
     await page.emulateMedia({ colorScheme: 'light' });
-    await page.goto(`chrome-extension://${extensionId}/dashboard.html`);
+    await page.goto(`chrome-extension://${extensionId}/dashboard.html#settings`);
     const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'system');
-    expect(await background()).toBe('rgb(242, 244, 247)'); // light ink-950
-    await page.emulateMedia({ colorScheme: 'dark' });
-    expect(await background()).toBe('rgb(7, 9, 12)'); // dark ink-950
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    expect(await background()).toBe('rgb(7, 9, 12)'); // dark ink-950, even on a light OS
 
     const themes = page.getByRole('group', { name: 'Theme' });
-    await themes.getByRole('button', { name: 'Light' }).click();
-    await expect(themes.getByRole('button', { name: 'Light' })).toHaveAttribute('aria-pressed', 'true');
-    expect(await background()).toBe('rgb(242, 244, 247)'); // explicit choice beats the system
+    await themes.getByRole('radio', { name: /^System/ }).check();
+    expect(await background()).toBe('rgb(242, 244, 247)'); // light ink-950: follows the OS
+    await page.emulateMedia({ colorScheme: 'dark' });
+    expect(await background()).toBe('rgb(7, 9, 12)');
+
+    await themes.getByRole('radio', { name: /^Tabletop/ }).check();
+    expect(await background()).toBe('rgb(10, 17, 29)'); // endstep ink-950
+    // Keyboard: arrows move within the radio group (one tab stop).
+    await page.keyboard.press('ArrowLeft');
+    await expect(themes.getByRole('radio', { name: /^Light/ })).toBeChecked();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   });
@@ -177,8 +183,12 @@ test.describe('dashboard app shell', () => {
     await page.getByRole('button', { name: 'Reset filters' }).click();
     await expect(page.getByRole('row')).toHaveCount(3);
 
+    await page
+      .getByRole('navigation', { name: 'Dashboard sections' })
+      .getByRole('link', { name: 'Settings' })
+      .click();
     await pick(page, 'Language', 'Italiano');
-    await expect(page.getByRole('heading', { level: 1, name: 'Partite' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Impostazioni' })).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('lang', 'it-IT');
     await pick(page, 'Lingua', 'Automatica (browser)');
   });
@@ -197,10 +207,14 @@ test.describe('dashboard app shell', () => {
     const drawer = page.getByRole('dialog', { name: 'Dashboard sections' });
     await expect(drawer).toBeVisible();
     await axe(page, 'drawer');
-    await drawer.getByRole('link', { name: 'Data & settings' }).click();
+    await drawer.getByRole('link', { name: 'Settings' }).click();
     await expect(drawer).toBeHidden();
-    await expect(page.getByRole('heading', { level: 1, name: 'Data & settings' })).toBeVisible();
-    await axe(page, 'narrow · data');
+    await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+    const overflowSettings = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    expect(overflowSettings).toBeLessThanOrEqual(0);
+    await axe(page, 'narrow · settings');
   });
 
   test('the sidebar credits the publisher with safe external links', async ({ context, extensionId }) => {

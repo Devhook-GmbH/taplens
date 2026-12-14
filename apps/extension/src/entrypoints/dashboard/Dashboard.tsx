@@ -8,19 +8,22 @@ import {
   matchesToCsv,
   summarizePerformance,
 } from '@taplens/shared';
-import { interpolate, LOCALE_TAGS } from '@taplens/shared/i18n';
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { interpolate, LOCALE_NAMES, LOCALE_TAGS, LOCALES, type Locale } from '@taplens/shared/i18n';
+import { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { DeckImportDialog } from '../../components/DeckImportDialog';
+import { Select } from '../../components/Select';
+import { TelemetrySwitch } from '../../components/TelemetrySwitch';
 import type { DeckImportInput, DeckImportResult } from '../../lib/decks/deck-service';
 import { type LanguagePreference, useLocale } from '../../lib/i18n';
 import type { BackupImportResult } from '../../lib/messaging';
+import { type ThemePort, useDocumentTheme } from '../../lib/theme';
 import { extensionMessages } from '../../locales';
 import { type DecksApi, DecksPanel } from './DecksPanel';
 import { FilterBar, formatLabel } from './FilterBar';
 import { type GuidesApi, GuidesPanel } from './GuidesPanel';
 import { type MatchesApi, MatchesView } from './MatchesView';
 import { type About, Shell, VIEWS, type View } from './Shell';
-import { type ThemePort, useTheme } from './theme';
+import { ThemePicker } from './ThemePicker';
 import { WinRateBars, type WinRateRow } from './WinRateBars';
 
 /** Background operations the dashboard needs (typed messages in production, fakes in tests). */
@@ -37,9 +40,13 @@ type Load =
   | { status: 'error' }
   | { status: 'ready'; matches: Match[]; decks: Deck[] };
 
+/** Section names of 0.3.0, so old bookmarks and links still land on the right section. */
+const LEGACY_VIEWS: Readonly<Record<string, View>> = { guides: 'sideboard', data: 'settings' };
+
 const viewFromHash = (hash: string): View => {
   const name = hash.replace(/^#/, '');
-  return (VIEWS as readonly string[]).includes(name) ? (name as View) : 'overview';
+  if ((VIEWS as readonly string[]).includes(name)) return name as View;
+  return LEGACY_VIEWS[name] ?? 'overview';
 };
 
 const download = (name: string, type: string, content: string) => {
@@ -62,6 +69,7 @@ export const Dashboard = ({
   archetypes = [],
   about,
   theme: themePort,
+  account,
 }: {
   api: DashboardApi;
   language: LanguagePreference;
@@ -70,11 +78,16 @@ export const Dashboard = ({
   archetypes?: readonly Archetype[];
   /** Version and publisher links for the sidebar. */
   about: About;
-  /** Persisted Light / Dark / System choice; without it the dashboard follows the system. */
+  /** Persisted colour theme, shared with the popup and the overlay; without it, the default (dark). */
   theme?: ThemePort;
+  /**
+   * Optional account and sync (ADR-0017), rendered in Settings. Composed in main.tsx behind the build
+   * flag, so builds with the flag off carry none of its code.
+   */
+  account?: (locale: Locale, title: string) => ReactNode;
 }) => {
   const { locale, preference, setPreference } = useLocale(language, languages);
-  const { theme, setTheme } = useTheme(themePort);
+  const { theme, setTheme } = useDocumentTheme(themePort);
   const s = extensionMessages[locale].dashboard;
   const popupStrings = extensionMessages[locale].popup;
   const tag = LOCALE_TAGS[locale];
@@ -95,7 +108,13 @@ export const Dashboard = ({
   const fileRef = useRef<HTMLInputElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const focusTitle = useRef(false);
-  const ids = { data: useId(), stats: useId() };
+  const ids = {
+    data: useId(),
+    stats: useId(),
+    appearance: useId(),
+    language: useId(),
+    privacy: useId(),
+  };
 
   const refresh = useCallback(async () => {
     try {
@@ -190,8 +209,8 @@ export const Dashboard = ({
     overview: [s.navOverview, s.overviewHint],
     matches: [s.navMatches, s.matchesHint],
     decks: [s.navDecks, s.decksHint],
-    guides: [s.navGuides, s.guidesHint],
-    data: [s.navData, s.dataHint],
+    sideboard: [s.navSideboard, s.guidesHint],
+    settings: [s.navSettings, s.settingsHint],
   };
   const status =
     load.status === 'ready'
@@ -225,7 +244,78 @@ export const Dashboard = ({
     />
   );
 
+  // Settings stay reachable even when the history cannot be loaded (theme, language, restore).
+  const settings = () => (
+    <div className="max-w-4xl space-y-4">
+      <section aria-labelledby={ids.appearance} className={`${card} space-y-3`}>
+        <h2 id={ids.appearance} className="font-display text-base font-semibold text-ink-50">
+          {s.settingsAppearance}
+        </h2>
+        <p className="text-sm text-ink-300">{s.themeEverywhere}</p>
+        <ThemePicker s={s} theme={theme} onChange={setTheme} />
+      </section>
+      <section aria-labelledby={ids.language} className={`${card} space-y-3`}>
+        <h2 id={ids.language} className="font-display text-base font-semibold text-ink-50">
+          {s.language}
+        </h2>
+        <Select
+          label={s.language}
+          hideLabel
+          className="w-full max-w-xs"
+          value={preference}
+          onChange={setPreference}
+          options={[
+            { value: 'auto', label: s.languageAuto },
+            ...LOCALES.map((l) => ({ value: l, label: LOCALE_NAMES[l], lang: LOCALE_TAGS[l] })),
+          ]}
+        />
+      </section>
+      <section aria-labelledby={ids.privacy} className={`${card} space-y-3`}>
+        <h2 id={ids.privacy} className="font-display text-base font-semibold text-ink-50">
+          {s.settingsPrivacy}
+        </h2>
+        <TelemetrySwitch label={popupStrings.telemetry} hint={popupStrings.telemetryHint} />
+      </section>
+      {account?.(locale, popupStrings.account)}
+      <section aria-labelledby={ids.data} className={`${card} space-y-3`}>
+        <h2 id={ids.data} className="font-display text-base font-semibold text-ink-50">
+          {s.data}
+        </h2>
+        <p className="text-sm text-ink-300">{s.localOnly}</p>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={button} onClick={() => void exportJson()}>
+            {s.exportJson}
+          </button>
+          <button type="button" className={button} disabled={all.length === 0} onClick={exportCsv}>
+            {s.exportCsv}
+          </button>
+          <label
+            className={`${button} inline-flex items-center focus-within:outline-2 focus-within:outline-lens-400`}
+          >
+            {s.importJson}
+            <input
+              ref={fileRef}
+              type="file"
+              accept="application/json,.json"
+              className="sr-only"
+              onChange={(e) => void importJson(e.target.files?.[0])}
+            />
+          </label>
+        </div>
+        {notice && (
+          <p
+            role={notice.tone === 'ok' ? 'status' : 'alert'}
+            className={notice.tone === 'ok' ? 'text-sm text-lens-300' : 'text-sm text-ink-100'}
+          >
+            {notice.text}
+          </p>
+        )}
+      </section>
+    </div>
+  );
+
   const content = () => {
+    if (view === 'settings') return settings();
     if (load.status === 'error')
       return (
         <div
@@ -324,7 +414,7 @@ export const Dashboard = ({
             />
           </>
         );
-      case 'guides':
+      case 'sideboard':
         return (
           <GuidesPanel
             strings={s}
@@ -333,43 +423,6 @@ export const Dashboard = ({
             api={api}
             formatDate={(d) => new Intl.DateTimeFormat(tag, { dateStyle: 'long' }).format(d)}
           />
-        );
-      case 'data':
-        return (
-          <section aria-labelledby={ids.data} className={`${card} space-y-3`}>
-            <h2 id={ids.data} className="font-display text-base font-semibold text-ink-50">
-              {s.data}
-            </h2>
-            <p className="text-sm text-ink-300">{s.localOnly}</p>
-            <div className="flex flex-wrap gap-2">
-              <button type="button" className={button} onClick={() => void exportJson()}>
-                {s.exportJson}
-              </button>
-              <button type="button" className={button} disabled={all.length === 0} onClick={exportCsv}>
-                {s.exportCsv}
-              </button>
-              <label
-                className={`${button} inline-flex items-center focus-within:outline-2 focus-within:outline-lens-400`}
-              >
-                {s.importJson}
-                <input
-                  ref={fileRef}
-                  type="file"
-                  accept="application/json,.json"
-                  className="sr-only"
-                  onChange={(e) => void importJson(e.target.files?.[0])}
-                />
-              </label>
-            </div>
-            {notice && (
-              <p
-                role={notice.tone === 'ok' ? 'status' : 'alert'}
-                className={notice.tone === 'ok' ? 'text-sm text-lens-300' : 'text-sm text-ink-100'}
-              >
-                {notice.text}
-              </p>
-            )}
-          </section>
         );
     }
   };
@@ -385,10 +438,6 @@ export const Dashboard = ({
       title={title}
       subtitle={subtitle}
       status={status}
-      theme={theme}
-      onTheme={setTheme}
-      language={preference}
-      onLanguage={setPreference}
       headingRef={headingRef}
     >
       {content()}

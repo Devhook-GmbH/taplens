@@ -11,8 +11,12 @@ export const overlayCollapsed = storage.defineItem<boolean>('local:overlay.colla
  */
 export const overlayPosition = storage.defineItem<unknown>('local:overlay.position.v1', { fallback: null });
 
-/** Dashboard colour theme: 'system' follows `prefers-color-scheme`; validated on read. */
-export const dashboardTheme = storage.defineItem<string>('local:dashboard.theme.v1', { fallback: 'system' });
+/**
+ * Colour theme of every surface (dashboard, popup, in-game overlay): 'dark' (default), 'light',
+ * 'endstep' or 'system'; validated on read (lib/theme.ts). The key keeps its 0.3.0 name on purpose:
+ * renaming it would lose the choice of players who update. Until 0.3.x an unset value meant 'system'.
+ */
+export const themePreference = storage.defineItem<string>('local:dashboard.theme.v1', { fallback: 'dark' });
 
 /**
  * Anonymous sideboard telemetry is OFF until the user turns it on: explicit opt-in (consent, EDPB

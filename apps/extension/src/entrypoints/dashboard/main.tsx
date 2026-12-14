@@ -1,16 +1,19 @@
 import '../../lib/zod-jitless';
 import '../../styles/pages.css';
+import type { Locale } from '@taplens/shared/i18n';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { browser } from 'wxt/browser';
-import { env } from '../../lib/env';
+import { accountApi } from '../../lib/account/account-client';
+import { ACCOUNT_SYNC, env } from '../../lib/env';
 import { browserLanguages, type LanguagePreference } from '../../lib/i18n';
 import { sendMessage } from '../../lib/messaging';
 import { useCatalogueArchetypes } from '../../lib/metagame/use-archetypes';
-import { dashboardTheme, localePreference } from '../../lib/settings';
+import { localePreference, themePreference } from '../../lib/settings';
+import { AccountSection } from '../popup/AccountSection';
 import { Dashboard, type DashboardApi } from './Dashboard';
 
-/** Extension page: app shell with history, charts, decks, guides and backup. Data only via the background. */
+/** Extension page: app shell with history, charts, decks, sideboard guides and settings. Data only via the background. */
 const api: DashboardApi = {
   listMatches: () => sendMessage('matches:list'),
   listDecks: () => sendMessage('deck:list'),
@@ -36,6 +39,18 @@ const about = {
   companyUrl: env.WXT_COMPANY_URL,
 };
 
+/** Optional account (ADR-0017): a build-time constant, so builds with the flag off drop the panel. */
+const account = ACCOUNT_SYNC
+  ? (locale: Locale, title: string) => (
+      <AccountSection
+        api={accountApi}
+        locale={locale}
+        title={title}
+        privacyUrl={`${env.WXT_SITE_URL}${locale === 'en' ? '' : `/${locale}`}/privacy`}
+      />
+    )
+  : undefined;
+
 const Page = () => (
   <Dashboard
     api={api}
@@ -43,7 +58,8 @@ const Page = () => (
     language={localePreference as LanguagePreference}
     languages={languages}
     about={about}
-    theme={dashboardTheme}
+    theme={themePreference}
+    {...(account ? { account } : {})}
   />
 );
 

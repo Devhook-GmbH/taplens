@@ -85,7 +85,7 @@ export const DeckPicker = ({
           id={`${ids.select}-input`}
           value={selected}
           onChange={(event) => void choose(event.target.value)}
-          className="min-h-11 max-w-[60%] cursor-pointer truncate rounded-xl border border-white/10 bg-ink-800 px-2 text-sm text-ink-50"
+          className="min-h-11 max-w-[60%] cursor-pointer truncate rounded-xl border border-ink-50/10 bg-ink-800 px-2 text-sm text-ink-50"
         >
           <option value="">{strings.deckNone}</option>
           {decks.map((d) => (
@@ -104,7 +104,7 @@ export const DeckPicker = ({
           <button
             type="button"
             onClick={() => void remove(current)}
-            className="min-h-11 cursor-pointer rounded-full px-3 text-ink-300 hover:bg-white/5 hover:text-ink-50"
+            className="min-h-11 cursor-pointer rounded-full px-3 text-ink-300 hover:bg-ink-50/5 hover:text-ink-50"
           >
             {interpolate(strings.deckDelete, { name: current.name })}
           </button>
@@ -122,7 +122,7 @@ export const DeckPicker = ({
           setNotice(null);
           setOpen(true);
         }}
-        className="min-h-11 w-full cursor-pointer rounded-full border border-white/10 text-sm text-ink-200 transition hover:bg-white/5"
+        className="min-h-11 w-full cursor-pointer rounded-full border border-ink-50/10 text-sm text-ink-200 transition hover:bg-ink-50/5"
       >
         {strings.deckImport}
       </button>

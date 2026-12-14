@@ -226,7 +226,7 @@ test.describe('match tracking on the game client (ADR-0015)', () => {
     await expect(popup.getByRole('status')).toHaveText('Deck saved and selected.');
 
     const dashboard = await context.newPage();
-    await dashboard.goto(`chrome-extension://${extensionId}/dashboard.html#guides`);
+    await dashboard.goto(`chrome-extension://${extensionId}/dashboard.html#sideboard`);
     const guides = dashboard.getByRole('region', { name: 'Sideboard guides' });
     await pick(guides, 'Opponent archetype', 'Burn · Modern');
     await guides.getByLabel('In', { exact: true }).fill('2 Kor Firewalker');

@@ -146,7 +146,7 @@ describe('<GuidesPanel /> (Step 4)', () => {
         formatDate={() => ''}
       />,
     );
-    expect(screen.getByText('Import a deck first, in Decks & revisions.')).toBeInTheDocument();
+    expect(screen.getByText('Import a deck first, in Decks.')).toBeInTheDocument();
   });
 });
 

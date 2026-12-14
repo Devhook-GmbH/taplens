@@ -4,11 +4,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
 import {
   activeDeckId,
-  dashboardTheme,
   localePreference,
   overlayCollapsed,
   overlayPosition,
   telemetryOptIn,
+  themePreference,
 } from '../settings';
 import { nativeVersion, SCHEMA_HISTORY, SCHEMA_VERSION, TapLensDatabase } from './database';
 import { DexieDeckRepository } from './deck-repository';
@@ -122,7 +122,7 @@ describe.each([v020, v030])('update from $release', (fixture) => {
     if (fixture.release === '0.3.0') {
       expect(await activeDeckId.getValue()).toBe(v030.storageLocal['deck.active.v1']);
       expect(await overlayPosition.getValue()).toEqual({ x: 24, y: 96 });
-      expect(await dashboardTheme.getValue()).toBe('dark');
+      expect(await themePreference.getValue()).toBe('light');
     }
   });
 });
