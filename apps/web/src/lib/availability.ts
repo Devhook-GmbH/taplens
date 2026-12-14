@@ -9,14 +9,21 @@ import type { en } from '../i18n/en';
 export type Availability = 'live' | 'soon';
 type Each<T extends readonly unknown[]> = { readonly [K in keyof T]: Availability };
 
+/**
+ * Extension 0.3.0 (detection, overlay with draw odds, archetype check, history, win rates, PDF).
+ * Release switch: flip to 'live' in the commit that follows its approval on the stores, so the
+ * landing never claims a feature users cannot install yet (docs/store-listing-0.3.0.md, B5).
+ */
+const EXTENSION_0_3_0: Availability = 'soon';
+
 /** Feature grid, in order: detection, overlay, archetype check, history, win rates, PDF export. */
 export const FEATURE_AVAILABILITY: Each<typeof en.features.items> = [
-  'soon',
-  'soon',
-  'soon',
-  'soon',
-  'soon',
-  'soon',
+  EXTENSION_0_3_0,
+  EXTENSION_0_3_0,
+  EXTENSION_0_3_0,
+  EXTENSION_0_3_0,
+  EXTENSION_0_3_0,
+  EXTENSION_0_3_0,
 ];
 
 /**
@@ -24,13 +31,13 @@ export const FEATURE_AVAILABILITY: Each<typeof en.features.items> = [
  * optional account + sync, bug reports.
  */
 export const FREE_PLAN_AVAILABILITY: Each<typeof en.pricing.free.items> = [
-  'soon',
-  'soon',
-  'soon',
-  'soon',
-  'soon',
-  'soon',
-  'soon',
+  EXTENSION_0_3_0,
+  EXTENSION_0_3_0,
+  EXTENSION_0_3_0,
+  EXTENSION_0_3_0,
+  EXTENSION_0_3_0,
+  'soon', // "how you sided last time" before games 2/3: roadmap step 7, not in 0.3.0
+  'soon', // optional account + cloud sync: behind a flag until it ships (ADR-0013)
   'live',
 ];
 
