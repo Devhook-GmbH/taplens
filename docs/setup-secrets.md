@@ -96,6 +96,11 @@ Tutte a livello di **repository**.
 | `WXT_BUG_REPORT_URL`           | `https://taplens.it/support` o URL del form issue | aperto da "Segnala bug"                                         |
 | `WXT_FIREFOX_ADDON_ID`         | `taplens@<tuo-dominio>` oppure `{uuid}`           | ID add-on Firefox (AMO). Richiesto in CI e in `release.yml`: il linter Mozilla lo esige per MV3 e lo zip Firefox non si costruisce senza (`wxt.config.ts`). Scegline uno stabile: non va più cambiato dopo la prima pubblicazione. |
 
+> **Credito dell'editore nella dashboard.** `WXT_COMPANY_NAME` e `WXT_COMPANY_URL` (footer della
+> dashboard dell'estensione, validate da `ExtensionEnvSchema`) non sono nuove Variables: in `ci.yml` e
+> `release.yml` vengono da `vars.PUBLIC_COMPANY_LEGAL_NAME` e `vars.PUBLIC_COMPANY_URL`, gli stessi valori
+> della landing. In locale vanno in `apps/extension/.env` (vedi `.env.example`).
+
 > **Dashboard admin.** `WXT_SUPABASE_URL` e `WXT_SUPABASE_PUBLISHABLE_KEY` alimentano anche la pagina
 > `/admin` del sito (`PUBLIC_SUPABASE_URL` / `PUBLIC_SUPABASE_PUBLISHABLE_KEY` in `ci.yml` e
 > `cd-web.yml`): stesso progetto Supabase, un'unica fonte di verità, nessuna variabile in più.

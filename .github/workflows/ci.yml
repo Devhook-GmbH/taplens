@@ -38,6 +38,8 @@ env:
   WXT_SUPABASE_URL: ${{ vars.WXT_SUPABASE_URL }}
   WXT_SUPABASE_PUBLISHABLE_KEY: ${{ vars.WXT_SUPABASE_PUBLISHABLE_KEY }}
   WXT_BUG_REPORT_URL: ${{ vars.WXT_BUG_REPORT_URL }}
+  WXT_COMPANY_NAME: ${{ vars.PUBLIC_COMPANY_LEGAL_NAME }} # dashboard footer: same publisher as the landing
+  WXT_COMPANY_URL: ${{ vars.PUBLIC_COMPANY_URL }}
   WXT_ACCOUNT_SYNC: ${{ vars.ENABLE_ACCOUNT_SYNC }} # optional account + sync (ADR-0017): build-time flag, off when unset
   # Firefox add-on id (AMO): required by the Mozilla linter for Manifest V3.
   WXT_FIREFOX_ADDON_ID: ${{ vars.WXT_FIREFOX_ADDON_ID }}

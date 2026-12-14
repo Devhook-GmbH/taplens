@@ -13,6 +13,8 @@ const TEST_ENV = {
   WXT_SUPABASE_URL: 'https://db.example.test',
   WXT_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test',
   WXT_BUG_REPORT_URL: 'https://example.test/support',
+  WXT_COMPANY_NAME: 'Example Company S.r.l.',
+  WXT_COMPANY_URL: 'https://company.example.test',
 };
 Object.assign(process.env, TEST_ENV);
 
@@ -38,6 +40,7 @@ export default defineConfig({
         'src/entrypoints/background.ts',
         'src/entrypoints/endstep.content/index.tsx',
         'src/entrypoints/popup/main.tsx',
+        'src/components/test-utils.ts',
       ],
       thresholds: COVERAGE_FLOOR,
     },

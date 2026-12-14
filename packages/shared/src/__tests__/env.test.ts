@@ -52,8 +52,32 @@ describe('parseEnv', () => {
       WXT_SUPABASE_URL: 'https://x.supabase.example.test',
       WXT_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_x',
       WXT_BUG_REPORT_URL: 'https://example.test/bug',
+      WXT_COMPANY_NAME: 'Example Company S.r.l.',
+      WXT_COMPANY_URL: 'https://company.example.test',
     });
     expect(result.success).toBe(true);
+  });
+
+  it('requires the publisher credit of the extension (name and https URL), naming keys only', () => {
+    const ext = {
+      WXT_SITE_URL: 'https://example.test',
+      WXT_API_BASE_URL: 'https://api.example.test',
+      WXT_SUPABASE_URL: 'https://x.supabase.example.test',
+      WXT_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_x',
+      WXT_BUG_REPORT_URL: 'https://example.test/bug',
+    };
+    expect(() => parseEnv(ExtensionEnvSchema, ext, 'extension')).toThrow(/WXT_COMPANY_NAME: missing/);
+    expect(
+      ExtensionEnvSchema.safeParse({ ...ext, WXT_COMPANY_NAME: '  ', WXT_COMPANY_URL: 'https://x.test' })
+        .success,
+    ).toBe(false);
+    expect(
+      ExtensionEnvSchema.safeParse({
+        ...ext,
+        WXT_COMPANY_NAME: 'Example',
+        WXT_COMPANY_URL: 'http://company.example.test',
+      }).success,
+    ).toBe(false);
   });
 
   it('parses boolean flags', () => {
@@ -82,6 +106,8 @@ describe('parseEnv', () => {
       WXT_SUPABASE_URL: 'https://x.supabase.example.test',
       WXT_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_x',
       WXT_BUG_REPORT_URL: 'https://example.test/bug',
+      WXT_COMPANY_NAME: 'Example Company S.r.l.',
+      WXT_COMPANY_URL: 'https://company.example.test',
     };
     expect(ExtensionEnvSchema.parse(ext).WXT_FIREFOX_ADDON_ID).toBeUndefined();
     expect(

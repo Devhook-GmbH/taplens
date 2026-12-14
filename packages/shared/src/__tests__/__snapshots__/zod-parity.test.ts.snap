@@ -130,9 +130,9 @@ exports[`validation contract fingerprint (zod → zod/mini parity) > DiagnosticS
 
 exports[`validation contract fingerprint (zod → zod/mini parity) > ExtensionEnvSchema 1`] = `
 {
-  "cases": 280,
-  "ok": 45,
-  "sha256": "ef34fa6ad6d3563ece51cb7e870caa1965357187730e21578baf7c9a9ab11c5f",
+  "cases": 350,
+  "ok": 67,
+  "sha256": "1f4889f893fc33a2eeaeb8edccaa6f7ad4dff8c9529cbf34e0e3299955aac8ff",
 }
 `;
 
