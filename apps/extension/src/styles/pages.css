@@ -3,6 +3,7 @@
    generated folders, so the AMO source archive rebuilds byte-identical output. */
 @import "tailwindcss" source(none);
 @import "@taplens/ui/tokens.css";
+@import "@taplens/ui/adaptive-theme.css";
 @source "../";
 @source "../../../../packages/ui/src";
 

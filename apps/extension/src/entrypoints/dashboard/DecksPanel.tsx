@@ -19,9 +19,9 @@ export interface DecksApi {
   setRevisionRemoved(input: { deckId: string; revisionId: string; removed: CardEntry[] }): Promise<void>;
 }
 
-const control = 'min-h-11 rounded-xl border border-white/10 bg-ink-800 px-2 text-sm text-ink-50';
+const control = 'min-h-11 rounded-xl border border-ink-50/10 bg-ink-800 px-2 text-sm text-ink-50';
 const button =
-  'min-h-11 cursor-pointer rounded-full border border-white/10 px-4 text-sm text-ink-100 transition hover:bg-white/5';
+  'min-h-11 cursor-pointer rounded-full border border-ink-50/10 px-4 text-sm text-ink-100 transition hover:bg-ink-50/5';
 
 /** "+2 Play with Fire · −2 Rift Bolt": the card diff of a revision. */
 export const diffLabel = (revision: Pick<RevisionStats, 'added' | 'removed'>): string =>
@@ -185,7 +185,7 @@ const DeckCard = ({
                 {rows.map((row) => (
                   <tr
                     key={row.revisionId ?? 'base'}
-                    className="border-t border-white/5 align-top text-ink-100"
+                    className="border-t border-ink-50/5 align-top text-ink-100"
                   >
                     <td className="px-2 py-2">
                       {row.revisionId === null ? s.savedList : diffLabel(row)}

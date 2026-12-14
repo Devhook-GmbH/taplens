@@ -2,6 +2,7 @@ import { type Archetype, type Deck, deckSize, type PlanWarning, type SideboardGu
 import { interpolate } from '@taplens/shared/i18n';
 import type { PdfBlock } from '@taplens/shared/pdf';
 import { useCallback, useEffect, useId, useState } from 'react';
+import { Select } from '../../components/Select';
 import type { GuideInput, GuideSaveResult } from '../../lib/decks/guide-service';
 import type { ExtensionMessages } from '../../locales';
 
@@ -66,8 +67,6 @@ export const GuidesPanel = ({
 }) => {
   const ids = {
     heading: useId(),
-    deck: useId(),
-    arch: useId(),
     inList: useId(),
     outList: useId(),
     notes: useId(),
@@ -93,6 +92,10 @@ export const GuidesPanel = ({
   useEffect(() => {
     if (!deckId && decks[0]) setDeckId(decks[0].id);
   }, [decks, deckId]);
+  // The catalogue arrives asynchronously: start on its first archetype rather than on nothing.
+  useEffect(() => {
+    if (!archetypeId && archetypes[0]) setArchetypeId(archetypes[0].id);
+  }, [archetypes, archetypeId]);
 
   const edit = (g: SideboardGuide) => {
     setArchetypeId(g.opponentArchetypeId);
@@ -136,12 +139,15 @@ export const GuidesPanel = ({
           available: String(w.available),
         });
 
-  const field = 'w-full rounded-xl border border-white/10 bg-ink-800 p-2 text-sm text-ink-50';
+  const field = 'w-full rounded-xl border border-ink-50/10 bg-ink-800 p-2 text-sm text-ink-50';
   const button =
-    'min-h-11 cursor-pointer rounded-full border border-white/10 px-4 text-sm text-ink-100 transition hover:bg-white/5';
+    'min-h-11 cursor-pointer rounded-full border border-ink-50/10 px-4 text-sm text-ink-100 transition hover:bg-ink-50/5';
 
   return (
-    <section aria-labelledby={ids.heading} className="space-y-3 rounded-2xl bg-ink-900 p-4">
+    <section
+      aria-labelledby={ids.heading}
+      className="space-y-3 rounded-2xl border border-ink-50/8 bg-ink-900 p-4"
+    >
       <h2 id={ids.heading} className="font-display text-base font-semibold text-ink-50">
         {s.guides}
       </h2>
@@ -151,36 +157,21 @@ export const GuidesPanel = ({
       ) : (
         <>
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="grid gap-1 text-xs text-ink-300" htmlFor={ids.deck}>
-              {s.filterDeck}
-              <select
-                id={ids.deck}
-                className={`${field} min-h-11 cursor-pointer`}
-                value={deckId}
-                onChange={(e) => setDeckId(e.target.value)}
-              >
-                {decks.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="grid gap-1 text-xs text-ink-300" htmlFor={ids.arch}>
-              {s.guideArchetype}
-              <select
-                id={ids.arch}
-                className={`${field} min-h-11 cursor-pointer`}
-                value={archetypeId}
-                onChange={(e) => setArchetypeId(e.target.value)}
-              >
-                {archetypes.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name} · {a.format.charAt(0).toUpperCase() + a.format.slice(1)}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <Select
+              label={s.filterDeck}
+              value={deckId}
+              options={decks.map((d) => ({ value: d.id, label: d.name }))}
+              onChange={setDeckId}
+            />
+            <Select
+              label={s.guideArchetype}
+              value={archetypeId}
+              options={archetypes.map((a) => ({
+                value: a.id,
+                label: `${a.name} · ${a.format.charAt(0).toUpperCase()}${a.format.slice(1)}`,
+              }))}
+              onChange={setArchetypeId}
+            />
             <label className="grid gap-1 text-xs text-ink-300" htmlFor={ids.inList}>
               {s.guideIn}
               <textarea
@@ -262,7 +253,7 @@ export const GuidesPanel = ({
           {guides.length === 0 ? (
             <p className="text-sm text-ink-300">{s.guideEmpty}</p>
           ) : (
-            <ul className="divide-y divide-white/5">
+            <ul className="divide-y divide-ink-50/5">
               {guides.map((g) => (
                 <li key={g.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
                   <span className="text-ink-100">

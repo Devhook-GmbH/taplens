@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { type BrowserContext, test as base, chromium } from '@playwright/test';
+import { type BrowserContext, test as base, chromium, type Locator, type Page } from '@playwright/test';
 import { ENDSTEP_ORIGIN } from '@taplens/shared/endstep';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -33,3 +33,9 @@ export const test = base.extend<{ context: BrowserContext; extensionId: string }
 });
 
 export const expect = test.expect;
+
+/** Picks an option of a TapLens combobox (custom select): opens it, clicks the option. */
+export const pick = async (scope: Locator | Page, label: string, option: string | RegExp) => {
+  await scope.getByRole('combobox', { name: label, exact: true }).click();
+  await scope.getByRole('option', { name: option, exact: typeof option === 'string' }).click();
+};

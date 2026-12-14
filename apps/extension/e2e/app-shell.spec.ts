@@ -1,0 +1,218 @@
+import AxeBuilder from '@axe-core/playwright';
+import type { Page } from '@playwright/test';
+import { createBackup, type Deck, type Match } from '@taplens/shared';
+import { expect, pick, test } from './fixtures';
+
+/** Calls the real background through the @webext-core/messaging wire format. */
+const rpc = <T>(page: Page, type: string, data?: unknown) =>
+  page.evaluate(
+    ([t, d]) =>
+      new Promise<{ res?: T; err?: unknown }>((resolve) =>
+        (
+          globalThis as unknown as {
+            chrome: { runtime: { sendMessage: (m: unknown, cb: (r: { res?: T }) => void) => void } };
+          }
+        ).chrome.runtime.sendMessage({ id: 1, type: t, data: d, timestamp: Date.now() }, resolve),
+      ),
+    [type, data] as const,
+  );
+
+const axe = async (page: Page, what: string) => {
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(
+    violations.map((v) => ({ id: v.id, targets: v.nodes.map((n) => n.target.join(' ')) })),
+    what,
+  ).toEqual([]);
+};
+
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const revision = id(500);
+const deck: Deck = {
+  id: id(400),
+  name: 'Kuldotha Red',
+  format: 'pauper',
+  mainboard: [
+    { name: 'Monastery Swiftspear', count: 4 },
+    { name: 'Mountain', count: 16 },
+  ],
+  sideboard: [{ name: 'Pyroblast', count: 4 }],
+  revisions: [
+    {
+      id: revision,
+      added: [{ name: 'Fireblast', count: 2 }],
+      removed: [],
+      createdAt: '2026-12-02T00:00:00.000Z',
+    },
+  ],
+  createdAt: '2026-12-01T00:00:00.000Z',
+  updatedAt: '2026-12-01T00:00:00.000Z',
+};
+const match = (n: number, overrides: Partial<Match> = {}): Match => ({
+  id: id(n),
+  startedAt: `2026-12-${String(n).padStart(2, '0')}T20:00:00.000Z`,
+  endedAt: `2026-12-${String(n).padStart(2, '0')}T20:40:00.000Z`,
+  format: 'pauper',
+  deckId: deck.id,
+  opponentArchetypeId: 'pauper-dimir-terror',
+  games: [
+    { number: 1, onThePlay: true, result: 'win', opponentCardsSeen: ['Tolarian Terror'] },
+    { number: 2, onThePlay: false, result: 'win', opponentCardsSeen: ['Counterspell'] },
+  ],
+  result: 'win',
+  ...overrides,
+});
+
+const VIEWS = [
+  ['overview', 'Overview'],
+  ['matches', 'Matches'],
+  ['decks', 'Decks & revisions'],
+  ['guides', 'Sideboard guides'],
+  ['data', 'Data & settings'],
+] as const;
+
+test.describe('dashboard app shell', () => {
+  test('every section passes axe in the light and in the dark theme', async ({ context, extensionId }) => {
+    test.setTimeout(120_000); // 2 themes × (5 sections + 2 popups) axe audits
+    const page = await context.newPage();
+    await page.goto(`chrome-extension://${extensionId}/dashboard.html`);
+    const backup = createBackup(
+      [match(1), match(2, { result: 'loss', deckRevisionId: revision }), match(3, { format: 'modern' })],
+      [deck],
+      new Date('2026-12-10T00:00:00.000Z'),
+    );
+    const imported = await rpc<{ ok: boolean }>(page, 'backup:import', JSON.stringify(backup));
+    expect(imported.res).toMatchObject({ ok: true, matches: 3 });
+    await page.reload();
+
+    for (const theme of ['light', 'dark'] as const) {
+      await page.evaluate(
+        (t) =>
+          (
+            globalThis as unknown as {
+              chrome: { storage: { local: { set: (v: unknown) => Promise<void> } } };
+            }
+          ).chrome.storage.local.set({ 'dashboard.theme.v1': t }),
+        theme,
+      );
+      await page.reload();
+      for (const [view, title] of VIEWS) {
+        await page.goto(`chrome-extension://${extensionId}/dashboard.html#${view}`);
+        await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+        await expect(page.getByText('3 matches on this device')).toBeVisible();
+        await axe(page, `${theme} · ${view}`);
+      }
+      // Open popups and dialogs too: a filter listbox and the deck import dialog.
+      await page.goto(`chrome-extension://${extensionId}/dashboard.html#overview`);
+      await page.getByRole('group', { name: 'Filters' }).getByRole('combobox', { name: 'Deck' }).click();
+      await expect(page.getByRole('listbox')).toBeVisible();
+      await axe(page, `${theme} · filter listbox`);
+      await page.keyboard.press('Escape');
+      await page.goto(`chrome-extension://${extensionId}/dashboard.html#decks`);
+      await page.getByRole('button', { name: 'Import a decklist' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Import a deck' });
+      await expect(dialog).toBeVisible();
+      await axe(page, `${theme} · import dialog`);
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+      await expect(page.getByRole('button', { name: 'Import a decklist' })).toBeFocused(); // focus returns
+    }
+  });
+
+  test('the theme follows the system until the player picks one, and is remembered', async ({
+    context,
+    extensionId,
+  }) => {
+    const page = await context.newPage();
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.goto(`chrome-extension://${extensionId}/dashboard.html`);
+    const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'system');
+    expect(await background()).toBe('rgb(242, 244, 247)'); // light ink-950
+    await page.emulateMedia({ colorScheme: 'dark' });
+    expect(await background()).toBe('rgb(7, 9, 12)'); // dark ink-950
+
+    const themes = page.getByRole('group', { name: 'Theme' });
+    await themes.getByRole('button', { name: 'Light' }).click();
+    await expect(themes.getByRole('button', { name: 'Light' })).toHaveAttribute('aria-pressed', 'true');
+    expect(await background()).toBe('rgb(242, 244, 247)'); // explicit choice beats the system
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  });
+
+  test('keyboard: skip link, sections, filters and the language switcher', async ({
+    context,
+    extensionId,
+  }) => {
+    const page = await context.newPage();
+    await page.goto(`chrome-extension://${extensionId}/dashboard.html`);
+    const backup = createBackup([match(1), match(2, { result: 'loss' })], [deck], new Date());
+    await rpc(page, 'backup:import', JSON.stringify(backup));
+    await page.reload();
+
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#main')).toBeFocused();
+
+    await page
+      .getByRole('navigation', { name: 'Dashboard sections' })
+      .getByRole('link', { name: 'Matches' })
+      .focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { level: 1, name: 'Matches' })).toBeFocused();
+    await expect(page).toHaveURL(/#matches$/);
+
+    const result = page.getByRole('group', { name: 'Filters' }).getByRole('combobox', { name: 'Result' });
+    await result.focus();
+    await page.keyboard.press('ArrowDown'); // opens on "All"
+    await page.keyboard.press('ArrowDown'); // Win
+    await page.keyboard.press('ArrowDown'); // Loss
+    await page.keyboard.press('Enter');
+    await expect(result).toHaveText('Result: Loss');
+    await expect(page.getByRole('list', { name: 'Active filters' })).toContainText('Result: Loss');
+    await expect(page.getByRole('row')).toHaveCount(2); // header + the lost match
+    await page.getByRole('button', { name: 'Reset filters' }).click();
+    await expect(page.getByRole('row')).toHaveCount(3);
+
+    await pick(page, 'Language', 'Italiano');
+    await expect(page.getByRole('heading', { level: 1, name: 'Partite' })).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'it-IT');
+    await pick(page, 'Lingua', 'Automatica (browser)');
+  });
+
+  test('narrow screens: the sidebar becomes a drawer, nothing overflows at 375 px', async ({
+    context,
+    extensionId,
+  }) => {
+    const page = await context.newPage();
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto(`chrome-extension://${extensionId}/dashboard.html`);
+    await expect(page.getByRole('navigation', { name: 'Dashboard sections' })).toBeHidden();
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+    await page.getByRole('button', { name: 'Open menu' }).click();
+    const drawer = page.getByRole('dialog', { name: 'Dashboard sections' });
+    await expect(drawer).toBeVisible();
+    await axe(page, 'drawer');
+    await drawer.getByRole('link', { name: 'Data & settings' }).click();
+    await expect(drawer).toBeHidden();
+    await expect(page.getByRole('heading', { level: 1, name: 'Data & settings' })).toBeVisible();
+    await axe(page, 'narrow · data');
+  });
+
+  test('the sidebar credits the publisher with safe external links', async ({ context, extensionId }) => {
+    const page = await context.newPage();
+    await page.goto(`chrome-extension://${extensionId}/dashboard.html`);
+    const sidebar = page.getByRole('complementary');
+    await expect(sidebar.getByText(/^v\d+\.\d+\.\d+$/)).toBeVisible();
+    for (const link of await sidebar.getByRole('link', { name: /new tab/ }).all()) {
+      await expect(link).toHaveAttribute('target', '_blank');
+      await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+      expect(await link.getAttribute('href')).toMatch(/^https?:\/\//);
+    }
+    await expect(sidebar.getByRole('link', { name: /Privacy policy/ })).toHaveAttribute('href', /\/privacy$/);
+  });
+});

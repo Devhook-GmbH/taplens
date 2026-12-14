@@ -10,6 +10,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./tokens.css": "./src/styles/tokens.css",
+    "./adaptive-theme.css": "./src/styles/adaptive-theme.css",
     "./i18n": "./src/overlay/i18n/index.ts"
   },
   "scripts": {

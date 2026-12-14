@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { ENDSTEP_ORIGIN } from '@taplens/shared/endstep';
-import { expect, test } from './fixtures';
+import { expect, pick, test } from './fixtures';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const gameHtml = readFileSync(path.join(here, '../src/lib/detection/fixtures/endstep-game.html'), 'utf8');
@@ -138,7 +138,7 @@ test.describe('match tracking on the game client (ADR-0015)', () => {
     await popup.getByRole('button', { name: 'Import a deck' }).click();
     const dialog = popup.getByRole('dialog', { name: 'Import a deck' });
     await dialog.getByLabel('Name').fill('Mono Red');
-    await dialog.getByLabel('Format').selectOption('pauper');
+    await pick(dialog, 'Format', 'Pauper');
     await dialog.getByLabel('Decklist').fill('20 Mountain\n4 Goblin Guide\n4 Lightning Bolt\n\n2 Pyroblast');
     await dialog.getByRole('button', { name: 'Save deck' }).click();
     await expect(popup.getByRole('status')).toHaveText('Deck saved and selected.');
@@ -183,7 +183,7 @@ test.describe('match tracking on the game client (ADR-0015)', () => {
     await replayRecordedGame(context);
     const dashboard = await context.newPage();
     await dashboard.goto(`chrome-extension://${extensionId}/dashboard.html`);
-    await expect(dashboard.getByRole('heading', { name: 'History' })).toBeVisible();
+    await expect(dashboard.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
     await expect(dashboard.getByRole('definition').first()).toHaveText('1');
     // The client sent no format: it is inferred from the cards seen (legality + archetype, ADR-0019).
     await expect(dashboard.getByLabel(/Modern: 0% win rate over 1 matches/)).toBeVisible();
@@ -192,6 +192,12 @@ test.describe('match tracking on the game client (ADR-0015)', () => {
     // Keyboard: a bar is focusable and shows its record; details open; the delete dialog is modal.
     await dashboard.getByLabel(/Modern: 0% win rate over 1 matches/).focus();
     await expect(dashboard.getByRole('tooltip').first()).toBeVisible();
+    await dashboard
+      .getByRole('navigation', { name: 'Dashboard sections' })
+      .getByRole('link', { name: 'Matches' })
+      .click();
+    await expect(dashboard).toHaveURL(/#matches$/);
+    await expect(dashboard.getByRole('heading', { name: 'History' })).toBeVisible();
     await dashboard.getByRole('button', { name: 'Details' }).click();
     await expect(dashboard.getByText(/Goblin Guide/)).toBeVisible();
     await expect(dashboard.getByText(/Detected from (card legality|the archetype)/)).toBeVisible();
@@ -220,9 +226,9 @@ test.describe('match tracking on the game client (ADR-0015)', () => {
     await expect(popup.getByRole('status')).toHaveText('Deck saved and selected.');
 
     const dashboard = await context.newPage();
-    await dashboard.goto(`chrome-extension://${extensionId}/dashboard.html`);
+    await dashboard.goto(`chrome-extension://${extensionId}/dashboard.html#guides`);
     const guides = dashboard.getByRole('region', { name: 'Sideboard guides' });
-    await guides.getByLabel('Opponent archetype').selectOption('modern-burn');
+    await pick(guides, 'Opponent archetype', 'Burn · Modern');
     await guides.getByLabel('In', { exact: true }).fill('2 Kor Firewalker');
     await guides.getByLabel('Out', { exact: true }).fill('2 Lava Spike');
     await guides.getByRole('button', { name: 'Save guide' }).click();
@@ -264,6 +270,21 @@ test.describe('match tracking on the game client (ADR-0015)', () => {
     await expect(plan).toBeVisible({ timeout: 10_000 });
     await expect(plan).toContainText('+2 Kor Firewalker');
     await expect(plan).toContainText('−2 Lava Spike');
+    // The in-game overlay: two columns, the plan drawer folds, the archetype can be set by hand.
+    const overlay = game.getByRole('region', { name: 'TapLens' });
+    await expect(overlay.getByRole('region', { name: 'My deck' })).toContainText('Mono Red');
+    await expect(overlay.getByRole('region', { name: 'Opponent' })).toContainText('Burn');
+    const drawer = overlay.getByRole('button', { name: 'Sideboard plan vs Burn' });
+    await drawer.click();
+    await expect(drawer).toHaveAttribute('aria-expanded', 'false');
+    await expect(plan).toBeHidden();
+    await drawer.click();
+    await expect(plan).toBeVisible();
+    const { violations: overlayViolations } = await new AxeBuilder({ page: game })
+      .include('taplens-overlay')
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(overlayViolations.map((v) => v.id)).toEqual([]);
     release();
     await expect(plan).toBeHidden({ timeout: 10_000 }); // match over: back to idle
   });
@@ -287,8 +308,8 @@ test.describe('match tracking on the game client (ADR-0015)', () => {
       await popup.getByRole('button', { name: 'Import a deck' }).click();
       const dialog = popup.getByRole('dialog', { name: 'Import a deck' });
       await dialog.getByLabel('Name').fill('Burn');
-      await dialog.getByLabel('Format').selectOption('modern');
-      await dialog.getByLabel('Deck archetype (optional)').selectOption('modern-burn');
+      await pick(dialog, 'Format', 'Modern');
+      await pick(dialog, 'Deck archetype (optional)', 'Burn');
       await dialog.getByLabel('Decklist').fill('20 Mountain\n4 Lava Spike\n4 Goblin Guide');
       await dialog.getByRole('button', { name: 'Save deck' }).click();
       await expect(popup.getByRole('status')).toHaveText('Deck saved and selected.');

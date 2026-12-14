@@ -3,6 +3,7 @@ import { buildTextPdf } from '@taplens/shared/pdf';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { pickOption } from '../../components/test-utils';
 import { seedArchetypes } from '../../lib/metagame/seed';
 import { extensionMessages } from '../../locales';
 import { deckSheet, type GuidesApi, GuidesPanel } from './GuidesPanel';
@@ -73,7 +74,7 @@ describe('<GuidesPanel /> (Step 4)', () => {
     const user = userEvent.setup();
     const { api } = setup();
     expect(await screen.findByText('No guides for this deck yet.')).toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText('Opponent archetype'), 'modern-burn');
+    await pickOption(user, screen.getByRole('combobox', { name: 'Opponent archetype' }), 'Burn · Modern');
     await user.type(screen.getByLabelText('In'), '2 Kor Firewalker');
     await user.type(screen.getByLabelText('Out'), '2 Lava Spike');
     await user.type(screen.getByLabelText('Notes'), 'Watch out');
@@ -145,7 +146,7 @@ describe('<GuidesPanel /> (Step 4)', () => {
         formatDate={() => ''}
       />,
     );
-    expect(screen.getByText('Import a deck in the popup first.')).toBeInTheDocument();
+    expect(screen.getByText('Import a deck first, in Decks & revisions.')).toBeInTheDocument();
   });
 });
 

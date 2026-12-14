@@ -1,0 +1,41 @@
+/*
+ * Companion of tokens.css, for surfaces that offer a light theme (extension dashboard only: the
+ * in-game overlay and the landing stay dark and do not import it). Import it after tokens.css.
+ */
+/*
+ * Adaptive theme (extension dashboard). `data-theme` on <html>: "light", "dark", or "system" (follows
+ * `prefers-color-scheme`). The ink and signal scales flip with light-dark(); every utility reads these
+ * variables, so components need no theme-specific classes. Dark values equal the @theme ones in tokens.css.
+ * Light values keep text ≥ 4.5:1 (lens-300, flare-300, ink-300/400 on ink-900/950) and buttons with
+ * ink-950 text on lens-400 / flare-400 ≥ 4.5:1; marks (lens-600) ≥ 3:1 — axe audits both themes.
+ * Elements that do not carry `data-theme` (popup, in-game overlay) stay dark.
+ */
+[data-theme] {
+  color-scheme: light dark;
+  --color-ink-950: light-dark(#f2f4f7, #07090c);
+  --color-ink-900: light-dark(#ffffff, #0c0f14);
+  --color-ink-850: light-dark(#f7f8fa, #11151c);
+  --color-ink-800: light-dark(#eef1f5, #161b24);
+  --color-ink-700: light-dark(#e1e5eb, #212835);
+  --color-ink-600: light-dark(#c9d0da, #2e3748);
+  --color-ink-500: light-dark(#8b95a5, #4d5768);
+  --color-ink-400: light-dark(#566173, #808ca0);
+  --color-ink-300: light-dark(#4a5566, #97a2b5);
+  --color-ink-200: light-dark(#2f3846, #c4ccd8);
+  --color-ink-100: light-dark(#1b212b, #e8ecf2);
+  --color-ink-50: light-dark(#0c0f14, #f6f8fb);
+  --color-lens-300: light-dark(#0a6c45, #9ff8cf);
+  --color-lens-400: light-dark(#0b7d50, #5ff0ae);
+  --color-lens-500: light-dark(#0d8a59, #2fd68e);
+  --color-lens-600: light-dark(#128052, #1aa86d);
+  --color-flare-300: light-dark(#b03a1d, #ffb39e);
+  --color-flare-400: light-dark(#c2410c, #ff8a6b);
+  --color-flare-500: light-dark(#9a3412, #f2643f);
+  --color-warn-400: light-dark(#b45309, #ffd166);
+}
+[data-theme="light"] {
+  color-scheme: light;
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+}

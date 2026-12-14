@@ -77,7 +77,7 @@ export const WinRateBars = ({
                   </span>
                   <span
                     role="tooltip"
-                    className="pointer-events-none absolute right-0 -top-8 z-10 hidden rounded-lg border border-white/10 bg-ink-950 px-2 py-1 font-mono text-xs text-ink-100 shadow-float group-hover:block group-focus-visible:block"
+                    className="pointer-events-none absolute right-0 -top-8 z-10 hidden rounded-lg border border-ink-50/10 bg-ink-950 px-2 py-1 font-mono text-xs text-ink-100 shadow-float group-hover:block group-focus-visible:block"
                   >
                     {record(row.record)}
                   </span>
@@ -107,7 +107,7 @@ export const WinRateBars = ({
                 {[...rows]
                   .sort((a, b) => played(b.record) - played(a.record))
                   .map((row) => (
-                    <tr key={row.key} className="border-t border-white/5">
+                    <tr key={row.key} className="border-t border-ink-50/5">
                       <th scope="row" className="py-1 font-sans font-normal">
                         {row.name}
                       </th>

@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, test } from './fixtures';
+import { expect, pick, test } from './fixtures';
 
 /** Calls the real background through the @webext-core/messaging wire format. */
 const rpc = <T>(page: Page, type: string, data?: unknown) =>
@@ -52,7 +52,7 @@ test.describe('own-deck recognition and card-diff revisions (ADR-0019)', () => {
     await popup.getByRole('button', { name: 'Import a deck' }).click();
     const dialog = popup.getByRole('dialog', { name: 'Import a deck' });
     await dialog.getByLabel('Name').fill('Mono Red');
-    await dialog.getByLabel('Format').selectOption('modern');
+    await pick(dialog, 'Format', 'Modern');
     await dialog
       .getByLabel('Decklist')
       .fill('20 Mountain\n4 Goblin Guide\n4 Lava Spike\n4 Rift Bolt\n4 Lightning Bolt');
@@ -67,7 +67,7 @@ test.describe('own-deck recognition and card-diff revisions (ADR-0019)', () => {
     expect(saved.err).toBeUndefined();
 
     const dashboard = await context.newPage();
-    await dashboard.goto(`chrome-extension://${extensionId}/dashboard.html`);
+    await dashboard.goto(`chrome-extension://${extensionId}/dashboard.html#decks`);
     const decks = dashboard.getByRole('region', { name: 'Decks and card changes' });
     await decks.getByText('Mono Red').click();
     await expect(decks.getByRole('row', { name: /\+2 Searing Blaze/ })).toBeVisible();
@@ -83,7 +83,7 @@ test.describe('own-deck recognition and card-diff revisions (ADR-0019)', () => {
     extensionId,
   }) => {
     const dashboard = await context.newPage();
-    await dashboard.goto(`chrome-extension://${extensionId}/dashboard.html`);
+    await dashboard.goto(`chrome-extension://${extensionId}/dashboard.html#decks`);
     const saved = await rpc(dashboard, 'match:save', finishedMatch(2, burnSeen));
     expect(saved.err).toBeUndefined();
     await dashboard.reload();
@@ -97,9 +97,13 @@ test.describe('own-deck recognition and card-diff revisions (ADR-0019)', () => {
     await expect(decks.getByText('My Burn')).toBeVisible();
 
     // The format was inferred from card legality; the player can correct it.
+    await dashboard
+      .getByRole('navigation', { name: 'Dashboard sections' })
+      .getByRole('link', { name: 'Matches' })
+      .click();
     await dashboard.getByRole('button', { name: 'Details' }).click();
     await expect(dashboard.getByText(/Detected from (card legality|the archetype)/)).toBeVisible();
-    await dashboard.getByRole('combobox', { name: 'Format of this match' }).selectOption('legacy');
+    await pick(dashboard, 'Format of this match', 'Legacy');
     await expect(dashboard.getByText('Detected from your choice')).toBeVisible();
     await axe(dashboard);
   });

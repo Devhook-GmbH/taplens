@@ -2,6 +2,7 @@ import type { Deck } from '@taplens/shared';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { pickOption } from '../../components/test-utils';
 import { extensionMessages } from '../../locales';
 import { type ActiveDeckPort, type DeckApi, DeckPicker } from './DeckPicker';
 
@@ -75,7 +76,7 @@ describe('<DeckPicker />', () => {
     await user.click(screen.getByRole('button', { name: 'Import a deck' }));
     const dialog = await screen.findByRole('dialog', { name: 'Import a deck' });
     await user.type(within(dialog).getByLabelText('Name'), 'Mono Red');
-    await user.selectOptions(within(dialog).getByLabelText('Format'), 'pauper');
+    await pickOption(user, within(dialog).getByRole('combobox', { name: 'Format' }), 'Pauper');
     await user.type(within(dialog).getByLabelText('Decklist'), '4 Lightning Bolt');
     await user.click(within(dialog).getByRole('button', { name: 'Save deck' }));
     expect(api.import).toHaveBeenCalledWith({ name: 'Mono Red', format: 'pauper', text: '4 Lightning Bolt' });

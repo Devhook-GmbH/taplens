@@ -3,16 +3,18 @@ import '../../styles/pages.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { browser } from 'wxt/browser';
+import { env } from '../../lib/env';
 import { browserLanguages, type LanguagePreference } from '../../lib/i18n';
 import { sendMessage } from '../../lib/messaging';
 import { useCatalogueArchetypes } from '../../lib/metagame/use-archetypes';
-import { localePreference } from '../../lib/settings';
+import { dashboardTheme, localePreference } from '../../lib/settings';
 import { Dashboard, type DashboardApi } from './Dashboard';
 
-/** Extension page (Step 3): history, charts and local backup. Data only via the background. */
+/** Extension page: app shell with history, charts, decks, guides and backup. Data only via the background. */
 const api: DashboardApi = {
   listMatches: () => sendMessage('matches:list'),
   listDecks: () => sendMessage('deck:list'),
+  importDeck: (input) => sendMessage('deck:import', input),
   deleteMatch: (id) => sendMessage('match:delete', id),
   exportBackup: () => sendMessage('backup:export'),
   importBackup: (text) => sendMessage('backup:import', text),
@@ -27,6 +29,12 @@ const api: DashboardApi = {
 
 const loadCatalogue = () => sendMessage('metagame:catalogue', undefined);
 const languages = browserLanguages(() => browser.i18n.getUILanguage());
+const about = {
+  version: browser.runtime.getManifest().version,
+  siteUrl: env.WXT_SITE_URL,
+  companyName: env.WXT_COMPANY_NAME,
+  companyUrl: env.WXT_COMPANY_URL,
+};
 
 const Page = () => (
   <Dashboard
@@ -34,6 +42,8 @@ const Page = () => (
     archetypes={useCatalogueArchetypes(loadCatalogue)}
     language={localePreference as LanguagePreference}
     languages={languages}
+    about={about}
+    theme={dashboardTheme}
   />
 );
 
