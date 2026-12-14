@@ -193,8 +193,15 @@ test.describe('admin dashboard', () => {
         await page.locator('input[type="password"]').fill('correct horse');
         await page.locator('form button[type="submit"]').click();
         await expect(page.locator('#overview-title')).toBeVisible();
+        // Audit the dashboard in a freshly loaded document, not in the one the sign-in form turned
+        // into: there, axe crashed Firefox's content process ("Page crashed", 29 of 1,320 runs in a
+        // 4-vCPU runner-like container); after a reload, 0 of 480. The session survives the reload
+        // (sessionStorage).
+        await page.reload();
+        await expect(page.locator('#overview-title')).toBeVisible();
         await expect(page.locator('dl dd').first()).toBeVisible();
         await page.locator('summary', { hasText: 'Overlay froze after game 2' }).click();
+        await expect(page.getByRole('cell', { name: 'storage.quota-exceeded' })).toBeVisible();
         await expectNoAxeViolations(page);
         if (isMobileViewport(viewport)) {
           await expectNoHorizontalOverflow(page);
