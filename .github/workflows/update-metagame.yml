@@ -1,0 +1,100 @@
+name: Data · Weekly metagame catalogue
+
+# Refreshes the metagame archetype catalogue (ADR-0019): card legality from Scryfall's public API
+# (rotation, bans), archetype signatures from scripts/metagame/archetypes.source.json or the licensed
+# feed at METAGAME_SOURCE_URL (optional). Nothing is scraped and nothing runs in players' browsers:
+# the result is the extension's offline seed and the landing page's /meta/archetypes.json, which the
+# extension revalidates (ETag) at most once a day.
+# Trunk-based: a changed catalogue becomes a short-lived branch + pull request; CI is dispatched on it
+# (pull requests opened with GITHUB_TOKEN do not start workflows by themselves) and a maintainer
+# squash-merges. Merging to main deploys the landing page through CI → CD as usual.
+on:
+  schedule:
+    - cron: "41 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-metagame
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ${{ (github.event.pull_request.head.repo.fork || github.actor == 'dependabot[bot]' || vars.SELF_HOSTED_RUNNERS == 'false') && 'ubuntu-latest' || fromJSON('{"group":"github-runners","labels":["github-runners"]}') }}
+    timeout-minutes: 15
+    permissions:
+      contents: write # push the refresh branch
+      pull-requests: write # open the pull request
+      actions: write # dispatch CI on the branch
+    steps:
+      - name: Fail-fast — required configuration
+        shell: bash
+        env:
+          REQUIRED: "" # this workflow needs no external configuration (yet)
+        run: |
+          set -euo pipefail
+          # Fail-fast configuration gate (canonical copy). Inlined verbatim as the FIRST step of every
+          # workflow job that consumes configuration — before checkout, setup-node or pnpm — and kept in sync
+          # by tools/ci-guard. Prints key NAMES only, never values.
+          #   REQUIRED          space-separated keys that must be non-empty
+          #   CONDITIONAL_FLAG  optional: name of a variable; when its value is "true" ...
+          #   REQUIRED_IF_FLAG  ... these keys become required too
+          required="${REQUIRED:-}"
+          flag="${CONDITIONAL_FLAG:-}"
+          if [[ -n "$flag" && "${!flag:-false}" == "true" ]]; then
+            required="$required ${REQUIRED_IF_FLAG:-}"
+          fi
+          missing=0
+          checked=0
+          for key in $required; do
+            checked=$((checked + 1))
+            if [[ -z "${!key:-}" ]]; then
+              echo "::error title=Missing configuration::${key} is not set (GitHub Secret/Variable) — see docs/setup-secrets.md"
+              missing=$((missing + 1))
+            fi
+          done
+          if ((missing > 0)); then
+            echo "::error::${missing} of ${checked} required configuration keys are missing. Aborting before any setup."
+            exit 1
+          fi
+          echo "Configuration gate passed: ${checked} keys present."
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          gh: "true"
+      - name: Rebuild the catalogue (Scryfall legality + curated or licensed source)
+        env:
+          METAGAME_SOURCE_URL: ${{ vars.METAGAME_SOURCE_URL }}
+        run: node scripts/metagame/refresh.ts
+      - name: Validate (schema, seed and published copy identical)
+        run: pnpm --filter @taplens/shared exec vitest run src/__tests__/metagame-catalogue.test.ts --coverage.enabled=false
+      - name: Open a pull request when the catalogue changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- packages/shared/src/metagame/seed-catalogue.json apps/web/public/meta/archetypes.json; then
+            echo "Catalogue unchanged: nothing to propose."
+            exit 0
+          fi
+          version="$(node -p "require('./apps/web/public/meta/archetypes.json').version")"
+          branch="chore/metagame-${version}"
+          if gh pr list --repo "$REPOSITORY" --head "$branch" --state open --json number --jq 'length' | grep -qv '^0$'; then
+            echo "A pull request for ${version} is already open."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git add packages/shared/src/metagame/seed-catalogue.json apps/web/public/meta/archetypes.json
+          git commit -m "chore(web): metagame catalogue ${version}" -m "Weekly refresh (update-metagame.yml): card legality from Scryfall, archetype signatures from the curated source."
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${REPOSITORY}.git" "HEAD:refs/heads/${branch}"
+          gh pr create --repo "$REPOSITORY" --base main --head "$branch" \
+            --title "chore(web): metagame catalogue ${version}" \
+            --body "Weekly metagame catalogue refresh (ADR-0019). Review the archetype and legality diff, then squash-merge; CI is dispatched on this branch."
+          gh workflow run ci.yml --repo "$REPOSITORY" --ref "$branch"

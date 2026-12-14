@@ -142,6 +142,12 @@ Tutte a livello di **repository**.
 | ------------------- | ---------------------- | ---- |
 | `ENABLE_AMO_SUBMIT` | `true` / non impostata | opzionale, **spenta di default**. Con `true` il job `publish-firefox` carica su AMO il pacchetto Firefox e l'archivio sorgenti di ogni release (servono `AMO_JWT_ISSUER`/`AMO_JWT_SECRET` nell'environment `firefox-add-ons`). Da accendere dopo la prima pubblicazione manuale (scheda AMO creata a mano, `docs/store-listing-0.3.0.md` §2.5). |
 
+### Catalogo metagame (`update-metagame.yml`, ADR-0019)
+
+| Nome                  | Esempio / formato                         | Note |
+| --------------------- | ----------------------------------------- | ---- |
+| `METAGAME_SOURCE_URL` | `https://feed.example/archetypes.json` / non impostata | opzionale. Feed **con licenza** che pubblica le firme degli archetipi nello stesso formato di `scripts/metagame/archetypes.source.json` (schema `MetagameSourceSchema`). Non impostata = sorgente curata nel repository. La legalità delle carte arriva sempre dall'API pubblica di Scryfall. Mai siti senza permesso di uso automatico. |
+
 ### Email changelog (Resend)
 
 | Nome                    | Esempio / formato              | Note                                                   |

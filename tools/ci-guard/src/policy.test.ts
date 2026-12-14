@@ -28,7 +28,7 @@ const files = readdirSync(workflowsDir).filter((f) => /\.ya?ml$/.test(f));
 const workflows = files.map((f) => parseWorkflow(f, readFileSync(path.join(workflowsDir, f), 'utf8')));
 
 describe('repository workflows', () => {
-  it('exist for CI, deploy, release, canary, infra and backend', () => {
+  it('exist for CI, deploy, release, canary, infra, backend and the metagame refresh', () => {
     expect(files.sort()).toEqual([
       'canary.yml',
       'cd-backend.yml',
@@ -37,6 +37,7 @@ describe('repository workflows', () => {
       'config-audit.yml',
       'infra.yml',
       'release.yml',
+      'update-metagame.yml',
     ]);
   });
 
