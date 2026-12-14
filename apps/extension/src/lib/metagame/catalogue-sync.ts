@@ -18,8 +18,10 @@ import * as z from 'zod/mini';
  *    CORS-safelisted and needs a preflight, which the static host answers with 405 (verified
  *    2026-12-14). Unchanged = same ETag (exposed by /meta/* in _headers) or an explicit 304;
  *  - a 200 is validated with the shared Zod schema and cached in storage.local; only a valid copy
- *    newer than the seed is ever used. No identifiers, cookies or referrer are sent; failures keep
- *    the current catalogue and never throw.
+ *    newer than both the seed and the cached copy is ever used. A failure (offline, CORS, timeout,
+ *    HTTP error, invalid or older data) never clears or overwrites a valid cached copy: the last
+ *    valid catalogue stays in use indefinitely. No identifiers, cookies or referrer are sent;
+ *    failures never throw.
  */
 export const CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 const TIMEOUT_MS = 10_000;
@@ -135,10 +137,14 @@ export class CatalogueSync {
     }
     const parsed = MetagameCatalogueSchema.safeParse(json);
     if (!parsed.success) return { status: 'kept', reason: 'invalid' };
+    // Last known good: only a valid copy newer than everything this device already has (the seed
+    // and a valid cached copy) replaces it. An older one (a rollback on the site, a stale CDN
+    // edge) never overwrites or clears the cache; its ETag is kept so it is not re-downloaded.
     const bundled = await this.deps.bundled();
-    if (compareCatalogueVersions(parsed.data.version, bundled.version) <= 0) {
-      await this.writeCache({ ...base, etag, catalogue: null });
-      this.use(bundled);
+    const inUse = newestCatalogue(bundled, base.catalogue);
+    if (compareCatalogueVersions(parsed.data.version, inUse.version) <= 0) {
+      await this.writeCache({ ...base, etag });
+      this.use(inUse);
       return { status: 'kept', reason: 'older' };
     }
     await this.writeCache({ etag, checkedAt: now, catalogue: parsed.data });
@@ -152,9 +158,17 @@ export class CatalogueSync {
     return this.active;
   }
 
+  /**
+   * The stored entry, salvaging a valid catalogue even when the bookkeeping fields are unreadable
+   * (e.g. written by another version): a corrupt `etag`/`checkedAt` must never cost the catalogue.
+   */
   private async readCache(): Promise<CachedCatalogue | null> {
-    const parsed = CachedCatalogueSchema.safeParse(await this.deps.storage.getValue().catch(() => null));
-    return parsed.success ? parsed.data : null;
+    const raw = await this.deps.storage.getValue().catch(() => null);
+    const parsed = CachedCatalogueSchema.safeParse(raw);
+    if (parsed.success) return parsed.data;
+    if (typeof raw !== 'object' || raw === null || !('catalogue' in raw)) return null;
+    const catalogue = MetagameCatalogueSchema.safeParse(raw.catalogue);
+    return catalogue.success ? { etag: null, checkedAt: 0, catalogue: catalogue.data } : null;
   }
 
   private async writeCache(value: CachedCatalogue): Promise<void> {

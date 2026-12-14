@@ -139,6 +139,55 @@ describe('CatalogueSync (ADR-0019)', () => {
     expect(future.fetchImpl).toHaveBeenCalledTimes(1);
   });
 
+  it('never clears or overwrites a valid cached copy when the check fails or the data is bad', async () => {
+    const cached: CachedCatalogue = { etag: '"v2"', checkedAt: 0, catalogue: newer };
+    const middle = { ...seedCatalogue, version: '2098-01-01' };
+    const cases: Array<[typeof fetch, string]> = [
+      [async () => Promise.reject(new TypeError('Failed to fetch')), 'failed'],
+      [async () => Promise.reject(new DOMException('t', 'TimeoutError')), 'failed'],
+      [async () => response(403), 'failed'],
+      [async () => response(429), 'failed'],
+      [async () => response(503), 'failed'],
+      [async () => response(200, '<html>'), 'kept'],
+      [async () => response(200, JSON.stringify({ ...newer, version: '2100-01-01', legality: 'x' })), 'kept'],
+      // Newer than the seed but older than the cached copy (site rollback, stale edge).
+      [async () => response(200, JSON.stringify(middle), { etag: '"old"' }), 'kept'],
+      [async () => response(200, JSON.stringify(seedCatalogue), { etag: '"seed"' }), 'kept'],
+    ];
+    for (const [fetchImpl, status] of cases) {
+      const { sync, storage } = setup({ cache: cached, fetch: fetchImpl, now: CHECK_INTERVAL_MS * 2 });
+      expect((await sync.refresh()).status).toBe(status);
+      expect(storage.value?.catalogue).toEqual(newer);
+      expect((await sync.current()).catalogue.version).toBe('2099-01-01');
+    }
+  });
+
+  it('salvages a valid cached catalogue whose bookkeeping fields are corrupt', async () => {
+    const { sync, fetchImpl } = setup({
+      cache: { etag: 42, checkedAt: 'yesterday', catalogue: newer },
+      fetch: async () => Promise.reject(new TypeError('offline')),
+      now: CHECK_INTERVAL_MS * 2,
+    });
+    expect((await sync.current()).catalogue.version).toBe('2099-01-01');
+    expect(await sync.refresh()).toMatchObject({ status: 'failed', reason: 'network' });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect((await sync.current()).catalogue.version).toBe('2099-01-01');
+  });
+
+  it('adopts a newer catalogue that carries formats and legality bits this version does not know', async () => {
+    const future = {
+      ...newer,
+      version: '2100-01-01',
+      formats: { ...newer.formats, 'future-format': [{ id: 'x', name: 'X', signature: [] }] },
+      legality: { ...newer.legality, 'Future Card': 2 ** 20 + 1 },
+    };
+    const { sync } = setup({ fetch: async () => response(200, JSON.stringify(future)) });
+    expect(await sync.refresh({ force: true })).toEqual({ status: 'updated', version: '2100-01-01' });
+    const { catalogue } = await sync.current();
+    expect(Object.keys(catalogue.formats)).not.toContain('future-format');
+    expect(catalogue.legality['Future Card']).toBe(1);
+  });
+
   it('survives a storage that fails', async () => {
     const sync = new CatalogueSync({
       url: URL_,
