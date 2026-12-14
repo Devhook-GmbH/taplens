@@ -3,7 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { extensionMessages } from '../../locales';
-import { DecksPanel, diffLabel } from './DecksPanel';
+import { DecksPanel, diffLabel, groupDecks } from './DecksPanel';
 
 const s = extensionMessages.en.dashboard;
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -104,5 +104,50 @@ describe('<DecksPanel /> (deck revisions, ADR-0019)', () => {
     expect(diffLabel({ added: [{ name: 'A', count: 2 }], removed: [{ name: 'B', count: 1 }] })).toBe(
       '+2 A · −1 B',
     );
+  });
+
+  it('groups decks by format, then by the folders the player uses on the game client', () => {
+    const make = (
+      n: number,
+      format: Deck['format'],
+      folder?: string,
+      origin: Deck['origin'] = 'imported',
+    ) => ({
+      ...deck,
+      id: id(n),
+      name: `Deck ${n}`,
+      format,
+      origin,
+      revisions: [],
+      ...(folder ? { folder } : {}),
+    });
+    const decks = [
+      make(1, 'pauper'),
+      make(2, 'modern', 'Tournament', 'synced'),
+      make(3, 'modern'),
+      make(4, 'modern', 'Brews', 'synced'),
+    ];
+    expect(
+      groupDecks(decks).map((g) => [g.format, g.folders.map((f) => [f.folder, f.decks.map((d) => d.name)])]),
+    ).toEqual([
+      [
+        'modern',
+        [
+          ['Brews', ['Deck 4']],
+          ['Tournament', ['Deck 2']],
+          [null, ['Deck 3']],
+        ],
+      ],
+      ['pauper', [[null, ['Deck 1']]]],
+    ]);
+    renderPanel(decks);
+    expect(screen.getByRole('heading', { level: 3, name: 'Modern' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: 'Pauper' })).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 4 }).map((h) => h.textContent)).toEqual([
+      'Brews',
+      'Tournament',
+      s.noFolder,
+    ]);
+    expect(screen.getAllByText(s.synced)).toHaveLength(2);
   });
 });

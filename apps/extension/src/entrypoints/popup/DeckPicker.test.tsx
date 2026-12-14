@@ -73,8 +73,8 @@ describe('<DeckPicker />', () => {
   it('imports a pasted list, selects it and announces it', async () => {
     const user = userEvent.setup();
     const { api, getActive } = setup();
-    await user.click(screen.getByRole('button', { name: 'Import a deck' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Import a deck' });
+    await user.click(screen.getByRole('button', { name: 'Import from text' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Import from text' });
     await user.type(within(dialog).getByLabelText('Name'), 'Mono Red');
     await pickOption(user, within(dialog).getByRole('combobox', { name: 'Format' }), 'Pauper');
     await user.type(within(dialog).getByLabelText('Decklist'), '4 Lightning Bolt');
@@ -91,7 +91,7 @@ describe('<DeckPicker />', () => {
   it('lists unreadable lines with their numbers and keeps the dialog open', async () => {
     const user = userEvent.setup();
     setup();
-    await user.click(screen.getByRole('button', { name: 'Import a deck' }));
+    await user.click(screen.getByRole('button', { name: 'Import from text' }));
     const dialog = await screen.findByRole('dialog');
     await user.type(within(dialog).getByLabelText('Decklist'), '0 Shock');
     await user.click(within(dialog).getByRole('button', { name: 'Save deck' }));
@@ -104,7 +104,7 @@ describe('<DeckPicker />', () => {
     const user = userEvent.setup();
     const { api } = setup();
     vi.mocked(api.import).mockRejectedValueOnce(new Error('background restarting'));
-    await user.click(screen.getByRole('button', { name: 'Import a deck' }));
+    await user.click(screen.getByRole('button', { name: 'Import from text' }));
     const dialog = await screen.findByRole('dialog');
     await user.type(within(dialog).getByLabelText('Decklist'), '4 Opt');
     await user.click(within(dialog).getByRole('button', { name: 'Save deck' }));

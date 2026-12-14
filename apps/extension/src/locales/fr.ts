@@ -39,8 +39,8 @@ export const fr: ExtensionMessages = {
     sendError: 'Échec de l’envoi. Réessayez, ou copiez l’instantané et utilisez le formulaire.',
     deck: 'Deck',
     deckNone: 'Aucun deck sélectionné',
-    deckImport: 'Importer un deck',
-    deckImportTitle: 'Importer un deck',
+    deckImport: 'Importer depuis un texte',
+    deckImportTitle: 'Importer depuis un texte',
     deckArchetype: 'Archétype du deck (facultatif)',
     deckArchetypeNone: 'Non indiqué',
     deckName: 'Nom',
@@ -124,6 +124,8 @@ export const fr: ExtensionMessages = {
     decksHint:
       'TapLens reconnaît ton deck à partir des cartes que tu joues. Changer de 1 à 4 cartes est enregistré comme une révision, pour voir l’effet du changement sur ton taux de victoire.',
     detected: 'Détecté',
+    synced: 'Synchronisé',
+    noFolder: 'Sans dossier',
     savedList: 'Liste enregistrée',
     colList: 'Liste',
     colMatches: 'Matchs',
@@ -136,7 +138,8 @@ export const fr: ExtensionMessages = {
     cardsOutHint: 'En jeu, on ne voit que les cartes ajoutées. Une par ligne, p. ex. « 2 Rift Bolt ».',
     cardsOutInvalid: 'Certaines lignes sont illisibles (lignes {lines}).',
     noRevisions: 'Aucun changement de cartes enregistré pour l’instant.',
-    noDecks: 'Pas encore de deck : importez une liste ci-dessus, ou jouez et TapLens le cataloguera.',
+    noDecks:
+      'Pas encore de deck : jouez et TapLens cataloguera votre deck, ou importez-en un depuis un texte.',
     matchFormat: 'Format de ce match',
     matchDeck: 'Deck de ce match',
     detectedFrom: 'Détecté grâce à {source}',
@@ -201,9 +204,9 @@ export const fr: ExtensionMessages = {
     activeFilters: 'Filtres actifs',
     removeFilter: 'Retirer le filtre {filter}',
     resetFilters: 'Réinitialiser les filtres',
-    importDeck: 'Importer une liste',
+    importDeck: 'Importer depuis un texte',
     importDeckHint:
-      'Collez une liste depuis endstep.cc, Arena ou MTGO : TapLens la relie à vos matchs et calcule des probabilités de pioche exactes.',
+      'TapLens catalogue tout seul les decks que vous jouez. Pour partir d’une liste, collez un export depuis endstep.cc, Arena ou MTGO : probabilités de pioche exactes dès la première partie.',
     deckImported: 'Deck « {name} » importé.',
   },
 };

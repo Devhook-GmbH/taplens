@@ -135,8 +135,8 @@ test.describe('match tracking on the game client (ADR-0015)', () => {
   }) => {
     const popup = await context.newPage();
     await popup.goto(`chrome-extension://${extensionId}/popup.html`);
-    await popup.getByRole('button', { name: 'Import a deck' }).click();
-    const dialog = popup.getByRole('dialog', { name: 'Import a deck' });
+    await popup.getByRole('button', { name: 'Import from text' }).click();
+    const dialog = popup.getByRole('dialog', { name: 'Import from text' });
     await dialog.getByLabel('Name').fill('Mono Red');
     await pick(dialog, 'Format', 'Pauper');
     await dialog.getByLabel('Decklist').fill('20 Mountain\n4 Goblin Guide\n4 Lightning Bolt\n\n2 Pyroblast');
@@ -218,8 +218,8 @@ test.describe('match tracking on the game client (ADR-0015)', () => {
   }) => {
     const popup = await context.newPage();
     await popup.goto(`chrome-extension://${extensionId}/popup.html`);
-    await popup.getByRole('button', { name: 'Import a deck' }).click();
-    const importDialog = popup.getByRole('dialog', { name: 'Import a deck' });
+    await popup.getByRole('button', { name: 'Import from text' }).click();
+    const importDialog = popup.getByRole('dialog', { name: 'Import from text' });
     await importDialog.getByLabel('Name').fill('Mono Red');
     await importDialog.getByLabel('Decklist').fill('20 Mountain\n4 Lava Spike\n\n3 Kor Firewalker');
     await importDialog.getByRole('button', { name: 'Save deck' }).click();
@@ -305,8 +305,8 @@ test.describe('match tracking on the game client (ADR-0015)', () => {
         await popup.getByRole('switch').click();
         await expect(popup.getByRole('switch')).toHaveAttribute('aria-checked', 'true');
       }
-      await popup.getByRole('button', { name: 'Import a deck' }).click();
-      const dialog = popup.getByRole('dialog', { name: 'Import a deck' });
+      await popup.getByRole('button', { name: 'Import from text' }).click();
+      const dialog = popup.getByRole('dialog', { name: 'Import from text' });
       await dialog.getByLabel('Name').fill('Burn');
       await pick(dialog, 'Format', 'Modern');
       await pick(dialog, 'Deck archetype (optional)', 'Burn');

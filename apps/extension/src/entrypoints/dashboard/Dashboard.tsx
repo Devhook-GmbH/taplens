@@ -54,8 +54,6 @@ const download = (name: string, type: string, content: string) => {
 const card = 'rounded-2xl border border-ink-50/8 bg-ink-900 p-4';
 const button =
   'min-h-11 cursor-pointer rounded-full border border-ink-50/12 px-4 text-sm text-ink-100 transition hover:bg-ink-50/5 focus-visible:outline-2 focus-visible:outline-lens-400 disabled:cursor-not-allowed disabled:opacity-60';
-const primary =
-  'inline-flex min-h-11 cursor-pointer items-center rounded-full bg-lens-400 px-5 text-sm font-semibold text-ink-950 transition hover:bg-lens-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lens-400';
 
 export const Dashboard = ({
   api,
@@ -202,8 +200,10 @@ export const Dashboard = ({
         ? { tone: 'error' as const, text: s.storageError }
         : { tone: 'busy' as const, text: s.storageLoading };
 
+  // Secondary on purpose: decks are catalogued from play (and synced from the game client, ADR-0022);
+  // a pasted list is the fallback, not the main way in.
   const importCta = (
-    <button type="button" aria-haspopup="dialog" className={primary} onClick={() => setImporting(true)}>
+    <button type="button" aria-haspopup="dialog" className={button} onClick={() => setImporting(true)}>
       {s.importDeck}
     </button>
   );

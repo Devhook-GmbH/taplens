@@ -2,6 +2,9 @@ import {
   type CardEntry,
   type Deck,
   deckRevisionStats,
+  FORMATS,
+  type Format,
+  formatDisplayName,
   type Match,
   parseDecklist,
   type RevisionStats,
@@ -22,6 +25,30 @@ export interface DecksApi {
 const control = 'min-h-11 rounded-xl border border-ink-50/10 bg-ink-800 px-2 text-sm text-ink-50';
 const button =
   'min-h-11 cursor-pointer rounded-full border border-ink-50/10 px-4 text-sm text-ink-100 transition hover:bg-ink-50/5';
+
+export interface DeckGroup {
+  readonly format: Format;
+  /** Folders in alphabetical order, decks without a folder (null) last; one null group if none. */
+  readonly folders: ReadonlyArray<{ readonly folder: string | null; readonly decks: readonly Deck[] }>;
+}
+
+/**
+ * Decks by format (picker order), then by folder as the player organised them on the game client
+ * (ADR-0022). Order inside a folder is kept (most recently updated first).
+ */
+export const groupDecks = (decks: readonly Deck[]): DeckGroup[] =>
+  FORMATS.flatMap((format) => {
+    const inFormat = decks.filter((d) => d.format === format);
+    if (inFormat.length === 0) return [];
+    const names = [...new Set(inFormat.flatMap((d) => (d.folder ? [d.folder] : [])))].sort((a, b) =>
+      a.localeCompare(b),
+    );
+    const folders = [
+      ...names.map((folder) => ({ folder, decks: inFormat.filter((d) => d.folder === folder) })),
+      { folder: null, decks: inFormat.filter((d) => !d.folder) },
+    ].filter((group) => group.decks.length > 0);
+    return [{ format, folders }];
+  });
 
 /** "+2 Play with Fire · −2 Rift Bolt": the card diff of a revision. */
 export const diffLabel = (revision: Pick<RevisionStats, 'added' | 'removed'>): string =>
@@ -122,8 +149,10 @@ const DeckCard = ({
     <details className="rounded-2xl bg-ink-950/40 px-4">
       <summary className="flex min-h-11 cursor-pointer flex-wrap items-center gap-2 py-2">
         <span className="font-medium text-ink-50">{deck.name}</span>
-        {deck.origin === 'detected' && (
-          <span className="rounded-full bg-lens-400/15 px-2 py-0.5 text-xs text-lens-300">{s.detected}</span>
+        {(deck.origin === 'detected' || deck.origin === 'synced') && (
+          <span className="rounded-full bg-lens-400/15 px-2 py-0.5 text-xs text-lens-300">
+            {deck.origin === 'detected' ? s.detected : s.synced}
+          </span>
         )}
         <span className="text-xs text-ink-300">
           {interpolate(s.deckSummary, { n: String(played), rate: percent(total.winRate) })}
@@ -244,19 +273,30 @@ export const DecksPanel = ({
       {decks.length === 0 ? (
         <p className="text-sm text-ink-300">{s.noDecks}</p>
       ) : (
-        <div className="space-y-2">
-          {decks.map((deck) => (
-            <DeckCard
-              key={deck.id}
-              strings={s}
-              deck={deck}
-              matches={matches}
-              percent={percent}
-              api={api}
-              onChanged={onChanged}
-            />
-          ))}
-        </div>
+        groupDecks(decks).map(({ format, folders }) => (
+          <section key={format} aria-label={formatDisplayName(format)} className="space-y-2 pt-2">
+            <h3 className="font-display text-sm font-semibold text-ink-100">{formatDisplayName(format)}</h3>
+            {folders.map(({ folder, decks: inFolder }) => (
+              <div key={folder ?? ''} className="space-y-2">
+                {/* Folder labels only when the player uses folders in this format. */}
+                {(folder !== null || folders.length > 1) && (
+                  <h4 className="text-xs font-medium text-ink-300">{folder ?? s.noFolder}</h4>
+                )}
+                {inFolder.map((deck) => (
+                  <DeckCard
+                    key={deck.id}
+                    strings={s}
+                    deck={deck}
+                    matches={matches}
+                    percent={percent}
+                    api={api}
+                    onChanged={onChanged}
+                  />
+                ))}
+              </div>
+            ))}
+          </section>
+        ))
       )}
     </section>
   );

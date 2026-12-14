@@ -49,8 +49,8 @@ test.describe('own-deck recognition and card-diff revisions (ADR-0019)', () => {
   }) => {
     const popup = await context.newPage();
     await popup.goto(`chrome-extension://${extensionId}/popup.html`);
-    await popup.getByRole('button', { name: 'Import a deck' }).click();
-    const dialog = popup.getByRole('dialog', { name: 'Import a deck' });
+    await popup.getByRole('button', { name: 'Import from text' }).click();
+    const dialog = popup.getByRole('dialog', { name: 'Import from text' });
     await dialog.getByLabel('Name').fill('Mono Red');
     await pick(dialog, 'Format', 'Modern');
     await dialog

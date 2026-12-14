@@ -111,13 +111,13 @@ test.describe('dashboard app shell', () => {
       await axe(page, `${theme} · filter listbox`);
       await page.keyboard.press('Escape');
       await page.goto(`chrome-extension://${extensionId}/dashboard.html#decks`);
-      await page.getByRole('button', { name: 'Import a decklist' }).click();
-      const dialog = page.getByRole('dialog', { name: 'Import a deck' });
+      await page.getByRole('button', { name: 'Import from text' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Import from text' });
       await expect(dialog).toBeVisible();
       await axe(page, `${theme} · import dialog`);
       await page.keyboard.press('Escape');
       await expect(dialog).toBeHidden();
-      await expect(page.getByRole('button', { name: 'Import a decklist' })).toBeFocused(); // focus returns
+      await expect(page.getByRole('button', { name: 'Import from text' })).toBeFocused(); // focus returns
     }
   });
 

@@ -139,7 +139,7 @@ describe('<Dashboard /> app shell', () => {
   it('shows the empty state with an import call to action; backup tools stay in Data & settings', async () => {
     setup([]);
     expect(await screen.findByText(/No matches yet/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Import a decklist' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Import from text' })).toBeInTheDocument();
     await userEvent.setup().click(within(nav()).getByRole('link', { name: 'Data & settings' }));
     expect(screen.getByRole('button', { name: 'Export backup (JSON)' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Export history (CSV)' })).toBeDisabled();
@@ -245,8 +245,8 @@ describe('<Dashboard /> app shell', () => {
     const { api } = setup();
     await screen.findByRole('heading', { level: 1, name: 'Overview' });
     await user.click(within(nav()).getByRole('link', { name: 'Decks & revisions' }));
-    await user.click(screen.getByRole('button', { name: 'Import a decklist' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Import a deck' });
+    await user.click(screen.getByRole('button', { name: 'Import from text' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Import from text' });
     await user.type(within(dialog).getByLabelText('Name'), 'Kuldotha');
     await pickOption(user, within(dialog).getByRole('combobox', { name: 'Format' }), 'Pauper');
     await user.type(within(dialog).getByLabelText('Decklist'), '4 Galvanic Blast');
