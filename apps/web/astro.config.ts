@@ -10,6 +10,7 @@ import type { AstroIntegration } from 'astro';
 import { defineConfig } from 'astro/config';
 import { adminStrings } from './src/admin/i18n';
 import { dictionaries } from './src/i18n';
+import { metaCorsPlugin } from './src/lib/meta-cors';
 import {
   adminHeadersRule,
   completeMetaCsp,
@@ -102,7 +103,10 @@ export default defineConfig({
     },
   ],
   vite: {
-    plugins: [tailwindcss()],
+    plugins: [tailwindcss(), metaCorsPlugin()],
+    // Like production: only /meta/* is readable cross-origin (metaCorsPlugin). Vite's generic dev
+    // CORS runs before plugin middlewares and would answer preflights with its own method list.
+    server: { cors: false },
     build: {
       // Small font subsets would otherwise be inlined as data: URIs, which `font-src 'self'` blocks.
       assetsInlineLimit: (file) => (/\.woff2?$/.test(file) ? false : undefined),
