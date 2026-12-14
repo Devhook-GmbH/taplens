@@ -32,7 +32,7 @@ export const es: Dictionary = {
     cta: 'Añadir a Chrome — es gratis',
     secondary: 'Ver funciones',
     trust: ['Sin necesidad de cuenta', 'Tus datos se quedan en tu dispositivo', 'Chrome · Edge · Brave'],
-    demoCaption: 'Demo interactiva: prueba a contraer el overlay y a cambiar de pestaña.',
+    demoCaption: 'Demo interactiva con datos de ejemplo: contrae el overlay con su botón o con Esc.',
   },
   features: {
     title: 'Todo lo que necesitas. Nada que sobre.',

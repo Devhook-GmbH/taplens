@@ -35,7 +35,7 @@ export const en = {
     cta: 'Add to Chrome — it’s free',
     secondary: 'See features',
     trust: ['No account needed', 'Data stays on your device', 'Chrome · Edge · Brave'],
-    demoCaption: 'Live demo: try collapsing the overlay and switching tabs.',
+    demoCaption: 'Live demo with sample data: collapse the overlay with its button or Esc.',
   },
   features: {
     title: 'Everything you need. Nothing you don’t.',
