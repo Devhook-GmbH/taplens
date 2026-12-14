@@ -114,7 +114,7 @@ const brand = `<div class="brand">${logo}<span class="display">TapLens</span></d
 
 /**
  * 1280×800 screenshot: caption on the left, the real UI capture on the right. With `split`, a second
- * capture of the same view fills the lower-right triangle (dark and light theme in one picture).
+ * capture of the same view fills the lower-right triangle (two themes in one picture).
  */
 export const shotHtml = (opts: {
   readonly title: string;

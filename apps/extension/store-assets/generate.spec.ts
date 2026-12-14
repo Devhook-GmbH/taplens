@@ -169,7 +169,7 @@ for (const locale of wanted) {
     test.setTimeout(180_000);
     const copy = COPY[locale];
     const labels = overlayLabels[locale];
-    const raw = {} as Record<ShotKey | 'tile' | 'dashboardLight', Buffer>;
+    const raw = {} as Record<ShotKey | 'tile' | 'dashboardAlt', Buffer>;
 
     const context = await launch(locale);
     try {
@@ -250,9 +250,10 @@ for (const locale of wanted) {
       await expect(dashboard.locator('html')).toHaveAttribute('data-theme', 'dark');
       await expect(dashboard.getByRole('definition').first()).toHaveText('44');
       raw.dashboard = await capture(dashboard);
-      await setStorage(ext, { 'dashboard.theme.v1': 'light' });
-      await expect(dashboard.locator('html')).toHaveAttribute('data-theme', 'light');
-      raw.dashboardLight = await capture(dashboard);
+      // Live switch (no reload): the second half of the picture is the Endstep palette.
+      await setStorage(ext, { 'dashboard.theme.v1': 'endstep' });
+      await expect(dashboard.locator('html')).toHaveAttribute('data-theme', 'endstep');
+      raw.dashboardAlt = await capture(dashboard);
     } finally {
       await context.close();
     }
@@ -269,7 +270,7 @@ for (const locale of wanted) {
             title: copy.shots[key].title,
             body: copy.shots[key].body,
             image: raw[key],
-            ...(key === 'dashboard' ? { split: raw.dashboardLight } : {}),
+            ...(key === 'dashboard' ? { split: raw.dashboardAlt } : {}),
             lang: LOCALE_TAGS[locale],
           }),
           { waitUntil: 'load' },

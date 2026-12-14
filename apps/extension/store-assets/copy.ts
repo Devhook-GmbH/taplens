@@ -21,7 +21,7 @@ const en = {
     },
     dashboard: {
       title: 'Know your win rates',
-      body: 'History, filters and win rates per deck and archetype, in a light or dark theme. All on your device.',
+      body: 'History, filters and win rates per deck and archetype, in dark, light or tabletop colours. All on your device.',
     },
   },
   tile: { tagline: 'Magic match tracker', badge: 'Free · data stays on your device' },
@@ -52,7 +52,7 @@ const it: Shape<Copy> = {
     },
     dashboard: {
       title: 'Conosci i tuoi winrate',
-      body: 'Storico, filtri e winrate per mazzo e archetipo, con tema chiaro o scuro. Tutto sul tuo dispositivo.',
+      body: 'Storico, filtri e winrate per mazzo e archetipo, con tema scuro, chiaro o tavolo. Tutto sul tuo dispositivo.',
     },
   },
   tile: { tagline: 'Tracker partite di Magic', badge: 'Gratis · i dati restano sul dispositivo' },
@@ -80,7 +80,7 @@ const de: Shape<Copy> = {
     },
     dashboard: {
       title: 'Kenne deine Winrates',
-      body: 'Verlauf, Filter und Winrates pro Deck und Archetyp, im hellen oder dunklen Design. Alles auf deinem Gerät.',
+      body: 'Verlauf, Filter und Winrates pro Deck und Archetyp, im dunklen, hellen oder Spieltisch-Design. Alles auf deinem Gerät.',
     },
   },
   tile: { tagline: 'Magic-Match-Tracker', badge: 'Kostenlos · Daten bleiben auf dem Gerät' },
@@ -108,7 +108,7 @@ const fr: Shape<Copy> = {
     },
     dashboard: {
       title: 'Connaissez vos winrates',
-      body: 'Historique, filtres et winrate par deck et archétype, en thème clair ou sombre. Tout sur votre appareil.',
+      body: 'Historique, filtres et winrate par deck et archétype, en thème sombre, clair ou table de jeu. Tout sur votre appareil.',
     },
   },
   tile: { tagline: 'Tracker de parties Magic', badge: "Gratuit · données sur l'appareil" },
@@ -136,7 +136,7 @@ const es: Shape<Copy> = {
     },
     dashboard: {
       title: 'Conoce tus winrates',
-      body: 'Historial, filtros y winrate por mazo y arquetipo, con tema claro u oscuro. Todo en tu dispositivo.',
+      body: 'Historial, filtros y winrate por mazo y arquetipo, con tema oscuro, claro o mesa. Todo en tu dispositivo.',
     },
   },
   tile: { tagline: 'Tracker de partidas de Magic', badge: 'Gratis · datos en tu dispositivo' },
