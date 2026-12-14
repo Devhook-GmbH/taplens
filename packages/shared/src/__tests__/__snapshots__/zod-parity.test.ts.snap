@@ -292,7 +292,7 @@ exports[`validation contract fingerprint (zod → zod/mini parity) > toBugReport
 {
   "cases": 526,
   "ok": 526,
-  "sha256": "878f522c4f41c622402250908c8fe33ab3a7a95d1f0d14f472f507cd4c69af1f",
+  "sha256": "32dba4fccbd62ca2bf20c33ecdaf3136da041a59e2732a361d915867dbfbc1d3",
 }
 `;
 

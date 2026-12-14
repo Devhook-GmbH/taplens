@@ -4,6 +4,9 @@ import { COVERAGE_FLOOR } from '../../vitest.coverage.ts';
 export default defineConfig({
   test: {
     include: ['src/**/*.test.ts'],
+    // Deterministic dates: Date.parse of an offset-less string uses the local time zone (the
+    // validation fingerprint in zod-parity.test.ts must be identical on every machine and in CI).
+    env: { TZ: 'UTC' },
     coverage: {
       enabled: true, // always on: thresholds gate every `pnpm test`, not only CI
       provider: 'v8',
