@@ -1,5 +1,8 @@
-@import "tailwindcss";
+/* Explicit sources (no automatic detection): the CSS must not depend on .gitignore or on
+   generated folders, so the AMO source archive rebuilds byte-identical output. */
+@import "tailwindcss" source(none);
 @import "@taplens/ui/tokens.css";
+@source "../..";
 @source "../../../../../packages/ui/src";
 
 /* Isolate the overlay from the host page: the shadow root starts from a clean slate. */
