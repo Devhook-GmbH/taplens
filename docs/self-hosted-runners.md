@@ -44,6 +44,7 @@ runs-on: ${{ (github.event.pull_request.head.repo.fork || github.actor == 'depen
 | `git`, `curl`, `tar`, `zip`, `openssl`, `sha256sum` | step di release, smoke test, installazione di `gh`                                |
 | `sudo` senza password (apt)                  | `playwright install --with-deps` installa le librerie di sistema dei browser a ogni job (E2E, Lighthouse, canary) |
 | ≥ 8 GB di RAM per runner                     | la matrice E2E apre tre motori in parallelo                                                |
+| `/dev/shm` ≥ 1 GiB nel container del runner  | Firefox e WebKit tengono lì i buffer IPC e con i 64 MiB di default di Docker crashano sotto carico. La flotta imposta 2 GiB (`shm_size` in `infra-runners`); il job `e2e` lo verifica come primo step e, se un runner torna ai 64 MiB, si ferma subito con un errore esplicito. |
 | Accesso in uscita a GitHub, npm, Docker Hub/GHCR, endstep.cc | install, scansioni, canary |
 
 La flotta dell'organizzazione (`Devhook-GmbH/infra-runners`) usa un'immagine minimale: **niente `gh`

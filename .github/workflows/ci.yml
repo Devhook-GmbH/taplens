@@ -260,6 +260,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Preflight — shared memory for the browsers
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Firefox and WebKit keep IPC buffers in /dev/shm; with Docker's 64 MiB default they crash
+          # under load. The fleet sets 2 GiB (infra-runners shm_size): if a runner regresses, fail
+          # here with the cause, not 20 minutes later as "Page crashed" (docs/self-hosted-runners.md).
+          shm_kib=$(df -k --output=size /dev/shm | tail -n 1 | tr -d ' ')
+          echo "/dev/shm $((shm_kib / 1024)) MiB · $(nproc) CPUs · $(free -m | awk '/^Mem:/ {print $2}') MiB RAM"
+          if ((shm_kib < 1048576)); then
+            echo "::error title=Runner /dev/shm too small::$((shm_kib / 1024)) MiB, browsers need >= 1024 MiB. Fix the runner (infra-runners shm_size) or set SELF_HOSTED_RUNNERS=false."
+            exit 1
+          fi
       - uses: ./.github/actions/setup
         with:
           playwright: "true"
