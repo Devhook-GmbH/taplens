@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildCatalogue,
+  catalogueSafetyIssues,
   legalityMaskFromScryfall,
   type MetagameSource,
   nextVersion,
@@ -124,5 +125,108 @@ describe('catalogue build (weekly refresh)', () => {
     const bad = parseMetagameSource({ ...source, extra: true });
     expect(bad.ok).toBe(false);
     if (!bad.ok) expect(bad.error).toMatch(/extra/);
+  });
+});
+
+const archetype = (id: string, cards: string[]) => ({
+  id,
+  name: id,
+  signature: cards.map((name) => ({ name, weight: 1 })),
+});
+const fullSource: MetagameSource = {
+  source: 'feed',
+  formats: {
+    modern: [
+      archetype('modern-a', ['M1', 'M2']),
+      archetype('modern-b', ['M3', 'M4']),
+      archetype('modern-c', ['M5', 'M6']),
+    ],
+    pauper: [
+      archetype('pauper-a', ['P1', 'P2']),
+      archetype('pauper-b', ['P3', 'P4']),
+      archetype('pauper-c', ['P5', 'P6']),
+    ],
+  },
+};
+const fullLegality = new Map([
+  ...['M1', 'M2', 'M3', 'M4', 'M5', 'M6'].map((n) => [n, encodeLegality(['modern'])] as const),
+  ...['P1', 'P2', 'P3', 'P4', 'P5', 'P6'].map((n) => [n, encodeLegality(['pauper', 'modern'])] as const),
+]);
+
+describe('catalogue build: last known good per format', () => {
+  const previous = buildCatalogue({
+    source: fullSource,
+    legality: fullLegality,
+    today: '2026-12-07',
+  }).catalogue;
+
+  it('keeps the previous archetypes of a format the source left out or left thin', () => {
+    const partial: MetagameSource = {
+      source: 'feed',
+      formats: { modern: fullSource.formats.modern ?? [], pauper: [archetype('pauper-x', ['P1', 'P2'])] },
+    };
+    const { catalogue, report } = buildCatalogue({
+      source: partial,
+      legality: fullLegality,
+      previous,
+      today: '2026-12-14',
+    });
+    expect(report.preservedFormats).toEqual(['pauper']);
+    expect(catalogue.formats.pauper).toEqual(previous.formats.pauper);
+    const missing = buildCatalogue({
+      source: { source: 'feed', formats: { modern: fullSource.formats.modern ?? [] } },
+      legality: fullLegality,
+      previous,
+      today: '2026-12-14',
+    });
+    expect(missing.report.preservedFormats).toEqual(['pauper']);
+    expect(serializeCatalogue(missing.catalogue)).toBe(serializeCatalogue(previous));
+    expect(missing.changed).toBe(false);
+  });
+
+  it('keeps a format whose legality data turned everything illegal, with the last known legality', () => {
+    const broken = new Map([...fullLegality].map(([name, mask]) => [name, name.startsWith('P') ? 0 : mask]));
+    const { catalogue, report } = buildCatalogue({
+      source: fullSource,
+      legality: broken,
+      previous,
+      today: '2026-12-14',
+    });
+    expect(report.preservedFormats).toEqual(['pauper']);
+    expect(catalogue.formats.pauper).toEqual(previous.formats.pauper);
+    // Fresh legality wins when known (bans), the previous value fills the gaps.
+    expect(catalogue.legality.P1).toBe(0);
+  });
+
+  it('accepts a format that shrinks but stays above the threshold, and reports thin new formats', () => {
+    const smaller: MetagameSource = {
+      source: 'feed',
+      formats: {
+        modern: [...(fullSource.formats.modern ?? []).slice(0, 3)],
+        pauper: [...(fullSource.formats.pauper ?? []), archetype('pauper-d', ['P1', 'P3'])],
+        vintage: [archetype('vintage-a', ['V1', 'V2'])],
+      },
+    };
+    const { catalogue, report } = buildCatalogue({
+      source: smaller,
+      legality: fullLegality,
+      previous,
+      today: '2026-12-14',
+    });
+    expect(report.preservedFormats).toEqual([]);
+    expect(report.thinFormats).toEqual(['vintage']);
+    expect(catalogue.formats.pauper).toHaveLength(4);
+    // Formats come out in the contract's order whatever the source order.
+    expect(Object.keys(catalogue.formats)).toEqual(['modern', 'vintage', 'pauper']);
+  });
+
+  it('flags a catalogue too small or with too little legality data to publish', () => {
+    const { catalogue } = buildCatalogue({ source: fullSource, legality: fullLegality, today: '2026-12-14' });
+    expect(catalogueSafetyIssues(catalogue, { minTotalArchetypes: 6 })).toEqual([]);
+    expect(catalogueSafetyIssues(catalogue)).toEqual(['only 6 archetypes (minimum 40)']);
+    const unknown = buildCatalogue({ source: fullSource, legality: new Map(), today: '2026-12-14' });
+    expect(catalogueSafetyIssues(unknown.catalogue, { minTotalArchetypes: 1 })).toEqual([
+      'legality data for 0% of signature cards (minimum 80%)',
+    ]);
   });
 });

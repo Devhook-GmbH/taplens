@@ -64,9 +64,25 @@ export interface BuildReport {
   readonly droppedArchetypes: readonly string[];
   /** Cards with no legality data (misspelled or unknown to the legality source). */
   readonly unknownCards: readonly string[];
+  /**
+   * Formats whose new build had fewer than `minArchetypesPerFormat` archetypes (source partial,
+   * format missing, legality data broken) and that kept the previous release's archetypes instead.
+   */
+  readonly preservedFormats: readonly FormatName[];
+  /** Formats published with fewer than `minArchetypesPerFormat` archetypes (no previous release). */
+  readonly thinFormats: readonly FormatName[];
 }
 
 export const MIN_SIGNATURE = 2;
+/**
+ * Safety thresholds of the weekly refresh. Below MIN_ARCHETYPES_PER_FORMAT a format keeps its last
+ * valid release; below MIN_TOTAL_ARCHETYPES (or with too little legality data) nothing is written
+ * at all, so /meta/archetypes.json always serves the last known good catalogue.
+ */
+export const MIN_ARCHETYPES_PER_FORMAT = 3;
+export const MIN_TOTAL_ARCHETYPES = 40;
+/** Share of signature cards that must have legality data for the build to be trusted. */
+export const MIN_LEGALITY_COVERAGE = 0.8;
 
 const sortedRecord = (record: Readonly<Record<string, number>>): Record<string, number> =>
   Object.fromEntries(Object.entries(record).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
@@ -93,7 +109,10 @@ export const buildCatalogue = (input: {
   readonly previous?: MetagameCatalogue | undefined;
   /** UTC date of the run, `YYYY-MM-DD`. */
   readonly today: string;
+  /** Per-format safety threshold (default MIN_ARCHETYPES_PER_FORMAT). */
+  readonly minArchetypesPerFormat?: number;
 }): { catalogue: MetagameCatalogue; changed: boolean; report: BuildReport } => {
+  const minPerFormat = input.minArchetypesPerFormat ?? MIN_ARCHETYPES_PER_FORMAT;
   const byKey = new Map([...input.legality].map(([name, mask]) => [cardKey(name), mask]));
   const droppedCards: Array<{ archetypeId: string; card: string }> = [];
   const droppedArchetypes: string[] = [];
@@ -124,11 +143,30 @@ export const buildCatalogue = (input: {
     if (kept.length > 0) formats[format] = kept;
   }
 
+  // Last known good, per format: a format that came out thinner than the threshold (and thinner
+  // than before) keeps the previous release's archetypes, with fresh legality where known.
+  const preservedFormats: FormatName[] = [];
+  for (const [format, previousList] of Object.entries(input.previous?.formats ?? {}) as Array<
+    [FormatName, CatalogueArchetype[] | undefined]
+  >) {
+    const built = formats[format]?.length ?? 0;
+    if (!previousList || built >= minPerFormat || previousList.length <= built) continue;
+    formats[format] = previousList;
+    preservedFormats.push(format);
+    for (const card of previousList.flatMap((a) => a.signature)) {
+      const mask = byKey.get(cardKey(card.name)) ?? input.previous?.legality[card.name];
+      if (mask !== undefined) legality[card.name] = mask;
+    }
+  }
+  const thinFormats = (Object.keys(formats) as FormatName[]).filter(
+    (format) => (formats[format]?.length ?? 0) < minPerFormat && !preservedFormats.includes(format),
+  );
+
   const draft: MetagameCatalogue = {
     schemaVersion: CATALOGUE_SCHEMA_VERSION,
     version: input.previous?.version ?? input.today,
     source: input.source.source,
-    formats,
+    formats: orderedFormats(formats),
     legality: sortedRecord(legality),
   };
   const changed = !input.previous || !sameContent(draft, input.previous);
@@ -139,8 +177,47 @@ export const buildCatalogue = (input: {
   return {
     catalogue,
     changed,
-    report: { droppedCards, droppedArchetypes, unknownCards: [...unknown].sort() },
+    report: {
+      droppedCards,
+      droppedArchetypes,
+      unknownCards: [...unknown].sort(),
+      preservedFormats: preservedFormats.sort(),
+      thinFormats: thinFormats.sort(),
+    },
   };
+};
+
+/** Formats in the contract's order, so a preserved format never moves inside the file. */
+const orderedFormats = (
+  formats: Partial<Record<FormatName, CatalogueArchetype[]>>,
+): Partial<Record<FormatName, CatalogueArchetype[]>> =>
+  Object.fromEntries(FormatSchema.options.filter((f) => formats[f]).map((f) => [f, formats[f]]));
+
+/**
+ * Whole-catalogue safety gate, after the build: reasons not to publish it (empty = safe). A failing
+ * gate keeps the previous file untouched.
+ */
+export const catalogueSafetyIssues = (
+  catalogue: MetagameCatalogue,
+  options: { minTotalArchetypes?: number; minLegalityCoverage?: number } = {},
+): string[] => {
+  const issues: string[] = [];
+  const minTotal = options.minTotalArchetypes ?? MIN_TOTAL_ARCHETYPES;
+  const total = Object.values(catalogue.formats).reduce((n, list) => n + (list?.length ?? 0), 0);
+  if (total < minTotal) issues.push(`only ${total} archetypes (minimum ${minTotal})`);
+  const cards = new Set(
+    Object.values(catalogue.formats).flatMap((list) =>
+      (list ?? []).flatMap((a) => a.signature.map((c) => c.name)).filter((c) => !isBasicLand(c)),
+    ),
+  );
+  const known = [...cards].filter((c) => catalogue.legality[c] !== undefined).length;
+  const coverage = cards.size === 0 ? 0 : known / cards.size;
+  const minCoverage = options.minLegalityCoverage ?? MIN_LEGALITY_COVERAGE;
+  if (coverage < minCoverage)
+    issues.push(
+      `legality data for ${Math.round(coverage * 100)}% of signature cards (minimum ${Math.round(minCoverage * 100)}%)`,
+    );
+  return issues;
 };
 
 /** Stable serialisation shared by the seed and the published file (2-space JSON, final newline). */

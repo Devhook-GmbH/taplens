@@ -5,6 +5,9 @@ name: Data · Weekly metagame catalogue
 # feed at METAGAME_SOURCE_URL (optional). Nothing is scraped and nothing runs in players' browsers:
 # the result is the extension's offline seed and the landing page's /meta/archetypes.json, which the
 # extension revalidates (ETag) at most once a day.
+# Fail-safe: an upstream that is down, slow, rate-limited (403/429/5xx) or sends garbage, or a result
+# under the safety thresholds, changes no file and ends with a warning (exit 0): the site keeps
+# serving the last known good catalogue, and a format left thin keeps its previous archetypes.
 # Trunk-based: a changed catalogue becomes a short-lived branch + pull request; CI is dispatched on it
 # (pull requests opened with GITHUB_TOKEN do not start workflows by themselves) and a maintainer
 # squash-merges. Merging to main deploys the landing page through CI → CD as usual.
