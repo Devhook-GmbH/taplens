@@ -146,5 +146,19 @@ describe('format detection', () => {
       format: 'commander',
       source: 'deck-size',
     });
+    const brawlCards = [
+      "Sythis, Harvest's Hand",
+      'Setessan Champion',
+      'Eidolon of Blossoms',
+      'Sanctum Weaver',
+    ];
+    expect(
+      detectFormat({
+        deckSize: 100,
+        cards: brawlCards,
+        legality,
+        archetypeFormat: (candidates) => classifier.bestFormat(brawlCards, candidates),
+      }).format,
+    ).toBe('brawl');
   });
 });

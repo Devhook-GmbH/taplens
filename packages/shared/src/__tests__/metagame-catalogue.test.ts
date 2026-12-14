@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { MIN_ARCHETYPES_PER_FORMAT } from '../metagame/build.ts';
 import { cardKey, isBasicLand } from '../metagame/card-key.ts';
 import {
   catalogueArchetypes,
@@ -55,11 +56,37 @@ describe('legality bitmask', () => {
 });
 
 describe('metagame catalogue contract', () => {
-  it('the bundled seed is valid, covers the five main formats and has legality for its cards', () => {
+  it('the bundled seed is valid, covers every constructed format and has legality for its cards', () => {
     const catalogue = MetagameCatalogueSchema.parse(seed);
-    for (const format of ['pauper', 'modern', 'standard', 'pioneer', 'legacy'] as const)
-      expect(catalogue.formats[format]?.length ?? 0).toBeGreaterThan(3);
-    expect(Object.keys(catalogue.legality).length).toBeGreaterThan(200);
+    const constructed = FORMATS.filter((f) => f !== 'limited' && f !== 'other');
+    expect(constructed).toEqual([
+      'standard',
+      'pioneer',
+      'modern',
+      'legacy',
+      'vintage',
+      'pauper',
+      'commander',
+      'brawl',
+      'historic',
+      'timeless',
+      'alchemy',
+      'premodern',
+      'penny',
+    ]);
+    for (const format of constructed)
+      expect(catalogue.formats[format]?.length ?? 0, format).toBeGreaterThanOrEqual(
+        MIN_ARCHETYPES_PER_FORMAT,
+      );
+    expect(Object.keys(catalogue.legality).length).toBeGreaterThan(300);
+    // Every signature card has legality data (the refresh fetched all of them).
+    for (const card of catalogueArchetypes(catalogue).flatMap((a) => a.signature.map((c) => c.name)))
+      if (!isBasicLand(card)) expect(catalogue.legality[card], card).toBeDefined();
+  });
+
+  it('stays light: the seed is data shipped with the extension and fetched daily', () => {
+    const bytes = readFileSync(path.join(root, 'apps/web/public/meta/archetypes.json')).byteLength;
+    expect(bytes).toBeLessThan(128 * 1024);
   });
 
   it('has a legality bit for every constructed format and a display name for every format', () => {
