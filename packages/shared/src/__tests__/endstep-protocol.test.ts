@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BRIDGE_SOURCE, BridgeEnvelopeSchema } from '../endstep/bridge.ts';
 import fixture from '../endstep/fixtures/game-stream-bo3.json' with { type: 'json' };
+import oddsFixture from '../endstep/fixtures/game-stream-draw-odds.json' with { type: 'json' };
 import { isGameSocketUrl, type PublicGameMessage, projectFrame } from '../endstep/protocol.ts';
 
 const project = (frame: unknown) => projectFrame(JSON.stringify(frame));
@@ -92,8 +93,9 @@ describe('projectFrame (strict allow-list before the bridge)', () => {
     expect(ev({ type: 'CARD_ZONE_CHANGE', cardName: 'Opt', toZone: 'Hand', zoneOwnerIndex: '1' })).toEqual(
       [],
     );
+    // A card going into a library only says "this library was touched" — never which card.
     expect(ev({ type: 'CARD_ZONE_CHANGE', cardName: 'Opt', toZone: 'Library', zoneOwnerIndex: '1' })).toEqual(
-      [],
+      [{ kind: 'library-touched', seat: '1', reason: 'to-library', fromZone: null, cardIds: [] }],
     );
     expect(ev({ type: 'SPELL_CAST', cardName: 'Hidden card', playerIndex: '1' })).toEqual([]);
     expect(
@@ -139,6 +141,138 @@ describe('projectFrame (strict allow-list before the bridge)', () => {
     expect(projectFrame(reordered)).toEqual({
       kind: 'messages',
       messages: [{ kind: 'game-started', firstSeat: '0' }],
+    });
+  });
+
+  describe('own cards (ADR-0016)', () => {
+    const card = (id: number, name: string, ownerId: string, extra: object = {}) => ({
+      id,
+      name,
+      ownerId,
+      controllerId: ownerId,
+      oracleText: 'secret text',
+      ...extra,
+    });
+    const state = (players: object[], stack: object[] = []) =>
+      messages({ type: 'GAME_STATE', protocolVersion: 1, payload: { players, stack } });
+
+    it('projects only a hand sent in full, with ids, names and zones only', () => {
+      const out = state(
+        [
+          {
+            id: '0',
+            name: 'Me',
+            librarySize: 50,
+            handSize: 2,
+            hand: [card(1, 'Shock', '0'), card(2, 'Mountain', '0')],
+            battlefield: [
+              card(3, 'Mountain', '0'),
+              card(70, 'Goblin Guide', '1'),
+              card(4, 'Goblin Token', '0', { isToken: true }),
+            ],
+            graveyard: [card(5, 'Lava Spike', '0')],
+            exile: [],
+          },
+          {
+            id: '1',
+            name: 'Opponent',
+            librarySize: 50,
+            handSize: 2,
+            hand: [
+              { name: 'Hidden card', faceDown: true },
+              { name: 'Hidden card', faceDown: true },
+            ],
+            battlefield: [card(6, 'Rift Bolt', '0')],
+            graveyard: [],
+            exile: [card(7, 'Chain Lightning', '0')],
+          },
+        ],
+        [card(8, 'Lightning Bolt', '0')],
+      );
+      expect(out).toEqual([
+        {
+          kind: 'own-cards',
+          seat: '0',
+          librarySize: 50,
+          handSize: 2,
+          complete: true,
+          cards: [
+            { id: 1, name: 'Shock', zone: 'hand' },
+            { id: 2, name: 'Mountain', zone: 'hand' },
+            { id: 3, name: 'Mountain', zone: 'battlefield' },
+            { id: 5, name: 'Lava Spike', zone: 'graveyard' },
+            { id: 6, name: 'Rift Bolt', zone: 'battlefield' },
+            { id: 7, name: 'Chain Lightning', zone: 'exile' },
+            { id: 8, name: 'Lightning Bolt', zone: 'stack' },
+          ],
+        },
+      ]);
+      expect(JSON.stringify(out)).not.toMatch(/secret|Opponent|Me"|Hidden/);
+    });
+
+    it('never projects a hand that is hidden, partial or malformed', () => {
+      const hidden = { name: 'Hidden card', faceDown: true };
+      for (const hand of [[hidden], [card(1, 'Shock', '0'), hidden], [card(1, 'Shock', '0')]])
+        expect(state([{ id: '0', librarySize: 50, handSize: 2, hand }])).toEqual([]);
+      expect(state([{ id: 'x', librarySize: 1, handSize: 0, hand: [] }])).toEqual([]);
+      expect(state([{ id: '0', librarySize: 9999, handSize: 0, hand: [] }])).toEqual([]);
+      expect(state([{ id: '0', librarySize: 1, handSize: 1, hand: [card(1.5, 'Shock', '0')] }])).toEqual([]);
+    });
+
+    it('marks own face-down or unnamed cards outside the hand as incomplete', () => {
+      const [msg] = state([
+        {
+          id: '0',
+          librarySize: 50,
+          handSize: 0,
+          hand: [],
+          battlefield: [card(3, 'Hidden card', '0', { faceDown: true })],
+        },
+      ]);
+      expect(msg).toMatchObject({ kind: 'own-cards', complete: false, cards: [] });
+    });
+
+    it('flags library touches and reveals without names, and kept hands', () => {
+      const ev = (payload: object) => messages({ type: 'GAME_EVENT', protocolVersion: 1, payload });
+      expect(
+        ev({
+          type: 'CARD_ZONE_CHANGE',
+          cardName: 'Shock',
+          cardId: 4,
+          fromZone: 'Hand',
+          toZone: 'Library',
+          zoneOwnerIndex: '0',
+        }),
+      ).toEqual([
+        { kind: 'library-touched', seat: '0', reason: 'to-library', fromZone: 'Hand', cardIds: [4] },
+      ]);
+      expect(
+        ev({
+          type: 'CARD_REVEALED',
+          cardName: 'Mountain',
+          cardIds: [9, 'x', -1],
+          playerIndex: '0',
+          ownerEcho: '1',
+        }),
+      ).toEqual([
+        { kind: 'library-touched', seat: '0', reason: 'revealed', fromZone: null, cardIds: [9] },
+        { kind: 'library-touched', seat: '1', reason: 'revealed', fromZone: null, cardIds: [9] },
+      ]);
+      expect(ev({ type: 'CARD_REVEALED', cardId: 3, playerIndex: 'me' })).toEqual([]);
+      expect(ev({ type: 'HAND_KEPT', playerIndex: '1', amount: 7, playerName: 'Someone' })).toEqual([
+        { kind: 'hand-kept', seat: '1' },
+      ]);
+      expect(ev({ type: 'HAND_KEPT', playerIndex: 9 })).toEqual([]);
+      expect(ev({ type: 'CARD_ZONE_CHANGE', toZone: 'Library', zoneOwnerIndex: 'x' })).toEqual([]);
+    });
+
+    it('produces bridge-valid envelopes for the whole recorded game', () => {
+      for (const frame of oddsFixture.frames) {
+        const p = project(frame);
+        if (p.kind !== 'messages') continue;
+        const envelope = { source: BRIDGE_SOURCE, version: 1, kind: 'messages', messages: p.messages };
+        expect(BridgeEnvelopeSchema.parse(envelope)).toEqual(envelope);
+      }
     });
   });
 });

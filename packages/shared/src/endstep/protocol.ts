@@ -1,21 +1,37 @@
 import { PROTOCOL_CONTRACT } from './contract.ts';
 
 /**
- * Strict allow-list projection of the endstep.cc game stream (ADR-0015). Runs inside the page
- * (MAIN world) on every incoming frame of the game socket, BEFORE anything crosses the bridge to
- * the isolated content script, so it is dependency-free (no Zod: tiny bundle) and builds brand-new
- * objects from primitive fields only. Whatever is not listed here — tokens, tickets, internal ids,
- * player names, log messages, hidden cards, unknown fields — never leaves the page.
+ * Strict allow-list projection of the endstep.cc game stream (ADR-0015, ADR-0016). Runs inside the
+ * page (MAIN world) on every incoming frame of the game socket, BEFORE anything crosses the bridge
+ * to the isolated content script, so it is dependency-free (no Zod: tiny bundle) and builds
+ * brand-new objects from primitive fields only. Whatever is not listed here — tokens, tickets,
+ * player names, log messages, hidden cards, oracle text, unknown fields — never leaves the page.
+ *
+ * Own cards (ADR-0016): the server sends each player their own hand by name and every other hand as
+ * hidden placeholders. A hand is projected only when the server sent it in full (every card named,
+ * none face down), i.e. only the viewer's own; an opponent's hand never produces anything.
  */
 
 /** Tag of the window messages the tap posts to the isolated content script (see bridge.ts). */
 export const BRIDGE_SOURCE = 'taplens:endstep-tap';
 export const BRIDGE_VERSION = 1;
 
-/** Public facts about a match, the only shapes the bridge ever carries. */
+/** Zones of a player's own cards, as they appear in a full state. */
+export type OwnZone = 'hand' | 'battlefield' | 'graveyard' | 'exile' | 'stack';
+
+/** One of the player's own cards: per-game instance id (stable across zones) and name. */
+export interface OwnCard {
+  readonly id: number;
+  readonly name: string;
+  readonly zone: OwnZone;
+}
+
+/** Facts about a match the bridge may carry: public ones, plus the viewer's own cards. */
 export type PublicGameMessage =
   /** A game began; `firstSeat` plays first. */
   | { readonly kind: 'game-started'; readonly firstSeat: string }
+  /** A player kept their opening hand (cards put back after this go to the bottom of the library). */
+  | { readonly kind: 'hand-kept'; readonly seat: string }
   /** A turn began (used to open a game when attaching mid-game). */
   | { readonly kind: 'turn-began'; readonly seat: string; readonly turnNumber: number }
   /** A card became visible to both players (played, cast, or moved to a public zone). */
@@ -32,6 +48,31 @@ export type PublicGameMessage =
       readonly active: boolean;
       readonly turnNumber: number | null;
       readonly activeSeat: string | null;
+    }
+  /**
+   * A player's own cards outside the library (from a full state whose hand was sent in full: the
+   * viewer's), with library and hand sizes. `complete` is false when one of them could not be
+   * identified (face down, unnamed): exact draw odds are then impossible.
+   */
+  | {
+      readonly kind: 'own-cards';
+      readonly seat: string;
+      readonly librarySize: number;
+      readonly handSize: number;
+      readonly complete: boolean;
+      readonly cards: readonly OwnCard[];
+    }
+  /**
+   * Something put a card into a player's library or revealed cards (the order of that library may
+   * no longer be random). Never carries a card name.
+   */
+  | {
+      readonly kind: 'library-touched';
+      readonly seat: string;
+      readonly reason: 'to-library' | 'revealed';
+      /** 'Hand' for a card put back from the hand (London mulligan), else null. */
+      readonly fromZone: 'Hand' | null;
+      readonly cardIds: readonly number[];
     };
 
 export type FrameProjection =
@@ -45,6 +86,10 @@ const IGNORED: FrameProjection = { kind: 'ignored' };
 const GAME_TYPE = /"type"\s*:\s*"GAME_(?:EVENT|STATE|OVER)"/;
 const SEAT = /^[0-7]$/;
 const MAX_NAME = 200;
+/** Bounds of the own-cards message (a 250-card deck at most, see DeckSchema). */
+export const MAX_OWN_CARDS = 250;
+const MAX_CARD_ID = 1_000_000;
+const MAX_IDS = 20;
 
 type Dict = Readonly<Record<string, unknown>>;
 const isDict = (v: unknown): v is Dict => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -58,6 +103,13 @@ const publicCard = (v: unknown): string | null => {
     ? name
     : null;
 };
+const cardId = (v: unknown): number | null =>
+  typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= MAX_CARD_ID ? v : null;
+const cardIds = (v: unknown): number[] =>
+  (Array.isArray(v) ? v : [v])
+    .map(cardId)
+    .filter((id): id is number => id !== null)
+    .slice(0, MAX_IDS);
 const isPublicZone = (v: unknown): boolean =>
   typeof v === 'string' && (PROTOCOL_CONTRACT.publicZones as readonly string[]).includes(v);
 
@@ -75,39 +127,111 @@ export const isGameSocketUrl = (url: string | URL): boolean => {
   }
 };
 
-const projectEvent = (e: Dict): PublicGameMessage | null => {
+const projectEvent = (e: Dict): PublicGameMessage[] => {
   switch (e.type) {
     case 'GAME_STARTED': {
       const firstSeat = seat(e.playerIndex);
-      return firstSeat ? { kind: 'game-started', firstSeat } : null;
+      return firstSeat ? [{ kind: 'game-started', firstSeat }] : [];
+    }
+    case 'HAND_KEPT': {
+      const s = seat(e.playerIndex);
+      return s ? [{ kind: 'hand-kept', seat: s }] : [];
     }
     case 'TURN_BEGAN': {
       const s = seat(e.playerIndex);
       const turnNumber =
         typeof e.turnNumber === 'number' && Number.isInteger(e.turnNumber) ? e.turnNumber : null;
       return s && turnNumber !== null && turnNumber >= 1 && turnNumber <= 999
-        ? { kind: 'turn-began', seat: s, turnNumber }
-        : null;
+        ? [{ kind: 'turn-began', seat: s, turnNumber }]
+        : [];
     }
     case 'SPELL_CAST':
     case 'LAND_PLAYED': {
       const s = seat(e.playerIndex);
       const card = publicCard(e.cardName);
-      return s && card ? { kind: 'card-public', seat: s, card } : null;
+      return s && card ? [{ kind: 'card-public', seat: s, card }] : [];
     }
     case 'CARD_ZONE_CHANGE': {
       const s = seat(e.zoneOwnerIndex);
+      if (!s) return [];
+      if (e.toZone === PROTOCOL_CONTRACT.libraryZone)
+        return [
+          {
+            kind: 'library-touched',
+            seat: s,
+            reason: 'to-library',
+            fromZone: e.fromZone === 'Hand' ? 'Hand' : null,
+            cardIds: cardIds(e.cardId),
+          },
+        ];
       const card = publicCard(e.cardName);
-      return s && card && isPublicZone(e.toZone) ? { kind: 'card-public', seat: s, card } : null;
+      return card && isPublicZone(e.toZone) ? [{ kind: 'card-public', seat: s, card }] : [];
+    }
+    case 'CARD_REVEALED': {
+      // Whose library is concerned is not explicit: flag every seat the event names (fail closed).
+      const ids = cardIds(e.cardIds ?? e.cardId);
+      const seats = [...new Set([seat(e.playerIndex), seat(e.ownerEcho)])].filter(
+        (s): s is string => s !== null,
+      );
+      return seats.map((s) => ({
+        kind: 'library-touched',
+        seat: s,
+        reason: 'revealed',
+        fromZone: null,
+        cardIds: ids,
+      }));
     }
     case 'GAME_OUTCOME':
-      return { kind: 'game-outcome', winnerSeat: seat(e.playerIndex) };
+      return [{ kind: 'game-outcome', winnerSeat: seat(e.playerIndex) }];
     default:
-      return null;
+      return [];
   }
 };
 
-const projectState = (p: Dict): PublicGameMessage | null => {
+const OWN_ZONES: ReadonlyArray<readonly [key: string, zone: OwnZone]> = [
+  ['battlefield', 'battlefield'],
+  ['graveyard', 'graveyard'],
+  ['exile', 'exile'],
+];
+
+/** The hand was sent in full: every card named and face up (only ever true for the viewer). */
+const handInFull = (hand: unknown, handSize: number | null): hand is Dict[] =>
+  Array.isArray(hand) &&
+  handSize !== null &&
+  hand.length === handSize &&
+  hand.every((c) => isDict(c) && c.faceDown !== true && publicCard(c.name) && cardId(c.id) !== null);
+
+const projectOwnCards = (p: Dict): PublicGameMessage[] => {
+  if (!Array.isArray(p.players)) return [];
+  const players = p.players.filter(isDict);
+  const out: PublicGameMessage[] = [];
+  for (const player of players) {
+    const s = seat(player.id);
+    const librarySize = typeof player.librarySize === 'number' ? player.librarySize : -1;
+    const handSize = count(player.handSize);
+    if (!s || !Number.isInteger(librarySize) || librarySize < 0 || librarySize > MAX_OWN_CARDS) continue;
+    if (!handInFull(player.hand, handSize)) continue;
+    let complete = true;
+    const cards: OwnCard[] = [];
+    const add = (c: unknown, zone: OwnZone) => {
+      if (!isDict(c) || c.ownerId !== s || c.isToken === true || c.isCopyOfRealCard === true) return;
+      const id = cardId(c.id);
+      const name = c.faceDown === true ? null : publicCard(c.name);
+      if (id === null || name === null) complete = false;
+      else cards.push({ id, name, zone });
+    };
+    for (const c of player.hand) add(c, 'hand');
+    for (const holder of players)
+      for (const [key, zone] of OWN_ZONES)
+        if (Array.isArray(holder[key])) for (const c of holder[key]) add(c, zone);
+    if (Array.isArray(p.stack)) for (const c of p.stack) add(c, 'stack');
+    if (cards.length > MAX_OWN_CARDS) continue;
+    out.push({ kind: 'own-cards', seat: s, librarySize, handSize: handSize ?? 0, complete, cards });
+  }
+  return out;
+};
+
+const projectScore = (p: Dict): PublicGameMessage | null => {
   const score = isDict(p.matchScore) ? p.matchScore : null;
   if (!score) return null;
   const gameNumber = count(score.gameNumber);
@@ -134,6 +258,11 @@ const projectState = (p: Dict): PublicGameMessage | null => {
   };
 };
 
+const projectState = (p: Dict): PublicGameMessage[] => {
+  const score = projectScore(p);
+  return [...(score ? [score] : []), ...projectOwnCards(p)];
+};
+
 /** Projects one incoming frame of the game socket. Never throws. */
 export const projectFrame = (data: unknown): FrameProjection => {
   let frame: unknown = data;
@@ -150,6 +279,6 @@ export const projectFrame = (data: unknown): FrameProjection => {
     return IGNORED;
   if (frame.protocolVersion !== PROTOCOL_CONTRACT.supportedVersion) return { kind: 'unsupported-protocol' };
   if (!isDict(frame.payload)) return IGNORED;
-  const message = frame.type === 'GAME_EVENT' ? projectEvent(frame.payload) : projectState(frame.payload);
-  return message ? { kind: 'messages', messages: [message] } : IGNORED;
+  const messages = frame.type === 'GAME_EVENT' ? projectEvent(frame.payload) : projectState(frame.payload);
+  return messages.length > 0 ? { kind: 'messages', messages } : IGNORED;
 };

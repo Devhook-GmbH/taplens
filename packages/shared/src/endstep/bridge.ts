@@ -1,5 +1,5 @@
 import * as z from 'zod/mini';
-import { BRIDGE_SOURCE, BRIDGE_VERSION } from './protocol.ts';
+import { BRIDGE_SOURCE, BRIDGE_VERSION, MAX_OWN_CARDS } from './protocol.ts';
 
 export { BRIDGE_SOURCE, BRIDGE_VERSION };
 
@@ -13,9 +13,11 @@ export { BRIDGE_SOURCE, BRIDGE_VERSION };
 
 const Seat = z.string().check(z.regex(/^[0-7]$/));
 const Count = z.int().check(z.minimum(0), z.maximum(99));
+const CardId = z.int().check(z.minimum(0), z.maximum(1_000_000));
 
 export const PublicGameMessageSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('game-started'), firstSeat: Seat }),
+  z.strictObject({ kind: z.literal('hand-kept'), seat: Seat }),
   z.strictObject({
     kind: z.literal('turn-began'),
     seat: Seat,
@@ -36,6 +38,29 @@ export const PublicGameMessageSchema = z.discriminatedUnion('kind', [
     active: z.boolean(),
     turnNumber: z.nullable(z.int().check(z.minimum(0), z.maximum(999))),
     activeSeat: z.nullable(Seat),
+  }),
+  z.strictObject({
+    kind: z.literal('own-cards'),
+    seat: Seat,
+    librarySize: z.int().check(z.minimum(0), z.maximum(MAX_OWN_CARDS)),
+    handSize: Count,
+    complete: z.boolean(),
+    cards: z
+      .array(
+        z.strictObject({
+          id: CardId,
+          name: z.string().check(z.trim(), z.minLength(1), z.maxLength(200)),
+          zone: z.enum(['hand', 'battlefield', 'graveyard', 'exile', 'stack']),
+        }),
+      )
+      .check(z.maxLength(MAX_OWN_CARDS)),
+  }),
+  z.strictObject({
+    kind: z.literal('library-touched'),
+    seat: Seat,
+    reason: z.enum(['to-library', 'revealed']),
+    fromZone: z.nullable(z.literal('Hand')),
+    cardIds: z.array(CardId).check(z.maxLength(20)),
   }),
 ]);
 

@@ -51,17 +51,21 @@ export const isGameContractMapped = (selectors: GameSelectors = GAME_SELECTORS):
   Object.values(selectors).every((value) => typeof value === 'string' && value.length > 0);
 
 /**
- * The game stream (ADR-0015). Only sockets whose path matches `gameSocketPath` are read, only
+ * The game stream (ADR-0015, ADR-0016). Only sockets whose path matches `gameSocketPath` are read, only
  * incoming frames, only these message types, and only when `protocolVersion` is supported: any other
  * version silently disables tracking. Authentication/profile sockets are never touched.
+ * Besides public facts, only the viewer's OWN cards are read (their hand is already on their screen):
+ * the opponent's hand and every library stay hidden placeholders and are never projected.
  */
 export const PROTOCOL_CONTRACT = {
   gameSocketPath: /^\/play\/[\w-]+\/ws$/,
   hosts: /^(?:[\w-]+\.)?endstep\.cc$/,
   supportedVersion: 1,
   messageTypes: ['GAME_EVENT', 'GAME_STATE', 'GAME_OVER'],
-  /** Zones both players can see; a card moving anywhere else is never reported. */
+  /** Zones both players can see; a card moving anywhere else is never reported by name. */
   publicZones: ['Battlefield', 'Stack', 'Graveyard', 'Exile'],
+  /** A card entering this zone makes the library order non-random (draw odds pause, ADR-0016). */
+  libraryZone: 'Library',
   /** Placeholder the server sends for cards the viewer must not see. */
   hiddenCardName: 'Hidden card',
 } as const;

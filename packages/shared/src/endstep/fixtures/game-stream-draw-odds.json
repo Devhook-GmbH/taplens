@@ -1,0 +1,1036 @@
+{
+  "note": "Anonymised capture of the endstep.cc game stream (bot practice game, guest seat 0, London mulligan to 6 then two turns), 2026-12-13. Allow-listed fields only: no player names, game/match ids, sequence numbers, log messages or oracle text; the opponent hand is kept only as hidden placeholders. GAME_DELTA frames keep only the list of patched keys. HAND_KEPT frames were dropped by the first anonymisation pass and restored in their recorded order (seat 0 keeps 6, puts one card back, seat 1 keeps 7).",
+  "viewerSeat": "0",
+  "deck": [
+    {
+      "name": "Mountain",
+      "count": 20
+    },
+    {
+      "name": "Lightning Bolt",
+      "count": 4
+    },
+    {
+      "name": "Shock",
+      "count": 4
+    },
+    {
+      "name": "Goblin Guide",
+      "count": 4
+    },
+    {
+      "name": "Monastery Swiftspear",
+      "count": 4
+    },
+    {
+      "name": "Faithless Looting",
+      "count": 4
+    },
+    {
+      "name": "Light Up the Stage",
+      "count": 4
+    },
+    {
+      "name": "Lava Spike",
+      "count": 4
+    },
+    {
+      "name": "Rift Bolt",
+      "count": 4
+    },
+    {
+      "name": "Skewer the Critics",
+      "count": 4
+    },
+    {
+      "name": "Chain Lightning",
+      "count": 4
+    }
+  ],
+  "frames": [
+    {
+      "type": "GAME_STATE",
+      "protocolVersion": 1,
+      "payload": {
+        "status": "ACTIVE",
+        "turnNumber": "0",
+        "phase": "UNKNOWN",
+        "pendingAction": {
+          "type": "MULLIGAN"
+        },
+        "matchScore": {
+          "gameNumber": 1,
+          "gamesPerMatch": 1,
+          "winsBySeat": [0, 0],
+          "isMatchOver": false
+        },
+        "players": [
+          {
+            "id": "0",
+            "librarySize": 53,
+            "handSize": 7,
+            "hand": [
+              {
+                "id": 4,
+                "name": "Lightning Bolt",
+                "ownerId": "0"
+              },
+              {
+                "id": 7,
+                "name": "Monastery Swiftspear",
+                "ownerId": "0"
+              },
+              {
+                "id": 41,
+                "name": "Mountain",
+                "ownerId": "0"
+              },
+              {
+                "id": 18,
+                "name": "Lava Spike",
+                "ownerId": "0"
+              },
+              {
+                "id": 60,
+                "name": "Chain Lightning",
+                "ownerId": "0"
+              },
+              {
+                "id": 43,
+                "name": "Mountain",
+                "ownerId": "0"
+              },
+              {
+                "id": 12,
+                "name": "Goblin Guide",
+                "ownerId": "0"
+              }
+            ],
+            "battlefield": [],
+            "graveyard": [],
+            "exile": []
+          },
+          {
+            "id": "1",
+            "librarySize": 53,
+            "handSize": 7,
+            "hand": [
+              {
+                "name": "Hidden card",
+                "faceDown": true
+              },
+              {
+                "name": "Hidden card",
+                "faceDown": true
+              },
+              {
+                "name": "Hidden card",
+                "faceDown": true
+              },
+              {
+                "name": "Hidden card",
+                "faceDown": true
+              },
+              {
+                "name": "Hidden card",
+                "faceDown": true
+              },
+              {
+                "name": "Hidden card",
+                "faceDown": true
+              },
+              {
+                "name": "Hidden card",
+                "faceDown": true
+              }
+            ],
+            "battlefield": [],
+            "graveyard": [],
+            "exile": []
+          }
+        ],
+        "stack": []
+      }
+    },
+    {
+      "type": "GAME_DELTA",
+      "protocolVersion": 1,
+      "payload": {
+        "patchKeys": ["state.priorityPromptVersion", "state.sequenceNumber"]
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "HAND_KEPT",
+        "playerIndex": "0",
+        "amount": 6
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "CARD_ZONE_CHANGE",
+        "fromZone": "Hand",
+        "toZone": "Library",
+        "zoneOwnerIndex": "0"
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "HAND_KEPT",
+        "playerIndex": "1",
+        "amount": 7
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "HAND_SETTLED",
+        "playerIndex": "0",
+        "amount": 6,
+        "mulligans": 1
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "HAND_SETTLED",
+        "playerIndex": "1",
+        "amount": 7,
+        "mulligans": 0
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "TURN_BEGAN",
+        "playerIndex": "1",
+        "turnNumber": 1
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "CARD_ZONE_CHANGE",
+        "cardName": "Mountain",
+        "cardId": 99,
+        "fromZone": "Hand",
+        "toZone": "Battlefield",
+        "zoneOwnerIndex": "1"
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "LAND_PLAYED",
+        "cardName": "Mountain",
+        "cardId": 99,
+        "toZone": "Battlefield",
+        "playerIndex": "1"
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "CARD_ZONE_CHANGE",
+        "cardName": "Monastery Swiftspear",
+        "cardId": 66,
+        "fromZone": "Hand",
+        "toZone": "Stack",
+        "zoneOwnerIndex": "1"
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "SPELL_CAST",
+        "cardName": "Monastery Swiftspear",
+        "cardId": 66,
+        "playerIndex": "1"
+      }
+    },
+    {
+      "type": "GAME_STATE",
+      "protocolVersion": 1,
+      "payload": {
+        "status": "ACTIVE",
+        "turnNumber": "1",
+        "phase": "MAIN1",
+        "activePlayerId": "1",
+        "pendingAction": {
+          "type": "PRIORITY"
+        },
+        "matchScore": {
+          "gameNumber": 1,
+          "gamesPerMatch": 1,
+          "winsBySeat": [0, 0],
+          "isMatchOver": false
+        },
+        "players": [
+          {
+            "id": "0",
+            "librarySize": 54,
+            "handSize": 6,
+            "hand": [
+              {
+                "id": 4,
+                "name": "Lightning Bolt",
+                "ownerId": "0"
+              },
+              {
+                "id": 7,
+                "name": "Monastery Swiftspear",
+                "ownerId": "0"
+              },
+              {
+                "id": 41,
+                "name": "Mountain",
+                "ownerId": "0"
+              },
+              {
+                "id": 60,
+                "name": "Chain Lightning",
+                "ownerId": "0"
+              },
+              {
+                "id": 43,
+                "name": "Mountain",
+                "ownerId": "0"
+              },
+              {
+                "id": 12,
+                "name": "Goblin Guide",
+                "ownerId": "0"
+              }
+            ],
+            "battlefield": [],
+            "graveyard": [],
+            "exile": []
+          },
+          {
+            "id": "1",
+            "librarySize": 53,
+            "handSize": 5,
+            "hand": [
+              {
+                "name": "Hidden card",
+                "faceDown": true
+              },
+              {
+                "name": "Hidden card",
+                "faceDown": true
+              },
+              {
+                "name": "Hidden card",
+                "faceDown": true
+              },
+              {
+                "name": "Hidden card",
+                "faceDown": true
+              },
+              {
+                "name": "Hidden card",
+                "faceDown": true
+              }
+            ],
+            "battlefield": [],
+            "graveyard": [],
+            "exile": []
+          }
+        ],
+        "stack": []
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "CARD_ZONE_CHANGE",
+        "cardName": "Monastery Swiftspear",
+        "cardId": 66,
+        "fromZone": "Stack",
+        "toZone": "Battlefield",
+        "zoneOwnerIndex": "1"
+      }
+    },
+    {
+      "type": "GAME_STATE",
+      "protocolVersion": 1,
+      "payload": {
+        "status": "ACTIVE",
+        "turnNumber": "1",
+        "phase": "DECLARE_ATTACKERS",
+        "activePlayerId": "1",
+        "pendingAction": {
+          "type": "PRIORITY"
+        },
+        "matchScore": {
+          "gameNumber": 1,
+          "gamesPerMatch": 1,
+          "winsBySeat": [0, 0],
+          "isMatchOver": false
+        },
+        "players": [
+          {
+            "id": "0",
+            "librarySize": 54,
+            "handSize": 6,
+            "hand": [
+              {
+                "id": 4,
+                "name": "Lightning Bolt",
+                "ownerId": "0"
+              },
+              {
+                "id": 7,
+                "name": "Monastery Swiftspear",
+                "ownerId": "0"
+              },
+              {
+                "id": 41,
+                "name": "Mountain",
+                "ownerId": "0"
+              },
+              {
+                "id": 60,
+                "name": "Chain Lightning",
+                "ownerId": "0"
+              },
+              {
+                "id": 43,
+                "name": "Mountain",
+                "ownerId": "0"
+              },
+              {
+                "id": 12,
+                "name": "Goblin Guide",
+                "ownerId": "0"
+              }
+            ],
+            "battlefield": [],
+            "graveyard": [],
+            "exile": []
+          },
+          {
+            "id": "1",
+            "librarySize": 53,
+            "handSize": 5,
+            "hand": [
+              {
+                "name": "Hidden card",
+                "faceDown": true
+              },
+              {
+                "name": "Hidden card",
+                "faceDown": true
+              },
+              {
+                "name": "Hidden card",
+                "faceDown": true
+              },
+              {
+                "name": "Hidden card",
+                "faceDown": true
+              },
+              {
+                "name": "Hidden card",
+                "faceDown": true
+              }
+            ],
+            "battlefield": [],
+            "graveyard": [],
+            "exile": []
+          }
+        ],
+        "stack": []
+      }
+    },
+    {
+      "type": "GAME_DELTA",
+      "protocolVersion": 1,
+      "payload": {
+        "patchKeys": ["state.phase", "state.step", "state.priorityPromptVersion", "state.sequenceNumber"]
+      }
+    },
+    {
+      "type": "GAME_STATE",
+      "protocolVersion": 1,
+      "payload": {
+        "status": "ACTIVE",
+        "turnNumber": "1",
+        "phase": "END_STEP",
+        "activePlayerId": "1",
+        "pendingAction": {
+          "type": "PRIORITY"
+        },
+        "matchScore": {
+          "gameNumber": 1,
+          "gamesPerMatch": 1,
+          "winsBySeat": [0, 0],
+          "isMatchOver": false
+        },
+        "players": [
+          {
+            "id": "0",
+            "librarySize": 54,
+            "handSize": 6,
+            "hand": [
+              {
+                "id": 4,
+                "name": "Lightning Bolt",
+                "ownerId": "0"
+              },
+              {
+                "id": 7,
+                "name": "Monastery Swiftspear",
+                "ownerId": "0"
+              },
+              {
+                "id": 41,
+                "name": "Mountain",
+                "ownerId": "0"
+              },
+              {
+                "id": 60,
+                "name": "Chain Lightning",
+                "ownerId": "0"
+              },
+              {
+                "id": 43,
+                "name": "Mountain",
+                "ownerId": "0"
+              },
+              {
+                "id": 12,
+                "name": "Goblin Guide",
+                "ownerId": "0"
+              }
+            ],
+            "battlefield": [],
+            "graveyard": [],
+            "exile": []
+          },
+          {
+            "id": "1",
+            "librarySize": 53,
+            "handSize": 5,
+            "hand": [
+              {
+                "name": "Hidden card",
+                "faceDown": true
+              },
+              {
+                "name": "Hidden card",
+                "faceDown": true
+              },
+              {
+                "name": "Hidden card",
+                "faceDown": true
+              },
+              {
+                "name": "Hidden card",
+                "faceDown": true
+              },
+              {
+                "name": "Hidden card",
+                "faceDown": true
+              }
+            ],
+            "battlefield": [],
+            "graveyard": [],
+            "exile": []
+          }
+        ],
+        "stack": []
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "TURN_BEGAN",
+        "playerIndex": "0",
+        "turnNumber": 2
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "CARD_ZONE_CHANGE",
+        "fromZone": "Library",
+        "toZone": "Hand",
+        "zoneOwnerIndex": "0"
+      }
+    },
+    {
+      "type": "GAME_STATE",
+      "protocolVersion": 1,
+      "payload": {
+        "status": "ACTIVE",
+        "turnNumber": "2",
+        "phase": "MAIN1",
+        "activePlayerId": "0",
+        "pendingAction": {
+          "type": "PRIORITY"
+        },
+        "matchScore": {
+          "gameNumber": 1,
+          "gamesPerMatch": 1,
+          "winsBySeat": [0, 0],
+          "isMatchOver": false
+        },
+        "players": [
+          {
+            "id": "0",
+            "librarySize": 53,
+            "handSize": 7,
+            "hand": [
+              {
+                "id": 4,
+                "name": "Lightning Bolt",
+                "ownerId": "0"
+              },
+              {
+                "id": 7,
+                "name": "Monastery Swiftspear",
+                "ownerId": "0"
+              },
+              {
+                "id": 41,
+                "name": "Mountain",
+                "ownerId": "0"
+              },
+              {
+                "id": 60,
+                "name": "Chain Lightning",
+                "ownerId": "0"
+              },
+              {
+                "id": 43,
+                "name": "Mountain",
+                "ownerId": "0"
+              },
+              {
+                "id": 12,
+                "name": "Goblin Guide",
+                "ownerId": "0"
+              },
+              {
+                "id": 44,
+                "name": "Mountain",
+                "ownerId": "0"
+              }
+            ],
+            "battlefield": [],
+            "graveyard": [],
+            "exile": []
+          },
+          {
+            "id": "1",
+            "librarySize": 53,
+            "handSize": 5,
+            "hand": [
+              {
+                "name": "Hidden card",
+                "faceDown": true
+              },
+              {
+                "name": "Hidden card",
+                "faceDown": true
+              },
+              {
+                "name": "Hidden card",
+                "faceDown": true
+              },
+              {
+                "name": "Hidden card",
+                "faceDown": true
+              },
+              {
+                "name": "Hidden card",
+                "faceDown": true
+              }
+            ],
+            "battlefield": [],
+            "graveyard": [],
+            "exile": []
+          }
+        ],
+        "stack": []
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "CARD_ZONE_CHANGE",
+        "cardName": "Mountain",
+        "cardId": 41,
+        "fromZone": "Hand",
+        "toZone": "Battlefield",
+        "zoneOwnerIndex": "0"
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "LAND_PLAYED",
+        "cardName": "Mountain",
+        "cardId": 41,
+        "toZone": "Battlefield",
+        "playerIndex": "0"
+      }
+    },
+    {
+      "type": "GAME_STATE",
+      "protocolVersion": 1,
+      "payload": {
+        "status": "ACTIVE",
+        "turnNumber": "2",
+        "phase": "MAIN1",
+        "activePlayerId": "0",
+        "pendingAction": {
+          "type": "PRIORITY"
+        },
+        "matchScore": {
+          "gameNumber": 1,
+          "gamesPerMatch": 1,
+          "winsBySeat": [0, 0],
+          "isMatchOver": false
+        },
+        "players": [
+          {
+            "id": "0",
+            "librarySize": 53,
+            "handSize": 6,
+            "hand": [
+              {
+                "id": 4,
+                "name": "Lightning Bolt",
+                "ownerId": "0"
+              },
+              {
+                "id": 7,
+                "name": "Monastery Swiftspear",
+                "ownerId": "0"
+              },
+              {
+                "id": 60,
+                "name": "Chain Lightning",
+                "ownerId": "0"
+              },
+              {
+                "id": 43,
+                "name": "Mountain",
+                "ownerId": "0"
+              },
+              {
+                "id": 12,
+                "name": "Goblin Guide",
+                "ownerId": "0"
+              },
+              {
+                "id": 44,
+                "name": "Mountain",
+                "ownerId": "0"
+              }
+            ],
+            "battlefield": [
+              {
+                "id": 41,
+                "name": "Mountain",
+                "ownerId": "0"
+              }
+            ],
+            "graveyard": [],
+            "exile": []
+          },
+          {
+            "id": "1",
+            "librarySize": 53,
+            "handSize": 5,
+            "hand": [
+              {
+                "name": "Hidden card",
+                "faceDown": true
+              },
+              {
+                "name": "Hidden card",
+                "faceDown": true
+              },
+              {
+                "name": "Hidden card",
+                "faceDown": true
+              },
+              {
+                "name": "Hidden card",
+                "faceDown": true
+              },
+              {
+                "name": "Hidden card",
+                "faceDown": true
+              }
+            ],
+            "battlefield": [],
+            "graveyard": [],
+            "exile": []
+          }
+        ],
+        "stack": []
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "CARD_ZONE_CHANGE",
+        "cardName": "Goblin Guide",
+        "cardId": 12,
+        "fromZone": "Hand",
+        "toZone": "Stack",
+        "zoneOwnerIndex": "0"
+      }
+    },
+    {
+      "type": "GAME_STATE",
+      "protocolVersion": 1,
+      "payload": {
+        "status": "ACTIVE",
+        "turnNumber": "2",
+        "phase": "MAIN1",
+        "activePlayerId": "0",
+        "pendingAction": {
+          "type": "PAY_MANA"
+        },
+        "matchScore": {
+          "gameNumber": 1,
+          "gamesPerMatch": 1,
+          "winsBySeat": [0, 0],
+          "isMatchOver": false
+        },
+        "players": [
+          {
+            "id": "0",
+            "librarySize": 53,
+            "handSize": 5,
+            "hand": [
+              {
+                "id": 4,
+                "name": "Lightning Bolt",
+                "ownerId": "0"
+              },
+              {
+                "id": 7,
+                "name": "Monastery Swiftspear",
+                "ownerId": "0"
+              },
+              {
+                "id": 60,
+                "name": "Chain Lightning",
+                "ownerId": "0"
+              },
+              {
+                "id": 43,
+                "name": "Mountain",
+                "ownerId": "0"
+              },
+              {
+                "id": 44,
+                "name": "Mountain",
+                "ownerId": "0"
+              }
+            ],
+            "battlefield": [
+              {
+                "id": 41,
+                "name": "Mountain",
+                "ownerId": "0"
+              }
+            ],
+            "graveyard": [],
+            "exile": []
+          },
+          {
+            "id": "1",
+            "librarySize": 53,
+            "handSize": 5,
+            "hand": [
+              {
+                "name": "Hidden card",
+                "faceDown": true
+              },
+              {
+                "name": "Hidden card",
+                "faceDown": true
+              },
+              {
+                "name": "Hidden card",
+                "faceDown": true
+              },
+              {
+                "name": "Hidden card",
+                "faceDown": true
+              },
+              {
+                "name": "Hidden card",
+                "faceDown": true
+              }
+            ],
+            "battlefield": [],
+            "graveyard": [],
+            "exile": []
+          }
+        ],
+        "stack": []
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "SPELL_CAST",
+        "cardName": "Goblin Guide",
+        "cardId": 12,
+        "playerIndex": "0"
+      }
+    },
+    {
+      "type": "GAME_EVENT",
+      "protocolVersion": 1,
+      "payload": {
+        "type": "CARD_ZONE_CHANGE",
+        "cardName": "Goblin Guide",
+        "cardId": 12,
+        "fromZone": "Stack",
+        "toZone": "Battlefield",
+        "zoneOwnerIndex": "0"
+      }
+    },
+    {
+      "type": "GAME_STATE",
+      "protocolVersion": 1,
+      "payload": {
+        "status": "ACTIVE",
+        "turnNumber": "2",
+        "phase": "MAIN1",
+        "activePlayerId": "0",
+        "pendingAction": {
+          "type": "PRIORITY"
+        },
+        "matchScore": {
+          "gameNumber": 1,
+          "gamesPerMatch": 1,
+          "winsBySeat": [0, 0],
+          "isMatchOver": false
+        },
+        "players": [
+          {
+            "id": "0",
+            "librarySize": 53,
+            "handSize": 5,
+            "hand": [
+              {
+                "id": 4,
+                "name": "Lightning Bolt",
+                "ownerId": "0"
+              },
+              {
+                "id": 7,
+                "name": "Monastery Swiftspear",
+                "ownerId": "0"
+              },
+              {
+                "id": 60,
+                "name": "Chain Lightning",
+                "ownerId": "0"
+              },
+              {
+                "id": 43,
+                "name": "Mountain",
+                "ownerId": "0"
+              },
+              {
+                "id": 44,
+                "name": "Mountain",
+                "ownerId": "0"
+              }
+            ],
+            "battlefield": [
+              {
+                "id": 41,
+                "name": "Mountain",
+                "ownerId": "0"
+              },
+              {
+                "id": 12,
+                "name": "Goblin Guide",
+                "ownerId": "0"
+              }
+            ],
+            "graveyard": [],
+            "exile": []
+          },
+          {
+            "id": "1",
+            "librarySize": 53,
+            "handSize": 5,
+            "hand": [
+              {
+                "name": "Hidden card",
+                "faceDown": true
+              },
+              {
+                "name": "Hidden card",
+                "faceDown": true
+              },
+              {
+                "name": "Hidden card",
+                "faceDown": true
+              },
+              {
+                "name": "Hidden card",
+                "faceDown": true
+              },
+              {
+                "name": "Hidden card",
+                "faceDown": true
+              }
+            ],
+            "battlefield": [],
+            "graveyard": [],
+            "exile": []
+          }
+        ],
+        "stack": []
+      }
+    },
+    {
+      "type": "GAME_DELTA",
+      "protocolVersion": 1,
+      "payload": {
+        "patchKeys": ["state.phase", "state.step", "state.priorityPromptVersion", "state.sequenceNumber"]
+      }
+    },
+    {
+      "type": "GAME_DELTA",
+      "protocolVersion": 1,
+      "payload": {
+        "patchKeys": ["state.priorityPromptVersion", "state.sequenceNumber"]
+      }
+    }
+  ]
+}

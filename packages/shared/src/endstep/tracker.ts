@@ -1,4 +1,5 @@
 import { MatchSession, type MatchSessionDeps, type SessionEvent } from '../domain/match-session.ts';
+import { type Decklist, type LibraryView, OwnLibraryTracker } from './own-library.ts';
 import type { PublicGameMessage } from './protocol.ts';
 
 /** What the overlay shows about the match in progress. */
@@ -23,6 +24,8 @@ export class EndstepMatchTracker {
   private viewer: string | null = null;
   private pending: PublicGameMessage[] = [];
   private gamesPerMatch: number | undefined;
+  private gameNumber = 1;
+  private readonly library = new OwnLibraryTracker();
 
   constructor(
     deps: MatchSessionDeps,
@@ -47,6 +50,7 @@ export class EndstepMatchTracker {
     const viewer = this.viewer;
     switch (message.kind) {
       case 'game-started':
+        this.library.enterGame(this.gameNumber, 0);
         this.emit(
           this.session.observe({
             type: 'game-started',
@@ -56,7 +60,17 @@ export class EndstepMatchTracker {
         );
         return;
       case 'turn-began':
+        this.library.turnBegan();
         this.attachMidGame(message.turnNumber, message.seat, viewer);
+        return;
+      case 'hand-kept':
+        if (message.seat === viewer) this.library.handKept();
+        return;
+      case 'own-cards':
+        if (message.seat === viewer) this.library.observe(message);
+        return;
+      case 'library-touched':
+        if (message.seat === viewer) this.library.touched(message);
         return;
       case 'card-public':
         if (message.seat !== viewer) this.session.observe({ type: 'opponent-card-seen', name: message.card });
@@ -71,6 +85,8 @@ export class EndstepMatchTracker {
         return;
       case 'score':
         this.gamesPerMatch = message.gamesPerMatch;
+        this.gameNumber = message.gameNumber;
+        this.library.enterGame(message.gameNumber, message.turnNumber);
         if (
           message.active &&
           !message.isMatchOver &&
@@ -80,6 +96,11 @@ export class EndstepMatchTracker {
           this.attachMidGame(message.turnNumber, message.activeSeat, viewer);
         return;
     }
+  }
+
+  /** The viewer's library for exact draw odds, given their active decklist (ADR-0016). */
+  libraryView(deck: Decklist | null): LibraryView {
+    return this.viewer === null ? { status: 'unavailable', reason: 'waiting' } : this.library.view(deck);
   }
 
   /** The viewer left the game screen (navigation, concession, closed tab). */
