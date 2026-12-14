@@ -2,6 +2,7 @@ import '../lib/zod-jitless';
 import {
   CardEntrySchema,
   createBackup,
+  currentList,
   FormatSchema,
   parseBackup,
   telemetryEventsFor,
@@ -22,6 +23,7 @@ import {
   idbSnapshotStore,
   PreMigrationSnapshotSchema,
 } from '../lib/db/migration-guard';
+import { syncDeckLibrary } from '../lib/decks/deck-library-sync';
 import { importDeck } from '../lib/decks/deck-service';
 import { buildGuide } from '../lib/decks/guide-service';
 import { enrichCompletedMatch } from '../lib/decks/match-enrichment';
@@ -180,6 +182,21 @@ export default defineBackground({
       await decks.save({ ...deck, name: name.slice(0, 120), updatedAt: new Date().toISOString() });
       changed('decks', [deck.id]);
     });
+    onMessage('deck:sync-library', async ({ data }) => {
+      const { result, savedIds } = await syncDeckLibrary(data, {
+        decks,
+        now: () => new Date(),
+        newId: () => crypto.randomUUID(),
+      });
+      if (savedIds.length > 0) changed('decks', savedIds);
+      if (result.ok && result.created + result.revised + result.updated > 0)
+        await logger.log(
+          'info',
+          'decks.synced',
+          `created=${result.created} revised=${result.revised} updated=${result.updated}`,
+        );
+      return result;
+    });
     onMessage('deck:revision-set-removed', async ({ data }) => {
       const deck = await decks.get(data.deckId);
       const removed = RemovedCardsSchema.safeParse(data.removed);
@@ -238,12 +255,12 @@ export default defineBackground({
     onMessage('deck:active-main', async () => {
       const deckId = await activeDeckId.getValue().catch(() => '');
       const deck = deckId ? await decks.get(deckId) : undefined;
-      return deck ? deck.mainboard.map(({ name, count }) => ({ name, count })) : null;
+      return deck ? currentList(deck).map(({ name, count }) => ({ name, count })) : null;
     });
     onMessage('deck:active-info', async () => {
       const deckId = await activeDeckId.getValue().catch(() => '');
       const deck = deckId ? await decks.get(deckId) : undefined;
-      return deck ? { name: deck.name, size: deck.mainboard.reduce((n, e) => n + e.count, 0) } : null;
+      return deck ? { name: deck.name, size: currentList(deck).reduce((n, e) => n + e.count, 0) } : null;
     });
     onMessage('guide:active', async ({ data }) => {
       const deckId = await activeDeckId.getValue().catch(() => '');

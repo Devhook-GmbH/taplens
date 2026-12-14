@@ -327,3 +327,57 @@ describe('exact draw odds: library store (ADR-0016)', () => {
     tracking.dispose();
   });
 });
+
+describe('saved decks from the game client (ADR-0022)', () => {
+  const deck = {
+    id: 'es-1',
+    name: 'Izzet Prowess',
+    format: 'modern',
+    folder: 'Tournament',
+    mainboard: [{ name: 'Lightning Bolt', count: 4 }],
+    sideboard: [],
+  };
+  const setupSync = (sync: (decks: readonly unknown[]) => Promise<unknown>) => {
+    const report = vi.fn();
+    const tracking = createEndstepTracking({
+      win: window,
+      detector: new MatchDetector(document, undefined, { schedule: (cb) => queueMicrotask(cb) }),
+      saveMatch: async () => undefined,
+      syncDeckLibrary: sync,
+      report,
+    });
+    return { report, tracking };
+  };
+
+  it('passes a valid deck-library message to the background, and nothing else', async () => {
+    const sync = vi.fn(async () => undefined);
+    const { tracking } = setupSync(sync);
+    fromTap({ source: BRIDGE_SOURCE, version: 1, kind: 'deck-library', decks: [deck] });
+    // Forged or over-sharing messages are dropped whole: an owner, a token, a foreign origin.
+    fromTap({
+      source: BRIDGE_SOURCE,
+      version: 1,
+      kind: 'deck-library',
+      decks: [{ ...deck, ownerId: 'u-1' }],
+    });
+    fromTap({ source: BRIDGE_SOURCE, version: 1, kind: 'deck-library', decks: [deck], token: 'x' });
+    fromTap(
+      { source: BRIDGE_SOURCE, version: 1, kind: 'deck-library', decks: [deck] },
+      window,
+      'https://evil.example',
+    );
+    fromTap({ source: BRIDGE_SOURCE, version: 1, kind: 'deck-library', decks: [] });
+    await flush();
+    expect(sync).toHaveBeenCalledTimes(1);
+    expect(sync).toHaveBeenCalledWith([deck]);
+    tracking.dispose();
+  });
+
+  it('a failed sync is one diagnostic line, never an error in the page', async () => {
+    const { report, tracking } = setupSync(() => Promise.reject(new Error('background restarting')));
+    fromTap({ source: BRIDGE_SOURCE, version: 1, kind: 'deck-library', decks: [deck] });
+    await flush();
+    expect(report).toHaveBeenCalledWith('warn', 'decks.sync-failed', expect.any(String));
+    tracking.dispose();
+  });
+});

@@ -1,5 +1,6 @@
 import {
   type Archetype,
+  currentList,
   type Deck,
   deckSize,
   formatDisplayName,
@@ -41,8 +42,8 @@ export const deckSheet = (
   { kind: 'title', text: deck.name },
   { kind: 'text', text: formatDisplayName(deck.format) },
   { kind: 'gap' },
-  { kind: 'heading', text: interpolate(s.pdfMain, { n: String(deckSize(deck.mainboard)) }) },
-  ...deck.mainboard.map((e) => ({ kind: 'text' as const, text: `${e.count} ${e.name}` })),
+  { kind: 'heading', text: interpolate(s.pdfMain, { n: String(deckSize(currentList(deck))) }) },
+  ...currentList(deck).map((e) => ({ kind: 'text' as const, text: `${e.count} ${e.name}` })),
   { kind: 'gap' },
   { kind: 'heading', text: interpolate(s.pdfSide, { n: String(deckSize(deck.sideboard)) }) },
   ...deck.sideboard.map((e) => ({ kind: 'text' as const, text: `${e.count} ${e.name}` })),

@@ -50,7 +50,8 @@ export const importDeck = (
 
 /**
  * Links a completed match to the deck the player had selected (unless the match already names
- * one), and takes the deck's format when the game client did not report a known one.
+ * one), with the revision the player plays now (a synced deck that changed), and takes the deck's
+ * format when the game client did not report a known one.
  */
 export const withActiveDeck = (match: Match, deck: Deck | undefined): Match => {
   if (!deck || match.deckId) return match;
@@ -58,6 +59,7 @@ export const withActiveDeck = (match: Match, deck: Deck | undefined): Match => {
   return {
     ...match,
     deckId: deck.id,
+    ...(deck.currentRevisionId && !match.deckRevisionId ? { deckRevisionId: deck.currentRevisionId } : {}),
     format,
     ...(format === match.format ? {} : { formatSource: 'deck' as const }),
   };

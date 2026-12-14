@@ -1,4 +1,4 @@
-import { type Archetype, type Deck, deckSize } from '@taplens/shared';
+import { type Archetype, currentList, type Deck, deckSize } from '@taplens/shared';
 import { interpolate } from '@taplens/shared/i18n';
 import { useCallback, useEffect, useId, useState } from 'react';
 import { DeckImportDialog, formatLabel } from '../../components/DeckImportDialog';
@@ -99,7 +99,7 @@ export const DeckPicker = ({
         <div className="flex items-center justify-between gap-2 text-xs text-ink-300">
           <span>
             {formatLabel(current.format, strings)} ·{' '}
-            {interpolate(strings.deckCount, { count: String(deckSize(current.mainboard)) })}
+            {interpolate(strings.deckCount, { count: String(deckSize(currentList(current))) })}
           </span>
           <button
             type="button"

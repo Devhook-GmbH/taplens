@@ -77,6 +77,15 @@ describe('withActiveDeck', () => {
     });
   });
 
+  it('records the revision the player plays now (a synced deck that changed)', () => {
+    const current = '00000000-0000-4000-8000-0000000000e1';
+    expect(withActiveDeck(match, { ...deck, currentRevisionId: current })).toMatchObject({
+      deckId: deck.id,
+      deckRevisionId: current,
+    });
+    expect(withActiveDeck(match, deck)).not.toHaveProperty('deckRevisionId');
+  });
+
   it('leaves the match alone without a deck or when it already names one', () => {
     expect(withActiveDeck(match, undefined)).toBe(match);
     const named = { ...match, deckId: '00000000-0000-4000-8000-0000000000ff' };

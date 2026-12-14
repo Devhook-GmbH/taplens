@@ -35,6 +35,7 @@ export default defineContentScript({
         sendMessage('match:set-archetype', { id, opponentArchetypeId }),
       activeDeck: () => sendMessage('deck:active-main', undefined),
       onActiveDeckChange: (callback) => activeDeckId.watch(() => callback()),
+      syncDeckLibrary: (decks) => sendMessage('deck:sync-library', [...decks]),
       report,
     });
     detector.subscribe((state) => {

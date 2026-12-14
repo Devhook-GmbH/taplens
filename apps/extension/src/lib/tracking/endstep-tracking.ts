@@ -1,4 +1,5 @@
 import type { Match } from '@taplens/shared';
+import type { BridgeExternalDeck } from '@taplens/shared/endstep/bridge';
 import type { Decklist, LibraryView } from '@taplens/shared/endstep/own-library';
 import { EndstepMatchTracker, type GameSnapshot } from '@taplens/shared/endstep/tracker';
 import type { DetectorState, MatchDetector } from '../detection/match-detector';
@@ -55,6 +56,8 @@ export interface EndstepTrackingDeps {
   readonly activeDeck?: () => Promise<ReadonlyArray<{ name: string; count: number }> | null>;
   /** Calls back when the player picks another active deck; returns an unsubscribe function. */
   readonly onActiveDeckChange?: (callback: () => void) => () => void;
+  /** Stores the viewer's own saved decks read from the client (background, ADR-0022). */
+  readonly syncDeckLibrary?: (decks: readonly BridgeExternalDeck[]) => Promise<unknown>;
   readonly now?: () => Date;
   readonly newId?: () => string;
 }
@@ -149,6 +152,13 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
       deps.detector.noteGameActivity();
       for (const message of messages) tracker.handle(message);
       publish();
+    },
+    onDeckLibrary(decks) {
+      // Independent of game tracking: the deck list is read on the client's deck pages too.
+      if (!deps.syncDeckLibrary || decks.length === 0) return;
+      deps
+        .syncDeckLibrary(decks)
+        .catch(() => deps.report('warn', 'decks.sync-failed', 'saved decks could not be synced'));
     },
     onUnsupportedProtocol() {
       if (disabled) return;

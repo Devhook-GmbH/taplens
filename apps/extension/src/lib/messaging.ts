@@ -37,6 +37,11 @@ export type BackupImportResult =
   | { readonly ok: true; readonly matches: number; readonly decks: number; readonly skipped: number }
   | { readonly ok: false; readonly reason: 'not-json' | 'not-a-backup' | 'storage' };
 
+/** Outcome of a saved-decks sync (counts only). */
+export type DeckLibrarySyncResult =
+  | { ok: true; created: number; revised: number; updated: number; unchanged: number }
+  | { ok: false; reason: 'invalid' | 'storage' };
+
 /** Typed RPC between content script / popup and the background service worker. */
 interface ProtocolMap {
   'match:save'(match: Match): void;
@@ -61,6 +66,8 @@ interface ProtocolMap {
   /** The player corrected the deck of a match ('' = no deck); clears the recognised revision. */
   'match:set-deck'(input: { id: string; deckId: string }): void;
   'deck:rename'(input: { id: string; name: string }): void;
+  /** The viewer's own saved decks read from the game client (ADR-0022); re-validated here. */
+  'deck:sync-library'(decks: unknown[]): DeckLibrarySyncResult;
   /** The player entered the copies a revision took out (play only shows what came in). */
   'deck:revision-set-removed'(input: { deckId: string; revisionId: string; removed: CardEntry[] }): void;
   /** The metagame catalogue in use (bundled seed or newer published copy). No network call. */
