@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import {
   BUG_REPORT_DESCRIPTION_MAX,
   type BugReport,
@@ -33,8 +33,8 @@ const BugReportRowSchema = z.object({
   id: z.uuid(),
   created_at: z.string(),
   status: BugReportStatusSchema,
-  resolved_at: z.string().nullable(),
-  description: z.string().nullable(),
+  resolved_at: z.nullable(z.string()),
+  description: z.nullable(z.string()),
   snapshot: z.unknown(),
 });
 

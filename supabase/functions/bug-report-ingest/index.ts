@@ -3,10 +3,13 @@
 // two runtimes, and the server never trusts the client's redaction.
 import { createClient } from '@supabase/supabase-js';
 import { sanitizeBugReportSubmission } from '../../../packages/shared/src/domain/bug-report.ts';
+import { useEnglishErrors } from '../../../packages/shared/src/zod.ts';
 import { allowedOrigin, jsonResponder, parseOrigins } from '../_shared/http.ts';
 
 // 100 diagnostic events × ≤ 500 chars + metadata + 1 000-char description, with headroom.
 const MAX_BODY_BYTES = 96 * 1024;
+
+useEnglishErrors(); // same issue messages as classic zod (ADR-0018)
 
 // Extension origins only (chrome-extension://<id>), shared with telemetry-ingest.
 const json = jsonResponder({ allowHeaders: 'content-type' });

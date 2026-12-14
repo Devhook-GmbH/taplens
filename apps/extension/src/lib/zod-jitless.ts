@@ -1,8 +1,8 @@
-import { config } from 'zod';
+import { configureZodForCsp } from '@taplens/shared/zod';
 
 /**
- * MV3 extension pages forbid `eval`/`new Function` (CSP). Zod 4 would probe for them to JIT-compile
- * object parsers; jitless mode skips the probe (no CSP violation reports) and uses the interpreter.
+ * MV3 extension pages forbid `eval`/`new Function` (CSP): jitless parsing, plus the English issue
+ * messages classic zod registered by default (shared schemas use `zod/mini`, ADR-0018).
  * Import this module first in every entrypoint.
  */
-config({ jitless: true });
+configureZodForCsp();

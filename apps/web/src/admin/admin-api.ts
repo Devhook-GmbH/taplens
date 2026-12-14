@@ -9,7 +9,7 @@ import {
   type BugReportStatus,
   BugReportUpdateSchema,
 } from '@taplens/shared';
-import type { z } from 'zod';
+import type * as z from 'zod/mini';
 
 export type ApiFailure =
   | 'unauthenticated'
@@ -71,7 +71,10 @@ export class HttpAdminApi implements AdminApi {
     return result.ok ? { ok: true, data: result.data.report } : result;
   }
 
-  private async call<S extends z.ZodType>(request: AdminRequest, schema: S): Promise<ApiResult<z.infer<S>>> {
+  private async call<S extends z.ZodMiniType>(
+    request: AdminRequest,
+    schema: S,
+  ): Promise<ApiResult<z.infer<S>>> {
     const token = await this.deps.accessToken();
     if (!token) return { ok: false, reason: 'unauthenticated' };
 

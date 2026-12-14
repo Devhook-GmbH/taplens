@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { CardEntrySchema, FormatSchema } from './card.ts';
 import { GameResultSchema } from './match.ts';
 
@@ -15,14 +15,14 @@ export const TELEMETRY_SCHEMA_VERSION = 1 as const;
 export const SideboardTelemetryEventSchema = z.strictObject({
   schemaVersion: z.literal(TELEMETRY_SCHEMA_VERSION),
   /** ISO week, e.g. "2026-W49": coarse enough to prevent re-identification via timing. */
-  isoWeek: z.string().regex(/^\d{4}-W(0[1-9]|[1-4]\d|5[0-3])$/),
+  isoWeek: z.string().check(z.regex(/^\d{4}-W(0[1-9]|[1-4]\d|5[0-3])$/)),
   format: FormatSchema,
-  playerArchetypeId: z.string().min(1).max(80),
-  opponentArchetypeId: z.string().min(1).max(80),
-  gameNumber: z.number().int().min(2).max(5),
+  playerArchetypeId: z.string().check(z.minLength(1), z.maxLength(80)),
+  opponentArchetypeId: z.string().check(z.minLength(1), z.maxLength(80)),
+  gameNumber: z.number().check(z.int(), z.gte(2), z.lte(5)),
   onThePlay: z.boolean(),
-  sideIn: z.array(CardEntrySchema).max(30),
-  sideOut: z.array(CardEntrySchema).max(30),
+  sideIn: z.array(CardEntrySchema).check(z.maxLength(30)),
+  sideOut: z.array(CardEntrySchema).check(z.maxLength(30)),
   result: GameResultSchema,
 });
 export type SideboardTelemetryEvent = z.infer<typeof SideboardTelemetryEventSchema>;

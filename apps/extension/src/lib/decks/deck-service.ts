@@ -7,6 +7,7 @@ import {
   type Match,
   parseDecklist,
 } from '@taplens/shared';
+import * as z from 'zod/mini';
 
 export interface DeckImportInput {
   readonly name: string;
@@ -36,7 +37,7 @@ export const importDeck = (
   const candidate = {
     id: deps.newId(),
     name: input.name.trim() || 'Deck',
-    format: FormatSchema.catch('other').parse(input.format),
+    format: z.catch(FormatSchema, 'other').parse(input.format),
     ...(input.archetypeId ? { archetypeId: input.archetypeId } : {}),
     mainboard: parsed.mainboard,
     sideboard: parsed.sideboard,

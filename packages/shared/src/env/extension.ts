@@ -1,5 +1,5 @@
-import { z } from 'zod';
-import { booleanFlag, publishableKey, secureUrl } from './primitives.ts';
+import * as z from 'zod/mini';
+import { optionalFlag, publishableKey, secureUrl } from './primitives.ts';
 
 /**
  * Browser extension (apps/extension) build-time configuration. These values are compiled into
@@ -15,22 +15,28 @@ export const ExtensionEnvSchema = z.object({
    * Firefox add-on id from the AMO listing (`name@domain` or `{uuid}`). Optional: only signed
    * Firefox releases need it; Chromium builds and CI verification builds work without it.
    */
-  WXT_FIREFOX_ADDON_ID: z
-    .string()
-    .trim()
-    .regex(/^(?:[\w.+-]+@[\w.-]+|\{[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\})$/i, {
-      message: 'must be an add-on id like name@domain or {uuid}',
-    })
-    .optional()
-    .or(z.literal('').transform(() => undefined)),
+  WXT_FIREFOX_ADDON_ID: z.union([
+    z.optional(
+      z
+        .string()
+        .check(
+          z.trim(),
+          z.regex(
+            /^(?:[\w.+-]+@[\w.-]+|\{[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\})$/i,
+            { message: 'must be an add-on id like name@domain or {uuid}' },
+          ),
+        ),
+    ),
+    z.pipe(
+      z.literal(''),
+      z.transform(() => undefined),
+    ),
+  ]),
   /**
    * Optional free account + cloud sync (Step 6, ADR-0017). OFF unless "true": it ships only once
    * custom SMTP is live and the privacy policy's account section is published (GitHub Variable
    * ENABLE_ACCOUNT_SYNC; unset in CI arrives as "").
    */
-  WXT_ACCOUNT_SYNC: booleanFlag
-    .or(z.literal('').transform(() => false))
-    .optional()
-    .transform((v) => v === true),
+  WXT_ACCOUNT_SYNC: optionalFlag,
 });
 export type ExtensionEnv = z.infer<typeof ExtensionEnvSchema>;

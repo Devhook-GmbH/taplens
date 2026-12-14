@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { DiagnosticSnapshotSchema } from './diagnostics.ts';
 
 export const BUG_REPORT_DESCRIPTION_MAX = 1_000;
@@ -10,7 +10,7 @@ export const BUG_REPORT_DESCRIPTION_MAX = 1_000;
  */
 export const BugReportSubmissionSchema = z.strictObject({
   snapshot: DiagnosticSnapshotSchema,
-  description: z.string().trim().max(BUG_REPORT_DESCRIPTION_MAX).optional(),
+  description: z.optional(z.string().check(z.trim(), z.maxLength(BUG_REPORT_DESCRIPTION_MAX))),
 });
 export type BugReportSubmission = z.infer<typeof BugReportSubmissionSchema>;
 
@@ -25,8 +25,8 @@ export const BugReportSchema = z.strictObject({
   id: z.uuid(),
   createdAt: z.iso.datetime(),
   status: BugReportStatusSchema,
-  resolvedAt: z.iso.datetime().nullable(),
-  description: z.string().nullable(),
-  snapshot: DiagnosticSnapshotSchema.nullable(),
+  resolvedAt: z.nullable(z.iso.datetime()),
+  description: z.nullable(z.string()),
+  snapshot: z.nullable(DiagnosticSnapshotSchema),
 });
 export type BugReport = z.infer<typeof BugReportSchema>;

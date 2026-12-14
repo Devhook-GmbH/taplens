@@ -1,0 +1,305 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`validation contract fingerprint (zod → zod/mini parity) > AdminErrorSchema 1`] = `
+{
+  "cases": 70,
+  "ok": 2,
+  "sha256": "cbdb0eae4584fd7fc2f461a7060a0c2b399c6313fcac8c32a290da45157c3fa8",
+}
+`;
+
+exports[`validation contract fingerprint (zod → zod/mini parity) > AdminOverviewSchema 1`] = `
+{
+  "cases": 881,
+  "ok": 131,
+  "sha256": "ec7096eb89baa8a6e1f4e64eb8fc33612872512314a0e12edf7a16ab67b0dd5c",
+}
+`;
+
+exports[`validation contract fingerprint (zod → zod/mini parity) > AdminRequestSchema.list 1`] = `
+{
+  "cases": 140,
+  "ok": 8,
+  "sha256": "8a6f53c3107bb734b271ee5a8383dc01b23e4daee89d276c727554a960c9f9c4",
+}
+`;
+
+exports[`validation contract fingerprint (zod → zod/mini parity) > AdminRequestSchema.overview 1`] = `
+{
+  "cases": 70,
+  "ok": 2,
+  "sha256": "421d9a5737c341204451c421806f03e346fcb9501e8d833e9ad5170876e02638",
+}
+`;
+
+exports[`validation contract fingerprint (zod → zod/mini parity) > AdminRequestSchema.set 1`] = `
+{
+  "cases": 140,
+  "ok": 5,
+  "sha256": "c4aac5cfce9aa1a8455cf45cf0f78faa1677e97d57158acc02942960d17dcd2a",
+}
+`;
+
+exports[`validation contract fingerprint (zod → zod/mini parity) > ArchetypeSchema 1`] = `
+{
+  "cases": 281,
+  "ok": 62,
+  "sha256": "02f3443a817ee41009b001c3ca55be563b7302593ddbf728fe3ca9da248d2c64",
+}
+`;
+
+exports[`validation contract fingerprint (zod → zod/mini parity) > BackupEnvelopeSchema 1`] = `
+{
+  "cases": 842,
+  "ok": 641,
+  "sha256": "b8825e2f54f4e096239d7df3b725646527215c2ff0ca125ac0563e5bbe52bbd3",
+}
+`;
+
+exports[`validation contract fingerprint (zod → zod/mini parity) > BugReportListSchema 1`] = `
+{
+  "cases": 351,
+  "ok": 42,
+  "sha256": "bfc06e6530643ba52d1de048c351b537bf8ecf037589c591104cd5eee4bb2292",
+}
+`;
+
+exports[`validation contract fingerprint (zod → zod/mini parity) > BugReportSchema 1`] = `
+{
+  "cases": 526,
+  "ok": 90,
+  "sha256": "455179fd30a1c92bf1fab894f0780254c1ca40a55e13c1ecde7ea09413ba70b5",
+}
+`;
+
+exports[`validation contract fingerprint (zod → zod/mini parity) > BugReportSubmissionSchema 1`] = `
+{
+  "cases": 386,
+  "ok": 82,
+  "sha256": "dd34ed61389c790f1fb6d976e3bee33dc9d71f3cf205be35d8315f19321ea4db",
+}
+`;
+
+exports[`validation contract fingerprint (zod → zod/mini parity) > BugReportUpdateSchema 1`] = `
+{
+  "cases": 527,
+  "ok": 90,
+  "sha256": "032a412374f68b89de3532cb03ea5aebedd45491d883993e75cb398f1fe3851d",
+}
+`;
+
+exports[`validation contract fingerprint (zod → zod/mini parity) > CardEntrySchema 1`] = `
+{
+  "cases": 105,
+  "ok": 21,
+  "sha256": "24f48dfe7c6deb4c2e71e965f9eff9e13a06c64b17ce9c34a3f8d57a50d5cf62",
+}
+`;
+
+exports[`validation contract fingerprint (zod → zod/mini parity) > CardNameSchema 1`] = `
+{
+  "cases": 34,
+  "ok": 18,
+  "sha256": "3ca1bb586e71e25b061e4c4f14511e358d8d74565b1f3ffb9aea4b23dfd6d215",
+}
+`;
+
+exports[`validation contract fingerprint (zod → zod/mini parity) > ChromeWebStoreAuthEnvSchema 1`] = `
+{
+  "cases": 140,
+  "ok": 41,
+  "sha256": "203c8e106f2570a0cc79f175d994e4058d8179145357aef42e6998b5035ade94",
+}
+`;
+
+exports[`validation contract fingerprint (zod → zod/mini parity) > DeckSchema 1`] = `
+{
+  "cases": 527,
+  "ok": 95,
+  "sha256": "4f45384438800ba0608d285f52735b7f15fd60adf4b29aecfe1c51504b1ab88f",
+}
+`;
+
+exports[`validation contract fingerprint (zod → zod/mini parity) > DiagnosticSnapshotSchema 1`] = `
+{
+  "cases": 456,
+  "ok": 83,
+  "sha256": "c77726fb19fcce39da0baaebce61e37bf146badbd110e8331e56aa63a2c4e3f4",
+}
+`;
+
+exports[`validation contract fingerprint (zod → zod/mini parity) > ExtensionEnvSchema 1`] = `
+{
+  "cases": 280,
+  "ok": 45,
+  "sha256": "ef34fa6ad6d3563ece51cb7e870caa1965357187730e21578baf7c9a9ab11c5f",
+}
+`;
+
+exports[`validation contract fingerprint (zod → zod/mini parity) > FormatSchema 1`] = `
+{
+  "cases": 34,
+  "ok": 2,
+  "sha256": "6cbbffe9524293d4184ea7ab2b631d62bb27fc00016da7ec69516dec45c65469",
+}
+`;
+
+exports[`validation contract fingerprint (zod → zod/mini parity) > GameSchema 1`] = `
+{
+  "cases": 386,
+  "ok": 37,
+  "sha256": "8838752916c105b3f44366b2b236d83de24ec1d768c3a557fb5128c89c341205",
+}
+`;
+
+exports[`validation contract fingerprint (zod → zod/mini parity) > LocalePreferenceSchema 1`] = `
+{
+  "cases": 34,
+  "ok": 1,
+  "sha256": "7e530172e811a4614aff11691c11b5af913cb2ce07610da188e82af72e3b3346",
+}
+`;
+
+exports[`validation contract fingerprint (zod → zod/mini parity) > LocaleSchema 1`] = `
+{
+  "cases": 34,
+  "ok": 1,
+  "sha256": "04d440be0d011285e16ece6ac7cc7ec64cf7b8232f4227caf6c37a1ba306f4f2",
+}
+`;
+
+exports[`validation contract fingerprint (zod → zod/mini parity) > MatchSchema 1`] = `
+{
+  "cases": 526,
+  "ok": 55,
+  "sha256": "92a7e4d0543a517b150e2162d5358a232e1d4f9a3c058b4e33247159a29f467d",
+}
+`;
+
+exports[`validation contract fingerprint (zod → zod/mini parity) > ReleaseEmailEnvSchema 1`] = `
+{
+  "cases": 280,
+  "ok": 74,
+  "sha256": "eb35e1fc8aa24ef379114896fa1a941dec258b7c2dbc863f082a79ac17b004e0",
+}
+`;
+
+exports[`validation contract fingerprint (zod → zod/mini parity) > SideboardGuideSchema 1`] = `
+{
+  "cases": 351,
+  "ok": 53,
+  "sha256": "d93029561dfd2ff7408231d50867a6218a3c70bebbf2fe725ff1bbb9857158e7",
+}
+`;
+
+exports[`validation contract fingerprint (zod → zod/mini parity) > SideboardTelemetryEventSchema 1`] = `
+{
+  "cases": 597,
+  "ok": 95,
+  "sha256": "76e01f46d4ee294011277254a73423429eb4f17020053118459aa169a102e56a",
+}
+`;
+
+exports[`validation contract fingerprint (zod → zod/mini parity) > WebEnvSchema 1`] = `
+{
+  "cases": 490,
+  "ok": 127,
+  "sha256": "a8471c2fca49213906767d599f72981f3c140411df7bef6666ab6de6b6d1997a",
+}
+`;
+
+exports[`validation contract fingerprint (zod → zod/mini parity) > booleanFlag 1`] = `
+{
+  "cases": 34,
+  "ok": 5,
+  "sha256": "9d4da5acd658482421aa9ba90753aca058358d0fe96489d99a7db40831fe7b5d",
+}
+`;
+
+exports[`validation contract fingerprint (zod → zod/mini parity) > italianVatId 1`] = `
+{
+  "cases": 34,
+  "ok": 1,
+  "sha256": "4b012b0951ab0089303b61e9e433e2478c675130416fac98b17b3b17c6ee5c1e",
+}
+`;
+
+exports[`validation contract fingerprint (zod → zod/mini parity) > optionalText 1`] = `
+{
+  "cases": 34,
+  "ok": 21,
+  "sha256": "e820fe951d452f2e155046cf51d7607747a6b8ab96265b020a238d90333429bc",
+}
+`;
+
+exports[`validation contract fingerprint (zod → zod/mini parity) > parseAdminEmails 1`] = `
+{
+  "cases": 34,
+  "ok": 34,
+  "sha256": "ae954e88870ce79b27c10158b0366d886dd4f3c4d7199221688c4051c085534e",
+}
+`;
+
+exports[`validation contract fingerprint (zod → zod/mini parity) > parseBackup 1`] = `
+{
+  "cases": 842,
+  "ok": 842,
+  "sha256": "c3d3bcb9651cddf0d813337e69e96f622277be736c1417e54a508e8c73ca1be6",
+}
+`;
+
+exports[`validation contract fingerprint (zod → zod/mini parity) > parseEnv.release 1`] = `
+{
+  "cases": 280,
+  "ok": 280,
+  "sha256": "19df25832d7f4feec8846671ee4f26581ac1ba94460da7cf65bbe67315e30d8b",
+}
+`;
+
+exports[`validation contract fingerprint (zod → zod/mini parity) > parseEnv.web 1`] = `
+{
+  "cases": 490,
+  "ok": 490,
+  "sha256": "d8bc63fc1c42a022efad9e213ce9de1e84174b4ad9436673f09778265cead578",
+}
+`;
+
+exports[`validation contract fingerprint (zod → zod/mini parity) > publishableKey 1`] = `
+{
+  "cases": 34,
+  "ok": 18,
+  "sha256": "a0fd0cdd58612d3a008a1184caff6dfd882a14582a4b6b37c4e0fb7792863d24",
+}
+`;
+
+exports[`validation contract fingerprint (zod → zod/mini parity) > sanitizeBugReportSubmission 1`] = `
+{
+  "cases": 386,
+  "ok": 386,
+  "sha256": "40ce2dfd8337653241adce28ccce03f2278306f84aa3447531866d158d6b8590",
+}
+`;
+
+exports[`validation contract fingerprint (zod → zod/mini parity) > secureUrl 1`] = `
+{
+  "cases": 34,
+  "ok": 3,
+  "sha256": "b41d021b5f832b0f46d0800047bca43215ad41d56f1c9f1cfc04d0fd8bdf6a55",
+}
+`;
+
+exports[`validation contract fingerprint (zod → zod/mini parity) > toBugReport 1`] = `
+{
+  "cases": 526,
+  "ok": 526,
+  "sha256": "878f522c4f41c622402250908c8fe33ab3a7a95d1f0d14f472f507cd4c69af1f",
+}
+`;
+
+exports[`validation contract fingerprint (zod → zod/mini parity) > translationIssues 1`] = `
+{
+  "cases": 211,
+  "ok": 211,
+  "sha256": "0e81845cdee8955fb8a7d4df1e19ff6b15f428816b5df5734fbc738047ffdfab",
+}
+`;

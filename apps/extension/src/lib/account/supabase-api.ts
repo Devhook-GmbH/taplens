@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 
 /**
  * Minimal Supabase client for the optional account (Step 6, ADR-0017): Auth (GoTrue) e-mail OTP and
@@ -17,18 +17,18 @@ export interface Session {
 }
 
 export const SessionSchema = z.strictObject({
-  accessToken: z.string().min(1),
-  refreshToken: z.string().min(1),
-  expiresAt: z.number().int().positive(),
+  accessToken: z.string().check(z.minLength(1)),
+  refreshToken: z.string().check(z.minLength(1)),
+  expiresAt: z.number().check(z.int(), z.positive()),
   userId: z.uuid(),
   email: z.email(),
 });
 
 const TokenResponseSchema = z.object({
-  access_token: z.string().min(1),
-  refresh_token: z.string().min(1),
-  expires_in: z.number().positive(),
-  expires_at: z.number().int().positive().optional(),
+  access_token: z.string().check(z.minLength(1)),
+  refresh_token: z.string().check(z.minLength(1)),
+  expires_in: z.number().check(z.positive()),
+  expires_at: z.optional(z.number().check(z.int(), z.positive())),
   user: z.object({ id: z.uuid(), email: z.email() }),
 });
 
@@ -42,7 +42,12 @@ export interface RemoteRow {
   readonly updatedAt: string;
 }
 const RemoteRowsSchema = z.array(
-  z.object({ id: z.uuid(), payload: z.unknown(), deleted: z.boolean(), updated_at: z.string().min(1) }),
+  z.object({
+    id: z.uuid(),
+    payload: z.unknown(),
+    deleted: z.boolean(),
+    updated_at: z.string().check(z.minLength(1)),
+  }),
 );
 
 export interface Cursor {

@@ -1,4 +1,5 @@
-import type { z } from 'zod';
+import * as z from 'zod/mini';
+import { useEnglishErrors } from '../zod.ts';
 
 export class EnvValidationError extends Error {
   constructor(
@@ -18,12 +19,13 @@ export class EnvValidationError extends Error {
  * Validate an environment source against a schema and fail fast.
  * SECURITY: error messages contain only variable NAMES and rule descriptions — never values.
  */
-export const parseEnv = <S extends z.ZodType>(
+export const parseEnv = <S extends z.core.$ZodType>(
   schema: S,
   source: Record<string, unknown>,
   label: string,
 ): z.infer<S> => {
-  const result = schema.safeParse(source);
+  useEnglishErrors();
+  const result = z.safeParse(schema, source);
   if (result.success) return result.data;
   const issues = result.error.issues.map((issue) => {
     const key = issue.path.join('.') || '(root)';

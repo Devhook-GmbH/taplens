@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import {
   type ApiFailure,
   type Cursor,
@@ -35,16 +35,16 @@ export interface Item {
   setValue(value: unknown): Promise<void>;
 }
 
-const CursorSchema = z.strictObject({ updatedAt: z.string().min(1), id: z.uuid() });
+const CursorSchema = z.strictObject({ updatedAt: z.string().check(z.minLength(1)), id: z.uuid() });
 const SyncStateSchema = z.strictObject({
   initialDone: z.boolean(),
   dirty: z.strictObject({ decks: z.array(z.uuid()), guides: z.array(z.uuid()), matches: z.array(z.uuid()) }),
   cursors: z.strictObject({
-    decks: CursorSchema.nullable(),
-    guides: CursorSchema.nullable(),
-    matches: CursorSchema.nullable(),
+    decks: z.nullable(CursorSchema),
+    guides: z.nullable(CursorSchema),
+    matches: z.nullable(CursorSchema),
   }),
-  lastSyncedAt: z.iso.datetime().nullable(),
+  lastSyncedAt: z.nullable(z.iso.datetime()),
 });
 type SyncState = z.infer<typeof SyncStateSchema>;
 
@@ -82,7 +82,7 @@ export interface AccountServiceDeps {
   readonly now?: () => Date;
 }
 
-const EmailSchema = z.email().max(254);
+const EmailSchema = z.email().check(z.maxLength(254));
 const CODE = /^\d{6}$/;
 const BATCH = 100;
 /** Refresh the access token this many seconds before it expires. */

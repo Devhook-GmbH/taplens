@@ -1,4 +1,5 @@
 import { SideboardTelemetryEventSchema } from '@taplens/shared';
+import * as z from 'zod/mini';
 
 export type TelemetryResult =
   | { readonly status: 'sent'; readonly accepted: number }
@@ -38,7 +39,7 @@ export class TelemetryClient {
     if (!(await this.consented())) return { status: 'skipped', reason: 'no-consent' };
     if (events.length === 0) return { status: 'skipped', reason: 'empty' };
 
-    const parsed = SideboardTelemetryEventSchema.array().max(MAX_BATCH).safeParse(events);
+    const parsed = z.array(SideboardTelemetryEventSchema).check(z.maxLength(MAX_BATCH)).safeParse(events);
     if (!parsed.success) return { status: 'rejected', reason: 'invalid-event' };
 
     try {

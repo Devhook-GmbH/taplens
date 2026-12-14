@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 
 /**
  * Minimal Supabase Auth (GoTrue REST) client for the admin dashboard: password sign-in, token refresh,
@@ -14,19 +14,19 @@ export const SESSION_STORAGE_KEY = 'taplens.admin.session.v1';
 const REFRESH_MARGIN_MS = 60_000;
 
 const SessionSchema = z.strictObject({
-  accessToken: z.string().min(1),
-  refreshToken: z.string().min(1),
+  accessToken: z.string().check(z.minLength(1)),
+  refreshToken: z.string().check(z.minLength(1)),
   /** Epoch milliseconds. */
-  expiresAt: z.number().int().positive(),
-  email: z.string().nullable(),
+  expiresAt: z.number().check(z.int(), z.positive()),
+  email: z.nullable(z.string()),
 });
 export type AdminSession = z.infer<typeof SessionSchema>;
 
 const TokenResponseSchema = z.object({
-  access_token: z.string().min(1),
-  refresh_token: z.string().min(1),
-  expires_in: z.number().positive(),
-  user: z.object({ email: z.string().nullish() }).optional(),
+  access_token: z.string().check(z.minLength(1)),
+  refresh_token: z.string().check(z.minLength(1)),
+  expires_in: z.number().check(z.positive()),
+  user: z.optional(z.object({ email: z.nullish(z.string()) })),
 });
 
 export type SignInResult =

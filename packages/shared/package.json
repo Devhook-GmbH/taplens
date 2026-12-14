@@ -15,7 +15,8 @@
     "./endstep/own-library": "./src/endstep/own-library.ts",
     "./pdf": "./src/pdf/text-pdf.ts",
     "./i18n": "./src/i18n/index.ts",
-    "./i18n/schema": "./src/i18n/schema.ts"
+    "./i18n/schema": "./src/i18n/schema.ts",
+    "./zod": "./src/zod.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

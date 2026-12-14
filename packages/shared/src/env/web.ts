@@ -1,8 +1,8 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import {
-  booleanFlag,
   italianVatId,
   nonEmpty,
+  optionalFlag,
   optionalText,
   publishableKey,
   secureUrl,
@@ -35,9 +35,6 @@ export const WebEnvSchema = z.object({
    * OFF unless "true". Same GitHub Variable as the extension flag (ENABLE_ACCOUNT_SYNC), so policy
    * and feature are switched on together; unset in CI arrives as "".
    */
-  PUBLIC_ACCOUNT_SYNC: booleanFlag
-    .or(z.literal('').transform(() => false))
-    .optional()
-    .transform((v) => v === true),
+  PUBLIC_ACCOUNT_SYNC: optionalFlag,
 });
 export type WebEnv = z.infer<typeof WebEnvSchema>;

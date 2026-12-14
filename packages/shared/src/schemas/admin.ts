@@ -1,7 +1,7 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { BugReportSchema, BugReportStatusSchema } from './bug-report.ts';
 
-const count = z.number().int().nonnegative();
+const count = z.number().check(z.int(), z.nonnegative());
 
 /**
  * Aggregates returned by the `admin_overview()` SQL function. Counts only: no row of end-user data
@@ -17,9 +17,13 @@ export const AdminOverviewRawSchema = z.strictObject({
     /** Matches stored by the optional cloud sync. */
     syncedMatches: count,
   }),
-  archetypes: z.array(z.strictObject({ archetypeId: z.string().min(1), games: count, wins: count })).max(50),
-  sideboardWeeks: z.array(z.strictObject({ isoWeek: z.string(), events: count })).max(53),
-  topSideInCards: z.array(z.strictObject({ name: z.string().min(1), copies: count })).max(50),
+  archetypes: z
+    .array(z.strictObject({ archetypeId: z.string().check(z.minLength(1)), games: count, wins: count }))
+    .check(z.maxLength(50)),
+  sideboardWeeks: z.array(z.strictObject({ isoWeek: z.string(), events: count })).check(z.maxLength(53)),
+  topSideInCards: z
+    .array(z.strictObject({ name: z.string().check(z.minLength(1)), copies: count }))
+    .check(z.maxLength(50)),
   bugReports: z.strictObject({ open: count, resolved: count }),
 });
 export type AdminOverviewRaw = z.infer<typeof AdminOverviewRawSchema>;
@@ -38,8 +42,8 @@ export const AdminRequestSchema = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('overview') }),
   z.strictObject({
     action: z.literal('bug-reports.list'),
-    status: BugReportFilterSchema.default('open'),
-    limit: z.number().int().min(1).max(ADMIN_LIST_LIMIT_MAX).default(50),
+    status: z._default(BugReportFilterSchema, 'open'),
+    limit: z._default(z.number().check(z.int(), z.gte(1), z.lte(ADMIN_LIST_LIMIT_MAX)), 50),
   }),
   z.strictObject({
     action: z.literal('bug-reports.set-status'),

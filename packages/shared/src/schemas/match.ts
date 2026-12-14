@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { CardEntrySchema, CardNameSchema, FormatSchema } from './card.ts';
 import { DeckIdSchema } from './deck.ts';
 
@@ -6,29 +6,29 @@ export const GameResultSchema = z.enum(['win', 'loss', 'draw']);
 export type GameResult = z.infer<typeof GameResultSchema>;
 
 export const SideboardPlanSchema = z.strictObject({
-  in: z.array(CardEntrySchema).max(30),
-  out: z.array(CardEntrySchema).max(30),
+  in: z.array(CardEntrySchema).check(z.maxLength(30)),
+  out: z.array(CardEntrySchema).check(z.maxLength(30)),
 });
 export type SideboardPlan = z.infer<typeof SideboardPlanSchema>;
 
 export const GameSchema = z.strictObject({
-  number: z.number().int().min(1).max(5),
+  number: z.number().check(z.int(), z.gte(1), z.lte(5)),
   onThePlay: z.boolean(),
-  result: GameResultSchema.optional(),
-  opponentCardsSeen: z.array(CardNameSchema).max(200),
-  sideboardPlan: SideboardPlanSchema.optional(),
+  result: z.optional(GameResultSchema),
+  opponentCardsSeen: z.array(CardNameSchema).check(z.maxLength(200)),
+  sideboardPlan: z.optional(SideboardPlanSchema),
 });
 export type Game = z.infer<typeof GameSchema>;
 
 export const MatchSchema = z.strictObject({
   id: z.uuid(),
   startedAt: z.iso.datetime(),
-  endedAt: z.iso.datetime().optional(),
+  endedAt: z.optional(z.iso.datetime()),
   format: FormatSchema,
-  deckId: DeckIdSchema.optional(),
+  deckId: z.optional(DeckIdSchema),
   /** Archetype confirmed by the user at the end of the match (or best estimate). */
-  opponentArchetypeId: z.string().min(1).optional(),
-  games: z.array(GameSchema).max(5),
-  result: GameResultSchema.optional(),
+  opponentArchetypeId: z.optional(z.string().check(z.minLength(1))),
+  games: z.array(GameSchema).check(z.maxLength(5)),
+  result: z.optional(GameResultSchema),
 });
 export type Match = z.infer<typeof MatchSchema>;

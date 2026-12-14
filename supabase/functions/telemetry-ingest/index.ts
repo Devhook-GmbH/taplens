@@ -1,8 +1,12 @@
 // Anonymous sideboard telemetry ingest (Supabase Edge Function, Deno).
 // Reuses the exact Zod privacy contract shipped to the extension — one schema, two runtimes.
 import { createClient } from '@supabase/supabase-js';
+import * as z from 'zod/mini';
 import { SideboardTelemetryEventSchema } from '../../../packages/shared/src/schemas/telemetry.ts';
+import { useEnglishErrors } from '../../../packages/shared/src/zod.ts';
 import { allowedOrigin, jsonResponder, parseOrigins } from '../_shared/http.ts';
+
+useEnglishErrors(); // same issue messages as classic zod (ADR-0018)
 
 const MAX_BODY_BYTES = 8 * 1024;
 const MAX_EVENTS_PER_REQUEST = 10;
@@ -29,7 +33,10 @@ Deno.serve(async (req) => {
     return json(400, { error: 'invalid_json' }, allowed);
   }
 
-  const parsed = SideboardTelemetryEventSchema.array().max(MAX_EVENTS_PER_REQUEST).safeParse(body);
+  const parsed = z
+    .array(SideboardTelemetryEventSchema)
+    .check(z.maxLength(MAX_EVENTS_PER_REQUEST))
+    .safeParse(body);
   // Never echo payloads or headers back, never log the client IP.
   if (!parsed.success) return json(422, { error: 'invalid_event' }, allowed);
 

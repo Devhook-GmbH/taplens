@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 
 export const LogLevelSchema = z.enum(['debug', 'info', 'warn', 'error']);
 
@@ -6,19 +6,19 @@ export const DiagnosticEventSchema = z.strictObject({
   ts: z.iso.datetime(),
   level: LogLevelSchema,
   /** Stable machine-readable code, e.g. "detector.selector-miss". */
-  code: z.string().regex(/^[a-z0-9]+(\.[a-z0-9-]+)+$/),
-  message: z.string().max(500),
+  code: z.string().check(z.regex(/^[a-z0-9]+(\.[a-z0-9-]+)+$/)),
+  message: z.string().check(z.maxLength(500)),
 });
 export type DiagnosticEvent = z.infer<typeof DiagnosticEventSchema>;
 
 /** Bug-report snapshot. Allow-list by construction: only these keys can ever leave the device. */
 export const DiagnosticSnapshotSchema = z.strictObject({
-  extensionVersion: z.string().max(32),
+  extensionVersion: z.string().check(z.maxLength(32)),
   browser: z.enum(['chrome', 'edge', 'brave', 'opera', 'other']),
-  browserMajorVersion: z.number().int().nonnegative().optional(),
-  contractVersion: z.string().max(32),
+  browserMajorVersion: z.optional(z.number().check(z.int(), z.nonnegative())),
+  contractVersion: z.string().check(z.maxLength(32)),
   overlayCollapsed: z.boolean(),
-  matchesStored: z.number().int().nonnegative(),
-  events: z.array(DiagnosticEventSchema).max(100),
+  matchesStored: z.number().check(z.int(), z.nonnegative()),
+  events: z.array(DiagnosticEventSchema).check(z.maxLength(100)),
 });
 export type DiagnosticSnapshot = z.infer<typeof DiagnosticSnapshotSchema>;

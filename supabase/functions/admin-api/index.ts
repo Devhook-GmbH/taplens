@@ -12,7 +12,10 @@ import {
   handleAdminRequest,
   parseAdminEmails,
 } from '../../../packages/shared/src/domain/admin.ts';
+import { useEnglishErrors } from '../../../packages/shared/src/zod.ts';
 import { allowedOrigin, jsonResponder, parseOrigins } from '../_shared/http.ts';
+
+useEnglishErrors(); // same issue messages as classic zod (ADR-0018)
 
 const MAX_BODY_BYTES = 4 * 1024;
 const REPORT_COLUMNS = 'id, created_at, status, resolved_at, description, snapshot';

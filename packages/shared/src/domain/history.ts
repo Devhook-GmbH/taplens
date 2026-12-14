@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import type { Format } from '../schemas/card.ts';
 import { type Deck, DeckSchema } from '../schemas/deck.ts';
 import { type GameResult, type Match, MatchSchema } from '../schemas/match.ts';
@@ -84,8 +84,8 @@ export const BackupEnvelopeSchema = z.strictObject({
   app: z.literal(BACKUP_APP),
   version: z.literal(BACKUP_VERSION),
   exportedAt: z.iso.datetime(),
-  matches: z.array(z.unknown()).max(MAX_ROWS),
-  decks: z.array(z.unknown()).max(MAX_ROWS),
+  matches: z.array(z.unknown()).check(z.maxLength(MAX_ROWS)),
+  decks: z.array(z.unknown()).check(z.maxLength(MAX_ROWS)),
 });
 
 export interface Backup {
@@ -119,7 +119,7 @@ export const parseBackup = (text: string): BackupParseResult => {
   const envelope = BackupEnvelopeSchema.safeParse(raw);
   if (!envelope.success) return { ok: false, reason: 'not-a-backup' };
   let skipped = 0;
-  const keep = <T>(rows: readonly unknown[], schema: z.ZodType<T>): T[] =>
+  const keep = <T>(rows: readonly unknown[], schema: z.ZodMiniType<T>): T[] =>
     rows.flatMap((row) => {
       const parsed = schema.safeParse(row);
       if (parsed.success) return [parsed.data];
