@@ -160,12 +160,21 @@ test.describe('admin dashboard', () => {
     await fakeSupabase(page);
     await page.goto('/admin');
     await signIn(page);
-    await expect(page.getByRole('heading', { name: 'Panoramica' })).toBeVisible();
+    // Both panels must have LOADED before the backend goes away: the heading renders while the
+    // overview is still in flight, and an overview request cut by the swap below would fail too
+    // (two alerts on a slow engine: the old flaky Firefox failure).
+    const overview = page.getByRole('region', { name: 'Panoramica' });
+    const reports = page.getByRole('region', { name: 'Bug report' });
+    await expect(overview.getByText('1234').or(overview.getByText('1.234'))).toBeVisible();
+    await expect(reports.locator('summary', { hasText: 'Overlay froze after game 2' })).toBeVisible();
     await page.unroute('**/functions/v1/admin-api');
     await page.route('**/functions/v1/admin-api', (route) => route.abort('connectionrefused'));
     await page.getByRole('radio', { name: 'Tutti' }).check({ force: true });
-    await expect(page.getByRole('alert')).toHaveText('Dati non disponibili al momento.');
-    await expect(page.getByRole('button', { name: 'Riprova' })).toBeVisible();
+    await expect(reports.getByRole('alert')).toHaveText('Dati non disponibili al momento.');
+    await expect(reports.getByRole('button', { name: 'Riprova' })).toBeVisible();
+    // Changing the reports filter reloads the reports only: the overview keeps its data.
+    await expect(overview.getByRole('alert')).toHaveCount(0);
+    await expect(overview.getByText('1234').or(overview.getByText('1.234'))).toBeVisible();
   });
 
   for (const locale of LOCALES) {
