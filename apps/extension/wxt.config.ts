@@ -46,7 +46,15 @@ export default defineConfig({
       default_locale: DEFAULT_LOCALE,
       // Least privilege: content-script matches grant page access; nothing else is requested.
       permissions: ['storage'],
-      icons: { 16: 'icon/16.png', 32: 'icon/32.png', 48: 'icon/48.png', 128: 'icon/128.png' },
+      // 128: 96×96 artwork + 16 px transparent padding (Chrome Web Store); 64/96 for Firefox (AMO).
+      icons: {
+        16: 'icon/16.png',
+        32: 'icon/32.png',
+        48: 'icon/48.png',
+        64: 'icon/64.png',
+        96: 'icon/96.png',
+        128: 'icon/128.png',
+      },
       action: { default_title: 'TapLens' },
       ...(browser === 'firefox'
         ? {
