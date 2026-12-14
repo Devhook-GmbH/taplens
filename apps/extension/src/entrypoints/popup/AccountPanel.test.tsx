@@ -1,8 +1,10 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { extensionMessages } from '../../locales';
 import { accountMessages } from '../../locales/account';
-import { type AccountApi, AccountPanel } from './AccountPanel';
+import type { AccountApi } from './AccountPanel';
+import { AccountSection } from './AccountSection';
 
 const strings = accountMessages.en;
 
@@ -33,14 +35,38 @@ const fakeApi = (overrides: Partial<AccountApi> = {}) => {
   return api;
 };
 
+const TITLE = extensionMessages.en.popup.account;
+
+/** Renders the real section: the panel is lazily loaded when the summary is opened. */
 const open = async (api: AccountApi) => {
   const user = userEvent.setup();
-  render(<AccountPanel api={api} locale="en" privacyUrl="https://example.test/privacy" />);
-  await user.click(screen.getByText(strings.account));
+  render(<AccountSection api={api} locale="en" title={TITLE} privacyUrl="https://example.test/privacy" />);
+  await user.click(screen.getByText(TITLE));
+  await screen.findByRole('link', { name: strings.accountPrivacy });
   return user;
 };
 
-describe('<AccountPanel /> (optional account, ADR-0017)', () => {
+describe('<AccountSection /> (optional account, ADR-0017)', () => {
+  it('loads nothing and asks the background nothing until the player opens it', async () => {
+    const api = fakeApi();
+    const user = userEvent.setup();
+    render(<AccountSection api={api} locale="en" title={TITLE} privacyUrl="https://example.test/privacy" />);
+    expect(screen.getByText(TITLE)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: strings.accountPrivacy })).not.toBeInTheDocument();
+    expect(api.status).not.toHaveBeenCalled();
+
+    await user.click(screen.getByText(TITLE));
+    expect(await screen.findByRole('link', { name: strings.accountPrivacy })).toBeInTheDocument();
+    expect(api.status).toHaveBeenCalledOnce();
+
+    // Closing and reopening keeps the loaded panel (and what was typed): no second status call.
+    await user.type(await screen.findByLabelText(strings.accountEmail), 'player@example.test');
+    await user.click(screen.getByText(TITLE));
+    await user.click(screen.getByText(TITLE));
+    expect(screen.getByLabelText(strings.accountEmail)).toHaveValue('player@example.test');
+    expect(api.status).toHaveBeenCalledOnce();
+  });
+
   it('signs in with an e-mail and a 6-digit code typed in the popup', async () => {
     const api = fakeApi();
     const user = await open(api);

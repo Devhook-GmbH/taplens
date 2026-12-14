@@ -15,7 +15,8 @@ import {
   requestTechnicalDataConsent,
 } from '../../lib/telemetry/firefox-consent';
 import { extensionMessages } from '../../locales';
-import { type AccountApi, AccountPanel } from './AccountPanel';
+import type { AccountApi } from './AccountPanel';
+import { AccountSection } from './AccountSection';
 import { type DeckApi, DeckPicker } from './DeckPicker';
 
 const accountApi: AccountApi = {
@@ -291,9 +292,10 @@ export const App = ({
 
       {/* Optional account (ADR-0017): a build-time constant, so builds with the flag off drop it. */}
       {ACCOUNT_SYNC && (
-        <AccountPanel
+        <AccountSection
           api={accountApi}
           locale={locale}
+          title={strings.account}
           privacyUrl={`${env.WXT_SITE_URL}${locale === 'en' ? '' : `/${locale}`}/privacy`}
         />
       )}

@@ -43,7 +43,8 @@ const input =
   'min-h-11 w-full rounded-xl border border-white/10 bg-ink-800 px-3 text-sm text-ink-50 placeholder:text-ink-400';
 
 /**
- * Optional free account + cloud sync (Step 6, ADR-0017), shown only when the build flag is on.
+ * Body of the optional free account + cloud sync section (Step 6, ADR-0017). Loaded on demand by
+ * AccountSection when the player opens it: auth/sync UI and strings are a separate chunk.
  * Sign-in = e-mail + 6-digit code typed here (no redirect, no tab permission).
  */
 export const AccountPanel = ({
@@ -115,139 +116,134 @@ export const AccountPanel = ({
     );
 
   return (
-    <details className="group rounded-2xl bg-ink-900 p-3">
-      <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium text-ink-100">
-        {strings.account}
-      </summary>
-      <div className="mt-2 space-y-3">
-        <p className="text-xs text-ink-300">
-          {strings.accountHint}{' '}
-          <a href={privacyUrl} target="_blank" rel="noreferrer" className="text-lens-300 underline">
-            {strings.accountPrivacy}
-          </a>
+    <div className="mt-2 space-y-3">
+      <p className="text-xs text-ink-300">
+        {strings.accountHint}{' '}
+        <a href={privacyUrl} target="_blank" rel="noreferrer" className="text-lens-300 underline">
+          {strings.accountPrivacy}
+        </a>
+      </p>
+
+      {problem && (
+        <p role={problem === 'accountDeleted' ? 'status' : 'alert'} className="text-xs text-ink-100">
+          {strings[problem]}
         </p>
+      )}
 
-        {problem && (
-          <p role={problem === 'accountDeleted' ? 'status' : 'alert'} className="text-xs text-ink-100">
-            {strings[problem]}
+      {status?.signedIn === false && !codeSent && (
+        <form onSubmit={sendCode} className="space-y-2">
+          <label htmlFor={emailId} className="block text-xs text-ink-300">
+            {strings.accountEmail}
+          </label>
+          <input
+            id={emailId}
+            type="email"
+            autoComplete="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className={input}
+          />
+          <button type="submit" disabled={busy} className={`${button} w-full bg-lens-400 text-ink-950`}>
+            {strings.accountSendCode}
+          </button>
+        </form>
+      )}
+
+      {status?.signedIn === false && codeSent && (
+        <form onSubmit={signIn} className="space-y-2">
+          <p role="status" className="text-xs text-ink-300">
+            {interpolate(strings.accountCodeSent, { email })}
           </p>
-        )}
-
-        {status?.signedIn === false && !codeSent && (
-          <form onSubmit={sendCode} className="space-y-2">
-            <label htmlFor={emailId} className="block text-xs text-ink-300">
-              {strings.accountEmail}
-            </label>
-            <input
-              id={emailId}
-              type="email"
-              autoComplete="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className={input}
-            />
-            <button type="submit" disabled={busy} className={`${button} w-full bg-lens-400 text-ink-950`}>
-              {strings.accountSendCode}
+          <label htmlFor={codeId} className="block text-xs text-ink-300">
+            {strings.accountCode}
+          </label>
+          <input
+            id={codeId}
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            pattern="\d{6}"
+            maxLength={6}
+            required
+            value={code}
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+            className={`${input} font-mono tracking-[0.4em] tabular-nums`}
+          />
+          <div className="flex gap-2">
+            <button type="submit" disabled={busy} className={`${button} flex-1 bg-lens-400 text-ink-950`}>
+              {strings.accountSignIn}
             </button>
-          </form>
-        )}
-
-        {status?.signedIn === false && codeSent && (
-          <form onSubmit={signIn} className="space-y-2">
-            <p role="status" className="text-xs text-ink-300">
-              {interpolate(strings.accountCodeSent, { email })}
-            </p>
-            <label htmlFor={codeId} className="block text-xs text-ink-300">
-              {strings.accountCode}
-            </label>
-            <input
-              id={codeId}
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              pattern="\d{6}"
-              maxLength={6}
-              required
-              value={code}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
-              className={`${input} font-mono tracking-[0.4em] tabular-nums`}
-            />
-            <div className="flex gap-2">
-              <button type="submit" disabled={busy} className={`${button} flex-1 bg-lens-400 text-ink-950`}>
-                {strings.accountSignIn}
-              </button>
-              <button
-                type="button"
-                onClick={() => setCodeSent(false)}
-                className={`${button} border border-white/10 text-ink-200`}
-              >
-                {strings.accountOtherEmail}
-              </button>
-            </div>
-          </form>
-        )}
-
-        {status?.signedIn && (
-          <div className="space-y-2">
-            <p className="text-sm text-ink-100">
-              {interpolate(strings.accountSignedIn, { email: status.email })}
-            </p>
-            <p className="text-xs text-ink-300" aria-live="polite">
-              {busy
-                ? strings.accountSyncing
-                : status.lastSyncedAt
-                  ? interpolate(strings.accountLastSync, { time: time(status.lastSyncedAt) })
-                  : strings.accountNeverSynced}
-              {status.pending > 0 && ` · ${interpolate(strings.accountPending, { n: status.pending })}`}
-            </p>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() =>
-                  void run(async () => {
-                    const result = await api.sync();
-                    if (result.status === 'no-consent') setProblem('accountNoConsent');
-                    else if (result.status === 'failed') setProblem('accountFailed');
-                    await refresh();
-                  })
-                }
-                className={`${button} flex-1 bg-lens-400 text-ink-950`}
-              >
-                {strings.accountSyncNow}
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void run(async () => api.signOut().then(refresh))}
-                className={`${button} border border-white/10 text-ink-200`}
-              >
-                {strings.accountSignOut}
-              </button>
-            </div>
-            <details>
-              <summary className="flex min-h-11 cursor-pointer items-center text-xs text-ink-300">
-                {strings.accountDelete}
-              </summary>
-              <p className="text-xs text-ink-300">{strings.accountDeleteHint}</p>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() =>
-                  void run(async () => {
-                    const result = await api.remove();
-                    setProblem(result === 'deleted' ? 'accountDeleted' : 'accountFailed');
-                    await refresh();
-                  })
-                }
-                className={`${button} mt-2 w-full border border-warn-400/40 text-ink-100`}
-              >
-                {strings.accountDeleteConfirm}
-              </button>
-            </details>
+            <button
+              type="button"
+              onClick={() => setCodeSent(false)}
+              className={`${button} border border-white/10 text-ink-200`}
+            >
+              {strings.accountOtherEmail}
+            </button>
           </div>
-        )}
-      </div>
-    </details>
+        </form>
+      )}
+
+      {status?.signedIn && (
+        <div className="space-y-2">
+          <p className="text-sm text-ink-100">
+            {interpolate(strings.accountSignedIn, { email: status.email })}
+          </p>
+          <p className="text-xs text-ink-300" aria-live="polite">
+            {busy
+              ? strings.accountSyncing
+              : status.lastSyncedAt
+                ? interpolate(strings.accountLastSync, { time: time(status.lastSyncedAt) })
+                : strings.accountNeverSynced}
+            {status.pending > 0 && ` · ${interpolate(strings.accountPending, { n: status.pending })}`}
+          </p>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                void run(async () => {
+                  const result = await api.sync();
+                  if (result.status === 'no-consent') setProblem('accountNoConsent');
+                  else if (result.status === 'failed') setProblem('accountFailed');
+                  await refresh();
+                })
+              }
+              className={`${button} flex-1 bg-lens-400 text-ink-950`}
+            >
+              {strings.accountSyncNow}
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void run(async () => api.signOut().then(refresh))}
+              className={`${button} border border-white/10 text-ink-200`}
+            >
+              {strings.accountSignOut}
+            </button>
+          </div>
+          <details>
+            <summary className="flex min-h-11 cursor-pointer items-center text-xs text-ink-300">
+              {strings.accountDelete}
+            </summary>
+            <p className="text-xs text-ink-300">{strings.accountDeleteHint}</p>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                void run(async () => {
+                  const result = await api.remove();
+                  setProblem(result === 'deleted' ? 'accountDeleted' : 'accountFailed');
+                  await refresh();
+                })
+              }
+              className={`${button} mt-2 w-full border border-warn-400/40 text-ink-100`}
+            >
+              {strings.accountDeleteConfirm}
+            </button>
+          </details>
+        </div>
+      )}
+    </div>
   );
 };
