@@ -13,10 +13,10 @@
 | -- | -------- | ---- | ------ |
 | B1 | ✅ **Risolto: le draw odds escono in 0.3.0** (ADR-0016), quindi la descrizione breve attuale, che le cita, resta. Titolo e descrizione breve del Chrome Web Store **non si modificano nella dashboard**: arrivano dal manifest (`__MSG_extName__` / `__MSG_extDescription__`, generati da `store.name` / `store.description` in `apps/extension/src/locales/*.ts`). | `apps/extension/src/locales/{it,en,de,fr,es}.ts` | Nessuna. Lunghezze verificate ≤ 132 (vedi §1.2). Se le draw odds venissero tolte da 0.3.0, usare i testi di riserva della §1.2 **prima del tag** `extension-v0.3.0`. |
 | B2 | ✅ **Risolto: icone rigenerate dal marchio** (`apps/web/public/favicon.svg`: quadrato `#07090c`, anello e punto `#5ff0ae`). La 128×128 ha il disegno in 96×96 con 16 px trasparenti per lato (bbox verificata `96x96+16+16`); 16/32/48 restano a pieno formato per la barra degli strumenti. Aggiunte 64 e 96 per AMO, dichiarate nel manifest. | `apps/extension/public/icon/*.png`, `apps/extension/wxt.config.ts` | Nessuna. |
-| B3 | **Firefox non è automatizzato.** `release.yml` costruisce e invia solo lo zip Chrome. | `.github/workflows/release.yml` | Prima uscita su AMO manuale (vedi §2.5): `pnpm --filter @taplens/extension zip:firefox`, poi caricare zip e pacchetto sorgenti. In seguito valutare `wxt submit` con `FIREFOX_*` (job separato, secret in GitHub). |
-| B4 | **L'add-on ID Firefox deve essere impostato.** Su Firefox `gecko.id` viene emesso solo se `WXT_FIREFOX_ADDON_ID` è valorizzata. Su AMO, MV3 la richiede. | GitHub `vars.*` / `.env` locale | Valorizzare la variabile prima di creare lo zip Firefox e tenerla stabile per tutte le versioni. |
-| B5 | **La landing segna ancora "In arrivo" funzioni che 0.3.0 rilascia** (rilevamento, overlay con draw odds, conferma archetipo, storico, winrate, PDF). | `apps/web/src/lib/availability.ts` | Un solo interruttore: `EXTENSION_0_3_0` da `'soon'` a `'live'`, nella stessa modifica che segue la pubblicazione di 0.3.0 sullo store, così landing e store dicono la stessa cosa. Account e sync restano "In arrivo". |
-| B6 | La landing cita solo "Chrome, Edge and Brave". | `apps/web/src/i18n/*.ts` | Aggiungere Firefox quando l'add-on è online su AMO. |
+| B3 | ✅ **Risolto: Firefox è nella pipeline di release.** Il job `build` produce anche `taplens-<versione>-firefox.zip` e l'archivio sorgenti `taplens-<versione>-sources.zip`, li passa al linter Mozilla (`web-ext lint`) e li allega alla GitHub Release con i checksum. L'archivio sorgenti è una lista chiusa (`apps/extension/source-archive.ts`) controllata a ogni zip: radice del monorepo, `apps/extension`, `packages/shared`, `packages/ui`, lockfile e README di build. Contiene anche i valori pubblici di quella build (`amo-build.env`). Verificato: dall'archivio estratto in una cartella vuota, seguendo `BUILD-FROM-SOURCE.md`, si ottiene un pacchetto identico byte per byte. Il job `publish-firefox` (AMO API v5) resta spento finché `ENABLE_AMO_SUBMIT` non vale `true`. | `.github/workflows/release.yml`, `apps/extension/wxt.config.ts` | Prima uscita su AMO a mano, con i due zip allegati alla release (§2.5). Poi creare le chiavi API AMO (`AMO_JWT_ISSUER`/`AMO_JWT_SECRET` nell'environment `firefox-add-ons`) e impostare `ENABLE_AMO_SUBMIT=true`. |
+| B4 | ✅ **Risolto: l'add-on ID è obbligatorio.** `WXT_FIREFOX_ADDON_ID` è impostata nelle GitHub Variables. Il gate fail-fast di `release.yml` la richiede e la build rifiuta uno zip Firefox senza ID (hook `zip:start` in `wxt.config.ts`), quindi un pacchetto senza `gecko.id` non può uscire. | GitHub `vars.*`, `apps/extension/wxt.config.ts` | Nessuna. L'ID non va più cambiato dopo la prima pubblicazione su AMO. |
+| B5 | ⏳ **Interruttore pronto, da azionare dopo l'approvazione.** La landing segna ancora "In arrivo" le funzioni che 0.3.0 rilascia (rilevamento, overlay con draw odds, conferma archetipo, storico, winrate, PDF). Allineamento verificato: tutte passano da `EXTENSION_0_3_0`, account e sync restano "In arrivo". | `apps/web/src/lib/availability.ts` | Portare `EXTENSION_0_3_0` da `'soon'` a `'live'` nel commit che segue l'approvazione di 0.3.0 sul Chrome Web Store, così landing e store dicono la stessa cosa. |
+| B6 | ✅ **Risolto con un interruttore: `FIREFOX_ADDON`.** Finché vale `'soon'` la landing nomina solo Chrome, Edge e Brave. Con `'live'` Firefox compare insieme in descrizione meta, fascia "trust" dell'hero, FAQ sui browser e dati strutturati (`operatingSystem`), in tutte e cinque le lingue. I testi sono in `firefox.*` dei dizionari e sono coperti da `availability.test.ts`. | `apps/web/src/lib/availability.ts`, `apps/web/src/i18n/*.ts` | Portare `FIREFOX_ADDON` a `'live'` nel commit che segue l'approvazione su AMO. |
 | B7 | (minore) Lo snapshot diagnostico ha `browser: chrome/edge/brave/opera/other`, senza `firefox`. | `packages/shared/src/schemas/diagnostics.ts` | Non blocca la review. Da aggiungere con una migrazione di schema dedicata. |
 
 ## 1. Testi dello store
@@ -391,51 +391,59 @@ Privacy: data is stored locally (IndexedDB + extension storage). Anonymous stati
 - Dichiarazione dati: già nel manifest, `data_collection_permissions: { required: ['none'],
   optional: ['technicalAndInteraction'] }`. Su Firefox la telemetria parte solo se l'utente
   concede il permesso del browser **e** attiva l'opt-in.
-- **Pacchetto sorgenti obbligatorio**: il bundle è generato da Vite/WXT. Servono uno zip del
-  monorepo (incluse `packages/shared` e `packages/ui` e `pnpm-lock.yaml`) e un README di build.
-  Va verificato che lo zip `-sources` prodotto da `wxt zip -b firefox` includa i pacchetti del
-  workspace (`zip.sourcesRoot` alla root del repo). Se non li include, va costruito a mano con
-  `git archive`.
+- **Pacchetto sorgenti obbligatorio**: è `taplens-<versione>-sources.zip`, allegato alla GitHub Release
+  insieme a `taplens-<versione>-firefox.zip`. È verificato a ogni zip (`apps/extension/source-archive.ts`)
+  e contiene `BUILD-FROM-SOURCE.md` (istruzioni in inglese per i revisori) e `amo-build.env` (valori
+  pubblici della build). La ricostruzione da archivio pulito è stata verificata identica byte per byte.
 - *Notes to reviewer* (in inglese):
 
 ```text
-Build from source (Linux/macOS):
+Build from source: see BUILD-FROM-SOURCE.md at apps/extension/ in the source archive.
 - Node.js 22 (>= 22.12.0), pnpm 10.34.7 (corepack enable)
-- pnpm install --frozen-lockfile
-- Set the public build variables listed in apps/extension/.env.example (WXT_SITE_URL, WXT_API_BASE_URL, WXT_SUPABASE_URL, WXT_SUPABASE_PUBLISHABLE_KEY, WXT_BUG_REPORT_URL, WXT_FIREFOX_ADDON_ID). The values used for this release are: <PASTE PUBLIC VALUES HERE>. These values are compiled into the public bundle by design; none of them is a secret.
+- pnpm install --frozen-lockfile --ignore-scripts
+- set -a; . apps/extension/amo-build.env; set +a   (public build values of this release, compiled into the bundle by design; none is a secret)
 - pnpm --filter @taplens/extension build:firefox
-- Output: apps/extension/.output/firefox-mv3/
+- Output: apps/extension/.output/firefox-mv3/ (identical to the submitted package)
 
 The main-world content script (endstep-tap) observes the endstep.cc game WebSocket in read-only mode via a Proxy on the constructor; see the justification above (same text as section 2.2). No remote code; the only network calls are the opt-in anonymous statistics and user-initiated bug reports.
 ```
 
 ## 3. Checklist degli asset grafici
 
-Situazione rilevata su `80d1d57`. Le immagini tracciate dal repository sono solo queste:
-`apps/extension/public/icon/{16,32,48,64,96,128}.png`, `apps/web/public/og.png` e
-`apps/web/public/favicon.svg`.
+Aggiornata il 2026-12-14. Gli screenshot e la tile sono in `apps/extension/store-assets/png/<lingua>/`
+(en, it, de, es, fr). Si rigenerano con:
+
+```sh
+pnpm --filter @taplens/extension build:chrome
+pnpm --filter @taplens/extension store:assets        # STORE_LOCALES=en per una sola lingua
+```
+
+Il generatore (`apps/extension/store-assets/`, Playwright) carica l'estensione **reale** compilata e
+non fa parte del bundle. Storico e mazzi passano da `backup:import`, la guida da `guide:save`, la
+partita dal tap reale su un socket di gioco sintetico. I dati sono anonimi e deterministici: nessun
+utente, nessuna partita registrata, nessuna immagine di carte. Il tavolo è astratto, non riproduce
+il client di endstep.cc. Il risultato è identico byte per byte a ogni esecuzione. Ogni PNG è
+controllato in scrittura: dimensione esatta, RGB a 8 bit senza canale alfa (24 bit). Se una
+didascalia esce dal suo riquadro in una qualsiasi lingua, la generazione fallisce.
 
 | Asset | Store | Requisito | Stato | Note |
 | ----- | ----- | --------- | ----- | ---- |
-| Icona 128×128 PNG | CWS (obbligatoria) | 96×96 di disegno più 16 px trasparenti per lato | ✅ Conforme | Anello + punto del marchio, margine trasparente di 16 px (B2). |
+| Icona 128×128 PNG | CWS (obbligatoria) | 96×96 di disegno più 16 px trasparenti per lato | ✅ Conforme | Verificata il 2026-12-14: bbox dell'alfa `96x96+16+16`, angoli trasparenti, anello leggibile su sfondo chiaro e scuro. |
 | Icone 16/32/48 PNG | Manifest | — | ✅ Rigenerate | Stesso disegno della 128, a pieno formato. |
-| Icone 64 e 96 PNG | AMO | 32×32 e 64×64 per la scheda | ✅ Presenti | Dichiarate in `icons` nel manifest (Chrome e Firefox). |
-| Screenshot 1280×800 | CWS (almeno 1, massimo 5) | 1280×800 o 640×400, angoli squadrati, nessun bordo | ❌ Mancano | Ne servono 5 per lingua, oppure un set unico in EN. |
-| Screenshot 1280×800 | AMO | Consigliato 1280×800 (rapporto 1,6:1) | ❌ Mancano | Si riusa lo stesso set. |
-| Small promo tile 440×280 | CWS (facoltativa) | PNG/JPEG | ❌ Manca | Senza questa tile l'estensione compare dopo quelle che ce l'hanno: consigliata. |
+| Icone 64 e 96 PNG | AMO | 32×32 e 64×64 per la scheda | ✅ Presenti | Dichiarate in `icons` nel manifest (Chrome e Firefox). La 64×64 è a pieno formato con angoli arrotondati trasparenti, leggibile su chiaro e scuro. |
+| Screenshot 1280×800 | CWS (almeno 1, massimo 5) | 1280×800 o 640×400, angoli squadrati, nessun bordo | ✅ Pronti | 5 per lingua, in 5 lingue: `01-live-overlay`, `02-draw-odds`, `03-archetype`, `04-sideboard-guide`, `05-dashboard`. |
+| Screenshot 1280×800 | AMO | Consigliato 1280×800 (rapporto 1,6:1) | ✅ Pronti | Si riusa lo stesso set. |
+| Small promo tile 440×280 | CWS (facoltativa) | PNG/JPEG | ✅ Pronta | `promo-tile-440x280.png` per lingua: marchio, claim e l'overlay reale. |
 | Marquee 1400×560 | CWS (facoltativa) | Necessaria per essere messi in evidenza | ❌ Manca | Bassa priorità. |
 | Video YouTube | CWS (facoltativo) | — | ❌ | Bassa priorità. |
 | `og.png` 1200×630 | Landing | — | ✅ | Non vale come asset dello store (misura diversa), ma è una buona base grafica per la tile. |
 
-**Screenshot consigliati** (in ordine). Vanno presi su una partita di pratica contro il bot con
-profilo guest, così nell'immagine non compaiono nomi utente reali:
+**Screenshot** (ordine di caricamento consigliato):
 
-1. Overlay espanso durante una partita: carte avversarie viste e archetipo stimato.
-2. Overlay dal game 2 con la guida di sideboard.
-3. Conferma dell'archetipo a fine match (tre stime + "Salta").
-4. Dashboard: winrate per mazzo/archetipo e storico con filtri.
-5. Popup: mazzo attivo, interruttore delle statistiche anonime spento e selettore della lingua.
+1. `01-live-overlay`: overlay in partita, carte avversarie viste e archetipo stimato (Dimir Terror).
+2. `02-draw-odds`: scheda "Mie pescate", probabilità esatte nel game 1 sulla lista attiva.
+3. `03-archetype`: conferma dell'archetipo a fine match (tre stime + "Salta").
+4. `04-sideboard-guide`: tra game 1 e game 2, piano di sideboard contro l'archetipo stimato, con note.
+5. `05-dashboard`: storico di 44 match, winrate per mazzo, formato e archetipo avversario.
 
-Gli screenshot possono essere prodotti in modo riproducibile con Playwright, usando le fixture
-anonimizzate già presenti (`apps/extension/e2e/fixtures`,
-`apps/extension/src/lib/detection/fixtures/endstep-game.html`) e un viewport di 1280×800.
+Le didascalie non usano il marchio "Endstep". Le note della guida sono nella lingua dello screenshot.
