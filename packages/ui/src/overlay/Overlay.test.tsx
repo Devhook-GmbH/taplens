@@ -62,6 +62,17 @@ describe('<Overlay />', () => {
     expect(screen.getByText('41 carte nel grimorio')).toBeInTheDocument();
   });
 
+  it('explains in one line why exact draw odds are not shown, with no numbers', async () => {
+    const user = userEvent.setup();
+    const model = { ...demoOverlayModel, draws: [], drawsUnavailable: 'not-game-one' as const };
+    const { rerender } = render(<Overlay model={model} />);
+    await user.click(screen.getByRole('tab', { name: 'My draws' }));
+    expect(screen.getByRole('status')).toHaveTextContent('Exact odds are shown in game 1 only');
+    expect(screen.queryByText(/%$/)).not.toBeInTheDocument();
+    rerender(<Overlay model={{ ...model, drawsUnavailable: 'no-deck' }} locale="it" />);
+    expect(screen.getByRole('status')).toHaveTextContent('Scegli il mazzo che stai giocando');
+  });
+
   it('renders the idle state without tabs', () => {
     render(<Overlay model={idleOverlayModel} />);
     expect(screen.getByText('Waiting for a match')).toBeInTheDocument();

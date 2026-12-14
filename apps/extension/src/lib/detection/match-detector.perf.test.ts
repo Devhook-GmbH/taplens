@@ -338,9 +338,16 @@ describe('MatchDetector under an intense game (1 000 DOM events inside game-root
 });
 
 describe('Protocol adapter under an intense game (1 000 game-socket frames)', () => {
-  const fixture = JSON.parse(
-    readFileSync(resolve('../../packages/shared/src/endstep/fixtures/game-stream-bo3.json'), 'utf8'),
-  ) as { frames: unknown[] };
+  const load = (name: string) =>
+    JSON.parse(readFileSync(resolve(`../../packages/shared/src/endstep/fixtures/${name}`), 'utf8')) as {
+      frames: unknown[];
+      deck?: Array<{ name: string; count: number }>;
+    };
+  const bo3 = load('game-stream-bo3.json');
+  // Full states with the viewer's own cards (draw odds, ADR-0016): the heaviest frames to project.
+  const odds = load('game-stream-draw-odds.json');
+  const fixture = { frames: [...bo3.frames, ...odds.frames] };
+  const deck = new Map((odds.deck ?? []).map(({ name, count }) => [name, count]));
 
   /** Recorded frames cycled, interleaved with card events and large state deltas (ignored cheaply). */
   const frames = (rand: () => number): string[] => {
@@ -382,6 +389,7 @@ describe('Protocol adapter under an intense game (1 000 game-socket frames)', ()
         const start = performance.now();
         const p = projectFrame(data);
         if (p.kind === 'messages') for (const m of p.messages) tracker.handle(m);
+        tracker.libraryView(deck); // recomputed on every publish by the content script
         samples.push(performance.now() - start);
       }
       rounds.push(summarize(samples));

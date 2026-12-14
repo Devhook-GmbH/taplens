@@ -84,6 +84,11 @@ export default defineBackground({
     onMessage('guide:delete', async ({ data }) => {
       await guides.remove(data);
     });
+    onMessage('deck:active-main', async () => {
+      const deckId = await activeDeckId.getValue().catch(() => '');
+      const deck = deckId ? await decks.get(deckId) : undefined;
+      return deck ? deck.mainboard.map(({ name, count }) => ({ name, count })) : null;
+    });
     onMessage('guide:active', async ({ data }) => {
       const deckId = await activeDeckId.getValue().catch(() => '');
       return deckId ? ((await guides.find(deckId, data)) ?? null) : null;

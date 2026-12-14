@@ -2,7 +2,7 @@ import { interpolate, LOCALE_TAGS, type Locale } from '@taplens/shared/i18n';
 import { type KeyboardEvent, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { LensIcon } from '../icons/LensIcon';
 import { type OverlayLabels, overlayLabels } from './i18n';
-import type { OverlayTab, OverlayViewModel } from './types';
+import type { DrawsUnavailableReason, OverlayTab, OverlayViewModel } from './types';
 
 export interface OverlayProps {
   readonly model: OverlayViewModel;
@@ -352,6 +352,15 @@ const OpponentPanel = ({ model, labels, percent }: PanelProps) => {
   );
 };
 
+const DRAWS_UNAVAILABLE = {
+  'no-deck': 'oddsNoDeck',
+  'not-game-one': 'oddsNotGameOne',
+  'attached-late': 'oddsAttachedLate',
+  'deck-mismatch': 'oddsDeckMismatch',
+  'order-known': 'oddsOrderKnown',
+  waiting: 'oddsWaiting',
+} as const satisfies Record<DrawsUnavailableReason, keyof OverlayLabels>;
+
 const DrawsPanel = ({ model, labels, percent }: PanelProps) => (
   <div>
     <div className="mb-2 flex items-baseline justify-between">
@@ -362,6 +371,11 @@ const DrawsPanel = ({ model, labels, percent }: PanelProps) => (
         </span>
       )}
     </div>
+    {model.draws.length === 0 && model.drawsUnavailable && (
+      <p role="status" className="text-sm text-ink-400">
+        {labels[DRAWS_UNAVAILABLE[model.drawsUnavailable]]}
+      </p>
+    )}
     <ul className="space-y-1">
       {model.draws.map((draw) => (
         <li key={draw.card} className="group relative overflow-hidden rounded-lg px-2.5 py-1.5">

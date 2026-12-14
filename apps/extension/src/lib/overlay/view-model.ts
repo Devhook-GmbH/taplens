@@ -1,4 +1,5 @@
 import { type ArchetypeEstimator, libraryDrawOdds, type SideboardGuide } from '@taplens/shared';
+import type { LibraryView } from '@taplens/shared/endstep/own-library';
 import type { GameSnapshot } from '@taplens/shared/endstep/tracker';
 import type { OverlayViewModel } from '@taplens/ui';
 
@@ -12,12 +13,15 @@ const countCards = (names: readonly string[]) => {
 export const toOverlayViewModel = (
   game: GameSnapshot | null,
   estimator: ArchetypeEstimator,
-  library: ReadonlyMap<string, number> = new Map(),
+  /** The viewer's library (ADR-0016): exact odds only, otherwise the reason there are none. */
+  library: LibraryView = { status: 'unavailable', reason: 'no-deck' },
   /** The player's guide for the estimated matchup; shown from game 2 or between games only. */
   guide?: { archetypeName: string; guide: SideboardGuide } | null,
 ): OverlayViewModel => {
   if (!game) return { status: 'idle', opponentCards: [], archetypes: [], draws: [] };
-  const librarySize = [...library.values()].reduce((sum, n) => sum + n, 0);
+  // Odds come from the cards that can be drawn next (`pool`): London-mulligan bottoms are in the
+  // library (its size) but not among the next draws.
+  const exact = library.status === 'exact';
   return {
     status: 'in-game',
     gameNumber: game.gameNumber,
@@ -33,12 +37,12 @@ export const toOverlayViewModel = (
           },
         }
       : {}),
-    librarySize,
+    ...(exact ? { librarySize: library.librarySize } : { drawsUnavailable: library.reason }),
     opponentCards: countCards(game.opponentCards),
     archetypes: estimator
       .estimate(game.opponentCards)
       .map(({ archetypeId, name, confidence }) => ({ id: archetypeId, name, confidence })),
-    draws: libraryDrawOdds(library)
+    draws: (exact ? libraryDrawOdds(new Map(library.pool)) : [])
       .slice(0, 8)
       .map(({ card, copiesLeft, nextDraw }) => ({ card, copiesLeft, nextDraw })),
   };

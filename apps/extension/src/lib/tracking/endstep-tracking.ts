@@ -1,4 +1,5 @@
 import type { Match } from '@taplens/shared';
+import type { Decklist, LibraryView } from '@taplens/shared/endstep/own-library';
 import { EndstepMatchTracker, type GameSnapshot } from '@taplens/shared/endstep/tracker';
 import type { DetectorState, MatchDetector } from '../detection/match-detector';
 import { listenToTap } from '../tap/bridge-listener';
@@ -10,6 +11,8 @@ export interface Store<T> {
 }
 /** The game in progress, for the overlay. */
 export type GameStore = Store<GameSnapshot | null>;
+/** The viewer's library for exact draw odds (ADR-0016), for the overlay. */
+export type LibraryStore = Store<LibraryView>;
 
 /** A completed match waiting for the player to confirm the opponent archetype (Step 5). */
 export interface PendingConfirmation {
@@ -48,12 +51,17 @@ export interface EndstepTrackingDeps {
   /** Stores the confirmed opponent archetype of a saved match (background). */
   readonly setArchetype?: (matchId: string, opponentArchetypeId: string) => Promise<void>;
   readonly report: (level: 'info' | 'warn' | 'error', code: string, message: string) => void;
+  /** Main deck of the active deck (background), or null without one. */
+  readonly activeDeck?: () => Promise<ReadonlyArray<{ name: string; count: number }> | null>;
+  /** Calls back when the player picks another active deck; returns an unsubscribe function. */
+  readonly onActiveDeckChange?: (callback: () => void) => () => void;
   readonly now?: () => Date;
   readonly newId?: () => string;
 }
 
 export interface EndstepTracking {
   readonly game: GameStore;
+  readonly library: LibraryStore;
   readonly confirmation: Store<PendingConfirmation | null>;
   /** Confirms the opponent archetype of the pending match, then closes the question. */
   confirm(opponentArchetypeId: string): Promise<void>;
@@ -70,12 +78,37 @@ export interface EndstepTracking {
 export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTracking => {
   const game = createStore<GameSnapshot | null>(null);
   const confirmation = createStore<PendingConfirmation | null>(null);
+  const library = createStore<LibraryView>({ status: 'unavailable', reason: 'no-deck' });
   let disabled = false;
+  let deck: Decklist | null = null;
+  let deckRequest = 0;
 
   const publish = () => {
+    const previousGame = game.store.current;
     const next = tracker.game;
     if (next?.phase === 'playing') confirmation.set(null); // a new match began: the question expired
     game.set(next);
+    library.set(tracker.libraryView(deck));
+    // A new game: read the active deck again (the player may have switched decks in between).
+    if (
+      next?.phase === 'playing' &&
+      (previousGame?.phase !== 'playing' || previousGame.gameNumber !== next.gameNumber)
+    )
+      refreshDeck();
+  };
+
+  /** Latest answer wins; a failed read means "no deck" (no odds), never a guess. */
+  const refreshDeck = () => {
+    if (!deps.activeDeck) return;
+    const request = ++deckRequest;
+    deps
+      .activeDeck()
+      .catch(() => null)
+      .then((entries) => {
+        if (request !== deckRequest || disabled) return;
+        deck = entries ? new Map(entries.map(({ name, count }) => [name, count])) : null;
+        library.set(tracker.libraryView(deck));
+      });
   };
 
   const tracker = new EndstepMatchTracker(
@@ -107,6 +140,9 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
     publish();
   });
 
+  refreshDeck();
+  const stopWatchingDeck = deps.onActiveDeckChange?.(refreshDeck) ?? (() => undefined);
+
   const stopListening = listenToTap(deps.win, {
     onMessages(messages) {
       if (disabled) return;
@@ -124,11 +160,13 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
       );
       game.set(null);
       confirmation.set(null);
+      library.set({ status: 'unavailable', reason: 'waiting' });
     },
   });
 
   return {
     game: game.store,
+    library: library.store,
     confirmation: confirmation.store,
     async confirm(opponentArchetypeId) {
       const pending = confirmation.store.current;
@@ -144,7 +182,9 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
     dispose() {
       unsubscribe();
       stopListening();
+      stopWatchingDeck();
       game.clear();
+      library.clear();
       confirmation.clear();
     },
   };

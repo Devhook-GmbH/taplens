@@ -15,7 +15,7 @@ describe('toOverlayViewModel', () => {
     });
   });
 
-  it('handles a game with no cards seen yet and an empty library', () => {
+  it('handles a game with no cards seen yet and no exact library (says why, shows no numbers)', () => {
     const model = toOverlayViewModel(
       { gameNumber: 1, onThePlay: true, phase: 'playing', opponentCards: [] },
       estimator,
@@ -24,10 +24,17 @@ describe('toOverlayViewModel', () => {
       status: 'in-game',
       gameNumber: 1,
       onThePlay: true,
-      librarySize: 0,
+      drawsUnavailable: 'no-deck',
       archetypes: [],
       draws: [],
     });
+    expect(model.librarySize).toBeUndefined();
+    const paused = toOverlayViewModel(
+      { gameNumber: 1, onThePlay: true, phase: 'playing', opponentCards: [] },
+      estimator,
+      { status: 'unavailable', reason: 'order-known' },
+    );
+    expect(paused.drawsUnavailable).toBe('order-known');
   });
 
   it('aggregates opponent cards, estimates archetypes and computes draw odds', () => {
@@ -39,10 +46,15 @@ describe('toOverlayViewModel', () => {
         opponentCards: ['Goblin Guide', 'Lava Spike', 'Goblin Guide'],
       },
       estimator,
-      new Map([
-        ['Island', 6],
-        ['Counterspell', 4],
-      ]),
+      {
+        status: 'exact',
+        // 11 in the library, one of them a bottomed card that is not among the next draws.
+        librarySize: 11,
+        pool: [
+          ['Counterspell', 4],
+          ['Island', 6],
+        ],
+      },
     );
     expect(model.status).toBe('in-game');
     expect(model.gameNumber).toBe(2);
@@ -51,7 +63,8 @@ describe('toOverlayViewModel', () => {
       { name: 'Lava Spike', count: 1 },
     ]);
     expect(model.archetypes[0]?.id).toBe('modern-burn');
-    expect(model.librarySize).toBe(10);
+    expect(model.librarySize).toBe(11);
+    expect(model.drawsUnavailable).toBeUndefined();
     expect(model.draws[0]).toEqual({ card: 'Island', copiesLeft: 6, nextDraw: 0.6 });
   });
 

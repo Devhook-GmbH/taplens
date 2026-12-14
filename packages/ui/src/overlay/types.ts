@@ -1,5 +1,14 @@
 export type OverlayStatus = 'idle' | 'in-game' | 'between-games';
 
+/** Why exact draw odds are not shown (ADR-0016): the overlay explains it in one line. */
+export type DrawsUnavailableReason =
+  | 'no-deck'
+  | 'not-game-one'
+  | 'attached-late'
+  | 'deck-mismatch'
+  | 'order-known'
+  | 'waiting';
+
 export interface OverlayViewModel {
   readonly status: OverlayStatus;
   readonly gameNumber?: number;
@@ -16,6 +25,8 @@ export interface OverlayViewModel {
     readonly nextDraw: number;
   }>;
   readonly librarySize?: number;
+  /** Set when there are no exact draw odds to show, with the reason. */
+  readonly drawsUnavailable?: DrawsUnavailableReason;
   /** After a match: ask the player which archetype the opponent played (top estimates). */
   readonly confirm?: {
     readonly options: ReadonlyArray<{

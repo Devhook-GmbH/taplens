@@ -10,7 +10,7 @@ import { defineContentScript } from 'wxt/utils/define-content-script';
 import { MatchDetector } from '../../lib/detection/match-detector';
 import { browserLanguages, parsePreference } from '../../lib/i18n';
 import { sendMessage } from '../../lib/messaging';
-import { localePreference, overlayCollapsed } from '../../lib/settings';
+import { activeDeckId, localePreference, overlayCollapsed } from '../../lib/settings';
 import { createEndstepTracking } from '../../lib/tracking/endstep-tracking';
 import { OverlayApp } from './OverlayApp';
 
@@ -33,6 +33,8 @@ export default defineContentScript({
       saveMatch: (match) => sendMessage('match:save', match),
       setArchetype: (id, opponentArchetypeId) =>
         sendMessage('match:set-archetype', { id, opponentArchetypeId }),
+      activeDeck: () => sendMessage('deck:active-main', undefined),
+      onActiveDeckChange: (callback) => activeDeckId.watch(() => callback()),
       report,
     });
     detector.subscribe((state) => {
@@ -77,6 +79,7 @@ export default defineContentScript({
           >
             <OverlayApp
               game={tracking.game}
+              library={tracking.library}
               guides={{ active: (archetypeId) => sendMessage('guide:active', archetypeId) }}
               confirmation={{
                 store: tracking.confirmation,

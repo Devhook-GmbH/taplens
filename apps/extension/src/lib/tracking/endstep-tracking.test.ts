@@ -265,3 +265,64 @@ describe('endstep.cc tracking (bridge → detector → tracker → local history
     expect(report).toHaveBeenCalledWith('error', 'match.archetype-failed', expect.any(String));
   });
 });
+
+describe('exact draw odds: library store (ADR-0016)', () => {
+  const odds = JSON.parse(
+    readFileSync(resolve('../../packages/shared/src/endstep/fixtures/game-stream-draw-odds.json'), 'utf8'),
+  ) as { frames: unknown[]; deck: Array<{ name: string; count: number }> };
+
+  const setupWithDeck = (activeDeck: () => Promise<Array<{ name: string; count: number }> | null>) => {
+    const app = document.createElement('div');
+    document.body.append(app);
+    app.insertAdjacentHTML('beforeend', GAME_HTML);
+    const detector = new MatchDetector(document, undefined, { schedule: (cb) => queueMicrotask(cb) });
+    let deckChanged: () => void = () => undefined;
+    const unwatch = vi.fn();
+    const tracking = createEndstepTracking({
+      win: window,
+      detector,
+      saveMatch: async () => undefined,
+      report: vi.fn(),
+      activeDeck,
+      onActiveDeckChange: (callback) => {
+        deckChanged = callback;
+        return unwatch;
+      },
+    });
+    detector.start();
+    return { tracking, changeDeck: () => deckChanged(), unwatch };
+  };
+
+  const replayOdds = () => {
+    for (const frame of odds.frames) {
+      const p = projectFrame(JSON.stringify(frame));
+      if (p.kind === 'messages')
+        fromTap({ source: BRIDGE_SOURCE, version: 1, kind: 'messages', messages: p.messages });
+    }
+  };
+
+  it('publishes the exact library for the active deck, and follows deck changes', async () => {
+    let deck: Array<{ name: string; count: number }> | null = odds.deck;
+    const { tracking, changeDeck, unwatch } = setupWithDeck(async () => deck);
+    await flush();
+    replayOdds();
+    await flush();
+    const view = tracking.library.current;
+    expect(view.status).toBe('exact');
+    if (view.status === 'exact') expect(view.librarySize).toBe(53);
+    deck = null;
+    changeDeck();
+    await flush();
+    expect(tracking.library.current).toEqual({ status: 'unavailable', reason: 'no-deck' });
+    tracking.dispose();
+    expect(unwatch).toHaveBeenCalledOnce();
+  });
+
+  it('treats an unreadable active deck as no deck (no odds, never a guess)', async () => {
+    const { tracking } = setupWithDeck(() => Promise.reject(new Error('background restarting')));
+    replayOdds();
+    await flush();
+    expect(tracking.library.current).toEqual({ status: 'unavailable', reason: 'no-deck' });
+    tracking.dispose();
+  });
+});

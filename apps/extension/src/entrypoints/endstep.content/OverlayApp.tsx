@@ -4,7 +4,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { seedArchetypes } from '../../lib/archetypes/seed';
 import { type LanguagePreference, useLocale } from '../../lib/i18n';
 import { toOverlayViewModel } from '../../lib/overlay/view-model';
-import type { GameStore, PendingConfirmation, Store } from '../../lib/tracking/endstep-tracking';
+import type {
+  GameStore,
+  LibraryStore,
+  PendingConfirmation,
+  Store,
+} from '../../lib/tracking/endstep-tracking';
 
 const estimator = new SignatureArchetypeEstimator(seedArchetypes);
 
@@ -25,6 +30,7 @@ export interface CollapsedPreference {
 
 export const OverlayApp = ({
   game,
+  library,
   guides,
   confirmation,
   preference,
@@ -33,6 +39,8 @@ export const OverlayApp = ({
 }: {
   /** The game in progress, from the endstep.cc adapter (null between games). */
   game: GameStore;
+  /** The viewer's library for exact draw odds (ADR-0016); optional: without it, no odds. */
+  library?: LibraryStore;
   /** Sideboard guides (Step 4); optional so the overlay works without a deck or guides. */
   guides?: GuidePort;
   /** Post-match archetype question (Step 5); optional. */
@@ -52,6 +60,8 @@ export const OverlayApp = ({
   const [collapsed, setCollapsed] = useState<boolean | undefined>(undefined);
 
   useEffect(() => game.subscribe(setCurrent), [game]);
+  const [libraryView, setLibraryView] = useState(library?.current);
+  useEffect(() => library?.subscribe(setLibraryView), [library]);
 
   useEffect(() => {
     // Storage unavailable (quota, extension context invalidated…) ⇒ fall back to expanded, in memory.
@@ -94,13 +104,13 @@ export const OverlayApp = ({
   useEffect(() => confirmation?.store.subscribe(setPending), [confirmation]);
 
   const model = useMemo(() => {
-    const base = toOverlayViewModel(current, estimator, undefined, guide);
+    const base = toOverlayViewModel(current, estimator, libraryView, guide);
     if (current || !pending) return base;
     const options = estimator
       .estimate(pending.opponentCards, 3)
       .map(({ archetypeId, name, confidence }) => ({ id: archetypeId, name, confidence }));
     return options.length > 0 ? { ...base, confirm: { options } } : base;
-  }, [current, guide, pending]);
+  }, [current, guide, libraryView, pending]);
 
   // Avoid a flash of the expanded panel before the persisted preference is read.
   if (collapsed === undefined) return null;
