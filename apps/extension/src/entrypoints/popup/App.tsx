@@ -4,14 +4,32 @@ import { LensIcon } from '@taplens/ui';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { browser } from 'wxt/browser';
 import { seedArchetypes } from '../../lib/archetypes/seed';
-import { env } from '../../lib/env';
+import { ACCOUNT_SYNC, env } from '../../lib/env';
 import { browserLanguages, type LanguagePreference, parsePreference, useLocale } from '../../lib/i18n';
 import { type StatsSummary, sendMessage } from '../../lib/messaging';
 import { isFirefox } from '../../lib/platform';
 import { activeDeckId, localePreference, telemetryOptIn } from '../../lib/settings';
-import { type PermissionsApi, requestTechnicalDataConsent } from '../../lib/telemetry/firefox-consent';
+import {
+  type PermissionsApi,
+  requestAccountDataConsent,
+  requestTechnicalDataConsent,
+} from '../../lib/telemetry/firefox-consent';
 import { extensionMessages } from '../../locales';
+import { type AccountApi, AccountPanel } from './AccountPanel';
 import { type DeckApi, DeckPicker } from './DeckPicker';
+
+const accountApi: AccountApi = {
+  status: () => sendMessage('account:status'),
+  requestCode: (email) => sendMessage('account:request-code', email),
+  verify: (email, code) => sendMessage('account:verify', { email, code }),
+  sync: () => sendMessage('account:sync'),
+  signOut: () => sendMessage('account:sign-out'),
+  remove: () => sendMessage('account:delete'),
+  consent: () =>
+    isFirefox
+      ? requestAccountDataConsent(browser.permissions as unknown as PermissionsApi)
+      : Promise.resolve(true),
+};
 
 type Stats = { status: 'loading' } | { status: 'ready'; data: StatsSummary } | { status: 'error' };
 
@@ -270,6 +288,15 @@ export const App = ({
           ))}
         </select>
       </div>
+
+      {/* Optional account (ADR-0017): a build-time constant, so builds with the flag off drop it. */}
+      {ACCOUNT_SYNC && (
+        <AccountPanel
+          api={accountApi}
+          locale={locale}
+          privacyUrl={`${env.WXT_SITE_URL}${locale === 'en' ? '' : `/${locale}`}/privacy`}
+        />
+      )}
 
       <div className="space-y-2">
         {snapshotFailed && <Notice>{strings.snapshotError}</Notice>}

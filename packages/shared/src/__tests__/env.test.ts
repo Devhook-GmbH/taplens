@@ -95,6 +95,12 @@ describe('parseEnv', () => {
         .success,
     ).toBe(true);
     expect(ExtensionEnvSchema.safeParse({ ...ext, WXT_FIREFOX_ADDON_ID: 'not an id' }).success).toBe(false);
+    // Account + sync flag (ADR-0017): off unless explicitly "true"; unset CI variables arrive as "".
+    expect(ExtensionEnvSchema.parse(ext).WXT_ACCOUNT_SYNC).toBe(false);
+    expect(ExtensionEnvSchema.parse({ ...ext, WXT_ACCOUNT_SYNC: '' }).WXT_ACCOUNT_SYNC).toBe(false);
+    expect(ExtensionEnvSchema.parse({ ...ext, WXT_ACCOUNT_SYNC: 'false' }).WXT_ACCOUNT_SYNC).toBe(false);
+    expect(ExtensionEnvSchema.parse({ ...ext, WXT_ACCOUNT_SYNC: 'true' }).WXT_ACCOUNT_SYNC).toBe(true);
+    expect(ExtensionEnvSchema.safeParse({ ...ext, WXT_ACCOUNT_SYNC: 'yes' }).success).toBe(false);
   });
 });
 

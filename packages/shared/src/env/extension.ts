@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { publishableKey, secureUrl } from './primitives.ts';
+import { booleanFlag, publishableKey, secureUrl } from './primitives.ts';
 
 /**
  * Browser extension (apps/extension) build-time configuration. These values are compiled into
@@ -23,5 +23,14 @@ export const ExtensionEnvSchema = z.object({
     })
     .optional()
     .or(z.literal('').transform(() => undefined)),
+  /**
+   * Optional free account + cloud sync (Step 6, ADR-0017). OFF unless "true": it ships only once
+   * custom SMTP is live and the privacy policy's account section is published (GitHub Variable
+   * ENABLE_ACCOUNT_SYNC; unset in CI arrives as "").
+   */
+  WXT_ACCOUNT_SYNC: booleanFlag
+    .or(z.literal('').transform(() => false))
+    .optional()
+    .transform((v) => v === true),
 });
 export type ExtensionEnv = z.infer<typeof ExtensionEnvSchema>;

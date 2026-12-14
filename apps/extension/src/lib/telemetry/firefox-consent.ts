@@ -31,3 +31,27 @@ export const requestTechnicalDataConsent = (permissions: PermissionsApi | undefi
     return Promise.resolve(false);
   }
 };
+
+/**
+ * The optional account sends the e-mail address and the player's own game data to their account:
+ * on Firefox both are optional data-collection permissions, requested in the sign-in click.
+ */
+const ACCOUNT = { data_collection: ['personallyIdentifyingInfo', 'websiteContent'] };
+
+export const hasAccountDataConsent = async (permissions: PermissionsApi | undefined): Promise<boolean> => {
+  try {
+    return (await permissions?.contains(ACCOUNT)) === true;
+  } catch {
+    return false;
+  }
+};
+
+export const requestAccountDataConsent = (permissions: PermissionsApi | undefined): Promise<boolean> => {
+  try {
+    const pending = permissions?.request?.(ACCOUNT);
+    if (!pending) return Promise.resolve(false);
+    return pending.then((granted) => granted === true).catch(() => false);
+  } catch {
+    return Promise.resolve(false);
+  }
+};

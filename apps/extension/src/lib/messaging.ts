@@ -7,6 +7,13 @@ import type {
   SideboardGuide,
 } from '@taplens/shared';
 import { defineExtensionMessaging } from '@webext-core/messaging';
+import type {
+  AccountStatus,
+  DeleteResult,
+  RequestCodeResult,
+  SyncResult,
+  VerifyResult,
+} from './account/account-service';
 import type { BugReportResult } from './bug-report/bug-report-client';
 import type { DeckImportInput, DeckImportResult } from './decks/deck-service';
 import type { GuideInput, GuideSaveResult } from './decks/guide-service';
@@ -51,6 +58,13 @@ interface ProtocolMap {
   'diagnostics:snapshot'(input: { userAgent: string; isBrave: boolean }): DiagnosticSnapshot;
   'telemetry:send'(events: unknown[]): TelemetryResult;
   'bug-report:send'(report: BugReportSubmission): BugReportResult;
+  /** Optional account (ADR-0017): registered only when WXT_ACCOUNT_SYNC is on. */
+  'account:status'(): AccountStatus;
+  'account:request-code'(email: string): RequestCodeResult;
+  'account:verify'(input: { email: string; code: string }): VerifyResult;
+  'account:sync'(): SyncResult;
+  'account:sign-out'(): void;
+  'account:delete'(): DeleteResult;
 }
 
 export const { sendMessage, onMessage } = defineExtensionMessaging<ProtocolMap>();

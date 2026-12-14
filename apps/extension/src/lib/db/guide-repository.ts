@@ -28,6 +28,35 @@ export class DexieGuideRepository {
     }
   }
 
+  /**
+   * Stores a guide as is (cloud sync): it becomes THE guide for its deck × archetype, replacing a
+   * local one with another id.
+   */
+  async replace(guide: SideboardGuide): Promise<void> {
+    const valid = SideboardGuideSchema.parse(guide);
+    try {
+      await this.db.transaction('rw', this.db.guides, async () => {
+        await this.db.guides
+          .where('[deckId+opponentArchetypeId]')
+          .equals([valid.deckId, valid.opponentArchetypeId])
+          .and((row) => row.id !== valid.id)
+          .delete();
+        await this.db.guides.put(valid);
+      });
+    } catch (error) {
+      throw isQuotaError(error) ? new StorageFullError(error) : error;
+    }
+  }
+
+  async get(id: string): Promise<SideboardGuide | undefined> {
+    const row = await this.db.guides.get(id);
+    return row === undefined ? undefined : this.validate(row);
+  }
+
+  async listAll(): Promise<SideboardGuide[]> {
+    return (await this.db.guides.toArray()).flatMap((row) => this.validate(row) ?? []);
+  }
+
   async listForDeck(deckId: string): Promise<SideboardGuide[]> {
     const rows = await this.db.guides.where('deckId').equals(deckId).toArray();
     return rows

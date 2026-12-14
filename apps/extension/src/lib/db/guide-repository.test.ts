@@ -33,6 +33,18 @@ describe('DexieGuideRepository (schema v3)', () => {
     expect(await repo.listForDeck(deckId)).toEqual([]);
   });
 
+  it('replaces the guide of a deck × archetype with a synced one, keeping the synced id', async () => {
+    const repo = new DexieGuideRepository(new TapLensDatabase(`test-${crypto.randomUUID()}`));
+    const local = await repo.save(guide('pauper-affinity'));
+    const synced = guide('pauper-affinity', { notes: 'from another device' });
+    await repo.replace(synced);
+    expect(await repo.get(local.id)).toBeUndefined();
+    expect(await repo.get(synced.id)).toEqual(synced);
+    await repo.replace({ ...synced, notes: 'edited' }); // same id: updated in place
+    expect((await repo.listAll()).map((g) => [g.id, g.notes])).toEqual([[synced.id, 'edited']]);
+    await expect(repo.replace(guide(''))).rejects.toThrow();
+  });
+
   it('rejects invalid guides and skips corrupt rows, reporting them', async () => {
     const db = new TapLensDatabase(`test-${crypto.randomUUID()}`);
     const onCorrupt = vi.fn();

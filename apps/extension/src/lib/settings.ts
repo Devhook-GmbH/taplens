@@ -22,3 +22,10 @@ export const localePreference = storage.defineItem<string>('local:ui.locale.v1',
 
 /** The deck the player is playing (id of a stored deck, '' = none). Read by the background on save. */
 export const activeDeckId = storage.defineItem<string>('local:deck.active.v1', { fallback: '' });
+
+/**
+ * Optional account (ADR-0017): the Supabase session (tokens stay in this extension's local storage,
+ * never in sync storage) and the sync bookkeeping. Both are validated on read (account-service.ts).
+ */
+export const accountSession = storage.defineItem<unknown>('local:account.session.v1', { fallback: null });
+export const syncState = storage.defineItem<unknown>('local:sync.state.v1', { fallback: null });

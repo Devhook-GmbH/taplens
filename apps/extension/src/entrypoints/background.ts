@@ -3,6 +3,7 @@ import { createBackup, parseBackup, telemetryEventsFor } from '@taplens/shared';
 import { CONTRACT_VERSION } from '@taplens/shared/endstep';
 import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
+import { type ChangeTracker, wireAccount } from '../lib/account/background-account';
 import { BugReportClient } from '../lib/bug-report/bug-report-client';
 import { TapLensDatabase } from '../lib/db/database';
 import { DexieDeckRepository } from '../lib/db/deck-repository';
@@ -11,13 +12,17 @@ import { DexieMatchRepository } from '../lib/db/match-repository';
 import { importDeck, withActiveDeck } from '../lib/decks/deck-service';
 import { buildGuide } from '../lib/decks/guide-service';
 import { buildSnapshot, DiagnosticLogger } from '../lib/diagnostics/logger';
-import { env } from '../lib/env';
+import { ACCOUNT_SYNC, env } from '../lib/env';
 import { StorageFullError } from '../lib/errors';
 import { onMessage } from '../lib/messaging';
 import { isFirefox } from '../lib/platform';
 import { activeDeckId, overlayCollapsed, telemetryOptIn } from '../lib/settings';
 import { computeStatsSummary } from '../lib/stats-service';
-import { hasTechnicalDataConsent, type PermissionsApi } from '../lib/telemetry/firefox-consent';
+import {
+  hasAccountDataConsent,
+  hasTechnicalDataConsent,
+  type PermissionsApi,
+} from '../lib/telemetry/firefox-consent';
 import { TelemetryClient } from '../lib/telemetry/telemetry-client';
 
 /** Composition root: wires adapters (Dexie, storage, network) to message handlers. */
@@ -51,6 +56,7 @@ export default defineBackground({
         const deckId = await activeDeckId.getValue().catch(() => '');
         const deck = deckId ? await decks.get(deckId) : undefined;
         await matches.save(withActiveDeck(data, deck));
+        changed('matches', [data.id]);
       } catch (error) {
         if (error instanceof StorageFullError) {
           await logger.log('error', 'storage.quota-exceeded', 'match not saved: storage quota exceeded');
@@ -62,7 +68,10 @@ export default defineBackground({
     onMessage('deck:list', () => decks.list());
     onMessage('deck:import', async ({ data }) => {
       const result = importDeck(data, { now: () => new Date(), newId: () => crypto.randomUUID() });
-      if (result.ok) await decks.save(result.deck);
+      if (result.ok) {
+        await decks.save(result.deck);
+        changed('decks', [result.deck.id]);
+      }
       return result;
     });
     const guides = new DexieGuideRepository(db, (id, issues) => {
@@ -72,6 +81,19 @@ export default defineBackground({
         `guide row skipped (id=${String(id)}, issues=${issues})`,
       );
     });
+    // Optional account + cloud sync (ADR-0017), off unless the build flag is on.
+    const changed: ChangeTracker = ACCOUNT_SYNC
+      ? wireAccount({
+          supabaseUrl: env.WXT_SUPABASE_URL,
+          publishableKey: env.WXT_SUPABASE_PUBLISHABLE_KEY,
+          matches,
+          decks,
+          guides,
+          hasConsent: async () =>
+            !isFirefox || hasAccountDataConsent(browser.permissions as unknown as PermissionsApi),
+        })
+      : () => undefined;
+
     onMessage('guides:list', ({ data }) => guides.listForDeck(data));
     onMessage('guide:save', async ({ data }) => {
       const result = buildGuide(data, await decks.get(data.deckId), {
@@ -79,10 +101,13 @@ export default defineBackground({
         newId: () => crypto.randomUUID(),
       });
       if (!result.ok) return result;
-      return { ...result, guide: await guides.save(result.guide) };
+      const saved = await guides.save(result.guide);
+      changed('guides', [saved.id]);
+      return { ...result, guide: saved };
     });
     onMessage('guide:delete', async ({ data }) => {
       await guides.remove(data);
+      changed('guides', [data]);
     });
     onMessage('deck:active-main', async () => {
       const deckId = await activeDeckId.getValue().catch(() => '');
@@ -99,6 +124,7 @@ export default defineBackground({
       if (!match) return;
       const confirmed = { ...match, opponentArchetypeId: data.opponentArchetypeId };
       await matches.save(confirmed); // MatchSchema validates the id before anything is stored
+      changed('matches', [confirmed.id]);
       const deck = confirmed.deckId ? await decks.get(confirmed.deckId) : undefined;
       const guide = deck ? await guides.find(deck.id, data.opponentArchetypeId) : undefined;
       const events = telemetryEventsFor(confirmed, deck, guide);
@@ -111,6 +137,7 @@ export default defineBackground({
     });
     onMessage('match:delete', async ({ data }) => {
       await matches.remove(data);
+      changed('matches', [data]);
     });
     onMessage('backup:export', async () =>
       createBackup(await matches.list(), await decks.list(), new Date()),
@@ -122,6 +149,14 @@ export default defineBackground({
         // Same id ⇒ the imported row replaces the local one (idempotent re-import).
         for (const match of parsed.matches) await matches.save(match);
         for (const deck of parsed.decks) await decks.save(deck);
+        changed(
+          'matches',
+          parsed.matches.map((m) => m.id),
+        );
+        changed(
+          'decks',
+          parsed.decks.map((d) => d.id),
+        );
       } catch {
         return { ok: false, reason: 'storage' } as const;
       }
@@ -133,8 +168,14 @@ export default defineBackground({
       } as const;
     });
     onMessage('deck:delete', async ({ data }) => {
+      const deckGuides = await guides.listForDeck(data);
       await decks.remove(data);
       await guides.removeForDeck(data);
+      changed('decks', [data]);
+      changed(
+        'guides',
+        deckGuides.map((g) => g.id),
+      );
       if ((await activeDeckId.getValue().catch(() => '')) === data) await activeDeckId.setValue('');
     });
     onMessage('diagnostics:log', async ({ data }) => {
