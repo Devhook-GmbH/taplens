@@ -5,6 +5,8 @@ import { gzipSize, kb, listFiles } from './fs-utils.ts';
 /**
  * Size budgets (gzip). Policy, not configuration: raising one is a reviewed decision.
  * Measured 2026-12-08: landing initial JS ≈ 72 KB (React DOM ≈ 64 KB), content script ≈ 95 KB.
+ * Extension JS total raised 260 → 268 KB on 2026-12-14 (owner decision): 260.5 KB measured with the
+ * pre-migration snapshot guard and saved-decks sync, plus room for the theme/settings work.
  */
 export interface FileBudget {
   readonly label: string;
@@ -24,7 +26,7 @@ const extension = (target: 'chrome-mv3' | 'firefox-mv3'): FileBudget[] => [
     root: `apps/extension/.output/${target}`,
     include: /\.js$/,
     maxFile: 110 * KB,
-    maxTotal: 260 * KB,
+    maxTotal: 268 * KB,
   },
   {
     label: `extension ${target} CSS`,
