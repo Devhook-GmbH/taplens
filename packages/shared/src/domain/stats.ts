@@ -1,3 +1,4 @@
+import type { Deck } from '../schemas/deck.ts';
 import type { GameResult, Match } from '../schemas/match.ts';
 
 export interface Record {
@@ -72,4 +73,49 @@ export const summarizePerformance = (matches: readonly Match[]): PerformanceSumm
     onThePlay: finalize(play),
     onTheDraw: finalize(draw),
   };
+};
+
+export interface RevisionStats {
+  /** null = the deck as saved (base list). */
+  readonly revisionId: string | null;
+  readonly added: readonly { name: string; count: number }[];
+  readonly removed: readonly { name: string; count: number }[];
+  readonly record: Record;
+  /** Win-rate difference versus the base list (percentage points as a fraction); null without data. */
+  readonly delta: number | null;
+}
+
+/**
+ * Win rate of a deck per revision (card diff): what swapping a few cards did. The base list comes
+ * first, then revisions oldest first. Matches pointing at a revision the deck no longer has count
+ * for the base.
+ */
+export const deckRevisionStats = (
+  deck: Pick<Deck, 'id' | 'revisions'>,
+  matches: readonly Match[],
+): RevisionStats[] => {
+  const revisions = deck.revisions ?? [];
+  const known = new Set(revisions.map((r) => r.id));
+  const records = new Map<string | null, ReturnType<typeof emptyRecord>>([[null, emptyRecord()]]);
+  for (const r of revisions) records.set(r.id, emptyRecord());
+  for (const match of matches) {
+    if (match.deckId !== deck.id || !match.result) continue;
+    const key = match.deckRevisionId && known.has(match.deckRevisionId) ? match.deckRevisionId : null;
+    const record = records.get(key);
+    if (record) tally(record, match.result);
+  }
+  const base = finalize(records.get(null) ?? emptyRecord());
+  const row = (
+    revisionId: string | null,
+    added: RevisionStats['added'],
+    removed: RevisionStats['removed'],
+  ) => {
+    const record = finalize(records.get(revisionId) ?? emptyRecord());
+    const delta =
+      revisionId === null || record.winRate === null || base.winRate === null
+        ? null
+        : record.winRate - base.winRate;
+    return { revisionId, added, removed, record, delta };
+  };
+  return [row(null, [], []), ...revisions.map((r) => row(r.id, r.added, r.removed))];
 };

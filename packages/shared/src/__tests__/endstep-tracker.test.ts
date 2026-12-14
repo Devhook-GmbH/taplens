@@ -72,6 +72,7 @@ describe('EndstepMatchTracker on the recorded Bo3 (viewer seat 0, conceded 0–2
       onThePlay: true,
       phase: 'playing',
       opponentCards: ['Counterspell'],
+      format: 'other',
     });
     t.handle({ kind: 'game-outcome', winnerSeat: '0' });
     // Between games the match stays visible (next game, cards of the whole match so far).
@@ -80,6 +81,7 @@ describe('EndstepMatchTracker on the recorded Bo3 (viewer seat 0, conceded 0–2
       onThePlay: true,
       phase: 'between',
       opponentCards: ['Counterspell'],
+      format: 'other',
     });
     t.handle({ kind: 'game-started', firstSeat: '1' });
     t.handle({ kind: 'card-public', seat: '1', card: 'Brainstorm' });
@@ -89,6 +91,7 @@ describe('EndstepMatchTracker on the recorded Bo3 (viewer seat 0, conceded 0–2
       onThePlay: false,
       phase: 'playing',
       opponentCards: ['Counterspell', 'Brainstorm'],
+      format: 'other',
     });
   });
 

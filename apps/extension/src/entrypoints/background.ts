@@ -1,22 +1,31 @@
 import '../lib/zod-jitless';
-import { createBackup, parseBackup, telemetryEventsFor } from '@taplens/shared';
+import {
+  CardEntrySchema,
+  createBackup,
+  FormatSchema,
+  parseBackup,
+  telemetryEventsFor,
+} from '@taplens/shared';
 import { CONTRACT_VERSION } from '@taplens/shared/endstep';
 import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
+import * as z from 'zod/mini';
 import { type ChangeTracker, wireAccount } from '../lib/account/background-account';
 import { BugReportClient } from '../lib/bug-report/bug-report-client';
 import { TapLensDatabase } from '../lib/db/database';
 import { DexieDeckRepository } from '../lib/db/deck-repository';
 import { DexieGuideRepository } from '../lib/db/guide-repository';
 import { DexieMatchRepository } from '../lib/db/match-repository';
-import { importDeck, withActiveDeck } from '../lib/decks/deck-service';
+import { importDeck } from '../lib/decks/deck-service';
 import { buildGuide } from '../lib/decks/guide-service';
+import { enrichCompletedMatch } from '../lib/decks/match-enrichment';
 import { buildSnapshot, DiagnosticLogger } from '../lib/diagnostics/logger';
 import { ACCOUNT_SYNC, env } from '../lib/env';
 import { StorageFullError } from '../lib/errors';
 import { onMessage } from '../lib/messaging';
+import { CatalogueSync, loadBundledCatalogue } from '../lib/metagame/catalogue-sync';
 import { isFirefox } from '../lib/platform';
-import { activeDeckId, overlayCollapsed, telemetryOptIn } from '../lib/settings';
+import { activeDeckId, metagameCache, overlayCollapsed, telemetryOptIn } from '../lib/settings';
 import { computeStatsSummary } from '../lib/stats-service';
 import {
   hasAccountDataConsent,
@@ -24,6 +33,12 @@ import {
   type PermissionsApi,
 } from '../lib/telemetry/firefox-consent';
 import { TelemetryClient } from '../lib/telemetry/telemetry-client';
+
+/** Bundled seed catalogue: a public asset of the build (build:publicAssets), read locally. */
+const BUNDLED_CATALOGUE_PATH = '/meta/archetypes.json';
+const getUrl = browser.runtime.getURL as (path: string) => string;
+
+const RemovedCardsSchema = z.array(CardEntrySchema).check(z.maxLength(30));
 
 /** Composition root: wires adapters (Dexie, storage, network) to message handlers. */
 export default defineBackground({
@@ -51,11 +66,50 @@ export default defineBackground({
       void logger.log('warn', 'storage.corrupt-row', `deck row skipped (id=${String(id)}, issues=${issues})`);
     });
 
+    // Metagame catalogue (ADR-0019): bundled seed, refreshed from our site at most once a day,
+    // never during a match.
+    let bundled: ReturnType<typeof loadBundledCatalogue> | null = null;
+    const metagame = new CatalogueSync({
+      url: `${env.WXT_SITE_URL}/meta/archetypes.json`,
+      storage: metagameCache,
+      bundled: () => {
+        bundled ??= loadBundledCatalogue(getUrl(BUNDLED_CATALOGUE_PATH)).catch((error: unknown) => {
+          bundled = null;
+          throw error;
+        });
+        return bundled;
+      },
+    });
+    const refreshCatalogue = () =>
+      void metagame.refresh().then(async (result) => {
+        if (result.status === 'failed')
+          await logger.log(
+            'warn',
+            'metagame.refresh-failed',
+            `reason=${result.reason} http=${result.httpStatus ?? '-'}`,
+          );
+        else if (result.status === 'updated')
+          await logger.log('info', 'metagame.updated', `catalogue ${result.version}`);
+      });
+
     onMessage('match:save', async ({ data }) => {
       try {
         const deckId = await activeDeckId.getValue().catch(() => '');
-        const deck = deckId ? await decks.get(deckId) : undefined;
-        await matches.save(withActiveDeck(data, deck));
+        const activeDeck = deckId ? await decks.get(deckId) : undefined;
+        const { catalogue, classifier } = await metagame.current();
+        const enriched = enrichCompletedMatch(data, {
+          catalogue,
+          classifier,
+          activeDeck,
+          decks: activeDeck ? [] : await decks.list(),
+          now: () => new Date(),
+          newId: () => crypto.randomUUID(),
+        });
+        if (enriched.deck) {
+          await decks.save(enriched.deck);
+          changed('decks', [enriched.deck.id]);
+        }
+        await matches.save(enriched.match);
         changed('matches', [data.id]);
       } catch (error) {
         if (error instanceof StorageFullError) {
@@ -63,6 +117,44 @@ export default defineBackground({
         }
         throw error;
       }
+      refreshCatalogue(); // the match is over: a good moment for the daily check
+    });
+    onMessage('metagame:catalogue', async ({ sender }) => {
+      // Extension pages (popup, dashboard) may trigger the daily check; the in-game page never does.
+      if (!sender.tab) refreshCatalogue();
+      return (await metagame.current()).catalogue;
+    });
+    onMessage('match:set-format', async ({ data }) => {
+      const match = await matches.get(data.id);
+      const format = FormatSchema.safeParse(data.format);
+      if (!match || !format.success) return;
+      await matches.save({ ...match, format: format.data, formatSource: 'user' });
+      changed('matches', [match.id]);
+    });
+    onMessage('match:set-deck', async ({ data }) => {
+      const match = await matches.get(data.id);
+      if (!match) return;
+      const { deckId: _deck, deckRevisionId: _revision, deckLink: _link, ...rest } = match;
+      const deck = data.deckId ? await decks.get(data.deckId) : undefined;
+      await matches.save(deck ? { ...rest, deckId: deck.id, deckLink: 'user' } : rest);
+      changed('matches', [match.id]);
+    });
+    onMessage('deck:rename', async ({ data }) => {
+      const deck = await decks.get(data.id);
+      const name = data.name.trim();
+      if (!deck || name.length === 0) return;
+      await decks.save({ ...deck, name: name.slice(0, 120), updatedAt: new Date().toISOString() });
+      changed('decks', [deck.id]);
+    });
+    onMessage('deck:revision-set-removed', async ({ data }) => {
+      const deck = await decks.get(data.deckId);
+      const removed = RemovedCardsSchema.safeParse(data.removed);
+      if (!deck || !removed.success || !deck.revisions?.some((r) => r.id === data.revisionId)) return;
+      const revisions = deck.revisions.map((r) =>
+        r.id === data.revisionId ? { ...r, removed: removed.data } : r,
+      );
+      await decks.save({ ...deck, revisions, updatedAt: new Date().toISOString() });
+      changed('decks', [deck.id]);
     });
     onMessage('stats:summary', () => computeStatsSummary(matches));
     onMessage('deck:list', () => decks.list());
@@ -216,6 +308,8 @@ export default defineBackground({
 
     browser.runtime.onInstalled.addListener(({ reason }) => {
       void logger.log('info', 'lifecycle.installed', `reason=${reason}`);
+      refreshCatalogue();
     });
+    browser.runtime.onStartup.addListener(() => refreshCatalogue());
   },
 });

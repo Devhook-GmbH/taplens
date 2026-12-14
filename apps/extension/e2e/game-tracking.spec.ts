@@ -185,14 +185,16 @@ test.describe('match tracking on the game client (ADR-0015)', () => {
     await dashboard.goto(`chrome-extension://${extensionId}/dashboard.html`);
     await expect(dashboard.getByRole('heading', { name: 'History' })).toBeVisible();
     await expect(dashboard.getByRole('definition').first()).toHaveText('1');
-    await expect(dashboard.getByLabel(/Other: 0% win rate over 1 matches/)).toBeVisible();
+    // The client sent no format: it is inferred from the cards seen (legality + archetype, ADR-0019).
+    await expect(dashboard.getByLabel(/Modern: 0% win rate over 1 matches/)).toBeVisible();
     await axe(dashboard);
 
     // Keyboard: a bar is focusable and shows its record; details open; the delete dialog is modal.
-    await dashboard.getByLabel(/Other: 0% win rate over 1 matches/).focus();
+    await dashboard.getByLabel(/Modern: 0% win rate over 1 matches/).focus();
     await expect(dashboard.getByRole('tooltip').first()).toBeVisible();
     await dashboard.getByRole('button', { name: 'Details' }).click();
     await expect(dashboard.getByText(/Goblin Guide/)).toBeVisible();
+    await expect(dashboard.getByText(/Detected from (card legality|the archetype)/)).toBeVisible();
     await dashboard.getByRole('button', { name: 'Delete' }).click();
     const dialog = dashboard.getByRole('dialog', { name: 'Delete this match?' });
     await expect(dialog).toBeVisible();

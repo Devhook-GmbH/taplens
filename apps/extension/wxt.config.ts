@@ -6,6 +6,8 @@ import { ENDSTEP_MATCH_PATTERNS } from '@taplens/shared/endstep';
 import { ExtensionEnvSchema, parseEnv } from '@taplens/shared/env';
 import { DEFAULT_LOCALE, LOCALES } from '@taplens/shared/i18n';
 import { assertCompleteTranslations } from '@taplens/shared/i18n/schema';
+import { MetagameCatalogueSchema } from '@taplens/shared/metagame';
+import { serializeCatalogue } from '@taplens/shared/metagame/build';
 import { overlayLabels } from '@taplens/ui/i18n';
 import { defineConfig } from 'wxt';
 import {
@@ -26,6 +28,8 @@ const FIREFOX_MIN_VERSION = '140.0';
 const FIREFOX_ANDROID_MIN_VERSION = '142.0';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+/** Offline seed of the metagame catalogue (ADR-0019), shipped as data (meta/archetypes.json), not JS. */
+const SEED_CATALOGUE = path.join(repoRoot, 'packages/shared/src/metagame/seed-catalogue.json');
 const buildEnvPath = path.join(repoRoot, BUILD_ENV_FILE);
 
 export default defineConfig({
@@ -71,6 +75,9 @@ export default defineConfig({
       for (const locale of LOCALES) {
         files.push({ relativeDest: `_locales/${locale}/messages.json`, contents: storeMessagesJson(locale) });
       }
+      // Validated at build time: an invalid seed fails the build instead of the background at runtime.
+      const seed = MetagameCatalogueSchema.parse(JSON.parse(readFileSync(SEED_CATALOGUE, 'utf8')));
+      files.push({ relativeDest: 'meta/archetypes.json', contents: serializeCatalogue(seed) });
     },
   },
   manifest: ({ browser }) => {

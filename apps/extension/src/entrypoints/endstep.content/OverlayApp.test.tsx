@@ -2,8 +2,11 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { LanguagePreference } from '../../lib/i18n';
+import { seedCatalogue } from '../../lib/metagame/seed';
 import type { GameStore } from '../../lib/tracking/endstep-tracking';
-import { type CollapsedPreference, OverlayApp } from './OverlayApp';
+import { type CataloguePort, type CollapsedPreference, OverlayApp } from './OverlayApp';
+
+const catalogue: CataloguePort = { load: async () => seedCatalogue };
 
 const languagePort = (initial = 'auto') => {
   let listener: ((value: string) => void) | undefined;
@@ -55,6 +58,7 @@ describe('<OverlayApp />', () => {
     render(
       <OverlayApp
         game={detector()}
+        catalogue={catalogue}
         language={languagePort().port}
         languages={['en-US']}
         preference={preference({ getValue: async () => true })}
@@ -82,6 +86,7 @@ describe('<OverlayApp />', () => {
     render(
       <OverlayApp
         game={detector()}
+        catalogue={catalogue}
         language={languagePort('it').port}
         languages={['en-US']}
         preference={pref}
@@ -125,6 +130,7 @@ describe('<OverlayApp />', () => {
     render(
       <OverlayApp
         game={game.store}
+        catalogue={catalogue}
         language={languagePort().port}
         languages={['en-US']}
         preference={preference()}
@@ -164,6 +170,7 @@ describe('<OverlayApp />', () => {
     render(
       <OverlayApp
         game={game.store}
+        catalogue={catalogue}
         guides={{ active }}
         language={languagePort().port}
         languages={['en-US']}
@@ -187,6 +194,7 @@ describe('<OverlayApp />', () => {
     render(
       <OverlayApp
         game={game.store}
+        catalogue={catalogue}
         guides={{ active }}
         language={languagePort().port}
         languages={['en-US']}
@@ -229,6 +237,7 @@ describe('<OverlayApp />', () => {
     render(
       <OverlayApp
         game={pending.store}
+        catalogue={catalogue}
         confirmation={{ store, confirm, dismiss }}
         language={languagePort().port}
         languages={['en-US']}
@@ -240,5 +249,28 @@ describe('<OverlayApp />', () => {
     await user.click(screen.getByRole('button', { name: 'Skip' }));
     expect(dismiss).toHaveBeenCalled();
     current = null;
+  });
+
+  it('estimates nothing without a catalogue, or when it cannot be loaded, and still tracks', async () => {
+    for (const port of [undefined, { load: async () => Promise.reject(new Error('gone')) }]) {
+      const game = gameStore({
+        gameNumber: 1,
+        onThePlay: true,
+        phase: 'playing',
+        opponentCards: ['Goblin Guide'],
+      });
+      const { unmount } = render(
+        <OverlayApp
+          game={game.store}
+          {...(port ? { catalogue: port } : {})}
+          language={languagePort().port}
+          languages={['en-US']}
+          preference={preference()}
+        />,
+      );
+      expect(await screen.findByText('Goblin Guide')).toBeInTheDocument();
+      expect(screen.queryByText(/^Burn/)).not.toBeInTheDocument();
+      unmount();
+    }
   });
 });

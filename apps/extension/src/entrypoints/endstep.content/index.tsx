@@ -56,6 +56,8 @@ export default defineContentScript({
     }
     detector.start();
 
+    // The catalogue comes from the background once (local, no network): the classifier runs here.
+    const catalogue = { load: () => sendMessage('metagame:catalogue', undefined) };
     const languages = browserLanguages(() => browser.i18n.getUILanguage());
     // Only for the error-boundary fallback text; the overlay itself follows the preference live.
     const initialLocale = resolveLocale(
@@ -81,6 +83,7 @@ export default defineContentScript({
               game={tracking.game}
               library={tracking.library}
               guides={{ active: (archetypeId) => sendMessage('guide:active', archetypeId) }}
+              catalogue={catalogue}
               confirmation={{
                 store: tracking.confirmation,
                 confirm: (id) => void tracking.confirm(id),

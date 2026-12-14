@@ -1,4 +1,6 @@
 import { MatchSession, type MatchSessionDeps, type SessionEvent } from '../domain/match-session.ts';
+import { formatFromDeckSize } from '../metagame/format-detection.ts';
+import type { FormatName } from '../schemas/formats.ts';
 import { type Decklist, type LibraryView, OwnLibraryTracker } from './own-library.ts';
 import type { PublicGameMessage } from './protocol.ts';
 
@@ -10,6 +12,8 @@ export interface GameSnapshot {
   readonly phase: 'playing' | 'between';
   /** Opponent cards seen in public zones across the whole match so far (first seen first). */
   readonly opponentCards: readonly string[];
+  /** The match format when known (client label or deck size); 'other' = not yet known. */
+  readonly format?: FormatName;
 }
 
 const MAX_PENDING = 500;
@@ -67,7 +71,13 @@ export class EndstepMatchTracker {
         if (message.seat === viewer) this.library.handKept();
         return;
       case 'own-cards':
-        if (message.seat === viewer) this.library.observe(message);
+        if (message.seat === viewer) {
+          this.library.observe(message);
+          this.observeOwnCards(message.cards, message.complete ? message.librarySize : null);
+        }
+        return;
+      case 'match-format':
+        this.session.observe({ type: 'format', format: message.format, source: 'protocol' });
         return;
       case 'library-touched':
         if (message.seat === viewer) this.library.touched(message);
@@ -118,7 +128,28 @@ export class EndstepMatchTracker {
       onThePlay: last.onThePlay,
       phase: playing ? 'playing' : 'between',
       opponentCards: [...new Set(match.games.flatMap((g) => g.opponentCardsSeen))],
+      format: match.format,
     };
+  }
+
+  /**
+   * Own cards outside the library (instance ids are stable within a game): copies per name = distinct
+   * ids seen, for deck recognition. Library + cards outside it = deck size ⇒ Commander/limited.
+   */
+  private observeOwnCards(cards: readonly { id: number; name: string }[], librarySize: number | null): void {
+    const ids = new Map<string, Set<number>>();
+    for (const { id, name } of cards) {
+      const set = ids.get(name) ?? new Set<number>();
+      set.add(id);
+      ids.set(name, set);
+    }
+    if (ids.size > 0)
+      this.session.observe({
+        type: 'own-cards',
+        cards: [...ids].map(([name, set]) => ({ name, count: set.size })),
+      });
+    const format = librarySize === null ? null : formatFromDeckSize(librarySize + cards.length);
+    if (format) this.session.observe({ type: 'format', format, source: 'deck-size' });
   }
 
   /**

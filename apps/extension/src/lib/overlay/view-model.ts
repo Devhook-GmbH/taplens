@@ -1,4 +1,9 @@
-import { type ArchetypeEstimator, libraryDrawOdds, type SideboardGuide } from '@taplens/shared';
+import {
+  type ArchetypeEstimator,
+  type EstimateOptions,
+  libraryDrawOdds,
+  type SideboardGuide,
+} from '@taplens/shared';
 import type { LibraryView } from '@taplens/shared/endstep/own-library';
 import type { GameSnapshot } from '@taplens/shared/endstep/tracker';
 import type { OverlayViewModel } from '@taplens/ui';
@@ -8,6 +13,10 @@ const countCards = (names: readonly string[]) => {
   for (const name of names) counts.set(name, (counts.get(name) ?? 0) + 1);
   return [...counts].map(([name, count]) => ({ name, count }));
 };
+
+/** Candidates restricted to the detected format; unknown ⇒ every format of the catalogue. */
+export const estimateScope = (game: Pick<GameSnapshot, 'format'> | null): EstimateOptions =>
+  game?.format && game.format !== 'other' ? { format: game.format } : {};
 
 /** Pure mapping from domain state to what the overlay renders (presentation model). */
 export const toOverlayViewModel = (
@@ -40,7 +49,7 @@ export const toOverlayViewModel = (
     ...(exact ? { librarySize: library.librarySize } : { drawsUnavailable: library.reason }),
     opponentCards: countCards(game.opponentCards),
     archetypes: estimator
-      .estimate(game.opponentCards)
+      .estimate(game.opponentCards, 3, estimateScope(game))
       .map(({ archetypeId, name, confidence }) => ({ id: archetypeId, name, confidence })),
     draws: (exact ? libraryDrawOdds(new Map(library.pool)) : [])
       .slice(0, 8)

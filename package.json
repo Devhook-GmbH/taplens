@@ -1,7 +1,7 @@
 {
   "name": "taplens",
   "private": true,
-  "description": "TapLens — automatic match tracking and in-game insights for Magic: The Gathering on compatible web clients. By Devhook S.r.l.",
+  "description": "TapLens \u2014 automatic match tracking and in-game insights for Magic: The Gathering on compatible web clients. By Devhook S.r.l.",
   "license": "UNLICENSED",
   "type": "module",
   "packageManager": "pnpm@10.34.7",
@@ -26,7 +26,8 @@
     "canary": "pnpm --filter @taplens/canary run canary",
     "secrets:scan": "sh scripts/secret-scan.sh",
     "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
-    "config:check": "pnpm --silent --filter @taplens/ci-guard run config-audit"
+    "config:check": "pnpm --silent --filter @taplens/ci-guard run config-audit",
+    "metagame:refresh": "node scripts/metagame/refresh.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",

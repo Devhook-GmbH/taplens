@@ -1,9 +1,12 @@
 import type {
   Backup,
   BugReportSubmission,
+  CardEntry,
   Deck,
   DiagnosticSnapshot,
+  Format,
   Match,
+  MetagameCatalogue,
   SideboardGuide,
 } from '@taplens/shared';
 import { defineExtensionMessaging } from '@webext-core/messaging';
@@ -51,6 +54,15 @@ interface ProtocolMap {
   'match:delete'(id: string): void;
   /** The player confirmed the opponent archetype after a match (feeds charts and opt-in telemetry). */
   'match:set-archetype'(input: { id: string; opponentArchetypeId: string }): void;
+  /** The player corrected the format of a match (ADR-0019). */
+  'match:set-format'(input: { id: string; format: Format }): void;
+  /** The player corrected the deck of a match ('' = no deck); clears the recognised revision. */
+  'match:set-deck'(input: { id: string; deckId: string }): void;
+  'deck:rename'(input: { id: string; name: string }): void;
+  /** The player entered the copies a revision took out (play only shows what came in). */
+  'deck:revision-set-removed'(input: { deckId: string; revisionId: string; removed: CardEntry[] }): void;
+  /** The metagame catalogue in use (bundled seed or newer published copy). No network call. */
+  'metagame:catalogue'(): MetagameCatalogue;
   'backup:export'(): Backup;
   'backup:import'(text: string): BackupImportResult;
   'stats:summary'(): StatsSummary;

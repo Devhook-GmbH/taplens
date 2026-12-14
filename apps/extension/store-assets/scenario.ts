@@ -1,6 +1,6 @@
 import type { Deck, Match } from '@taplens/shared';
 import { createBackup } from '@taplens/shared';
-import { seedArchetypes } from '../src/lib/archetypes/seed';
+import { seedArchetypes } from '../src/lib/metagame/seed';
 
 /**
  * Deterministic, anonymised data for the store screenshots: no real player, no recorded game, no

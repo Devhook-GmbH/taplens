@@ -2,6 +2,7 @@ import {
   type Archetype,
   type Backup,
   type Deck,
+  type Format,
   FormatSchema,
   filterMatches,
   type GameResult,
@@ -17,12 +18,16 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { type LanguagePreference, useLocale } from '../../lib/i18n';
 import type { BackupImportResult } from '../../lib/messaging';
 import { extensionMessages } from '../../locales';
+import { type DecksApi, DecksPanel } from './DecksPanel';
 import { type GuidesApi, GuidesPanel } from './GuidesPanel';
 import { WinRateBars, type WinRateRow } from './WinRateBars';
 
 /** Background operations the dashboard needs (typed messages in production, fakes in tests). */
-export interface DashboardApi extends GuidesApi {
+export interface DashboardApi extends GuidesApi, DecksApi {
   listMatches(): Promise<Match[]>;
+  /** The player corrects what TapLens detected (ADR-0019). */
+  setMatchFormat(input: { id: string; format: Format }): Promise<void>;
+  setMatchDeck(input: { id: string; deckId: string }): Promise<void>;
   listDecks(): Promise<Deck[]>;
   deleteMatch(id: string): Promise<void>;
   exportBackup(): Promise<Backup>;
@@ -115,6 +120,18 @@ export const Dashboard = ({
   const resultLabel = (r: GameResult | undefined) =>
     r === 'win' ? s.resultWin : r === 'loss' ? s.resultLoss : r === 'draw' ? s.resultDraw : s.resultNone;
   const formatLabel = (f: string) => f.charAt(0).toUpperCase() + f.slice(1);
+  const sourceLabel: Record<NonNullable<Match['formatSource']>, string> = {
+    protocol: s.sourceProtocol,
+    'deck-size': s.sourceDeckSize,
+    legality: s.sourceLegality,
+    archetype: s.sourceArchetype,
+    deck: s.sourceDeck,
+    user: s.sourceUser,
+  };
+  const correct = async (change: Promise<void>) => {
+    await change.catch(() => undefined);
+    await refresh();
+  };
 
   const setOne = <K extends keyof HistoryFilter>(key: K, value: string) => {
     setLimit(PAGE);
@@ -294,6 +311,15 @@ export const Dashboard = ({
             />
           </div>
 
+          <DecksPanel
+            strings={s}
+            decks={decks}
+            matches={all}
+            percent={percent}
+            api={api}
+            onChanged={refresh}
+          />
+
           <section aria-labelledby={ids.history} className="space-y-3">
             <h2 id={ids.history} className="font-display text-lg font-semibold text-ink-50">
               {s.history}
@@ -361,7 +387,49 @@ export const Dashboard = ({
                         </tr>,
                         open === m.id && (
                           <tr key={`${m.id}-details`} id={detailsId} className="bg-ink-950/40">
-                            <td colSpan={7} className="px-3 py-3">
+                            <td colSpan={7} className="space-y-3 px-3 py-3">
+                              <div className="flex flex-wrap items-end gap-3">
+                                <label className="grid gap-1 text-xs text-ink-300">
+                                  {s.matchFormat}
+                                  <select
+                                    className={control}
+                                    value={m.format}
+                                    onChange={(e) =>
+                                      void correct(
+                                        api.setMatchFormat({ id: m.id, format: e.target.value as Format }),
+                                      )
+                                    }
+                                  >
+                                    {FormatSchema.options.map((f) => (
+                                      <option key={f} value={f}>
+                                        {formatLabel(f)}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </label>
+                                <label className="grid gap-1 text-xs text-ink-300">
+                                  {s.matchDeck}
+                                  <select
+                                    className={control}
+                                    value={m.deckId ?? ''}
+                                    onChange={(e) =>
+                                      void correct(api.setMatchDeck({ id: m.id, deckId: e.target.value }))
+                                    }
+                                  >
+                                    <option value="">{s.noDeck}</option>
+                                    {decks.map((d) => (
+                                      <option key={d.id} value={d.id}>
+                                        {d.name}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </label>
+                                {m.formatSource && (
+                                  <p className="pb-3 text-xs text-ink-300">
+                                    {interpolate(s.detectedFrom, { source: sourceLabel[m.formatSource] })}
+                                  </p>
+                                )}
+                              </div>
                               <ol className="space-y-2">
                                 {m.games.map((g) => (
                                   <li key={g.number} className="text-sm text-ink-200">
@@ -371,6 +439,13 @@ export const Dashboard = ({
                                     · {g.onThePlay ? s.onThePlay : s.onTheDraw} · {resultLabel(g.result)} —{' '}
                                     {s.opponentCards}:{' '}
                                     {g.opponentCardsSeen.length > 0 ? g.opponentCardsSeen.join(', ') : s.none}
+                                    {g.ownCardsSeen && g.ownCardsSeen.length > 0 && (
+                                      <>
+                                        {' '}
+                                        — {s.yourCards}:{' '}
+                                        {g.ownCardsSeen.map((e) => `${e.count} ${e.name}`).join(', ')}
+                                      </>
+                                    )}
                                   </li>
                                 ))}
                               </ol>

@@ -1,4 +1,5 @@
 import * as z from 'zod/mini';
+import { FORMATS } from '../schemas/formats.ts';
 import { BRIDGE_SOURCE, BRIDGE_VERSION, MAX_OWN_CARDS } from './protocol.ts';
 
 export { BRIDGE_SOURCE, BRIDGE_VERSION };
@@ -29,6 +30,7 @@ export const PublicGameMessageSchema = z.discriminatedUnion('kind', [
     card: z.string().check(z.trim(), z.minLength(1), z.maxLength(200)),
   }),
   z.strictObject({ kind: z.literal('game-outcome'), winnerSeat: z.nullable(Seat) }),
+  z.strictObject({ kind: z.literal('match-format'), format: z.enum(FORMATS) }),
   z.strictObject({
     kind: z.literal('score'),
     gameNumber: Count,

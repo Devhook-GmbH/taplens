@@ -55,5 +55,10 @@ export const importDeck = (
 export const withActiveDeck = (match: Match, deck: Deck | undefined): Match => {
   if (!deck || match.deckId) return match;
   const format: Format = match.format === 'other' ? deck.format : match.format;
-  return { ...match, deckId: deck.id, format };
+  return {
+    ...match,
+    deckId: deck.id,
+    format,
+    ...(format === match.format ? {} : { formatSource: 'deck' as const }),
+  };
 };

@@ -17,8 +17,17 @@ export const GameSchema = z.strictObject({
   result: z.optional(GameResultSchema),
   opponentCardsSeen: z.array(CardNameSchema).check(z.maxLength(200)),
   sideboardPlan: z.optional(SideboardPlanSchema),
+  /** The player's OWN cards seen in this game (most copies at once), for deck recognition. Local only. */
+  ownCardsSeen: z.optional(z.array(CardEntrySchema).check(z.maxLength(250))),
 });
 export type Game = z.infer<typeof GameSchema>;
+
+/** How the match format was established (format-detection.ts); 'user' = corrected by the player. */
+export const FormatSourceSchema = z.enum(['protocol', 'deck-size', 'legality', 'archetype', 'deck', 'user']);
+
+/** How the match was linked to a deck: the active deck, recognised, newly catalogued, or the player. */
+export const DeckLinkSchema = z.enum(['manual', 'exact', 'variant', 'detected', 'user']);
+export type DeckLink = z.infer<typeof DeckLinkSchema>;
 
 export const MatchSchema = z.strictObject({
   id: z.uuid(),
@@ -30,5 +39,9 @@ export const MatchSchema = z.strictObject({
   opponentArchetypeId: z.optional(z.string().check(z.minLength(1))),
   games: z.array(GameSchema).check(z.maxLength(5)),
   result: z.optional(GameResultSchema),
+  formatSource: z.optional(FormatSourceSchema),
+  deckLink: z.optional(DeckLinkSchema),
+  /** The deck revision (card diff) the player was on; absent = the deck as saved. */
+  deckRevisionId: z.optional(z.uuid()),
 });
 export type Match = z.infer<typeof MatchSchema>;

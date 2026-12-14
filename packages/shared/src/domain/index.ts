@@ -1,6 +1,7 @@
 export * from './admin.ts';
 export * from './archetype-estimator.ts';
 export * from './bug-report.ts';
+export * from './deck-recognition.ts';
 export * from './decklist.ts';
 export * from './guide.ts';
 export * from './history.ts';

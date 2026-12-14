@@ -1,9 +1,9 @@
-import { SignatureArchetypeEstimator } from '@taplens/shared';
+import { MetagameClassifier } from '@taplens/shared';
 import { describe, expect, it } from 'vitest';
-import { seedArchetypes } from '../archetypes/seed';
-import { toOverlayViewModel } from './view-model';
+import { seedCatalogue } from '../metagame/seed';
+import { estimateScope, toOverlayViewModel } from './view-model';
 
-const estimator = new SignatureArchetypeEstimator(seedArchetypes);
+const estimator = new MetagameClassifier(seedCatalogue);
 
 describe('toOverlayViewModel', () => {
   it('falls back to the idle overlay between games', () => {
@@ -109,5 +109,27 @@ describe('toOverlayViewModel', () => {
     );
     expect(game2.sideboard?.archetype).toBe('Burn');
     expect(game2.between).toBeUndefined();
+  });
+});
+
+describe('estimateScope', () => {
+  it('restricts estimates to a detected format only', () => {
+    expect(estimateScope(null)).toEqual({});
+    expect(estimateScope({})).toEqual({});
+    expect(estimateScope({ format: 'other' })).toEqual({});
+    expect(estimateScope({ format: 'pauper' })).toEqual({ format: 'pauper' });
+  });
+
+  it('a detected format keeps other formats’ archetypes out of the overlay', () => {
+    const game = {
+      gameNumber: 1,
+      onThePlay: true,
+      phase: 'playing' as const,
+      opponentCards: ['Lightning Bolt'],
+    };
+    const anyFormat = toOverlayViewModel(game, estimator).archetypes.map((a) => a.id);
+    const pauper = toOverlayViewModel({ ...game, format: 'pauper' }, estimator).archetypes.map((a) => a.id);
+    expect(anyFormat.length).toBeGreaterThan(0);
+    expect(pauper.every((id) => id.startsWith('pauper-'))).toBe(true);
   });
 });

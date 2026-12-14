@@ -1,0 +1,81 @@
+import * as z from 'zod/mini';
+import type { Archetype } from '../schemas/archetype.ts';
+import { CardNameSchema, FormatSchema } from '../schemas/card.ts';
+import type { FormatName } from '../schemas/formats.ts';
+import { LEGALITY_MAX } from './legality.ts';
+
+/**
+ * Versioned, format-partitioned metagame catalogue (ADR-0019). The same document is bundled with
+ * the extension (offline seed), published by the landing page at /meta/archetypes.json (refreshed
+ * weekly by .github/workflows/update-metagame.yml) and cached by the extension in storage.local.
+ * Built by scripts/metagame/refresh.ts; validated at every trust boundary with this schema.
+ */
+export const CATALOGUE_SCHEMA_VERSION = 1 as const;
+export const MAX_CATALOGUE_ARCHETYPES_PER_FORMAT = 80;
+export const MAX_CATALOGUE_LEGALITY_ENTRIES = 6_000;
+
+const ArchetypeIdSchema = z.string().check(z.maxLength(80), z.regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/));
+
+export const CatalogueArchetypeSchema = z.strictObject({
+  id: ArchetypeIdSchema,
+  name: z.string().check(z.trim(), z.minLength(1), z.maxLength(80)),
+  /** Share of the format's metagame in [0, 1] (classifier prior); absent = uniform. */
+  share: z.optional(z.number().check(z.gte(0), z.lte(1))),
+  /** Characteristic cards; weight ∈ (0, 1] = how strongly a card points to the archetype. */
+  signature: z
+    .array(z.strictObject({ name: CardNameSchema, weight: z.number().check(z.gt(0), z.lte(1)) }))
+    .check(z.minLength(1), z.maxLength(60)),
+});
+export type CatalogueArchetype = z.infer<typeof CatalogueArchetypeSchema>;
+
+export const MetagameCatalogueSchema = z
+  .strictObject({
+    schemaVersion: z.literal(CATALOGUE_SCHEMA_VERSION),
+    /** Release of the data, `YYYY-MM-DD` (optionally `.n` for a second release that day). Ordered. */
+    version: z.string().check(z.regex(/^\d{4}-\d{2}-\d{2}(?:\.\d{1,3})?$/)),
+    /** Where the archetype definitions came from (free text, shown in the dashboard). */
+    source: z.string().check(z.trim(), z.minLength(1), z.maxLength(200)),
+    formats: z.partialRecord(
+      FormatSchema,
+      z.array(CatalogueArchetypeSchema).check(z.maxLength(MAX_CATALOGUE_ARCHETYPES_PER_FORMAT)),
+    ),
+    /** Legality bitmask (legality.ts) by card name, for format inference from the cards seen. */
+    legality: z.record(CardNameSchema, z.number().check(z.int(), z.gte(0), z.lte(LEGALITY_MAX))).check(
+      z.refine((map) => Object.keys(map).length <= MAX_CATALOGUE_LEGALITY_ENTRIES, {
+        message: `at most ${MAX_CATALOGUE_LEGALITY_ENTRIES} legality entries`,
+      }),
+    ),
+  })
+  .check(
+    z.refine(
+      (catalogue) => {
+        const ids = Object.values(catalogue.formats).flatMap((list) => (list ?? []).map((a) => a.id));
+        return new Set(ids).size === ids.length;
+      },
+      { message: 'archetype ids must be unique across formats' },
+    ),
+  );
+export type MetagameCatalogue = z.infer<typeof MetagameCatalogueSchema>;
+
+/** Archetypes of one format (or of every format), in the shape the rest of the domain uses. */
+export const catalogueArchetypes = (catalogue: MetagameCatalogue, format?: FormatName): Archetype[] =>
+  (Object.entries(catalogue.formats) as Array<[FormatName, CatalogueArchetype[] | undefined]>)
+    .filter(([f]) => format === undefined || f === format)
+    .flatMap(([f, list]) =>
+      (list ?? []).map((a) => ({ id: a.id, name: a.name, format: f, signature: a.signature })),
+    );
+
+/** Releases compare by version string (`YYYY-MM-DD[.n]`, numeric suffix). */
+export const compareCatalogueVersions = (a: string, b: string): number => {
+  const [dayA = '', nA = '0'] = a.split('.');
+  const [dayB = '', nB = '0'] = b.split('.');
+  return dayA === dayB ? Number(nA) - Number(nB) : dayA < dayB ? -1 : 1;
+};
+
+/** The catalogue to use: the cached remote copy only when it is valid and newer than the bundled one. */
+export const newestCatalogue = (bundled: MetagameCatalogue, cached: unknown): MetagameCatalogue => {
+  const parsed = MetagameCatalogueSchema.safeParse(cached);
+  return parsed.success && compareCatalogueVersions(parsed.data.version, bundled.version) > 0
+    ? parsed.data
+    : bundled;
+};

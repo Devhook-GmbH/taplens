@@ -68,4 +68,11 @@ export const PROTOCOL_CONTRACT = {
   libraryZone: 'Library',
   /** Placeholder the server sends for cards the viewer must not see. */
   hiddenCardName: 'Hidden card',
+  /**
+   * Keys of a full state (payload, then payload.matchScore) that may carry the match format
+   * (ADR-0019). Not present in the 2026-12-13 captures (bot practice match): kept as an allow-list
+   * so a label is used when the client sends one, and only ever as one of our format names
+   * (normalizeFormatName). Without it, the format is inferred from deck size and card legality.
+   */
+  formatKeys: ['format', 'gameFormat', 'formatName'],
 } as const;

@@ -1,0 +1,176 @@
+import type {
+  ArchetypeEstimate,
+  ArchetypeEstimator,
+  EstimateOptions,
+} from '../domain/archetype-estimator.ts';
+import type { FormatName } from '../schemas/formats.ts';
+import { cardKey, isBasicLand } from './card-key.ts';
+import type { CatalogueArchetype, MetagameCatalogue } from './catalogue.ts';
+
+/**
+ * Weighted Bayesian archetype classifier (ADR-0019): multinomial naive Bayes whose per-archetype card
+ * distributions come from TF-IDF-weighted signatures.
+ *
+ *   idf(c)      = ln(1 + |A| / df(c))                    rare across archetypes ⇒ more telling
+ *   θ(c | a)    = (w(a,c)·idf(c) + α) / (Σ w·idf + α·|V|)  smoothed, sums to 1 over the vocabulary V
+ *   θ(c | ∅)    = 1 / |V|                                 an "unknown archetype" class
+ *   log P(a|S) ∝ log π(a) + Σ_{c ∈ S ∩ V} log θ(c | a)     π = metagame share (uniform if absent)
+ *
+ * Only distinct cards seen count (presence, not copies); cards outside every signature carry no
+ * evidence. Posteriors are normalised over every archetype of the scope plus the unknown class, so a
+ * single shared staple yields a modest confidence and contradictory evidence pulls everything down.
+ * Indexes are built once per catalogue; one estimate is O(cards seen + postings): microseconds.
+ * Dependency-free (no Zod): it runs in the in-game bundle.
+ */
+
+const SMOOTHING = 0.01;
+/** Prior mass of the "unknown archetype" class. */
+const UNKNOWN_PRIOR = 0.2;
+
+interface Indexed {
+  readonly id: string;
+  readonly name: string;
+  readonly format: FormatName;
+  readonly logPrior: number;
+  /** log θ of a vocabulary card absent from this archetype's signature. */
+  readonly logDefault: number;
+}
+
+interface ScopeIndex {
+  readonly archetypes: readonly Indexed[];
+  /** card key → [archetype position, log θ(c|a) − logDefault(a), display name]. */
+  readonly postings: ReadonlyMap<string, ReadonlyArray<readonly [number, number]>>;
+  readonly logUnknown: number;
+  readonly logUnknownPrior: number;
+}
+
+const buildScope = (entries: ReadonlyArray<readonly [FormatName, CatalogueArchetype]>): ScopeIndex => {
+  const df = new Map<string, number>();
+  for (const [, a] of entries)
+    for (const key of new Set(a.signature.map((c) => cardKey(c.name))))
+      if (!isBasicLand(key)) df.set(key, (df.get(key) ?? 0) + 1);
+  const vocabulary = Math.max(df.size, 1);
+  const n = entries.length;
+  const shares = entries.map(([, a]) => a.share);
+  const known = shares.every((s) => s !== undefined && s > 0);
+  const shareTotal = known ? shares.reduce<number>((t, s) => t + (s ?? 0), 0) : n;
+
+  const postings = new Map<string, Array<readonly [number, number]>>();
+  const archetypes = entries.map(([format, a], position): Indexed => {
+    const weights = new Map<string, number>();
+    for (const c of a.signature) {
+      const key = cardKey(c.name);
+      const docFreq = df.get(key);
+      if (docFreq === undefined) continue; // basic land
+      weights.set(key, Math.max(weights.get(key) ?? 0, c.weight * Math.log(1 + n / docFreq)));
+    }
+    const mass = [...weights.values()].reduce((t, w) => t + w, 0) + SMOOTHING * vocabulary;
+    const logDefault = Math.log(SMOOTHING / mass);
+    for (const [key, w] of weights) {
+      const list = postings.get(key) ?? [];
+      list.push([position, Math.log((w + SMOOTHING) / mass) - logDefault]);
+      postings.set(key, list);
+    }
+    const share = known ? (a.share ?? 0) / shareTotal : 1 / n;
+    return {
+      id: a.id,
+      name: a.name,
+      format,
+      logPrior: Math.log((1 - UNKNOWN_PRIOR) * share),
+      logDefault,
+    };
+  });
+  return {
+    archetypes,
+    postings,
+    logUnknown: Math.log(1 / vocabulary),
+    logUnknownPrior: Math.log(UNKNOWN_PRIOR),
+  };
+};
+
+export interface ClassifiedEstimate extends ArchetypeEstimate {
+  readonly format: FormatName;
+}
+
+export class MetagameClassifier implements ArchetypeEstimator {
+  private readonly scopes = new Map<FormatName | 'all', ScopeIndex>();
+
+  constructor(catalogue: Pick<MetagameCatalogue, 'formats'>) {
+    const all: Array<readonly [FormatName, CatalogueArchetype]> = [];
+    for (const [format, list] of Object.entries(catalogue.formats) as Array<
+      [FormatName, CatalogueArchetype[] | undefined]
+    >) {
+      if (!list || list.length === 0) continue;
+      const entries = list.map((a) => [format, a] as const);
+      this.scopes.set(format, buildScope(entries));
+      all.push(...entries);
+    }
+    if (all.length > 0) this.scopes.set('all', buildScope(all));
+  }
+
+  /** Formats the catalogue covers. */
+  get formats(): FormatName[] {
+    return [...this.scopes.keys()].filter((k): k is FormatName => k !== 'all');
+  }
+
+  /**
+   * Ranked archetypes for the cards seen. A known format restricts the candidates to that format;
+   * an unknown one (or 'other') searches every format. Only archetypes with at least one signature
+   * card among the cards seen are returned.
+   */
+  estimate(seenCards: readonly string[], limit = 3, options: EstimateOptions = {}): ClassifiedEstimate[] {
+    const scope =
+      (options.format !== undefined ? this.scopes.get(options.format) : undefined) ?? this.scopes.get('all');
+    if (!scope || seenCards.length === 0) return [];
+
+    const names = new Map<string, string>();
+    for (const card of seenCards) {
+      const key = cardKey(card);
+      if (scope.postings.has(key) && !names.has(key)) names.set(key, card.trim());
+    }
+    if (names.size === 0) return [];
+
+    const evidence = names.size;
+    const scores = scope.archetypes.map((a) => a.logPrior + evidence * a.logDefault);
+    const matched: string[][] = scope.archetypes.map(() => []);
+    for (const [key, display] of names) {
+      for (const [position, delta] of scope.postings.get(key) ?? []) {
+        scores[position] = (scores[position] ?? 0) + delta;
+        matched[position]?.push(display);
+      }
+    }
+    const unknown = scope.logUnknownPrior + evidence * scope.logUnknown;
+    const max = Math.max(unknown, ...scores);
+    const total = scores.reduce((t, s) => t + Math.exp(s - max), Math.exp(unknown - max));
+
+    const results: ClassifiedEstimate[] = [];
+    scope.archetypes.forEach((a, position) => {
+      const cards = matched[position] ?? [];
+      if (cards.length === 0) return;
+      results.push({
+        archetypeId: a.id,
+        name: a.name,
+        format: a.format,
+        confidence: Math.exp((scores[position] ?? Number.NEGATIVE_INFINITY) - max) / total,
+        matchedCards: cards,
+      });
+    });
+    return results
+      .sort((x, y) => y.confidence - x.confidence || x.name.localeCompare(y.name))
+      .slice(0, Math.max(0, limit));
+  }
+
+  /** Format of the most likely archetype among `candidates` (format-detection tie-break), or null. */
+  bestFormat(
+    seenCards: readonly string[],
+    candidates: readonly FormatName[],
+    minConfidence = 0.5,
+  ): FormatName | null {
+    let best: ClassifiedEstimate | undefined;
+    for (const format of candidates) {
+      const [top] = this.estimate(seenCards, 1, { format });
+      if (top && top.confidence >= minConfidence && (!best || top.confidence > best.confidence)) best = top;
+    }
+    return best?.format ?? null;
+  }
+}

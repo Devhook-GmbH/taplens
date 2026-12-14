@@ -1,3 +1,5 @@
+import { normalizeFormatName } from '../metagame/format-detection.ts';
+import type { FormatName } from '../schemas/formats.ts';
 import { PROTOCOL_CONTRACT } from './contract.ts';
 
 /**
@@ -36,6 +38,8 @@ export type PublicGameMessage =
   | { readonly kind: 'turn-began'; readonly seat: string; readonly turnNumber: number }
   /** A card became visible to both players (played, cast, or moved to a public zone). */
   | { readonly kind: 'card-public'; readonly seat: string; readonly card: string }
+  /** The match format, when the client names it (only our format names, never free text). */
+  | { readonly kind: 'match-format'; readonly format: FormatName }
   /** A game ended; `winnerSeat` null = draw. */
   | { readonly kind: 'game-outcome'; readonly winnerSeat: string | null }
   /** Match score and turn snapshot (from full states, e.g. when attaching mid-game). */
@@ -258,9 +262,20 @@ const projectScore = (p: Dict): PublicGameMessage | null => {
   };
 };
 
+const projectFormat = (p: Dict): PublicGameMessage | null => {
+  const holders = [p, isDict(p.matchScore) ? p.matchScore : null].filter((h): h is Dict => h !== null);
+  for (const holder of holders)
+    for (const key of PROTOCOL_CONTRACT.formatKeys) {
+      const format = normalizeFormatName(holder[key]);
+      if (format) return { kind: 'match-format', format };
+    }
+  return null;
+};
+
 const projectState = (p: Dict): PublicGameMessage[] => {
   const score = projectScore(p);
-  return [...(score ? [score] : []), ...projectOwnCards(p)];
+  const format = projectFormat(p);
+  return [...(score ? [score] : []), ...(format ? [format] : []), ...projectOwnCards(p)];
 };
 
 /** Projects one incoming frame of the game socket. Never throws. */

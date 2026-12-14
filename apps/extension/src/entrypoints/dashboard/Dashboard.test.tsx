@@ -68,6 +68,10 @@ const setup = (
     listGuides: vi.fn(async () => []),
     saveGuide: vi.fn(async () => ({ ok: false, reason: 'no-deck', problems: [] }) as const),
     deleteGuide: vi.fn(async () => undefined),
+    setMatchFormat: vi.fn(async () => undefined),
+    setMatchDeck: vi.fn(async () => undefined),
+    renameDeck: vi.fn(async () => undefined),
+    setRevisionRemoved: vi.fn(async () => undefined),
     importBackup: vi.fn(async (text: string) =>
       text.includes('"app":"taplens"')
         ? ({ ok: true, matches: 3, decks: 1, skipped: 1 } as const)
@@ -185,5 +189,25 @@ describe('<Dashboard />', () => {
     );
     await user.upload(input, new File(['{"hello":1}'], 'other.json', { type: 'application/json' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('This file is not a TapLens backup.');
+  });
+
+  it('lets the player correct the format and deck of a match and shows how it was detected', async () => {
+    const user = userEvent.setup();
+    const own = [{ name: 'Lightning Bolt', count: 2 }];
+    const { api } = setup([
+      match(1, {
+        format: 'modern',
+        formatSource: 'legality',
+        games: [{ number: 1, onThePlay: true, result: 'win', opponentCardsSeen: [], ownCardsSeen: own }],
+      }),
+    ]);
+    await screen.findByRole('heading', { name: 'History' });
+    await user.click(screen.getByRole('button', { name: 'Details' }));
+    expect(screen.getByText('Detected from card legality')).toBeInTheDocument();
+    expect(screen.getByText(/Your cards seen: 2 Lightning Bolt/)).toBeInTheDocument();
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Format of this match' }), 'pauper');
+    await waitFor(() => expect(api.setMatchFormat).toHaveBeenCalledWith({ id: id(1), format: 'pauper' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Deck of this match' }), '');
+    await waitFor(() => expect(api.setMatchDeck).toHaveBeenCalledWith({ id: id(1), deckId: '' }));
   });
 });

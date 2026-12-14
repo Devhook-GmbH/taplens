@@ -3,10 +3,10 @@ import { LOCALE_NAMES, LOCALE_TAGS, LOCALES } from '@taplens/shared/i18n';
 import { LensIcon } from '@taplens/ui';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { browser } from 'wxt/browser';
-import { seedArchetypes } from '../../lib/archetypes/seed';
 import { ACCOUNT_SYNC, env } from '../../lib/env';
 import { browserLanguages, type LanguagePreference, parsePreference, useLocale } from '../../lib/i18n';
 import { type StatsSummary, sendMessage } from '../../lib/messaging';
+import { useCatalogueArchetypes } from '../../lib/metagame/use-archetypes';
 import { isFirefox } from '../../lib/platform';
 import { activeDeckId, localePreference, telemetryOptIn } from '../../lib/settings';
 import {
@@ -57,6 +57,8 @@ const Notice = ({ children }: { children: string }) => (
 const uiLanguage = () => browser.i18n.getUILanguage();
 
 /** Deck operations live in the background (IndexedDB); the popup only sends typed messages. */
+const loadCatalogue = () => sendMessage('metagame:catalogue', undefined);
+
 const deckApi: DeckApi = {
   list: () => sendMessage('deck:list'),
   import: (input) => sendMessage('deck:import', input),
@@ -71,6 +73,7 @@ export const App = ({
   const languages = useMemo(() => browserLanguages(uiLanguage), []);
   const { locale, preference, setPreference } = useLocale(language, languages);
   const strings = extensionMessages[locale].popup;
+  const archetypes = useCatalogueArchetypes(loadCatalogue);
   const percent = useMemo(
     () => new Intl.NumberFormat(LOCALE_TAGS[locale], { style: 'percent', maximumFractionDigits: 0 }),
     [locale],
@@ -239,7 +242,7 @@ export const App = ({
         </dl>
       )}
 
-      <DeckPicker strings={strings} api={deckApi} active={activeDeckId} archetypes={seedArchetypes} />
+      <DeckPicker strings={strings} api={deckApi} active={activeDeckId} archetypes={archetypes} />
 
       <button
         type="button"

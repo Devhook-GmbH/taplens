@@ -16,7 +16,10 @@
     "./pdf": "./src/pdf/text-pdf.ts",
     "./i18n": "./src/i18n/index.ts",
     "./i18n/schema": "./src/i18n/schema.ts",
-    "./zod": "./src/zod.ts"
+    "./zod": "./src/zod.ts",
+    "./metagame": "./src/metagame/index.ts",
+    "./metagame/seed-catalogue.json": "./src/metagame/seed-catalogue.json",
+    "./metagame/build": "./src/metagame/build.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

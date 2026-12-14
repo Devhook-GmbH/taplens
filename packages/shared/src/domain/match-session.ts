@@ -1,4 +1,4 @@
-import type { Format } from '../schemas/card.ts';
+import type { CardEntry, Format } from '../schemas/card.ts';
 import { isFormat } from '../schemas/formats.ts';
 import type { GameResult, Match } from '../schemas/match.ts';
 
@@ -16,6 +16,13 @@ export type MatchObservation =
       readonly bestOf?: number;
     }
   | { readonly type: 'opponent-card-seen'; readonly name: string }
+  /** The match format, from the client (protocol) or the deck size (format-detection.ts). */
+  | { readonly type: 'format'; readonly format: Format; readonly source: 'protocol' | 'deck-size' }
+  /**
+   * The player's OWN cards seen in the current game (most copies at once per name), for own-deck
+   * recognition. Local only: never part of telemetry.
+   */
+  | { readonly type: 'own-cards'; readonly cards: readonly CardEntry[] }
   | { readonly type: 'game-ended'; readonly result: GameResult }
   /** The player left the match screen (navigation, concession, closed tab). */
   | { readonly type: 'left' };
@@ -35,6 +42,8 @@ export type SessionEvent =
 
 const MAX_GAMES = 5;
 const MAX_CARDS_PER_GAME = 200;
+const MAX_OWN_CARDS = 250;
+const SOURCE_RANK = { 'deck-size': 1, protocol: 2 } as const;
 
 /**
  * Pure state machine: observations in, a schema-valid `Match` out. No DOM, no I/O, no clock of
@@ -45,6 +54,8 @@ export class MatchSession {
   private match: Match | null = null;
   private gameOpen = false;
   private winsNeeded: number;
+  /** A format seen before the match object exists (applied when it starts). */
+  private pendingFormat: { format: Format; source: 'protocol' | 'deck-size' } | null = null;
 
   constructor(private readonly deps: MatchSessionDeps) {
     this.winsNeeded = deps.winsNeeded ?? 2;
@@ -66,6 +77,12 @@ export class MatchSession {
         return this.startGame(observation.onThePlay, observation.format, observation.bestOf);
       case 'opponent-card-seen':
         this.recordCard(observation.name);
+        return null;
+      case 'format':
+        this.recordFormat(observation.format, observation.source);
+        return null;
+      case 'own-cards':
+        this.recordOwnCards(observation.cards);
         return null;
       case 'game-ended':
         return this.endGame(observation.result);
@@ -89,6 +106,9 @@ export class MatchSession {
         format: isFormat(format) ? format : 'other',
         games: [],
       };
+      const pending = this.pendingFormat;
+      this.pendingFormat = null;
+      if (pending) this.recordFormat(pending.format, pending.source);
     }
     const games = this.match.games;
     // A new game while the previous one never ended: keep it, unfinished (no result).
@@ -104,6 +124,34 @@ export class MatchSession {
     if (!game || name.length === 0 || name.length > 200) return;
     if (game.opponentCardsSeen.includes(name) || game.opponentCardsSeen.length >= MAX_CARDS_PER_GAME) return;
     game.opponentCardsSeen.push(name);
+  }
+
+  private recordFormat(format: Format, source: 'protocol' | 'deck-size'): void {
+    if (!isFormat(format) || format === 'other') return;
+    if (!this.match) {
+      if (!this.pendingFormat || SOURCE_RANK[source] >= SOURCE_RANK[this.pendingFormat.source])
+        this.pendingFormat = { format, source };
+      return;
+    }
+    const current = this.match.formatSource;
+    const rank = current === 'protocol' || current === 'deck-size' ? SOURCE_RANK[current] : 0;
+    if (this.match.format !== 'other' && rank === 0) return; // reported at game start: keep it
+    if (SOURCE_RANK[source] < rank) return;
+    this.match.format = format;
+    this.match.formatSource = source;
+  }
+
+  private recordOwnCards(cards: readonly CardEntry[]): void {
+    const game = this.gameOpen ? this.match?.games.at(-1) : undefined;
+    if (!game) return;
+    const seen = new Map((game.ownCardsSeen ?? []).map((e) => [e.name, e.count]));
+    for (const { name, count } of cards) {
+      const clean = name.trim();
+      if (clean.length === 0 || clean.length > 200 || !Number.isInteger(count) || count < 1) continue;
+      if (!seen.has(clean) && seen.size >= MAX_OWN_CARDS) continue;
+      seen.set(clean, Math.min(Math.max(seen.get(clean) ?? 0, count), 250));
+    }
+    game.ownCardsSeen = [...seen].map(([name, count]) => ({ name, count }));
   }
 
   private endGame(result: GameResult): SessionEvent | null {
@@ -149,5 +197,6 @@ export class MatchSession {
   private reset(): void {
     this.match = null;
     this.gameOpen = false;
+    this.pendingFormat = null;
   }
 }

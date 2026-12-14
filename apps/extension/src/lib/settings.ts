@@ -24,6 +24,12 @@ export const localePreference = storage.defineItem<string>('local:ui.locale.v1',
 export const activeDeckId = storage.defineItem<string>('local:deck.active.v1', { fallback: '' });
 
 /**
+ * Published metagame catalogue (ADR-0019): ETag, last check and the validated copy. Validated on read
+ * (catalogue-sync.ts); a corrupt value falls back to the bundled seed.
+ */
+export const metagameCache = storage.defineItem<unknown>('local:metagame.catalogue.v1', { fallback: null });
+
+/**
  * Optional account (ADR-0017): the Supabase session (tokens stay in this extension's local storage,
  * never in sync storage) and the sync bookkeeping. Both are validated on read (account-service.ts).
  */

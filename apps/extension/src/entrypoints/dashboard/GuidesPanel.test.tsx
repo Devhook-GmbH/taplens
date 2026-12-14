@@ -3,7 +3,7 @@ import { buildTextPdf } from '@taplens/shared/pdf';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { seedArchetypes } from '../../lib/archetypes/seed';
+import { seedArchetypes } from '../../lib/metagame/seed';
 import { extensionMessages } from '../../locales';
 import { deckSheet, type GuidesApi, GuidesPanel } from './GuidesPanel';
 
