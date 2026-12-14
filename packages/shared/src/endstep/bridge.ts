@@ -66,6 +66,28 @@ export const PublicGameMessageSchema = z.discriminatedUnion('kind', [
   }),
 ]);
 
+const BridgeCardEntry = z.strictObject({
+  name: z.string().check(z.trim(), z.minLength(1), z.maxLength(200)),
+  count: z.int().check(z.minimum(1), z.maximum(250)),
+});
+
+/** Most decks one deck-library message may carry. */
+export const MAX_LIBRARY_DECKS = 200;
+
+/**
+ * One of the viewer's OWN saved decks (ADR-0022): only the deck's id on the client, title, format,
+ * folder and public card names with counts. Never owners, user ids, tokens, sharing or timestamps.
+ */
+export const BridgeExternalDeckSchema = z.strictObject({
+  id: z.string().check(z.minLength(1), z.maxLength(128)),
+  name: z.string().check(z.trim(), z.minLength(1), z.maxLength(120)),
+  format: z.enum(FORMATS),
+  folder: z.nullable(z.string().check(z.trim(), z.minLength(1), z.maxLength(80))),
+  mainboard: z.array(BridgeCardEntry).check(z.minLength(1), z.maxLength(250)),
+  sideboard: z.array(BridgeCardEntry).check(z.maxLength(30)),
+});
+export type BridgeExternalDeck = z.infer<typeof BridgeExternalDeckSchema>;
+
 export const BridgeEnvelopeSchema = z.discriminatedUnion('kind', [
   z.strictObject({
     source: z.literal(BRIDGE_SOURCE),
@@ -77,6 +99,16 @@ export const BridgeEnvelopeSchema = z.discriminatedUnion('kind', [
     source: z.literal(BRIDGE_SOURCE),
     version: z.literal(BRIDGE_VERSION),
     kind: z.literal('unsupported-protocol'),
+  }),
+  /**
+   * The viewer's saved decks, when the client loads them. Posted only by the deck-library capture,
+   * which stays off until the client's deck traffic is mapped (ADR-0022): nothing posts it today.
+   */
+  z.strictObject({
+    source: z.literal(BRIDGE_SOURCE),
+    version: z.literal(BRIDGE_VERSION),
+    kind: z.literal('deck-library'),
+    decks: z.array(BridgeExternalDeckSchema).check(z.maxLength(MAX_LIBRARY_DECKS)),
   }),
 ]);
 export type BridgeEnvelope = z.infer<typeof BridgeEnvelopeSchema>;

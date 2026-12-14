@@ -276,3 +276,41 @@ describe('projectFrame (strict allow-list before the bridge)', () => {
     });
   });
 });
+
+describe('deck-library bridge message (ADR-0022, privacy contract)', () => {
+  const deck = {
+    id: 'es-1',
+    name: 'Izzet Prowess',
+    format: 'modern',
+    folder: null,
+    mainboard: [{ name: 'Lightning Bolt', count: 4 }],
+    sideboard: [],
+  };
+  const envelope = (decks: unknown[], extra: object = {}) => ({
+    source: BRIDGE_SOURCE,
+    version: 1,
+    kind: 'deck-library',
+    decks,
+    ...extra,
+  });
+
+  it('accepts the viewer’s decks: client id, title, format, folder, card names and counts', () => {
+    const ok = envelope([deck, { ...deck, id: 'es-2', folder: 'Tournament' }]);
+    expect(BridgeEnvelopeSchema.parse(ok)).toEqual(ok);
+  });
+
+  it('refuses owners, user ids, tokens, timestamps, unknown formats and oversize content', () => {
+    for (const bad of [
+      envelope([{ ...deck, ownerId: 'u-1' }]),
+      envelope([{ ...deck, updatedAt: '2026-12-14T10:00:00Z' }]),
+      envelope([deck], { token: 'secret' }),
+      envelope([{ ...deck, format: 'Modern' }]),
+      envelope([{ ...deck, mainboard: [] }]),
+      envelope([{ ...deck, mainboard: [{ name: 'Lightning Bolt', count: 4, foil: true }] }]),
+      envelope([{ ...deck, name: 'x'.repeat(121) }]),
+      envelope([{ ...deck, folder: 'x'.repeat(81) }]),
+      envelope(Array.from({ length: 201 }, (_, i) => ({ ...deck, id: `es-${i}` }))),
+    ])
+      expect(BridgeEnvelopeSchema.safeParse(bad).success).toBe(false);
+  });
+});

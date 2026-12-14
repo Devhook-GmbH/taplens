@@ -71,6 +71,15 @@ export const revisionList = (deck: Deck, revision?: DeckRevision): CardEntry[] =
   return [...counts.values()].filter((e) => e.count > 0);
 };
 
+/** The main deck the player plays now: the saved list with its current revision applied, if any. */
+export const currentList = (deck: Deck): CardEntry[] =>
+  revisionList(
+    deck,
+    deck.currentRevisionId === undefined
+      ? undefined
+      : deck.revisions?.find((r) => r.id === deck.currentRevisionId),
+  );
+
 interface Fit {
   readonly matched: number;
   readonly added: CardEntry[];
@@ -150,11 +159,14 @@ export const recognizeDeck = (
       })),
     ];
   });
+  // On a full tie, the list the player plays now wins: the saved list, or the current revision of
+  // a synced deck that changed on the game client.
+  const current = (s: Scored) => (s.revisionId === s.deck.currentRevisionId ? -1 : 0);
   const rank = (a: Scored, b: Scored) =>
     b.fit.precision - a.fit.precision ||
     a.fit.addedCopies - b.fit.addedCopies ||
     b.fit.coverage - a.fit.coverage ||
-    (a.revisionId === undefined ? -1 : 0) - (b.revisionId === undefined ? -1 : 0) ||
+    current(a) - current(b) ||
     b.deck.updatedAt.localeCompare(a.deck.updatedAt) ||
     a.deck.id.localeCompare(b.deck.id);
   scored.sort(rank);

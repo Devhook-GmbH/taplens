@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyRecognition,
+  currentList,
   detectedDeckName,
   MAX_VARIANT_CHANGES,
   mergeObserved,
@@ -126,6 +127,24 @@ describe('own-deck recognition', () => {
       deck: detected,
       grow: [e('Fireblast', 1), e('Rift Bolt', 2), e('Searing Blaze', 2), e('Skewer the Critics', 1)],
     });
+  });
+
+  it('on a tie between lists, prefers the one the player plays now (current revision of a synced deck)', () => {
+    const revision = {
+      id: id(51),
+      added: [e('Play with Fire', 2)],
+      removed: [e('Rift Bolt', 2)],
+      createdAt: TS,
+    };
+    const deck = { ...burn, revisions: [revision] };
+    // The cards seen fit both the saved list and the revision equally well.
+    expect(recognizeDeck(seenBurn, [deck], 'modern')).not.toHaveProperty('revisionId');
+    expect(recognizeDeck(seenBurn, [{ ...deck, currentRevisionId: revision.id }], 'modern')).toMatchObject({
+      kind: 'exact',
+      revisionId: revision.id,
+    });
+    expect(currentList({ ...deck, currentRevisionId: revision.id })).toContainEqual(e('Play with Fire', 2));
+    expect(currentList({ ...deck, currentRevisionId: id(99) })).toEqual(burn.mainboard);
   });
 
   it('prefers the more recently updated deck on a tie', () => {
