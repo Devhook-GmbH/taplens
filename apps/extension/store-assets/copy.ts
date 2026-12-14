@@ -5,11 +5,11 @@ const en = {
   shots: {
     overlay: {
       title: 'See what your opponent is on',
-      body: 'Every public card they play, counted live, with the archetype it points to.',
+      body: "Two columns, live: your exact draw odds on the left, the opponent's cards and likely archetype on the right.",
     },
     draws: {
-      title: 'Exact draw odds in game 1',
-      body: 'Computed from your own decklist and the cards you have already seen. Nothing hidden.',
+      title: 'Put it wherever you like',
+      body: 'Drag the overlay off the cards that matter, or nudge it with the arrow keys. One click shrinks it to an icon.',
     },
     sideboard: {
       title: 'Your sideboard plan, on time',
@@ -21,7 +21,7 @@ const en = {
     },
     dashboard: {
       title: 'Know your win rates',
-      body: 'History, win rates per deck and archetype, on the play vs on the draw. All on your device.',
+      body: 'History, filters and win rates per deck and archetype, in a light or dark theme. All on your device.',
     },
   },
   tile: { tagline: 'Magic match tracker', badge: 'Free · data stays on your device' },
@@ -36,11 +36,11 @@ const it: Shape<Copy> = {
   shots: {
     overlay: {
       title: "Scopri cosa gioca l'avversario",
-      body: "Ogni carta pubblica che gioca, contata in diretta, con l'archetipo a cui porta.",
+      body: 'Due colonne, in diretta: a sinistra le tue probabilità di pescata esatte, a destra le carte dell’avversario e l’archetipo probabile.',
     },
     draws: {
-      title: 'Probabilità di pescata esatte nel game 1',
-      body: 'Calcolate sulla tua lista e sulle carte che hai già visto. Niente di nascosto.',
+      title: 'Mettilo dove vuoi',
+      body: 'Trascina l’overlay lontano dalle carte che contano, o spostalo con le frecce. Un clic e diventa un’icona.',
     },
     sideboard: {
       title: 'Il tuo piano di sideboard, al momento giusto',
@@ -52,7 +52,7 @@ const it: Shape<Copy> = {
     },
     dashboard: {
       title: 'Conosci i tuoi winrate',
-      body: 'Storico, winrate per mazzo e archetipo, di mano o di pesca. Tutto sul tuo dispositivo.',
+      body: 'Storico, filtri e winrate per mazzo e archetipo, con tema chiaro o scuro. Tutto sul tuo dispositivo.',
     },
   },
   tile: { tagline: 'Tracker partite di Magic', badge: 'Gratis · i dati restano sul dispositivo' },
@@ -64,11 +64,11 @@ const de: Shape<Copy> = {
   shots: {
     overlay: {
       title: 'Sieh, was dein Gegner spielt',
-      body: 'Jede öffentliche Karte live gezählt, mit dem Archetyp, auf den sie hinweist.',
+      body: 'Zwei Spalten, live: links deine exakten Ziehchancen, rechts die Karten des Gegners und sein wahrscheinlicher Archetyp.',
     },
     draws: {
-      title: 'Exakte Ziehchancen in Spiel 1',
-      body: 'Berechnet aus deiner Liste und den Karten, die du schon gesehen hast. Nichts Verborgenes.',
+      title: 'Platzier es, wo du willst',
+      body: 'Zieh das Overlay weg von den wichtigen Karten oder schieb es mit den Pfeiltasten. Ein Klick macht es zum Icon.',
     },
     sideboard: {
       title: 'Dein Sideboard-Plan, genau rechtzeitig',
@@ -80,7 +80,7 @@ const de: Shape<Copy> = {
     },
     dashboard: {
       title: 'Kenne deine Winrates',
-      body: 'Verlauf, Winrates pro Deck und Archetyp, Anfang vs. Ziehen. Alles auf deinem Gerät.',
+      body: 'Verlauf, Filter und Winrates pro Deck und Archetyp, im hellen oder dunklen Design. Alles auf deinem Gerät.',
     },
   },
   tile: { tagline: 'Magic-Match-Tracker', badge: 'Kostenlos · Daten bleiben auf dem Gerät' },
@@ -92,11 +92,11 @@ const fr: Shape<Copy> = {
   shots: {
     overlay: {
       title: 'Voyez ce que joue votre adversaire',
-      body: "Chaque carte publique jouée, comptée en direct, avec l'archétype qu'elle suggère.",
+      body: 'Deux colonnes, en direct : à gauche vos probabilités de pioche exactes, à droite les cartes adverses et l’archétype probable.',
     },
     draws: {
-      title: 'Probabilités de pioche exactes en partie 1',
-      body: 'Calculées à partir de votre liste et des cartes déjà vues. Rien de caché.',
+      title: 'Placez-le où vous voulez',
+      body: 'Faites glisser l’overlay loin des cartes qui comptent, ou déplacez-le avec les flèches. Un clic le réduit à une icône.',
     },
     sideboard: {
       title: 'Votre plan de sideboard, au bon moment',
@@ -108,7 +108,7 @@ const fr: Shape<Copy> = {
     },
     dashboard: {
       title: 'Connaissez vos winrates',
-      body: 'Historique, winrate par deck et archétype, en premier ou en pioche. Tout sur votre appareil.',
+      body: 'Historique, filtres et winrate par deck et archétype, en thème clair ou sombre. Tout sur votre appareil.',
     },
   },
   tile: { tagline: 'Tracker de parties Magic', badge: "Gratuit · données sur l'appareil" },
@@ -120,11 +120,11 @@ const es: Shape<Copy> = {
   shots: {
     overlay: {
       title: 'Descubre qué juega tu rival',
-      body: 'Cada carta pública que juega, contada en directo, con el arquetipo al que apunta.',
+      body: 'Dos columnas, en directo: a la izquierda tus probabilidades de robo exactas, a la derecha las cartas del rival y su arquetipo probable.',
     },
     draws: {
-      title: 'Probabilidades de robo exactas en la partida 1',
-      body: 'Calculadas con tu propia lista y las cartas que ya has visto. Nada oculto.',
+      title: 'Ponlo donde quieras',
+      body: 'Arrastra el overlay lejos de las cartas importantes o muévelo con las flechas. Un clic lo reduce a un icono.',
     },
     sideboard: {
       title: 'Tu plan de sideboard, a tiempo',
@@ -136,7 +136,7 @@ const es: Shape<Copy> = {
     },
     dashboard: {
       title: 'Conoce tus winrates',
-      body: 'Historial, winrate por mazo y arquetipo, empezando o robando. Todo en tu dispositivo.',
+      body: 'Historial, filtros y winrate por mazo y arquetipo, con tema claro u oscuro. Todo en tu dispositivo.',
     },
   },
   tile: { tagline: 'Tracker de partidas de Magic', badge: 'Gratis · datos en tu dispositivo' },
