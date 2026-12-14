@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { currentList, revisionList } from '../domain/deck-lists.ts';
 import {
   applyRecognition,
-  currentList,
   detectedDeckName,
   MAX_VARIANT_CHANGES,
   mergeObserved,
   observedMainDeck,
   recognizeDeck,
-  revisionList,
 } from '../domain/deck-recognition.ts';
 import { deckRevisionStats } from '../domain/stats.ts';
 import type { CardEntry } from '../schemas/card.ts';

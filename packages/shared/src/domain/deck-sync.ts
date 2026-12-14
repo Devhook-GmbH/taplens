@@ -1,7 +1,7 @@
 import { cardKey } from '../metagame/card-key.ts';
 import type { CardEntry, Format } from '../schemas/card.ts';
 import { type Deck, type DeckRevision, MAX_DECK_REVISIONS } from '../schemas/deck.ts';
-import { revisionList } from './deck-recognition.ts';
+import { revisionList } from './deck-lists.ts';
 
 /**
  * Read-only sync of the player's own saved decks from the game client (ADR-0022). Pure: the

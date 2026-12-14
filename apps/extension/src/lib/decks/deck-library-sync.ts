@@ -1,5 +1,5 @@
 import { syncExternalDecks } from '@taplens/shared';
-import { BridgeExternalDeckSchema, MAX_LIBRARY_DECKS } from '@taplens/shared/endstep/bridge';
+import { BridgeExternalDeckSchema, MAX_LIBRARY_DECKS } from '@taplens/shared/endstep/deck-library';
 import * as z from 'zod/mini';
 import type { DeckRepository } from '../db/deck-repository';
 import { StorageFullError } from '../errors';

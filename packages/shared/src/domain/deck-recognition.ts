@@ -2,6 +2,7 @@ import { cardKey, isBasicLand } from '../metagame/card-key.ts';
 import type { CardEntry, Format } from '../schemas/card.ts';
 import { type Deck, type DeckRevision, MAX_DECK_REVISIONS } from '../schemas/deck.ts';
 import type { DeckLink, Match } from '../schemas/match.ts';
+import { revisionList } from './deck-lists.ts';
 
 /**
  * Own-deck recognition (ADR-0019). Input: the player's own cards seen in game 1 of a match (before
@@ -52,33 +53,6 @@ const toCounts = (entries: readonly CardEntry[]): Map<string, { name: string; co
   }
   return counts;
 };
-
-/** The main deck as it is with a revision applied (base + added − removed). */
-export const revisionList = (deck: Deck, revision?: DeckRevision): CardEntry[] => {
-  const counts = new Map<string, { name: string; count: number }>();
-  const add = (entries: readonly CardEntry[], sign: 1 | -1) => {
-    for (const { name, count } of entries) {
-      const key = cardKey(name);
-      const current = counts.get(key);
-      counts.set(key, { name: current?.name ?? name, count: (current?.count ?? 0) + sign * count });
-    }
-  };
-  add(deck.mainboard, 1);
-  if (revision) {
-    add(revision.added, 1);
-    add(revision.removed, -1);
-  }
-  return [...counts.values()].filter((e) => e.count > 0);
-};
-
-/** The main deck the player plays now: the saved list with its current revision applied, if any. */
-export const currentList = (deck: Deck): CardEntry[] =>
-  revisionList(
-    deck,
-    deck.currentRevisionId === undefined
-      ? undefined
-      : deck.revisions?.find((r) => r.id === deck.currentRevisionId),
-  );
 
 interface Fit {
   readonly matched: number;

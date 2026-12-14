@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { currentList } from '../domain/deck-recognition.ts';
+import { currentList } from '../domain/deck-lists.ts';
 import { type ExternalDeck, listDiff, MAX_REVISION_ENTRIES, syncExternalDecks } from '../domain/deck-sync.ts';
 import { type Deck, DeckSchema, MAX_DECK_REVISIONS } from '../schemas/deck.ts';
 

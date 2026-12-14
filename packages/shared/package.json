@@ -11,6 +11,7 @@
     "./endstep": "./src/endstep/contract.ts",
     "./endstep/protocol": "./src/endstep/protocol.ts",
     "./endstep/bridge": "./src/endstep/bridge.ts",
+    "./endstep/deck-library": "./src/endstep/deck-library.ts",
     "./endstep/tracker": "./src/endstep/tracker.ts",
     "./endstep/own-library": "./src/endstep/own-library.ts",
     "./pdf": "./src/pdf/text-pdf.ts",
