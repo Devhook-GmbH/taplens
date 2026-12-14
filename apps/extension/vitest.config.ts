@@ -22,7 +22,8 @@ export default defineConfig({
     environment: 'happy-dom',
     globals: true,
     setupFiles: ['fake-indexeddb/auto', './vitest.setup.ts'],
-    include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
+    // Plus the build/release tooling that lives next to the sources (AMO archive, store assets).
+    include: ['src/**/*.test.ts', 'src/**/*.test.tsx', '*.test.ts', 'store-assets/**/*.test.ts'],
     // Timing/memory suite runs separately (vitest.perf.config.ts): coverage would distort it.
     exclude: ['src/**/*.perf.test.ts'],
     // Build-time env is validated in wxt.config.ts; unit tests use explicit fixtures instead.

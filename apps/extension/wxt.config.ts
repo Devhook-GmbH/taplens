@@ -1,4 +1,6 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import { ENDSTEP_MATCH_PATTERNS } from '@taplens/shared/endstep';
 import { ExtensionEnvSchema, parseEnv } from '@taplens/shared/env';
@@ -6,6 +8,13 @@ import { DEFAULT_LOCALE, LOCALES } from '@taplens/shared/i18n';
 import { assertCompleteTranslations } from '@taplens/shared/i18n/schema';
 import { overlayLabels } from '@taplens/ui/i18n';
 import { defineConfig } from 'wxt';
+import {
+  auditSourceArchive,
+  BUILD_ENV_FILE,
+  SOURCE_EXCLUDE,
+  SOURCE_INCLUDE,
+  zipEntries,
+} from './source-archive';
 import { extensionMessages, storeMessagesJson } from './src/locales';
 import { accountMessages } from './src/locales/account';
 
@@ -15,6 +24,9 @@ if (existsSync('.env')) process.loadEnvFile('.env');
 /** Firefox ≥ 140 (desktop) / ≥ 142 (Android): built-in data-consent API (`data_collection_permissions`). */
 const FIREFOX_MIN_VERSION = '140.0';
 const FIREFOX_ANDROID_MIN_VERSION = '142.0';
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const buildEnvPath = path.join(repoRoot, BUILD_ENV_FILE);
 
 export default defineConfig({
   srcDir: 'src',
@@ -31,6 +43,28 @@ export default defineConfig({
       assertCompleteTranslations('extension', extensionMessages);
       assertCompleteTranslations('account', accountMessages);
       assertCompleteTranslations('overlay', overlayLabels);
+    },
+    // A Firefox zip is a store upload: without a stable add-on id AMO rejects MV3 (store doc, B4).
+    'zip:start': (wxt) => {
+      if (wxt.config.browser === 'firefox' && !process.env.WXT_FIREFOX_ADDON_ID?.trim())
+        throw new Error(
+          '[zip] WXT_FIREFOX_ADDON_ID is required for a Firefox package (docs/setup-secrets.md)',
+        );
+    },
+    // AMO rebuilds from source: ship the public build values of THIS build next to the sources
+    // (WXT_* are compiled into the bundle anyway, so they are public by design), then audit the
+    // archive: every file a reviewer needs, nothing local or unrelated.
+    'zip:sources:start': () => {
+      const env = Object.keys(ExtensionEnvSchema.shape).map((key) => `${key}=${process.env[key] ?? ''}`);
+      writeFileSync(
+        buildEnvPath,
+        `# Public build values of this release (compiled into the bundle). Load into the environment to rebuild.\n${env.join('\n')}\n`,
+      );
+    },
+    'zip:sources:done': (_wxt, zipPath) => {
+      rmSync(buildEnvPath, { force: true });
+      const problems = auditSourceArchive(zipEntries(readFileSync(zipPath)));
+      if (problems.length > 0) throw new Error(`[zip] source archive rejected:\n  ${problems.join('\n  ')}`);
     },
     // Store listing in 5 languages, generated from the type-checked dictionaries (single source).
     'build:publicAssets': (_wxt, files) => {
@@ -85,6 +119,12 @@ export default defineConfig({
   },
   zip: {
     artifactTemplate: 'taplens-{{version}}-{{browser}}.zip',
+    sourcesTemplate: 'taplens-{{version}}-sources.zip',
+    // The extension builds from workspace packages: archive the monorepo slice (source-archive.ts).
+    sourcesRoot: repoRoot,
+    includeSources: [...SOURCE_INCLUDE],
+    excludeSources: [...SOURCE_EXCLUDE],
+    dotSources: true, // .npmrc / .nvmrc (pnpm policy, Node version); .env files stay excluded
   },
   webExt: {
     startUrls: [...ENDSTEP_MATCH_PATTERNS].map((pattern) => pattern.replace('/*', '/')),

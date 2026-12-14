@@ -54,3 +54,6 @@ backend.hcl
 canary-report.json
 lighthouse-report/
 .lighthouseci/
+
+# AMO source archive: generated at zip time (apps/extension/source-archive.ts)
+apps/extension/amo-build.env
