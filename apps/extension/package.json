@@ -15,7 +15,8 @@
     "typecheck": "wxt prepare && tsc --noEmit",
     "test": "vitest run",
     "test:perf": "wxt prepare && vitest run --config vitest.perf.config.ts",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "store:assets": "playwright test -c store-assets/playwright.config.ts"
   },
   "dependencies": {
     "@taplens/shared": "workspace:*",

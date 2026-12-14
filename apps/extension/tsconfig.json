@@ -4,5 +4,5 @@
     "jsx": "react-jsx",
     "types": ["vitest/globals"]
   },
-  "include": [".wxt/wxt.d.ts", "src", "e2e", "*.ts", "../../vitest.coverage.ts"]
+  "include": [".wxt/wxt.d.ts", "src", "e2e", "store-assets", "*.ts", "../../vitest.coverage.ts"]
 }
