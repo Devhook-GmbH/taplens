@@ -80,17 +80,22 @@ export default defineBackground({
         return bundled;
       },
     });
+    // Fire and forget, so it must never leave an unhandled rejection in the service worker (shown
+    // as an error in chrome://extensions): a failed check is a diagnostic entry, not an error.
     const refreshCatalogue = () =>
-      void metagame.refresh().then(async (result) => {
-        if (result.status === 'failed')
-          await logger.log(
-            'warn',
-            'metagame.refresh-failed',
-            `reason=${result.reason} http=${result.httpStatus ?? '-'}`,
-          );
-        else if (result.status === 'updated')
-          await logger.log('info', 'metagame.updated', `catalogue ${result.version}`);
-      });
+      void metagame
+        .refresh()
+        .then(async (result) => {
+          if (result.status === 'failed')
+            await logger.log(
+              'warn',
+              'metagame.refresh-failed',
+              `reason=${result.reason} http=${result.httpStatus ?? '-'}`,
+            );
+          else if (result.status === 'updated')
+            await logger.log('info', 'metagame.updated', `catalogue ${result.version}`);
+        })
+        .catch(() => undefined);
 
     onMessage('match:save', async ({ data }) => {
       try {

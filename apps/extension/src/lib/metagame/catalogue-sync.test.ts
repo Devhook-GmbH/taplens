@@ -41,6 +41,27 @@ const setup = (opts: { cache?: unknown; fetch?: typeof fetch; now?: number } = {
 };
 
 describe('CatalogueSync (ADR-0019)', () => {
+  it('treats a CORS or network rejection as a quiet failure and keeps the bundled seed', async () => {
+    const cors = async () => Promise.reject(new TypeError('Failed to fetch'));
+    const { sync } = setup({ fetch: cors as unknown as typeof fetch });
+    await expect(sync.refresh({ force: true })).resolves.toEqual({ status: 'failed', reason: 'network' });
+    expect((await sync.current()).catalogue).toBe(seedCatalogue);
+  });
+
+  it('never rejects, even when the bundled seed cannot be read during a refresh', async () => {
+    const storage = memory();
+    const sync = new CatalogueSync({
+      url: URL_,
+      storage,
+      bundled: async () => Promise.reject(new Error('seed unreadable')),
+      fetch: (async () => response(200, JSON.stringify(newer), { etag: '"v2"' })) as unknown as typeof fetch,
+      now: () => 1_000_000,
+    });
+    await expect(sync.refresh({ force: true })).resolves.toEqual({ status: 'failed', reason: 'unexpected' });
+    // The attempt is still recorded: the site is not asked again on every wake-up.
+    expect(storage.value).toMatchObject({ checkedAt: 1_000_000 });
+  });
+
   it('uses the bundled seed until a newer valid copy is downloaded, then caches it with its ETag', async () => {
     const { sync, storage, fetchImpl } = setup();
     expect((await sync.current()).catalogue).toBe(seedCatalogue);

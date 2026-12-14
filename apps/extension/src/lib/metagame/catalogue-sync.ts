@@ -44,7 +44,8 @@ export type RefreshResult =
   | { readonly status: 'kept'; readonly reason: 'older' | 'invalid' }
   | {
       readonly status: 'failed';
-      readonly reason: 'network' | 'timeout' | 'http' | 'too-large';
+      /** `network` includes a CORS rejection (the browser reports it as a network error). */
+      readonly reason: 'network' | 'timeout' | 'http' | 'too-large' | 'unexpected';
       readonly httpStatus?: number;
     };
 
@@ -77,11 +78,17 @@ export class CatalogueSync {
     return this.use(newestCatalogue(bundled, cached?.catalogue ?? null));
   }
 
-  /** Checks the published copy when due (or forced); never throws, never runs twice at once. */
+  /**
+   * Checks the published copy when due (or forced); never runs twice at once and never rejects:
+   * any failure (offline, CORS, a bundled seed that cannot be read) becomes a `failed` result, and
+   * the catalogue in use stays the cached copy or the bundled seed.
+   */
   refresh(options: { force?: boolean } = {}): Promise<RefreshResult> {
-    this.inflight ??= this.doRefresh(options.force === true).finally(() => {
-      this.inflight = null;
-    });
+    this.inflight ??= this.doRefresh(options.force === true)
+      .catch((): RefreshResult => ({ status: 'failed', reason: 'unexpected' }))
+      .finally(() => {
+        this.inflight = null;
+      });
     return this.inflight;
   }
 
