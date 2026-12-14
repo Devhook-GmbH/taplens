@@ -1,14 +1,16 @@
 /*
- * Companion of tokens.css, for surfaces that offer a light theme (extension dashboard only: the
- * in-game overlay and the landing stay dark and do not import it). Import it after tokens.css.
- */
-/*
- * Adaptive theme (extension dashboard). `data-theme` on <html>: "light", "dark", or "system" (follows
- * `prefers-color-scheme`). The ink and signal scales flip with light-dark(); every utility reads these
- * variables, so components need no theme-specific classes. Dark values equal the @theme ones in tokens.css.
- * Light values keep text ≥ 4.5:1 (lens-300, flare-300, ink-300/400 on ink-900/950) and buttons with
- * ink-950 text on lens-400 / flare-400 ≥ 4.5:1; marks (lens-600) ≥ 3:1 — axe audits both themes.
- * Elements that do not carry `data-theme` (popup, in-game overlay) stay dark.
+ * Companion of tokens.css: the colour themes of the extension (dashboard, popup and the in-game
+ * overlay). The landing stays dark and does not import it. Import it after tokens.css.
+ *
+ * `data-theme` on <html> (pages) or on the overlay's wrapper inside its shadow root:
+ *   "dark"     the default; the tokens.css values, unchanged.
+ *   "light"    crisp light surfaces.
+ *   "endstep"  slate-navy surfaces, emerald signal, amber/gold flare: blends into the game table.
+ *   "system"   light or dark following `prefers-color-scheme` (no script needed).
+ * Every utility reads these variables, so components need no theme-specific classes. An element with
+ * no `data-theme` keeps the tokens.css (dark) values. Contrast: text ≥ 4.5:1 (ink-50…400, lens-300/400,
+ * flare-300/400, warn-400 on ink-800…950), ink-950 on lens-300/400 and flare-400 ≥ 4.5:1, marks
+ * (lens-600) ≥ 3:1 on ink-900, in all three palettes (theme-contrast.test.ts); axe audits each theme.
  */
 [data-theme] {
   color-scheme: light dark;
@@ -31,11 +33,35 @@
   --color-flare-300: light-dark(#b03a1d, #ffb39e);
   --color-flare-400: light-dark(#c2410c, #ff8a6b);
   --color-flare-500: light-dark(#9a3412, #f2643f);
-  --color-warn-400: light-dark(#b45309, #ffd166);
+  --color-warn-400: light-dark(#a34b06, #ffd166);
 }
 [data-theme="light"] {
   color-scheme: light;
 }
 [data-theme="dark"] {
   color-scheme: dark;
+}
+/* After [data-theme] on purpose: same specificity, so these values win. */
+[data-theme="endstep"] {
+  color-scheme: dark;
+  --color-ink-950: #0a111d;
+  --color-ink-900: #0f1928;
+  --color-ink-850: #132033;
+  --color-ink-800: #18273c;
+  --color-ink-700: #22344f;
+  --color-ink-600: #2f4566;
+  --color-ink-500: #4c6286;
+  --color-ink-400: #8a9cba;
+  --color-ink-300: #a2b2cb;
+  --color-ink-200: #ccd6e5;
+  --color-ink-100: #e8eef6;
+  --color-ink-50: #f7f9fc;
+  --color-lens-300: #a7f3d0;
+  --color-lens-400: #34d399;
+  --color-lens-500: #10b981;
+  --color-lens-600: #0f9f6e;
+  --color-flare-300: #fde3a7;
+  --color-flare-400: #f6b73c;
+  --color-flare-500: #e39a12;
+  --color-warn-400: #ff9e8f;
 }

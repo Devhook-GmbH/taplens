@@ -38,7 +38,7 @@ export class OverlayErrorBoundary extends Component<OverlayErrorBoundaryProps, S
         role="status"
         aria-label={this.props.label ?? 'TapLens is temporarily unavailable'}
         title={this.props.label ?? 'TapLens is temporarily unavailable'}
-        className="fixed right-4 bottom-4 z-[2147483000] grid size-12 place-items-center rounded-full border border-white/10 bg-ink-900/80 text-ink-400 opacity-60"
+        className="fixed right-4 bottom-4 z-[2147483000] grid size-12 place-items-center rounded-full border border-ink-50/10 bg-ink-900/80 text-ink-400 opacity-60"
       >
         <LensIcon className="size-6" />
       </div>

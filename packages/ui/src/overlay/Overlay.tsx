@@ -41,7 +41,7 @@ export interface OverlayProps {
 const cx = (...classes: Array<string | false | undefined>) => classes.filter(Boolean).join(' ');
 const ring = 'focus-visible:outline-2 focus-visible:outline-lens-400';
 const iconButton = cx(
-  'grid size-8 shrink-0 cursor-pointer place-items-center rounded-full pointer-coarse:size-11 text-ink-300 transition duration-200 ease-lens hover:bg-white/6 hover:text-ink-50',
+  'grid size-8 shrink-0 cursor-pointer place-items-center rounded-full pointer-coarse:size-11 text-ink-300 transition duration-200 ease-lens hover:bg-ink-50/6 hover:text-ink-50',
   ring,
 );
 const formatName = formatDisplayName;
@@ -145,7 +145,7 @@ export const Overlay = ({
           aria-controls={panelId}
           aria-describedby={draggable ? hintId : undefined}
           className={cx(
-            'group relative grid size-12 place-items-center rounded-full border border-white/10 bg-ink-900/90 text-lens-400 shadow-float backdrop-blur-md transition duration-300 ease-lens hover:scale-105 hover:shadow-glow focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lens-400 active:scale-95',
+            'group relative grid size-12 place-items-center rounded-full border border-ink-50/10 bg-ink-900/90 text-lens-400 shadow-float backdrop-blur-md transition duration-300 ease-lens hover:scale-105 hover:shadow-glow focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lens-400 active:scale-95',
             draggable ? 'touch-none select-none' : '',
             dragging ? 'cursor-grabbing' : 'cursor-grab',
           )}
@@ -169,7 +169,7 @@ export const Overlay = ({
       style={style}
       className={cx(
         placed,
-        '@container animate-lens-in overflow-hidden rounded-lens border border-white/8 bg-ink-900/92 font-sans text-ink-100 shadow-float backdrop-blur-xl',
+        '@container animate-lens-in overflow-hidden rounded-lens border border-ink-50/8 bg-ink-900/92 font-sans text-ink-100 shadow-float backdrop-blur-xl',
         inGame ? 'w-[36rem]' : 'w-80',
         // Fixed: never wider than the viewport. Inline (landing demo): never wider than its box.
         draggable ? 'max-w-[calc(100vw-1rem)]' : 'max-w-full',
@@ -264,7 +264,7 @@ export const Overlay = ({
                   type="button"
                   onClick={() => onConfirmArchetype?.(option.id)}
                   className={cx(
-                    'flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-xl border border-white/8 bg-ink-800 px-3 text-left text-sm text-ink-100 transition hover:border-flare-400/40',
+                    'flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-xl border border-ink-50/8 bg-ink-800 px-3 text-left text-sm text-ink-100 transition hover:border-flare-400/40',
                     ring,
                   )}
                 >
@@ -278,7 +278,7 @@ export const Overlay = ({
                 type="button"
                 onClick={() => onDismissConfirm?.()}
                 className={cx(
-                  'min-h-11 cursor-pointer rounded-xl px-3 text-sm text-ink-300 hover:bg-white/5',
+                  'min-h-11 cursor-pointer rounded-xl px-3 text-sm text-ink-300 hover:bg-ink-50/5',
                   ring,
                 )}
               >
@@ -300,7 +300,7 @@ export const Overlay = ({
               // Only once known: an "unknown" label would be clutter during play.
               model.format &&
               model.format !== 'other' && (
-                <span className="rounded-full border border-white/10 px-2 py-0.5 text-[0.6875rem] text-ink-200">
+                <span className="rounded-full border border-ink-50/10 px-2 py-0.5 text-[0.6875rem] text-ink-200">
                   {formatName(model.format)}
                 </span>
               )
@@ -560,7 +560,7 @@ const OpponentColumn = ({
             value={override?.id ?? ''}
             onChange={(event) => onOverride(event.target.value || null)}
             className={cx(
-              'min-h-8 min-w-0 flex-1 cursor-pointer truncate rounded-lg border border-white/10 bg-ink-800 px-2 text-xs text-ink-50 pointer-coarse:min-h-11',
+              'min-h-8 min-w-0 flex-1 cursor-pointer truncate rounded-lg border border-ink-50/10 bg-ink-800 px-2 text-xs text-ink-50 pointer-coarse:min-h-11',
               ring,
             )}
           >
@@ -582,7 +582,7 @@ const OpponentColumn = ({
             {model.opponentCards.map((card) => (
               <li
                 key={card.name}
-                className="rounded-md border border-white/6 bg-ink-800 px-2 py-1 text-xs text-ink-100"
+                className="rounded-md border border-ink-50/6 bg-ink-800 px-2 py-1 text-xs text-ink-100"
               >
                 {card.name}
                 {card.count > 1 && <span className="ml-1 font-mono text-flare-300">×{card.count}</span>}
