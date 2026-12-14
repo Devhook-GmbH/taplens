@@ -7,6 +7,14 @@ export const fr: Dictionary = {
       'Extension gratuite pour Chrome, Edge et Brave, compatible avec endstep.cc : un tracker de parties de Magic: The Gathering avec overlay en jeu. Cartes adverses, estimation de l’archétype et probabilités de pioche arrivent version après version.',
     ogAlt: 'Overlay TapLens avec l’archétype adverse et les probabilités de pioche',
   },
+  /** Same copy once the Firefox add-on is live on AMO (lib/availability.ts › FIREFOX_ADDON). */
+  firefox: {
+    description:
+      'Extension gratuite pour Chrome, Edge, Brave et Firefox, compatible avec endstep.cc : un tracker de parties de Magic: The Gathering avec overlay en jeu. Cartes adverses, estimation de l’archétype et probabilités de pioche arrivent version après version.',
+    trust: 'Chrome · Edge · Brave · Firefox',
+    faqBrowsers:
+      'Chrome, Microsoft Edge, Brave et les autres navigateurs basés sur Chromium compatibles avec les extensions Manifest V3, ainsi que Firefox 140 ou ultérieur.',
+  },
   skipLink: 'Aller au contenu',
   nav: {
     label: 'Principal',

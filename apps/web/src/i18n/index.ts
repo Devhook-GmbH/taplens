@@ -1,4 +1,5 @@
 import { DEFAULT_LOCALE, LOCALE_TAGS, LOCALES, type Locale } from '@taplens/shared/i18n';
+import { withSupportedBrowsers } from '../lib/availability';
 import { de } from './de';
 import { en } from './en';
 import { es } from './es';
@@ -8,8 +9,17 @@ import type { Dictionary } from './types';
 
 export type { Dictionary, Faq, Feature, LegalDocument, Locale, Plan } from './types';
 
-/** Landing dictionaries, checked against the English master at build time (astro.config.ts). */
-export const dictionaries: Readonly<Record<Locale, Dictionary>> = { en, it, de, es, fr };
+/**
+ * Landing dictionaries, checked against the English master at build time (astro.config.ts), with the
+ * browser copy matching what users can install today (lib/availability.ts › FIREFOX_ADDON).
+ */
+export const dictionaries: Readonly<Record<Locale, Dictionary>> = {
+  en: withSupportedBrowsers(en),
+  it: withSupportedBrowsers(it),
+  de: withSupportedBrowsers(de),
+  es: withSupportedBrowsers(es),
+  fr: withSupportedBrowsers(fr),
+};
 
 export const locales = LOCALES;
 export const defaultLocale: Locale = DEFAULT_LOCALE;

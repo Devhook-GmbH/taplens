@@ -2,7 +2,7 @@ import { ENDSTEP_ORIGIN } from '@taplens/shared/endstep';
 import type { WebEnv } from '@taplens/shared/env';
 import type { Dictionary, Locale } from '../i18n';
 import { htmlLang, localePath } from '../i18n';
-import { FEATURE_AVAILABILITY, withAvailability } from './availability';
+import { FEATURE_AVAILABILITY, supportedPlatforms, withAvailability } from './availability';
 
 type JsonLd = Record<string, unknown>;
 
@@ -58,7 +58,7 @@ export const homeJsonLd = (env: WebEnv, dict: Dictionary, locale: Locale): JsonL
         softwareRequirements: `${ENDSTEP_ORIGIN} (web client)`,
         applicationCategory: 'BrowserApplication',
         applicationSubCategory: 'Game utility',
-        operatingSystem: 'Chrome, Microsoft Edge, Brave (Chromium, Manifest V3)',
+        operatingSystem: supportedPlatforms(),
         inLanguage: htmlLang[locale],
         installUrl: env.PUBLIC_CHROME_WEB_STORE_URL,
         publisher: { '@id': orgId },

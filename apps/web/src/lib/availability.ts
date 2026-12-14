@@ -1,4 +1,5 @@
 import type { en } from '../i18n/en';
+import type { Dictionary } from '../i18n/types';
 
 /**
  * What the released extension really does today (consumer protection: no claim for a feature that
@@ -44,3 +45,43 @@ export const FREE_PLAN_AVAILABILITY: Each<typeof en.pricing.free.items> = [
 /** Pairs each item with its availability (same order as the lists above). */
 export const withAvailability = <T>(items: readonly T[], availability: readonly Availability[]) =>
   items.map((item, i) => ({ item, soon: availability[i] !== 'live' }));
+
+/**
+ * Firefox add-on (store doc B6). Release switch: flip to 'live' in the commit that follows its
+ * approval on addons.mozilla.org, so the landing names Firefox only when users can install it.
+ */
+export const FIREFOX_ADDON: Availability = 'soon';
+
+/** Positions of the browser copy in the master lists: hero trust strip and FAQ "Which browsers…". */
+const TRUST_BROWSERS = 2;
+const FAQ_BROWSERS = 1;
+
+/** Copy of a fixed-length list with one entry replaced (`map` keeps the length: the tuple type holds). */
+const replaceAt = <T extends readonly unknown[]>(list: T, index: number, value: T[number]): T =>
+  list.map((item, i) => (i === index ? value : item)) as unknown as T;
+
+/** The dictionary with the browser copy matching what users can install (meta, hero, FAQ). */
+export const withSupportedBrowsers = (dict: Dictionary, firefox: Availability = FIREFOX_ADDON): Dictionary =>
+  firefox !== 'live'
+    ? dict
+    : {
+        ...dict,
+        meta: { ...dict.meta, description: dict.firefox.description },
+        hero: {
+          ...dict.hero,
+          trust: replaceAt(dict.hero.trust, TRUST_BROWSERS, dict.firefox.trust),
+        },
+        faq: {
+          ...dict.faq,
+          items: replaceAt(dict.faq.items, FAQ_BROWSERS, {
+            ...dict.faq.items[FAQ_BROWSERS],
+            a: dict.firefox.faqBrowsers,
+          }),
+        },
+      };
+
+/** schema.org `operatingSystem` of the extension, following the same switch. */
+export const supportedPlatforms = (firefox: Availability = FIREFOX_ADDON): string =>
+  firefox === 'live'
+    ? 'Chrome, Microsoft Edge, Brave (Chromium, Manifest V3), Firefox 140+'
+    : 'Chrome, Microsoft Edge, Brave (Chromium, Manifest V3)';

@@ -7,6 +7,14 @@ export const es: Dictionary = {
       'Extensión gratuita para Chrome, Edge y Brave, compatible con endstep.cc: un tracker de partidas de Magic: The Gathering con overlay en el juego. Las cartas del rival, la estimación del arquetipo y las probabilidades de robo llegan versión a versión.',
     ogAlt: 'Overlay de TapLens con el arquetipo del rival y las probabilidades de robo',
   },
+  /** Same copy once the Firefox add-on is live on AMO (lib/availability.ts › FIREFOX_ADDON). */
+  firefox: {
+    description:
+      'Extensión gratuita para Chrome, Edge, Brave y Firefox, compatible con endstep.cc: un tracker de partidas de Magic: The Gathering con overlay en el juego. Las cartas del rival, la estimación del arquetipo y las probabilidades de robo llegan versión a versión.',
+    trust: 'Chrome · Edge · Brave · Firefox',
+    faqBrowsers:
+      'Chrome, Microsoft Edge, Brave y otros navegadores basados en Chromium que admitan extensiones Manifest V3, además de Firefox 140 o posterior.',
+  },
   skipLink: 'Ir al contenido',
   nav: {
     label: 'Principal',

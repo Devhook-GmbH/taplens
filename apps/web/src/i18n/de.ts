@@ -7,6 +7,14 @@ export const de: Dictionary = {
       'Kostenlose Erweiterung für Chrome, Edge und Brave, kompatibel mit endstep.cc: ein Match-Tracker für Magic: The Gathering mit In-Game-Overlay. Gegnerische Karten, Archetyp-Schätzung und Ziehwahrscheinlichkeiten kommen Release für Release.',
     ogAlt: 'TapLens-Overlay mit gegnerischem Archetyp und Ziehwahrscheinlichkeiten',
   },
+  /** Same copy once the Firefox add-on is live on AMO (lib/availability.ts › FIREFOX_ADDON). */
+  firefox: {
+    description:
+      'Kostenlose Erweiterung für Chrome, Edge, Brave und Firefox, kompatibel mit endstep.cc: ein Match-Tracker für Magic: The Gathering mit In-Game-Overlay. Gegnerische Karten, Archetyp-Schätzung und Ziehwahrscheinlichkeiten kommen Release für Release.',
+    trust: 'Chrome · Edge · Brave · Firefox',
+    faqBrowsers:
+      'Chrome, Microsoft Edge, Brave und andere Chromium-basierte Browser, die Manifest-V3-Erweiterungen unterstützen, sowie Firefox ab Version 140.',
+  },
   skipLink: 'Zum Inhalt springen',
   nav: {
     label: 'Hauptmenü',

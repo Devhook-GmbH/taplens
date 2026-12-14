@@ -10,6 +10,14 @@ export const en = {
       'Free extension for Chrome, Edge and Brave, compatible with endstep.cc: a Magic: The Gathering match tracker with an in-game overlay. Opponent cards, archetype estimate and draw odds are rolling out release by release.',
     ogAlt: 'TapLens overlay with opponent archetype and draw probabilities',
   },
+  /** Same copy once the Firefox add-on is live on AMO (lib/availability.ts › FIREFOX_ADDON). */
+  firefox: {
+    description:
+      'Free extension for Chrome, Edge, Brave and Firefox, compatible with endstep.cc: a Magic: The Gathering match tracker with an in-game overlay. Opponent cards, archetype estimate and draw odds are rolling out release by release.',
+    trust: 'Chrome · Edge · Brave · Firefox',
+    faqBrowsers:
+      'Chrome, Microsoft Edge, Brave and other Chromium-based browsers that support Manifest V3 extensions, plus Firefox 140 or later.',
+  },
   skipLink: 'Skip to content',
   nav: {
     label: 'Main',
