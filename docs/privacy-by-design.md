@@ -5,6 +5,8 @@
 | Storico partite, mazzi, statistiche | IndexedDB (estensione)    | No (solo con sync esplicito dell'account facoltativo)        |
 | Preferenze (overlay, consenso statistiche, lingua) | `chrome.storage.local`  | No                                                            |
 | Lingua scelta sul sito              | `localStorage` del browser | No (strettamente necessaria, nessun cookie)                  |
+| Carte proprie viste, mazzi rilevati e revisioni (ADR-0019) | IndexedDB (estensione) | No (solo con sync esplicito dell'account facoltativo); mai nella telemetria |
+| Catalogo archetipi (dati pubblici)  | asset dell'estensione + `chrome.storage.local` | Nessun dato esce: `GET` al nostro sito al massimo 1 volta al giorno, fuori dai match, senza cookie, identificativi né referrer (ETag) |
 | Telemetria sidate                   | inviata all'Edge Function | Sì, anonima, solo con opt-in esplicito; cancellata 12 mesi dopo la settimana ISO — schema `SideboardTelemetryEventSchema` |
 | Snapshot diagnostico / bug report   | generato su richiesta     | Solo se l'utente lo invia (dopo averlo visto); allow-list + redazione su dispositivo e server; nessun id utente né IP; cancellato 12 mesi dopo la chiusura |
 | Email (account facoltativo / newsletter) | Supabase Auth / Resend    | Sì, con base giuridica contratto/consenso                     |
