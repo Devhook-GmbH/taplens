@@ -1,0 +1,158 @@
+{
+  "release": "0.2.0",
+  "schemaVersion": 1,
+  "indexedDb": {
+    "matches": [
+      {
+        "id": "a0000001-0000-4000-8000-000000000001",
+        "startedAt": "2026-12-09T19:02:11.000Z",
+        "endedAt": "2026-12-09T19:41:57.000Z",
+        "format": "modern",
+        "opponentArchetypeId": "modern-boros-energy",
+        "games": [
+          {
+            "number": 1,
+            "onThePlay": true,
+            "result": "win",
+            "opponentCardsSeen": ["Guide of Souls", "Ocelot Pride", "Galvanic Discharge"]
+          },
+          {
+            "number": 2,
+            "onThePlay": false,
+            "result": "loss",
+            "opponentCardsSeen": ["Guide of Souls", "Phlage, Titan of Fire's Fury"],
+            "sideboardPlan": {
+              "in": [
+                {
+                  "name": "Damping Sphere",
+                  "count": 2
+                }
+              ],
+              "out": [
+                {
+                  "name": "Thoughtseize",
+                  "count": 2
+                }
+              ]
+            }
+          },
+          {
+            "number": 3,
+            "onThePlay": true,
+            "result": "win",
+            "opponentCardsSeen": ["Ajani, Nacatl Pariah", "Static Prison"]
+          }
+        ],
+        "result": "win"
+      },
+      {
+        "id": "a0000002-0000-4000-8000-000000000002",
+        "startedAt": "2026-12-10T20:15:00.000Z",
+        "endedAt": "2026-12-10T20:38:12.000Z",
+        "format": "pioneer",
+        "opponentArchetypeId": "pioneer-rakdos-midrange",
+        "games": [
+          {
+            "number": 1,
+            "onThePlay": false,
+            "result": "loss",
+            "opponentCardsSeen": ["Fable of the Mirror-Breaker", "Bloodtithe Harvester"]
+          },
+          {
+            "number": 2,
+            "onThePlay": true,
+            "result": "loss",
+            "opponentCardsSeen": ["Sheoldred, the Apocalypse"]
+          }
+        ],
+        "result": "loss"
+      },
+      {
+        "id": "a0000003-0000-4000-8000-000000000003",
+        "startedAt": "2026-12-11T18:00:00.000Z",
+        "format": "other",
+        "games": [
+          {
+            "number": 1,
+            "onThePlay": true,
+            "opponentCardsSeen": []
+          }
+        ]
+      },
+      {
+        "id": "a0000004-0000-4000-8000-000000000004",
+        "startedAt": "2026-12-11T21:30:00.000Z",
+        "endedAt": "2026-12-11T21:52:00.000Z",
+        "format": "pauper",
+        "opponentArchetypeId": "pauper-mono-red-rally",
+        "games": [
+          {
+            "number": 1,
+            "onThePlay": true,
+            "result": "draw",
+            "opponentCardsSeen": ["Kessig Flamebreather", "Rally at the Hornburg"]
+          }
+        ],
+        "result": "draw"
+      },
+      {
+        "id": "a0000005-0000-4000-8000-000000000005",
+        "startedAt": "2026-12-12T09:10:00.000Z",
+        "endedAt": "2026-12-12T09:45:00.000Z",
+        "format": "legacy",
+        "games": [
+          {
+            "number": 1,
+            "onThePlay": false,
+            "result": "win",
+            "opponentCardsSeen": ["Brainstorm", "Force of Will", "Murktide Regent"]
+          },
+          {
+            "number": 2,
+            "onThePlay": true,
+            "result": "win",
+            "opponentCardsSeen": ["Daze"]
+          }
+        ],
+        "result": "win"
+      },
+      {
+        "id": "a0000006-0000-4000-8000-000000000006",
+        "startedAt": "2026-12-12T22:00:00.000Z",
+        "endedAt": "2026-12-12T22:20:00.000Z",
+        "format": "premodern",
+        "opponentArchetypeId": "premodern-the-rock",
+        "games": [
+          {
+            "number": 1,
+            "onThePlay": true,
+            "result": "loss",
+            "opponentCardsSeen": ["Spiritmonger", "Pernicious Deed", "Phyrexian Plaguelord"]
+          }
+        ],
+        "result": "loss"
+      }
+    ],
+    "diagnostics": [
+      {
+        "id": 1,
+        "ts": "2026-12-09T19:02:10.000Z",
+        "level": "info",
+        "code": "detector.game-detected",
+        "message": "game screen mounted"
+      },
+      {
+        "id": 2,
+        "ts": "2026-12-10T20:15:00.000Z",
+        "level": "warn",
+        "code": "metagame.refresh-failed",
+        "message": "reason=network http=-"
+      }
+    ]
+  },
+  "storageLocal": {
+    "overlay.collapsed.v1": true,
+    "telemetry.optOut.v1": false,
+    "ui.locale.v1": "it"
+  }
+}

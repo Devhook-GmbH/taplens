@@ -1,0 +1,265 @@
+{
+  "release": "0.3.0",
+  "schemaVersion": 3,
+  "indexedDb": {
+    "matches": [
+      {
+        "id": "a0000001-0000-4000-8000-000000000001",
+        "startedAt": "2026-12-09T19:02:11.000Z",
+        "endedAt": "2026-12-09T19:41:57.000Z",
+        "format": "modern",
+        "opponentArchetypeId": "modern-boros-energy",
+        "games": [
+          {
+            "number": 1,
+            "onThePlay": true,
+            "result": "win",
+            "opponentCardsSeen": ["Guide of Souls", "Ocelot Pride", "Galvanic Discharge"]
+          },
+          {
+            "number": 2,
+            "onThePlay": false,
+            "result": "loss",
+            "opponentCardsSeen": ["Guide of Souls", "Phlage, Titan of Fire's Fury"],
+            "sideboardPlan": {
+              "in": [
+                {
+                  "name": "Damping Sphere",
+                  "count": 2
+                }
+              ],
+              "out": [
+                {
+                  "name": "Thoughtseize",
+                  "count": 2
+                }
+              ]
+            }
+          },
+          {
+            "number": 3,
+            "onThePlay": true,
+            "result": "win",
+            "opponentCardsSeen": ["Ajani, Nacatl Pariah", "Static Prison"]
+          }
+        ],
+        "result": "win"
+      },
+      {
+        "id": "a0000002-0000-4000-8000-000000000002",
+        "startedAt": "2026-12-10T20:15:00.000Z",
+        "endedAt": "2026-12-10T20:38:12.000Z",
+        "format": "pioneer",
+        "opponentArchetypeId": "pioneer-rakdos-midrange",
+        "games": [
+          {
+            "number": 1,
+            "onThePlay": false,
+            "result": "loss",
+            "opponentCardsSeen": ["Fable of the Mirror-Breaker", "Bloodtithe Harvester"]
+          },
+          {
+            "number": 2,
+            "onThePlay": true,
+            "result": "loss",
+            "opponentCardsSeen": ["Sheoldred, the Apocalypse"]
+          }
+        ],
+        "result": "loss"
+      },
+      {
+        "id": "a0000007-0000-4000-8000-000000000010",
+        "startedAt": "2026-12-14T09:00:00.000Z",
+        "endedAt": "2026-12-14T09:30:00.000Z",
+        "format": "modern",
+        "formatSource": "deck",
+        "deckId": "b0000001-0000-4000-8000-000000000007",
+        "deckLink": "manual",
+        "deckRevisionId": "c0000001-0000-4000-8000-000000000009",
+        "opponentArchetypeId": "modern-boros-energy",
+        "games": [
+          {
+            "number": 1,
+            "onThePlay": true,
+            "result": "win",
+            "opponentCardsSeen": ["Guide of Souls"],
+            "ownCardsSeen": [
+              {
+                "name": "Lightning Bolt",
+                "count": 2
+              },
+              {
+                "name": "Play with Fire",
+                "count": 1
+              }
+            ]
+          },
+          {
+            "number": 2,
+            "onThePlay": false,
+            "result": "win",
+            "opponentCardsSeen": [],
+            "sideboardPlan": {
+              "in": [
+                {
+                  "name": "Spell Pierce",
+                  "count": 2
+                }
+              ],
+              "out": [
+                {
+                  "name": "Monastery Swiftspear",
+                  "count": 2
+                }
+              ]
+            }
+          }
+        ],
+        "result": "win"
+      },
+      {
+        "id": "a0000008-0000-4000-8000-000000000011",
+        "startedAt": "2026-12-14T11:00:00.000Z",
+        "endedAt": "2026-12-14T11:15:00.000Z",
+        "format": "penny",
+        "formatSource": "legality",
+        "deckLink": "detected",
+        "deckId": "b0000002-0000-4000-8000-000000000008",
+        "games": [
+          {
+            "number": 1,
+            "onThePlay": false,
+            "result": "loss",
+            "opponentCardsSeen": ["Llanowar Elves"],
+            "ownCardsSeen": [
+              {
+                "name": "Kessig Flamebreather",
+                "count": 3
+              }
+            ]
+          }
+        ],
+        "result": "loss"
+      }
+    ],
+    "diagnostics": [
+      {
+        "id": 1,
+        "ts": "2026-12-09T19:02:10.000Z",
+        "level": "info",
+        "code": "detector.game-detected",
+        "message": "game screen mounted"
+      },
+      {
+        "id": 2,
+        "ts": "2026-12-10T20:15:00.000Z",
+        "level": "warn",
+        "code": "metagame.refresh-failed",
+        "message": "reason=network http=-"
+      }
+    ],
+    "decks": [
+      {
+        "id": "b0000001-0000-4000-8000-000000000007",
+        "name": "Izzet Prowess",
+        "format": "modern",
+        "archetypeId": "modern-izzet-prowess",
+        "origin": "imported",
+        "mainboard": [
+          {
+            "name": "Lightning Bolt",
+            "count": 4
+          },
+          {
+            "name": "Monastery Swiftspear",
+            "count": 4
+          },
+          {
+            "name": "Steam Vents",
+            "count": 4
+          },
+          {
+            "name": "Island",
+            "count": 3
+          }
+        ],
+        "sideboard": [
+          {
+            "name": "Spell Pierce",
+            "count": 2
+          }
+        ],
+        "createdAt": "2026-12-13T10:00:00.000Z",
+        "updatedAt": "2026-12-14T08:00:00.000Z",
+        "revisions": [
+          {
+            "id": "c0000001-0000-4000-8000-000000000009",
+            "added": [
+              {
+                "name": "Play with Fire",
+                "count": 2
+              }
+            ],
+            "removed": [
+              {
+                "name": "Rift Bolt",
+                "count": 2
+              }
+            ],
+            "createdAt": "2026-12-14T08:00:00.000Z"
+          }
+        ]
+      },
+      {
+        "id": "b0000002-0000-4000-8000-000000000008",
+        "name": "Mono-Red Rally",
+        "format": "pauper",
+        "origin": "detected",
+        "mainboard": [
+          {
+            "name": "Kessig Flamebreather",
+            "count": 3
+          }
+        ],
+        "sideboard": [],
+        "createdAt": "2026-12-13T12:00:00.000Z",
+        "updatedAt": "2026-12-13T12:00:00.000Z"
+      }
+    ],
+    "guides": [
+      {
+        "id": "d0000001-0000-4000-8000-000000000012",
+        "deckId": "b0000001-0000-4000-8000-000000000007",
+        "opponentArchetypeId": "modern-boros-energy",
+        "plan": {
+          "in": [
+            {
+              "name": "Spell Pierce",
+              "count": 2
+            }
+          ],
+          "out": [
+            {
+              "name": "Monastery Swiftspear",
+              "count": 2
+            }
+          ]
+        },
+        "notes": "Keep Bolt for Guide of Souls.",
+        "updatedAt": "2026-12-14T08:30:00.000Z"
+      }
+    ]
+  },
+  "storageLocal": {
+    "overlay.collapsed.v1": true,
+    "telemetry.optOut.v1": false,
+    "ui.locale.v1": "it",
+    "telemetry.optIn.v1": true,
+    "deck.active.v1": "b0000001-0000-4000-8000-000000000007",
+    "overlay.position.v1": {
+      "x": 24,
+      "y": 96
+    },
+    "dashboard.theme.v1": "dark"
+  }
+}

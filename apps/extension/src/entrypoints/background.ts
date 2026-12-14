@@ -16,6 +16,12 @@ import { TapLensDatabase } from '../lib/db/database';
 import { DexieDeckRepository } from '../lib/db/deck-repository';
 import { DexieGuideRepository } from '../lib/db/guide-repository';
 import { DexieMatchRepository } from '../lib/db/match-repository';
+import {
+  createMigrationGuard,
+  fallbackSnapshotStore,
+  idbSnapshotStore,
+  PreMigrationSnapshotSchema,
+} from '../lib/db/migration-guard';
 import { importDeck } from '../lib/decks/deck-service';
 import { buildGuide } from '../lib/decks/guide-service';
 import { enrichCompletedMatch } from '../lib/decks/match-enrichment';
@@ -25,7 +31,13 @@ import { StorageFullError } from '../lib/errors';
 import { onMessage } from '../lib/messaging';
 import { CatalogueSync, loadBundledCatalogue } from '../lib/metagame/catalogue-sync';
 import { isFirefox } from '../lib/platform';
-import { activeDeckId, metagameCache, overlayCollapsed, telemetryOptIn } from '../lib/settings';
+import {
+  activeDeckId,
+  metagameCache,
+  overlayCollapsed,
+  preMigrationSnapshot,
+  telemetryOptIn,
+} from '../lib/settings';
 import { computeStatsSummary } from '../lib/stats-service';
 import {
   hasAccountDataConsent,
@@ -44,7 +56,24 @@ const RemovedCardsSchema = z.array(CardEntrySchema).check(z.maxLength(30));
 export default defineBackground({
   type: 'module',
   main() {
-    const db = new TapLensDatabase();
+    // Zero data loss across updates: a copy of the user's data is saved before any schema upgrade,
+    // and rows an upgrade lost are put back from it (migration-guard.ts).
+    const db: TapLensDatabase = new TapLensDatabase('taplens', {
+      migrationGuard: createMigrationGuard({
+        factory: indexedDB,
+        store: fallbackSnapshotStore(
+          {
+            save: (snapshot) => preMigrationSnapshot.setValue(snapshot),
+            load: async () => {
+              const parsed = PreMigrationSnapshotSchema.safeParse(await preMigrationSnapshot.getValue());
+              return parsed.success ? parsed.data : null;
+            },
+          },
+          idbSnapshotStore(indexedDB),
+        ),
+        log: (level, code, message) => logger.log(level, code, message),
+      }),
+    });
     const logger = new DiagnosticLogger(db);
     const matches = new DexieMatchRepository(db, (id, issues) => {
       void logger.log(

@@ -44,3 +44,11 @@ export const metagameCache = storage.defineItem<unknown>('local:metagame.catalog
  */
 export const accountSession = storage.defineItem<unknown>('local:account.session.v1', { fallback: null });
 export const syncState = storage.defineItem<unknown>('local:sync.state.v1', { fallback: null });
+
+/**
+ * Copy of the user's IndexedDB data taken just before the last schema upgrade (migration-guard.ts),
+ * kept until the next upgrade replaces it. Local only, never synced or sent anywhere.
+ */
+export const preMigrationSnapshot = storage.defineItem<unknown>('local:storage.preMigrationSnapshot.v1', {
+  fallback: null,
+});
