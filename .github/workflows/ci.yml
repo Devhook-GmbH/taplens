@@ -241,7 +241,7 @@ jobs:
       WXT_API_BASE_URL: http://127.0.0.1:54329/functions/v1
       WXT_SUPABASE_URL: http://127.0.0.1:54329
       PUBLIC_SUPABASE_URL: http://127.0.0.1:54329 # admin E2E mocks this origin with page.route
-    timeout-minutes: 40
+    timeout-minutes: 50 # web: 2 workers × 3 engines (apps/web/playwright.config.ts) ≈ 30 min on a 4-vCPU slot
     strategy:
       fail-fast: false
       matrix:

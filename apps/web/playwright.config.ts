@@ -15,6 +15,10 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
+  // The default (half of os.cpus()) counts the HOST cores: on the fleet's cgroup-limited 4-vCPU heavy
+  // slot it starts 4 workers, i.e. 4 browser engines + axe on 4 vCPUs → axe timeouts and Firefox
+  // "Page crashed". One worker per 2 vCPUs keeps every engine responsive (docs/self-hosted-runners.md).
+  ...(process.env.CI ? { workers: 2 } : {}),
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: `http://localhost:${port}`,
