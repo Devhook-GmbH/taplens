@@ -20,6 +20,7 @@ Se una variabile manca o non è valida la build si ferma e mostra **solo il nome
 | ------------------ | ----------------------------------------------------- | --------------------------------------- |
 | `production`       | `cd-web.yml`, `cd-backend.yml`, `release.yml` (email) | branch `main` soltanto                  |
 | `chrome-web-store` | `release.yml` (pubblicazione)                         | branch `main` soltanto                  |
+| `firefox-add-ons`  | `release.yml` (pubblicazione su AMO, con `ENABLE_AMO_SUBMIT=true`) | branch `main` soltanto |
 | `infrastructure`   | `infra.yml` (apply)                                   | branch `main` soltanto                  |
 
 > I **required reviewers** sugli environment di repository privati richiedono GitHub Enterprise: con il
@@ -57,6 +58,8 @@ Definiscili a livello di **repository** (servono anche ai job di plan/CI che non
 | `CWS_CLIENT_ID`                   | `release.yml` (Chrome Web Store) | Client ID OAuth 2.0 di tipo _Desktop app_ del progetto Google Cloud del proprietario dell'estensione (`<num>-<hash>.apps.googleusercontent.com`). Vedi §4. |
 | `CWS_CLIENT_SECRET`               | `release.yml` (Chrome Web Store) | Client secret dello stesso client OAuth. Vedi §4. |
 | `CWS_REFRESH_TOKEN`               | `release.yml` (Chrome Web Store) | Refresh token dell'account proprietario dell'estensione, scope `https://www.googleapis.com/auth/chromewebstore`. Vedi §4. |
+| `AMO_JWT_ISSUER`                  | `release.yml` (Firefox Add-ons) | addons.mozilla.org → Developer Hub → Tools → Manage API Keys → _JWT issuer_ (`user:<id>:<n>`). Serve solo con `ENABLE_AMO_SUBMIT=true`: definiscilo nell'environment `firefox-add-ons`. |
+| `AMO_JWT_SECRET`                  | `release.yml` (Firefox Add-ons) | Stessa pagina, _JWT secret_ (64 caratteri esadecimali). Solo nell'environment `firefox-add-ons`. |
 | `CONFIG_AUDIT_TOKEN`              | `config-audit.yml`              | Fine-grained PAT (o token di una GitHub App) limitato a **questo** repository, permessi **solo lettura**: _Secrets_, _Variables_, _Environments_, _Metadata_. Serve allo smoke test della configurazione (§8) per leggere i **nomi** di Secrets/Variables: l'API non restituisce mai i valori dei Secrets. Scadenza consigliata ≤ 1 anno, con promemoria di rinnovo. |
 
 I tre `CWS_*` vanno a livello di **repository**: il gate fail-fast che li controlla gira nel job
@@ -91,7 +94,7 @@ Tutte a livello di **repository**.
 | `WXT_SUPABASE_URL`             | `https://<ref>.supabase.co`                       |                                                                 |
 | `WXT_SUPABASE_PUBLISHABLE_KEY` | `sb_publishable_…`                                | chiave **pubblicabile** (protetta da RLS). Mai la service-role. La build rifiuta chiavi `sb_secret_…`/service-role. |
 | `WXT_BUG_REPORT_URL`           | `https://taplens.it/support` o URL del form issue | aperto da "Segnala bug"                                         |
-| `WXT_FIREFOX_ADDON_ID`         | `taplens@<tuo-dominio>` oppure `{uuid}`           | ID add-on Firefox (AMO). Richiesto in CI: il linter Mozilla lo esige per MV3. Scegline uno stabile: non va più cambiato dopo la prima pubblicazione. |
+| `WXT_FIREFOX_ADDON_ID`         | `taplens@<tuo-dominio>` oppure `{uuid}`           | ID add-on Firefox (AMO). Richiesto in CI e in `release.yml`: il linter Mozilla lo esige per MV3 e lo zip Firefox non si costruisce senza (`wxt.config.ts`). Scegline uno stabile: non va più cambiato dopo la prima pubblicazione. |
 
 > **Dashboard admin.** `WXT_SUPABASE_URL` e `WXT_SUPABASE_PUBLISHABLE_KEY` alimentano anche la pagina
 > `/admin` del sito (`PUBLIC_SUPABASE_URL` / `PUBLIC_SUPABASE_PUBLISHABLE_KEY` in `ci.yml` e
@@ -132,6 +135,12 @@ Tutte a livello di **repository**.
 | `CHROME_EXTENSION_ID`            | 32 lettere a–p                                                                  | dal Developer Dashboard dopo il primo upload              |
 | `CHROME_PUBLISHER_ID`            | UUID publisher                                                                  | Developer Dashboard → Account                             |
 | `CHROME_PUBLISH_TYPE`            | `DEFAULT_PUBLISH` o `STAGED_PUBLISH`                                            | opzionale; `STAGED_PUBLISH` = pubblichi tu dopo la review |
+
+### Firefox Add-ons (`release.yml`)
+
+| Nome                | Esempio / formato      | Note |
+| ------------------- | ---------------------- | ---- |
+| `ENABLE_AMO_SUBMIT` | `true` / non impostata | opzionale, **spenta di default**. Con `true` il job `publish-firefox` carica su AMO il pacchetto Firefox e l'archivio sorgenti di ogni release (servono `AMO_JWT_ISSUER`/`AMO_JWT_SECRET` nell'environment `firefox-add-ons`). Da accendere dopo la prima pubblicazione manuale (scheda AMO creata a mano, `docs/store-listing-0.3.0.md` §2.5). |
 
 ### Email changelog (Resend)
 

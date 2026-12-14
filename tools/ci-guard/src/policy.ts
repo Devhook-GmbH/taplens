@@ -15,6 +15,8 @@ export const OPTIONAL_KEYS: ReadonlySet<string> = new Set([
   'EMAIL_DNS_RECORDS_JSON',
   // Optional account + cloud sync (ADR-0017): unset means off everywhere.
   'ENABLE_ACCOUNT_SYNC',
+  // Firefox Add-ons submission (release.yml › publish-firefox): unset means the job never runs.
+  'ENABLE_AMO_SUBMIT',
   // Kill switch for the fleet: unset (or anything but "false") means self-hosted.
   'SELF_HOSTED_RUNNERS',
 ]);
