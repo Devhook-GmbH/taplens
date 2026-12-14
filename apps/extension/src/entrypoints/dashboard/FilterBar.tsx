@@ -2,6 +2,7 @@ import {
   type Archetype,
   type Deck,
   FormatSchema,
+  formatDisplayName,
   type GameResult,
   type HistoryFilter,
   type Match,
@@ -16,7 +17,8 @@ type Key = 'deckId' | 'deckRevisionId' | 'format' | 'opponentArchetypeId' | 'res
 const ANY = '*';
 const RESULTS: readonly GameResult[] = ['win', 'loss', 'draw'];
 
-export const formatLabel = (f: string) => f.charAt(0).toUpperCase() + f.slice(1);
+/** Format names are proper nouns ("Penny Dreadful"), the same in every language. */
+export const formatLabel = (f: string) => formatDisplayName(f);
 export const resultLabel = (s: Strings, r: GameResult | undefined) =>
   r === 'win' ? s.resultWin : r === 'loss' ? s.resultLoss : r === 'draw' ? s.resultDraw : s.resultNone;
 

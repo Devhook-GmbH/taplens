@@ -4,6 +4,7 @@ import {
   MetagameClassifier,
   type SideboardGuide,
 } from '@taplens/shared';
+import { formatDisplayName } from '@taplens/shared/formats';
 import { Overlay, type OverlayPosition, parseOverlayPosition } from '@taplens/ui';
 import { useEffect, useMemo, useState } from 'react';
 import { type LanguagePreference, useLocale } from '../../lib/i18n';
@@ -200,7 +201,7 @@ export const OverlayApp = ({
         ? archetypesOf(loadedCatalogue, scopeFormat)
             .map(({ id, name, format }) => ({
               id,
-              name: scopeFormat ? name : `${name} · ${format.charAt(0).toUpperCase()}${format.slice(1)}`,
+              name: scopeFormat ? name : `${name} · ${formatDisplayName(format)}`,
             }))
             .sort((a, b) => a.name.localeCompare(b.name))
         : [],

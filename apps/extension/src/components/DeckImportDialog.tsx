@@ -1,4 +1,4 @@
-import { type Archetype, type Deck, FormatSchema } from '@taplens/shared';
+import { type Archetype, type Deck, FormatSchema, formatDisplayName } from '@taplens/shared';
 import { interpolate } from '@taplens/shared/i18n';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { DeckImportInput, DeckImportResult } from '../lib/decks/deck-service';
@@ -8,7 +8,7 @@ import { Select } from './Select';
 type Strings = ExtensionMessages['popup'];
 const FORMATS = FormatSchema.options;
 export const formatLabel = (format: string, strings: Pick<Strings, 'deckFormatOther'>) =>
-  format === 'other' ? strings.deckFormatOther : format.charAt(0).toUpperCase() + format.slice(1);
+  format === 'other' ? strings.deckFormatOther : formatDisplayName(format);
 
 /**
  * Decklist import as a native modal dialog (focus moves in, Esc closes, focus returns to the opener).

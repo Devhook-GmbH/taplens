@@ -1,4 +1,11 @@
-import { type Archetype, type Deck, deckSize, type PlanWarning, type SideboardGuide } from '@taplens/shared';
+import {
+  type Archetype,
+  type Deck,
+  deckSize,
+  formatDisplayName,
+  type PlanWarning,
+  type SideboardGuide,
+} from '@taplens/shared';
 import { interpolate } from '@taplens/shared/i18n';
 import type { PdfBlock } from '@taplens/shared/pdf';
 import { useCallback, useEffect, useId, useState } from 'react';
@@ -32,7 +39,7 @@ export const deckSheet = (
   date: string,
 ): PdfBlock[] => [
   { kind: 'title', text: deck.name },
-  { kind: 'text', text: deck.format.charAt(0).toUpperCase() + deck.format.slice(1) },
+  { kind: 'text', text: formatDisplayName(deck.format) },
   { kind: 'gap' },
   { kind: 'heading', text: interpolate(s.pdfMain, { n: String(deckSize(deck.mainboard)) }) },
   ...deck.mainboard.map((e) => ({ kind: 'text' as const, text: `${e.count} ${e.name}` })),
@@ -168,7 +175,7 @@ export const GuidesPanel = ({
               value={archetypeId}
               options={archetypes.map((a) => ({
                 value: a.id,
-                label: `${a.name} · ${a.format.charAt(0).toUpperCase()}${a.format.slice(1)}`,
+                label: `${a.name} · ${formatDisplayName(a.format)}`,
               }))}
               onChange={setArchetypeId}
             />
