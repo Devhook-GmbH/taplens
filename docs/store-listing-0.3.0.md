@@ -330,7 +330,7 @@ Il manifest chiede **un solo permesso API**, `storage`, e **un solo host**: i co
 **`storage`**
 
 ```text
-Used to save the user's preferences locally (interface language, overlay collapsed/expanded state, active deck, and the anonymous-statistics opt-in switch, which is off by default). Match history, decks and sideboard guides are stored in the extension's own IndexedDB on the user's device. No data in storage is synced to or read by any server.
+Used to save the user's preferences locally (interface language, overlay collapsed/expanded state and position, dashboard colour theme, active deck, and the anonymous-statistics opt-in switch, which is off by default). Match history, decks and sideboard guides are stored in the extension's own IndexedDB on the user's device. No data in storage is synced to or read by any server.
 ```
 
 **Accesso all'host `https://endstep.cc/*` (content script)**
@@ -440,10 +440,12 @@ didascalia esce dal suo riquadro in una qualsiasi lingua, la generazione fallisc
 
 **Screenshot** (ordine di caricamento consigliato):
 
-1. `01-live-overlay`: overlay in partita, carte avversarie viste e archetipo stimato (Dimir Terror).
-2. `02-draw-odds`: scheda "Mie pescate", probabilità esatte nel game 1 sulla lista attiva.
+1. `01-live-overlay`: overlay a due colonne in partita. A sinistra il mazzo attivo con le probabilità esatte del game 1, a destra le carte avversarie viste e l'archetipo stimato (Dimir Terror).
+2. `02-draw-odds`: lo stesso overlay trascinato nell'angolo in alto a sinistra del tavolo (si sposta dove serve, anche con le frecce).
 3. `03-archetype`: conferma dell'archetipo a fine match (tre stime + "Salta").
-4. `04-sideboard-guide`: tra game 1 e game 2, piano di sideboard contro l'archetipo stimato, con note.
-5. `05-dashboard`: storico di 44 match, winrate per mazzo, formato e archetipo avversario.
+4. `04-sideboard-guide`: tra game 1 e game 2, il riquadro del piano di sideboard contro l'archetipo stimato, con note.
+5. `05-dashboard`: dashboard a due pannelli (sidebar e contenuto), metà in tema scuro e metà in tema chiaro: 44 match, filtri, winrate per mazzo, formato e archetipo avversario.
+
+Il badge di versione nella sidebar della dashboard mostra la versione della build da cui sono generati gli screenshot: rigenerarli dopo il bump di release-please, così il badge dice `v0.3.0`.
 
 Le didascalie non usano il marchio "Endstep". Le note della guida sono nella lingua dello screenshot.
