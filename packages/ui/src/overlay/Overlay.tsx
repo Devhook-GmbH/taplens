@@ -1,3 +1,4 @@
+import { formatDisplayName } from '@taplens/shared/formats';
 import { interpolate, LOCALE_TAGS, type Locale } from '@taplens/shared/i18n';
 import {
   type KeyboardEvent,
@@ -43,7 +44,7 @@ const iconButton = cx(
   'grid size-8 shrink-0 cursor-pointer place-items-center rounded-full pointer-coarse:size-11 text-ink-300 transition duration-200 ease-lens hover:bg-white/6 hover:text-ink-50',
   ring,
 );
-const formatName = (format: string) => format.charAt(0).toUpperCase() + format.slice(1);
+const formatName = formatDisplayName;
 
 /**
  * In-game overlay. Collapses to a single 48px lens button so it never covers the board: zero clutter
