@@ -226,6 +226,25 @@ export const es: Dictionary = {
         },
       ],
     },
+    /** Optional account + sync (ADR-0017): published only with PUBLIC_ACCOUNT_SYNC (lib/legal.ts). */
+    privacyAccount: {
+      localFirstNote:
+        'Excepción, solo si tú lo eliges: con la cuenta gratuita opcional, los datos que sincronizas (partidas, mazos y guías de sideboard) también se guardan en nuestros servidores para que puedas usarlos en tus otros dispositivos (sección 10).',
+      section: {
+        heading: '10. Cuenta gratuita opcional y sincronización',
+        paragraphs: [
+          'La cuenta es opcional y gratuita: TapLens funciona por completo sin ella. Si creas una desde la ventana de la extensión, tratamos:',
+        ],
+        items: [
+          '**Dirección de correo electrónico**, para enviarte un código de acceso de 6 cifras e identificar tu cuenta. Nunca se usa para marketing ni se muestra a otros usuarios o en nuestro panel de administración. Base jurídica: prestación del servicio que has solicitado (art. 6.1.b RGPD).',
+          '**Datos sincronizados**: las partidas (cartas rivales vistas, arquetipos, resultados y fechas), los mazos y las guías de sideboard que se mantienen al día entre tus dispositivos. Cada registro solo puede leerlo y modificarlo tu cuenta (seguridad a nivel de fila); nosotros solo vemos recuentos agregados. Base jurídica: art. 6.1.b RGPD.',
+          '**Datos de seguridad del servicio de acceso**: fecha de creación de la cuenta y del último acceso, y la dirección IP de las solicitudes de acceso en registros de seguridad de corta duración, para prevenir abusos (art. 6.1.f, interés legítimo en la seguridad del servicio).',
+          '**Encargados del tratamiento**: Supabase (base de datos y autenticación, región UE) y Resend (envío de los códigos de acceso). Cualquier transferencia fuera de la UE se basa en el EU-US Data Privacy Framework o en las Cláusulas Contractuales Tipo.',
+          '**Conservación y eliminación**: la cuenta y los datos sincronizados se conservan hasta que elimines la cuenta. Puedes eliminarla en cualquier momento desde la ventana de la extensión: la cuenta y todos los registros sincronizados se borran de inmediato, mientras que los datos de tus dispositivos se quedan donde están.',
+          '**Edad**: la cuenta está reservada a quienes hayan alcanzado la edad de consentimiento digital en su país (14 años en Italia).',
+        ],
+      },
+    },
     cookie: {
       title: 'Política de cookies',
       description: 'Cómo utiliza TapLens las cookies y tecnologías similares.',

@@ -32,11 +32,13 @@ env:
   # Admin dashboard: same Supabase project as the extension (single source of truth).
   PUBLIC_SUPABASE_URL: ${{ vars.WXT_SUPABASE_URL }}
   PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.WXT_SUPABASE_PUBLISHABLE_KEY }}
+  PUBLIC_ACCOUNT_SYNC: ${{ vars.ENABLE_ACCOUNT_SYNC }} # privacy policy account section (ADR-0017), off when unset
   WXT_SITE_URL: ${{ vars.WXT_SITE_URL }}
   WXT_API_BASE_URL: ${{ vars.WXT_API_BASE_URL }}
   WXT_SUPABASE_URL: ${{ vars.WXT_SUPABASE_URL }}
   WXT_SUPABASE_PUBLISHABLE_KEY: ${{ vars.WXT_SUPABASE_PUBLISHABLE_KEY }}
   WXT_BUG_REPORT_URL: ${{ vars.WXT_BUG_REPORT_URL }}
+  WXT_ACCOUNT_SYNC: ${{ vars.ENABLE_ACCOUNT_SYNC }} # optional account + sync (ADR-0017): build-time flag, off when unset
   # Firefox add-on id (AMO): required by the Mozilla linter for Manifest V3.
   WXT_FIREFOX_ADDON_ID: ${{ vars.WXT_FIREFOX_ADDON_ID }}
 
@@ -349,10 +351,10 @@ jobs:
       - run: tofu validate
         env:
           TF_VAR_state_encryption_passphrase: validate-only-not-a-secret
-
-  backend:
       # Plan-level unit tests with mocked providers (infra/tests): flags and preconditions.
       - run: tofu test
+
+  backend:
     name: Edge Functions type-check + tests (Deno)
     runs-on: ${{ (github.event.pull_request.head.repo.fork || github.actor == 'dependabot[bot]' || vars.SELF_HOSTED_RUNNERS == 'false') && 'ubuntu-latest' || fromJSON('{"group":"github-runners","labels":["github-runners"]}') }}
     timeout-minutes: 10

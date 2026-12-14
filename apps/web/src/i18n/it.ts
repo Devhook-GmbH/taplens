@@ -226,6 +226,25 @@ export const it: Dictionary = {
         },
       ],
     },
+    /** Optional account + sync (ADR-0017): published only with PUBLIC_ACCOUNT_SYNC (lib/legal.ts). */
+    privacyAccount: {
+      localFirstNote:
+        'Eccezione, solo se lo scegli tu: con l’account gratuito facoltativo, i dati che sincronizzi (partite, mazzi e guide di sideboard) vengono conservati anche sui nostri server, così puoi usarli sugli altri tuoi dispositivi (sezione 10).',
+      section: {
+        heading: '10. Account gratuito facoltativo e sincronizzazione',
+        paragraphs: [
+          'L’account è facoltativo e gratuito: TapLens funziona completamente anche senza. Se ne crei uno dal popup dell’estensione, trattiamo:',
+        ],
+        items: [
+          '**Indirizzo e-mail**, per inviarti un codice di accesso a 6 cifre e identificare il tuo account. Non viene mai usato per marketing né mostrato ad altri utenti o nella nostra dashboard di amministrazione. Base giuridica: esecuzione del servizio che hai richiesto (art. 6, par. 1, lett. b GDPR).',
+          '**Dati sincronizzati**: le partite (carte avversarie viste, archetipi, risultati e date), i mazzi e le guide di sideboard tenuti allineati tra i tuoi dispositivi. Ogni record può essere letto e modificato solo dal tuo account (sicurezza a livello di riga); noi vediamo solo conteggi aggregati. Base giuridica: art. 6, par. 1, lett. b GDPR.',
+          '**Dati di sicurezza del servizio di accesso**: data di creazione dell’account e dell’ultimo accesso, e l’indirizzo IP delle richieste di accesso nei log di sicurezza a breve conservazione, per prevenire abusi (art. 6, par. 1, lett. f, legittimo interesse alla sicurezza del servizio).',
+          '**Responsabili del trattamento**: Supabase (database e autenticazione, regione UE) e Resend (invio dei codici di accesso). Eventuali trasferimenti fuori dall’UE si basano sull’EU-US Data Privacy Framework o sulle Clausole Contrattuali Standard.',
+          '**Conservazione e cancellazione**: account e dati sincronizzati restano finché non elimini l’account. Puoi eliminarlo in qualsiasi momento dal popup dell’estensione: l’account e tutti i record sincronizzati vengono cancellati subito, mentre i dati sui tuoi dispositivi restano dove sono.',
+          '**Età**: l’account è riservato a chi ha raggiunto l’età del consenso digitale nel proprio Paese (14 anni in Italia).',
+        ],
+      },
+    },
     cookie: {
       title: 'Cookie Policy',
       description: 'Informativa sull’uso di cookie e tecnologie simili su TapLens.',

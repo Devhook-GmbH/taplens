@@ -116,6 +116,7 @@ jobs:
       WXT_SUPABASE_URL: ${{ vars.WXT_SUPABASE_URL }}
       WXT_SUPABASE_PUBLISHABLE_KEY: ${{ vars.WXT_SUPABASE_PUBLISHABLE_KEY }}
       WXT_BUG_REPORT_URL: ${{ vars.WXT_BUG_REPORT_URL }}
+      WXT_ACCOUNT_SYNC: ${{ vars.ENABLE_ACCOUNT_SYNC }} # optional account + sync (ADR-0017): build-time flag, off when unset
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

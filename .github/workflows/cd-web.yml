@@ -44,6 +44,7 @@ jobs:
       # Admin dashboard: same Supabase project as the extension (single source of truth).
       PUBLIC_SUPABASE_URL: ${{ vars.WXT_SUPABASE_URL }}
       PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.WXT_SUPABASE_PUBLISHABLE_KEY }}
+      PUBLIC_ACCOUNT_SYNC: ${{ vars.ENABLE_ACCOUNT_SYNC }} # privacy policy account section (ADR-0017), off when unset
     steps:
       - name: Fail-fast — required configuration
         shell: bash

@@ -3,6 +3,7 @@ import SiteFooter from '../components/SiteFooter.astro';
 import SiteHeader from '../components/SiteHeader.astro';
 import { env } from '../config/env';
 import { type Locale, t } from '../i18n';
+import { legalDocument } from '../lib/legal';
 import { renderRich } from '../lib/rich-text';
 import Base from './Base.astro';
 
@@ -12,10 +13,11 @@ interface Props {
 }
 // NOTE: drafted for GDPR arts. 13–14; must be reviewed by legal counsel before launch
 // (docs/legal-review.md). Company data is injected from configuration, never hardcoded.
-const UPDATED = '2026-12-13';
 const { locale, document } = Astro.props;
 const dict = t(locale);
 const doc = dict.legal[document];
+// The optional account (ADR-0017) appears in the privacy policy only when the feature is switched on.
+const { sections, updated: UPDATED } = legalDocument(dict, document, env.PUBLIC_ACCOUNT_SYNC);
 const path = `/${document}`;
 const params = {
   company: env.PUBLIC_COMPANY_LEGAL_NAME,
@@ -32,7 +34,7 @@ const params = {
     <h1 class="mt-4 font-display text-4xl font-semibold tracking-[-0.03em] text-ink-50 sm:text-5xl">{doc.title}</h1>
     <p role="note" class="mt-6 rounded-2xl border border-warn-400/25 bg-warn-400/8 p-4 text-sm leading-relaxed text-ink-100">{dict.legal.reviewNote}</p>
     <article class="legal mt-10 space-y-5 leading-relaxed text-ink-200 [&_a]:text-lens-300 [&_a]:underline [&_a]:underline-offset-4 [&_h2]:mt-12 [&_h2]:font-display [&_h2]:text-2xl [&_h2]:font-semibold [&_h2]:tracking-tight [&_h2]:text-ink-50 [&_li]:ml-5 [&_li]:list-disc [&_li]:pl-1 [&_strong]:text-ink-50 [&_ul]:space-y-2 [&_code]:break-all">
-      {doc.sections.map((section) => (
+      {sections.map((section) => (
         <section>
           <h2>{section.heading}</h2>
           {section.paragraphs.map((p) => <p class="mt-4" set:html={renderRich(p, params)} />)}

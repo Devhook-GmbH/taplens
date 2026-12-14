@@ -227,6 +227,25 @@ export const fr: Dictionary = {
         },
       ],
     },
+    /** Optional account + sync (ADR-0017): published only with PUBLIC_ACCOUNT_SYNC (lib/legal.ts). */
+    privacyAccount: {
+      localFirstNote:
+        'Exception, uniquement si vous le choisissez : avec le compte gratuit facultatif, les données que vous synchronisez (parties, decks et guides de sideboard) sont aussi conservées sur nos serveurs pour que vous puissiez les utiliser sur vos autres appareils (section 10).',
+      section: {
+        heading: '10. Compte gratuit facultatif et synchronisation',
+        paragraphs: [
+          'Le compte est facultatif et gratuit : TapLens fonctionne entièrement sans lui. Si vous en créez un depuis la fenêtre de l’extension, nous traitons :',
+        ],
+        items: [
+          '**Adresse e-mail**, pour vous envoyer un code de connexion à 6 chiffres et identifier votre compte. Elle n’est jamais utilisée à des fins de marketing ni affichée à d’autres utilisateurs ou dans notre tableau de bord d’administration. Base juridique : fourniture du service que vous avez demandé (art. 6, par. 1, point b RGPD).',
+          '**Données synchronisées** : les parties (cartes adverses vues, archétypes, résultats et dates), decks et guides de sideboard tenus à jour entre vos appareils. Chaque enregistrement ne peut être lu et modifié que par votre compte (sécurité au niveau des lignes) ; nous ne voyons que des totaux agrégés. Base juridique : art. 6, par. 1, point b RGPD.',
+          '**Données de sécurité du service de connexion** : date de création du compte et de dernière connexion, et l’adresse IP des demandes de connexion dans des journaux de sécurité de courte durée, pour prévenir les abus (art. 6, par. 1, point f, intérêt légitime à la sécurité du service).',
+          '**Sous-traitants** : Supabase (base de données et authentification, région UE) et Resend (envoi des codes de connexion). Tout transfert hors de l’UE repose sur l’EU-US Data Privacy Framework ou sur les clauses contractuelles types.',
+          '**Conservation et suppression** : le compte et les données synchronisées sont conservés jusqu’à ce que vous supprimiez le compte. Vous pouvez le supprimer à tout moment depuis la fenêtre de l’extension : le compte et tous les enregistrements synchronisés sont effacés immédiatement, tandis que les données sur vos appareils restent où elles sont.',
+          '**Âge** : le compte est réservé aux personnes ayant atteint l’âge du consentement numérique dans leur pays (14 ans en Italie).',
+        ],
+      },
+    },
     cookie: {
       title: 'Politique relative aux cookies',
       description: 'Comment TapLens utilise les cookies et les technologies similaires.',

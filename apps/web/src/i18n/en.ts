@@ -225,6 +225,25 @@ export const en = {
         },
       ],
     },
+    /** Optional account + sync (ADR-0017): published only with PUBLIC_ACCOUNT_SYNC (lib/legal.ts). */
+    privacyAccount: {
+      localFirstNote:
+        'Exception, only if you choose it: with the optional free account, the data you sync (matches, decks and sideboard guides) is also kept on our servers so you can use it on your other devices (section 10).',
+      section: {
+        heading: '10. Optional free account and cloud sync',
+        paragraphs: [
+          'The account is optional and free: TapLens works fully without it. If you create one from the extension popup, we process:',
+        ],
+        items: [
+          '**E-mail address**, to send you a 6-digit sign-in code and to identify your account. It is never used for marketing and never shown to other users or in our admin dashboard. Legal basis: providing the service you asked for (Art. 6(1)(b) GDPR).',
+          '**Synced data**: the matches (opponent cards seen, archetypes, results and dates), decks and sideboard guides kept in sync between your devices. Each record can be read and changed only by your account (row-level security); we see only aggregate counts. Legal basis: Art. 6(1)(b) GDPR.',
+          '**Security data of the sign-in service**: account creation and last sign-in date, and the IP address of sign-in requests in short-lived security logs, to prevent abuse (Art. 6(1)(f), legitimate interest in the security of the service).',
+          '**Processors**: Supabase (database and authentication, EU region) and Resend (delivery of sign-in codes). Any transfer outside the EU relies on the EU-US Data Privacy Framework or Standard Contractual Clauses.',
+          '**Retention and deletion**: account and synced data are kept until you delete the account. You can delete it at any time from the extension popup: the account and every synced record are erased at once, while the data on your devices stays where it is.',
+          '**Age**: the account is reserved for people who have reached the age of digital consent in their country (14 in Italy).',
+        ],
+      },
+    },
     cookie: {
       title: 'Cookie Policy',
       description: 'How TapLens uses cookies and similar technologies.',

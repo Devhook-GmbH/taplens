@@ -1,5 +1,12 @@
 import { z } from 'zod';
-import { italianVatId, nonEmpty, optionalText, publishableKey, secureUrl } from './primitives.ts';
+import {
+  booleanFlag,
+  italianVatId,
+  nonEmpty,
+  optionalText,
+  publishableKey,
+  secureUrl,
+} from './primitives.ts';
 
 /**
  * Landing page (apps/web) build-time configuration. All keys are PUBLIC_ (exposed to the static
@@ -23,5 +30,14 @@ export const WebEnvSchema = z.object({
    */
   PUBLIC_SUPABASE_URL: secureUrl,
   PUBLIC_SUPABASE_PUBLISHABLE_KEY: publishableKey,
+  /**
+   * Optional free account + cloud sync (ADR-0017): publishes the privacy policy's account section.
+   * OFF unless "true". Same GitHub Variable as the extension flag (ENABLE_ACCOUNT_SYNC), so policy
+   * and feature are switched on together; unset in CI arrives as "".
+   */
+  PUBLIC_ACCOUNT_SYNC: booleanFlag
+    .or(z.literal('').transform(() => false))
+    .optional()
+    .transform((v) => v === true),
 });
 export type WebEnv = z.infer<typeof WebEnvSchema>;

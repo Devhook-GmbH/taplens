@@ -227,6 +227,25 @@ export const de: Dictionary = {
         },
       ],
     },
+    /** Optional account + sync (ADR-0017): published only with PUBLIC_ACCOUNT_SYNC (lib/legal.ts). */
+    privacyAccount: {
+      localFirstNote:
+        'Ausnahme, nur wenn du es willst: Mit dem optionalen kostenlosen Konto werden die Daten, die du synchronisierst (Matches, Decks und Sideboard-Guides), auch auf unseren Servern gespeichert, damit du sie auf deinen anderen Geräten nutzen kannst (Abschnitt 10).',
+      section: {
+        heading: '10. Optionales kostenloses Konto und Synchronisierung',
+        paragraphs: [
+          'Das Konto ist optional und kostenlos: TapLens funktioniert auch ohne es vollständig. Wenn du eines im Popup der Erweiterung anlegst, verarbeiten wir:',
+        ],
+        items: [
+          '**E-Mail-Adresse**, um dir einen 6-stelligen Anmeldecode zu senden und dein Konto zu identifizieren. Sie wird nie für Marketing verwendet und nie anderen Nutzern oder in unserem Admin-Dashboard angezeigt. Rechtsgrundlage: Erbringung des von dir gewünschten Dienstes (Art. 6 Abs. 1 lit. b DSGVO).',
+          '**Synchronisierte Daten**: die Matches (gesehene gegnerische Karten, Archetypen, Ergebnisse und Daten), Decks und Sideboard-Guides, die zwischen deinen Geräten abgeglichen werden. Jeder Datensatz kann nur von deinem Konto gelesen und geändert werden (Row-Level-Security); wir sehen nur aggregierte Zahlen. Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO.',
+          '**Sicherheitsdaten des Anmeldedienstes**: Datum der Kontoerstellung und der letzten Anmeldung sowie die IP-Adresse von Anmeldeanfragen in kurzlebigen Sicherheitsprotokollen, um Missbrauch zu verhindern (Art. 6 Abs. 1 lit. f, berechtigtes Interesse an der Sicherheit des Dienstes).',
+          '**Auftragsverarbeiter**: Supabase (Datenbank und Authentifizierung, EU-Region) und Resend (Versand der Anmeldecodes). Übermittlungen außerhalb der EU stützen sich auf das EU-US Data Privacy Framework oder auf Standardvertragsklauseln.',
+          '**Speicherdauer und Löschung**: Konto und synchronisierte Daten bleiben gespeichert, bis du das Konto löschst. Du kannst es jederzeit im Popup der Erweiterung löschen: Das Konto und alle synchronisierten Datensätze werden sofort gelöscht, die Daten auf deinen Geräten bleiben erhalten.',
+          '**Alter**: Das Konto ist Personen vorbehalten, die das Alter der digitalen Einwilligung in ihrem Land erreicht haben (in Italien 14 Jahre).',
+        ],
+      },
+    },
     cookie: {
       title: 'Cookie-Richtlinie',
       description: 'Wie TapLens Cookies und ähnliche Technologien verwendet.',
