@@ -39,8 +39,11 @@ test.describe('landing page', () => {
     await expect(panel).toBeHidden();
     await page.getByRole('button', { name: 'Open TapLens' }).click();
     await expect(panel).toBeVisible();
-    await page.getByRole('tab', { name: 'My draws' }).click();
-    await expect(page.getByText('Counterspell')).toBeVisible();
+    // Two columns at once: my deck with draw odds, the opponent with the archetype estimate.
+    await expect(panel.getByRole('region', { name: 'My deck' })).toContainText('Counterspell');
+    await expect(panel.getByRole('region', { name: 'Opponent' })).toContainText('Izzet Prowess');
+    // The demo is inline: never draggable, so no move handle.
+    await expect(panel.getByRole('button', { name: 'Move TapLens' })).toHaveCount(0);
   });
 
   test('"About" section presents the company, reachable from the header', async ({ page }) => {

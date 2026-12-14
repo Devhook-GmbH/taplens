@@ -78,14 +78,16 @@ test.describe('keyboard navigation', () => {
     await expect(summary).toBeFocused();
   });
 
-  test('the overlay demo is operable by keyboard: arrows switch tabs, Esc collapses, Enter reopens', async ({
+  test('the overlay demo is operable by keyboard: columns scroll by keyboard, Esc collapses, Enter reopens', async ({
     page,
   }) => {
     await page.goto('/');
     await hydrateIslands(page);
-    await page.getByRole('tab', { name: 'Opponent' }).focus();
-    await page.keyboard.press('ArrowRight');
-    await expect(page.getByRole('tab', { name: 'My draws' })).toBeFocused();
+    const deck = page.getByRole('region', { name: 'My deck' });
+    await deck.focus();
+    await expect(deck).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('region', { name: 'Opponent' })).toBeFocused();
     await page.keyboard.press('Escape');
     const open = page.getByRole('button', { name: 'Open TapLens' });
     await expect(open).toBeFocused();

@@ -15,6 +15,18 @@ const openGame = async (page: Page) => {
   await expect(page.getByRole('region', { name: 'TapLens' })).toBeVisible();
 };
 
+/** Waits for the overlay's open animation (it scales the panel: boxes measured mid-way are off). */
+const settled = (page: Page) =>
+  page
+    .locator('taplens-overlay')
+    .evaluate((host) =>
+      Promise.all(
+        (host.shadowRoot?.getAnimations?.() ?? document.getAnimations()).map((a) =>
+          a.finished.catch(() => a),
+        ),
+      ),
+    );
+
 const tableClicks = (page: Page) => page.locator('#table').getAttribute('data-clicks').then(Number);
 
 test.describe('extension accessibility (axe, zero violations) and usability', () => {
@@ -112,5 +124,108 @@ test.describe('extension accessibility (axe, zero violations) and usability', ()
     await page.mouse.click((panel?.x ?? 0) + 20, (panel?.y ?? 0) + 20); // where the panel used to be
     expect(await tableClicks(page)).toBe(before + outside.length + 2);
     await page.getByRole('button', { name: 'Open TapLens' }).click();
+  });
+
+  test('overlay: drags by the header past a 4 px threshold, stays 8 px inside the viewport, persists, resets', async ({
+    context,
+  }) => {
+    const page = await context.newPage();
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await openGame(page);
+    await settled(page);
+    const panel = page.getByRole('region', { name: 'TapLens' });
+    const header = panel.locator('header');
+    const box = async () => {
+      const b = await panel.boundingBox();
+      if (!b) throw new Error('overlay not rendered');
+      return b;
+    };
+    const start = await box();
+    const h = await header.boundingBox();
+    const from = { x: (h?.x ?? 0) + (h?.width ?? 0) / 2, y: (h?.y ?? 0) + (h?.height ?? 0) / 2 };
+    await page.mouse.move(from.x, from.y);
+    // The game's own handlers never see a press on the drag surface: pointer events stop bubbling
+    // inside the shadow root (capture-phase listeners of the page cannot be hidden from, by design).
+    await page.evaluate(() => {
+      (window as unknown as { leaked: number }).leaked = 0;
+      for (const type of ['pointerdown', 'pointerup'])
+        document.addEventListener(type, () => (window as unknown as { leaked: number }).leaked++);
+    });
+    await page.mouse.down();
+    await page.mouse.move(from.x - 2, from.y - 2); // below the threshold: no move
+    expect(Math.abs((await box()).x - start.x)).toBeLessThanOrEqual(1);
+    await page.mouse.move(from.x - 300, from.y - 150, { steps: 6 });
+    await page.mouse.up();
+    const moved = await box();
+    expect(Math.abs(moved.x - (start.x - 300))).toBeLessThanOrEqual(1);
+    expect(Math.abs(moved.y - (start.y - 150))).toBeLessThanOrEqual(1);
+
+    // Far beyond the top-left corner: clamped to the 8 px margin.
+    await page.mouse.move(from.x - 300, from.y - 150);
+    await page.mouse.down();
+    await page.mouse.move(-2000, -2000, { steps: 4 });
+    await page.mouse.up();
+    expect(await box()).toMatchObject({ x: 8, y: 8 });
+    expect(await page.evaluate(() => (window as unknown as { leaked: number }).leaked)).toBe(0);
+
+    // Remembered across reloads; arrow keys nudge (Shift = 40 px).
+    await page.reload();
+    await expect(panel).toBeVisible();
+    await settled(page);
+    expect(await box()).toMatchObject({ x: 8, y: 8 });
+    await panel.getByRole('button', { name: 'Move TapLens' }).focus();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Shift+ArrowDown');
+    expect(await box()).toMatchObject({ x: 16, y: 48 });
+
+    // A smaller window clamps it back inside (display only).
+    await panel.getByRole('button', { name: 'Move TapLens' }).focus();
+    for (let i = 0; i < 40; i++) await page.keyboard.press('Shift+ArrowRight');
+    await page.setViewportSize({ width: 800, height: 600 });
+    await expect.poll(async () => (await box()).x + (await box()).width).toBeLessThanOrEqual(800 - 8);
+
+    // Reset (button), then double-click on the header after a move: back to the bottom-right anchor.
+    await panel.getByRole('button', { name: 'Reset position' }).click();
+    const anchored = await box();
+    expect(Math.abs(anchored.x + anchored.width - (800 - 16))).toBeLessThanOrEqual(1);
+    expect(Math.abs(anchored.y + anchored.height - (600 - 16))).toBeLessThanOrEqual(1);
+    await panel.getByRole('button', { name: 'Move TapLens' }).focus();
+    await page.keyboard.press('Shift+ArrowUp');
+    await header.locator('p').first().dblclick();
+    expect(Math.abs((await box()).y + (await box()).height - (600 - 16))).toBeLessThanOrEqual(1);
+  });
+
+  test('overlay: the pill drags without expanding, a click still expands it, collapse keeps the corner', async ({
+    context,
+  }) => {
+    const page = await context.newPage();
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await openGame(page);
+    await page.getByRole('button', { name: 'Collapse TapLens' }).click();
+    const pill = page.getByRole('button', { name: 'Open TapLens' });
+    const p = await pill.boundingBox();
+    const center = { x: (p?.x ?? 0) + 24, y: (p?.y ?? 0) + 24 };
+    await page.mouse.move(center.x, center.y);
+    await page.mouse.down();
+    await page.mouse.move(center.x - 400, center.y - 300, { steps: 6 });
+    await page.mouse.up();
+    await expect(pill).toBeVisible(); // still collapsed
+    const parked = await pill.boundingBox();
+    expect(Math.abs((parked?.x ?? 0) - ((p?.x ?? 0) - 400))).toBeLessThanOrEqual(1);
+    expect(await pill.evaluate((el) => getComputedStyle(el).cursor)).toBe('grab');
+
+    await pill.click();
+    const panel = page.getByRole('region', { name: 'TapLens' });
+    await expect(panel).toBeVisible();
+    await settled(page);
+    // Parked in the bottom-right quarter: the panel grows up and left, its bottom-right corner fixed.
+    const open = await panel.boundingBox();
+    expect(Math.abs((open?.x ?? 0) + (open?.width ?? 0) - ((parked?.x ?? 0) + 48))).toBeLessThanOrEqual(1);
+    expect(Math.abs((open?.y ?? 0) + (open?.height ?? 0) - ((parked?.y ?? 0) + 48))).toBeLessThanOrEqual(1);
+    await page.getByRole('button', { name: 'Collapse TapLens' }).click();
+    const back = await pill.boundingBox();
+    expect(Math.abs((back?.x ?? 0) - (parked?.x ?? 0))).toBeLessThanOrEqual(1);
+    expect(Math.abs((back?.y ?? 0) - (parked?.y ?? 0))).toBeLessThanOrEqual(1);
+    await expectNoAxeViolations(page);
   });
 });

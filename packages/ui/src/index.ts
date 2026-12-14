@@ -3,4 +3,10 @@ export { demoOverlayModel, idleOverlayModel } from './overlay/demo-model';
 export { type OverlayLabels, type OverlayLocale, overlayLabels } from './overlay/i18n';
 export { Overlay, type OverlayProps } from './overlay/Overlay';
 export { OverlayErrorBoundary, type OverlayErrorBoundaryProps } from './overlay/OverlayErrorBoundary';
-export type { DrawsUnavailableReason, OverlayStatus, OverlayTab, OverlayViewModel } from './overlay/types';
+export {
+  clampPosition,
+  keepAnchored,
+  type Point as OverlayPosition,
+  parsePosition as parseOverlayPosition,
+} from './overlay/position';
+export type { DrawsUnavailableReason, OverlayStatus, OverlayViewModel } from './overlay/types';

@@ -112,11 +112,15 @@ body{height:100vh;overflow:hidden;background:radial-gradient(120% 90% at 40% 50%
 
 const brand = `<div class="brand">${logo}<span class="display">TapLens</span></div>`;
 
-/** 1280×800 screenshot: caption on the left, the real UI capture on the right. */
+/**
+ * 1280×800 screenshot: caption on the left, the real UI capture on the right. With `split`, a second
+ * capture of the same view fills the lower-right triangle (dark and light theme in one picture).
+ */
 export const shotHtml = (opts: {
   readonly title: string;
   readonly body: string;
   readonly image: Buffer;
+  readonly split?: Buffer;
   readonly lang: string;
 }) => `<!doctype html><html lang="${esc(opts.lang)}"><head><meta charset="utf-8"><style>${base}
 body{width:1280px;height:800px;overflow:hidden;position:relative;
@@ -129,9 +133,15 @@ p{font-size:20px;line-height:1.45;color:var(--color-ink-200)}
 .shot{position:absolute;right:48px;top:64px;width:740px;height:672px;border-radius:18px;overflow:hidden;
   border:1px solid var(--color-ink-600);box-shadow:0 30px 60px -20px rgb(0 0 0 / .7)}
 .shot img{display:block;width:100%;height:100%;object-fit:cover;object-position:left top}
+.shot img.split{position:absolute;inset:0;clip-path:polygon(62% 0,100% 0,100% 100%,30% 100%)}
+.shot .seam{position:absolute;inset:0;background:linear-gradient(to bottom right,transparent calc(50% - 1px),var(--color-lens-400) 50%,transparent calc(50% + 1px));clip-path:polygon(61.8% 0,62.2% 0,30.2% 100%,29.8% 100%)}
 </style></head><body>
 <div class="text">${brand}<h1 class="display">${esc(opts.title)}</h1><p class="sans">${esc(opts.body)}</p></div>
-<div class="shot"><img alt="" src="data:image/png;base64,${opts.image.toString('base64')}"></div>
+<div class="shot"><img alt="" src="data:image/png;base64,${opts.image.toString('base64')}">${
+  opts.split
+    ? `<img class="split" alt="" src="data:image/png;base64,${opts.split.toString('base64')}"><span class="seam"></span>`
+    : ''
+}</div>
 </body></html>`;
 
 /** 440×280 small promo tile: brand, tagline, and the top of the real overlay (game + archetype). */

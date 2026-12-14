@@ -4,7 +4,7 @@ import {
   MetagameClassifier,
   type SideboardGuide,
 } from '@taplens/shared';
-import { Overlay } from '@taplens/ui';
+import { Overlay, type OverlayPosition, parseOverlayPosition } from '@taplens/ui';
 import { useEffect, useMemo, useState } from 'react';
 import { type LanguagePreference, useLocale } from '../../lib/i18n';
 import { estimateScope, toOverlayViewModel } from '../../lib/overlay/view-model';
@@ -28,8 +28,31 @@ export interface GuidePort {
   active(opponentArchetypeId: string): Promise<SideboardGuide | null>;
 }
 
+/**
+ * Archetypes of the catalogue (one format, or all). Local on purpose: the shared helper sits next to
+ * the catalogue's Zod schema, which the content script must not carry (in-game bundle budget).
+ */
+const archetypesOf = (catalogue: MetagameCatalogue, format?: string) =>
+  Object.entries(catalogue.formats).flatMap(([f, list]) =>
+    format === undefined || f === format ? (list ?? []).map(({ id, name }) => ({ id, name, format: f })) : [],
+  );
+
 /** A guide is looked up only for a confident estimate (avoids flashing the wrong plan). */
 const GUIDE_CONFIDENCE = 0.5;
+
+/** Port for the active deck's name and size (background message in production). */
+export interface DeckInfoPort {
+  active(): Promise<{ name: string; size: number } | null>;
+  /** Calls back when the player picks another deck; returns an unsubscribe function. */
+  onChange?(callback: () => void): () => void;
+}
+
+/** Port for the persisted overlay position (chrome.storage in production). Values are untrusted. */
+export interface PositionPreference {
+  getValue(): Promise<unknown>;
+  setValue(value: OverlayPosition | null): Promise<void>;
+  watch(callback: (value: unknown) => void): () => void;
+}
 
 /** Port for the persisted collapsed preference (chrome.storage in production, fakes in tests). */
 export interface CollapsedPreference {
@@ -45,6 +68,8 @@ export const OverlayApp = ({
   catalogue,
   confirmation,
   preference,
+  position,
+  deck,
   language,
   languages,
 }: {
@@ -63,6 +88,10 @@ export const OverlayApp = ({
     dismiss(): void;
   };
   preference: CollapsedPreference;
+  /** Where the player dragged the overlay; optional: without it, the default corner, not persisted. */
+  position?: PositionPreference;
+  /** Active deck name and size for the left column; optional. */
+  deck?: DeckInfoPort;
   /** Shared UI-language preference: changing it in the popup re-renders the overlay instantly. */
   language: LanguagePreference;
   /** Browser languages in priority order (used while the preference is "auto"). */
@@ -74,13 +103,16 @@ export const OverlayApp = ({
 
   useEffect(() => game.subscribe(setCurrent), [game]);
   const [estimator, setEstimator] = useState<ArchetypeEstimator>(NO_ESTIMATES);
+  const [loadedCatalogue, setLoadedCatalogue] = useState<MetagameCatalogue | null>(null);
   useEffect(() => {
     if (!catalogue) return;
     let live = true;
     Promise.resolve()
       .then(() => catalogue.load())
       .then((loaded) => {
-        if (live) setEstimator(new MetagameClassifier(loaded));
+        if (!live) return;
+        setEstimator(new MetagameClassifier(loaded));
+        setLoadedCatalogue(loaded);
       })
       .catch(() => undefined); // no catalogue: the overlay still tracks, without estimates
     return () => {
@@ -89,6 +121,58 @@ export const OverlayApp = ({
   }, [catalogue]);
   const [libraryView, setLibraryView] = useState(library?.current);
   useEffect(() => library?.subscribe(setLibraryView), [library]);
+
+  // Position: read before the first paint (no jump), then follow other tabs. Unreadable ⇒ default corner.
+  const [stored, setStored] = useState<OverlayPosition | null | undefined>(position ? undefined : null);
+  useEffect(() => {
+    if (!position) return;
+    Promise.resolve()
+      .then(() => position.getValue())
+      .then((value) => setStored(parseOverlayPosition(value)))
+      .catch(() => setStored(null));
+    try {
+      return position.watch((value) => setStored(parseOverlayPosition(value)));
+    } catch {
+      return undefined;
+    }
+  }, [position]);
+
+  // Active deck for the left column; refreshed when the player switches decks or a new game starts.
+  const [deckInfo, setDeckInfo] = useState<{ name: string; size: number } | null>(null);
+  const gameNumber = current?.gameNumber;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new game is a reason to read the deck again.
+  useEffect(() => {
+    if (!deck) return;
+    let live = true;
+    const read = () =>
+      Promise.resolve()
+        .then(() => deck.active())
+        .then((info) => {
+          if (live) setDeckInfo(info);
+        })
+        .catch(() => {
+          if (live) setDeckInfo(null); // never a guess: no name rather than a stale one
+        });
+    void read();
+    let stop: (() => void) | undefined;
+    try {
+      stop = deck.onChange?.(() => void read());
+    } catch {
+      stop = undefined;
+    }
+    return () => {
+      live = false;
+      stop?.();
+    };
+  }, [deck, gameNumber]);
+
+  // The player's archetype correction lives for one match: cleared when the next one starts.
+  const [override, setOverride] = useState<string | null>(null);
+  const inMatch = current !== null;
+  useEffect(() => {
+    if (inMatch) return;
+    return () => setOverride(null); // leaving idle = a new match began
+  }, [inMatch]);
 
   useEffect(() => {
     // Storage unavailable (quota, extension context invalidated…) ⇒ fall back to expanded, in memory.
@@ -108,9 +192,30 @@ export const OverlayApp = ({
     () => (current ? estimator.estimate(current.opponentCards, 1, estimateScope(current))[0] : undefined),
     [current, estimator],
   );
-  const archetypeId = wantsPlan && top && top.confidence >= GUIDE_CONFIDENCE ? top.archetypeId : null;
+  const scope = current ? estimateScope(current) : {};
+  const scopeFormat = scope.format;
+  const options = useMemo(
+    () =>
+      loadedCatalogue
+        ? archetypesOf(loadedCatalogue, scopeFormat)
+            .map(({ id, name, format }) => ({
+              id,
+              name: scopeFormat ? name : `${name} · ${format.charAt(0).toUpperCase()}${format.slice(1)}`,
+            }))
+            .sort((a, b) => a.name.localeCompare(b.name))
+        : [],
+    [loadedCatalogue, scopeFormat],
+  );
+  const chosen = useMemo(() => {
+    if (!override || !loadedCatalogue) return null;
+    const found = archetypesOf(loadedCatalogue).find((a) => a.id === override);
+    return found ? { id: found.id, name: found.name } : null;
+  }, [override, loadedCatalogue]);
+  // The player's choice wins; otherwise only a confident estimate (avoids flashing the wrong plan).
+  const archetypeId =
+    wantsPlan && (chosen?.id ?? (top && top.confidence >= GUIDE_CONFIDENCE ? top.archetypeId : null));
   const [guide, setGuide] = useState<{ archetypeName: string; guide: SideboardGuide } | null>(null);
-  const archetypeName = top?.name ?? '';
+  const archetypeName = chosen?.name ?? top?.name ?? '';
 
   useEffect(() => {
     setGuide(null);
@@ -131,16 +236,27 @@ export const OverlayApp = ({
   useEffect(() => confirmation?.store.subscribe(setPending), [confirmation]);
 
   const model = useMemo(() => {
-    const base = toOverlayViewModel(current, estimator, libraryView, guide);
+    const base = toOverlayViewModel(current, estimator, libraryView, guide, {
+      deck: deckInfo,
+      override: chosen,
+      options,
+    });
     if (current || !pending) return base;
-    const options = estimator
+    const estimates = estimator
       .estimate(pending.opponentCards, 3)
       .map(({ archetypeId, name, confidence }) => ({ id: archetypeId, name, confidence }));
-    return options.length > 0 ? { ...base, confirm: { options } } : base;
-  }, [current, estimator, guide, libraryView, pending]);
+    // What the player set during the match comes first: one tap confirms it.
+    const choices = chosen
+      ? [
+          estimates.find((e) => e.id === chosen.id) ?? chosen,
+          ...estimates.filter((e) => e.id !== chosen.id),
+        ].slice(0, 3)
+      : estimates;
+    return choices.length > 0 ? { ...base, confirm: { options: choices } } : base;
+  }, [current, estimator, guide, libraryView, pending, deckInfo, chosen, options]);
 
   // Avoid a flash of the expanded panel before the persisted preference is read.
-  if (collapsed === undefined) return null;
+  if (collapsed === undefined || stored === undefined) return null;
 
   return (
     <Overlay
@@ -148,6 +264,12 @@ export const OverlayApp = ({
       locale={locale}
       onConfirmArchetype={(id) => confirmation?.confirm(id)}
       onDismissConfirm={() => confirmation?.dismiss()}
+      onOverrideArchetype={setOverride}
+      position={stored}
+      onPositionChange={(next) => {
+        setStored(next);
+        position?.setValue(next).catch(() => undefined);
+      }}
       collapsed={collapsed}
       onCollapsedChange={(next) => {
         setCollapsed(next);

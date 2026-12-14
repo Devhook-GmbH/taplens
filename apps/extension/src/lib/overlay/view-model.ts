@@ -18,6 +18,16 @@ const countCards = (names: readonly string[]) => {
 export const estimateScope = (game: Pick<GameSnapshot, 'format'> | null): EstimateOptions =>
   game?.format && game.format !== 'other' ? { format: game.format } : {};
 
+/** What the overlay knows besides the game: active deck, the player's archetype correction. */
+export interface OverlayExtras {
+  /** The active deck (name, main-deck size), or null without one. */
+  readonly deck?: { readonly name: string; readonly size: number } | null;
+  /** The archetype the player set by hand for this match (wins over the estimate). */
+  readonly override?: { readonly id: string; readonly name: string } | null;
+  /** Archetypes offered to correct the estimate (the detected format's, or every format's). */
+  readonly options?: ReadonlyArray<{ readonly id: string; readonly name: string }>;
+}
+
 /** Pure mapping from domain state to what the overlay renders (presentation model). */
 export const toOverlayViewModel = (
   game: GameSnapshot | null,
@@ -26,8 +36,10 @@ export const toOverlayViewModel = (
   library: LibraryView = { status: 'unavailable', reason: 'no-deck' },
   /** The player's guide for the estimated matchup; shown from game 2 or between games only. */
   guide?: { archetypeName: string; guide: SideboardGuide } | null,
+  extras: OverlayExtras = {},
 ): OverlayViewModel => {
   if (!game) return { status: 'idle', opponentCards: [], archetypes: [], draws: [] };
+  const { deck, override, options } = extras;
   // Odds come from the cards that can be drawn next (`pool`): London-mulligan bottoms are in the
   // library (its size) but not among the next draws.
   const exact = library.status === 'exact';
@@ -46,13 +58,24 @@ export const toOverlayViewModel = (
           },
         }
       : {}),
+    ...(deck ? { deckName: deck.name } : {}),
+    ...(game.format ? { format: game.format } : {}),
     ...(exact ? { librarySize: library.librarySize } : { drawsUnavailable: library.reason }),
+    // Cards out of the library = opening hand + draws (mulligan bottoms are back in the library).
+    ...(exact && deck && deck.size >= library.librarySize
+      ? { cardsDrawn: deck.size - library.librarySize }
+      : {}),
+    ...(override ? { archetypeOverride: { id: override.id, name: override.name } } : {}),
+    ...(options && options.length > 0 ? { archetypeOptions: options } : {}),
     opponentCards: countCards(game.opponentCards),
     archetypes: estimator
       .estimate(game.opponentCards, 3, estimateScope(game))
       .map(({ archetypeId, name, confidence }) => ({ id: archetypeId, name, confidence })),
-    draws: (exact ? libraryDrawOdds(new Map(library.pool)) : [])
-      .slice(0, 8)
-      .map(({ card, copiesLeft, nextDraw }) => ({ card, copiesLeft, nextDraw })),
+    // Every card that can still be drawn: the column scrolls, nothing is hidden.
+    draws: (exact ? libraryDrawOdds(new Map(library.pool)) : []).map(({ card, copiesLeft, nextDraw }) => ({
+      card,
+      copiesLeft,
+      nextDraw,
+    })),
   };
 };

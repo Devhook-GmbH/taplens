@@ -7,12 +7,12 @@ export default defineConfig({
     environment: 'happy-dom',
     globals: true,
     setupFiles: ['./vitest.setup.ts'],
-    include: ['src/**/*.test.tsx'],
+    include: ['src/**/*.test.{ts,tsx}'],
     coverage: {
       enabled: true, // always on: thresholds gate every `pnpm test`, not only CI
       provider: 'v8',
-      include: ['src/**/*.tsx'],
-      exclude: ['src/**/*.test.tsx'],
+      include: ['src/**/*.{ts,tsx}'],
+      exclude: ['src/**/*.test.{ts,tsx}'],
       thresholds: COVERAGE_FLOOR,
     },
   },

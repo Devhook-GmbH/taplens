@@ -10,7 +10,7 @@ import { defineContentScript } from 'wxt/utils/define-content-script';
 import { MatchDetector } from '../../lib/detection/match-detector';
 import { browserLanguages, parsePreference } from '../../lib/i18n';
 import { sendMessage } from '../../lib/messaging';
-import { activeDeckId, localePreference, overlayCollapsed } from '../../lib/settings';
+import { activeDeckId, localePreference, overlayCollapsed, overlayPosition } from '../../lib/settings';
 import { createEndstepTracking } from '../../lib/tracking/endstep-tracking';
 import { OverlayApp } from './OverlayApp';
 
@@ -90,6 +90,11 @@ export default defineContentScript({
                 dismiss: () => tracking.dismiss(),
               }}
               preference={overlayCollapsed}
+              position={overlayPosition}
+              deck={{
+                active: () => sendMessage('deck:active-info', undefined),
+                onChange: (callback) => activeDeckId.watch(() => callback()),
+              }}
               language={localePreference}
               languages={languages}
             />

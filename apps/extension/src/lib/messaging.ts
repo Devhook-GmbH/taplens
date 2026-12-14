@@ -48,6 +48,8 @@ interface ProtocolMap {
   'guide:delete'(id: string): void;
   /** Main deck of the active deck (overlay: exact draw odds, ADR-0016); null without one. */
   'deck:active-main'(): Array<{ name: string; count: number }> | null;
+  /** Name and main-deck size of the active deck (overlay, left column); null without one. */
+  'deck:active-info'(): { name: string; size: number } | null;
   /** The guide of the active deck against an archetype (overlay, between games). */
   'guide:active'(opponentArchetypeId: string): SideboardGuide | null;
   'matches:list'(): Match[];

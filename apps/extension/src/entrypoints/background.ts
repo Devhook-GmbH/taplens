@@ -206,6 +206,11 @@ export default defineBackground({
       const deck = deckId ? await decks.get(deckId) : undefined;
       return deck ? deck.mainboard.map(({ name, count }) => ({ name, count })) : null;
     });
+    onMessage('deck:active-info', async () => {
+      const deckId = await activeDeckId.getValue().catch(() => '');
+      const deck = deckId ? await decks.get(deckId) : undefined;
+      return deck ? { name: deck.name, size: deck.mainboard.reduce((n, e) => n + e.count, 0) } : null;
+    });
     onMessage('guide:active', async ({ data }) => {
       const deckId = await activeDeckId.getValue().catch(() => '');
       return deckId ? ((await guides.find(deckId, data)) ?? null) : null;

@@ -42,8 +42,11 @@ const outRoot = path.join(here, 'png');
 
 const SHOT = { width: 1280, height: 800 } as const;
 const TILE = { width: 440, height: 280 } as const;
-/** Game page viewport: same aspect as the screenshot's capture box (740×672), overlay ≈ half of it. */
-const STAGE = { width: 640, height: 581 } as const;
+/**
+ * Game page viewport: same aspect as the screenshot's capture box (740×672). Wide enough that the
+ * two-column overlay (36rem) leaves the board visible beside it.
+ */
+const STAGE = { width: 880, height: 799 } as const;
 /** Below the 3-column breakpoint (one column, full-width bars), same aspect as the capture box. */
 const DASHBOARD = { width: 1000, height: 908 } as const;
 
@@ -118,9 +121,9 @@ const send = async (ws: WebSocketRoute, frames: readonly unknown[]) => {
 };
 
 /**
- * Waits until the UI settled, then captures the viewport. The confidence bars animate their width
- * for 700 ms on `::-webkit-progress-value`, which the global reduced-motion rule does not reach,
- * so wait out the longest transition: a capture mid-way would make the PNG differ between runs.
+ * Waits until the UI settled, then captures the viewport. The browser runs with reduced motion, which
+ * now also stops the confidence bars' width transition (`::-webkit-progress-value`); the wait still
+ * covers layout and font settling, so the PNG is the same on every run.
  */
 const SETTLE_MS = 1_000;
 const capture = async (page: Page) => {
@@ -166,7 +169,7 @@ for (const locale of wanted) {
     test.setTimeout(180_000);
     const copy = COPY[locale];
     const labels = overlayLabels[locale];
-    const raw = {} as Record<ShotKey | 'tile', Buffer>;
+    const raw = {} as Record<ShotKey | 'tile' | 'dashboardLight', Buffer>;
 
     const context = await launch(locale);
     try {
@@ -206,13 +209,26 @@ for (const locale of wanted) {
       await send(ws, game1Frames());
       await expect(overlay.getByText('Tolarian Terror')).toBeVisible();
       await expect(overlay.getByText('Dimir Terror').first()).toBeVisible();
+      await expect(
+        overlay.getByRole('region', { name: labels.deckColumn }).getByText('Mountain'),
+      ).toBeVisible();
       raw.overlay = await capture(game);
-      raw.tile = await overlay.screenshot({ animations: 'disabled' });
+      // The tile shows the opponent column: legible at tile scale, and it is the hook.
+      raw.tile = await overlay.getByRole('region', { name: labels.opponentColumn }).screenshot({
+        animations: 'disabled',
+      });
 
-      await overlay.getByRole('tab', { name: labels.drawsTab }).click();
-      await expect(overlay.getByRole('tabpanel').getByText('Mountain')).toBeVisible();
+      // Dragged by its header to the top-left corner of the table, off the player's cards.
+      const header = await overlay.locator('header').boundingBox();
+      if (!header) throw new Error('overlay header not rendered');
+      const grab = { x: header.x + header.width / 2, y: header.y + header.height / 2 };
+      await game.mouse.move(grab.x, grab.y);
+      await game.mouse.down();
+      await game.mouse.move(grab.x - (header.x - 24), grab.y - (header.y - 24), { steps: 8 });
+      await game.mouse.up();
+      await expect(overlay.getByRole('button', { name: labels.resetPosition })).toBeVisible();
       raw.draws = await capture(game);
-      await overlay.getByRole('tab', { name: labels.opponentTab }).click();
+      await overlay.getByRole('button', { name: labels.resetPosition }).click();
 
       await send(ws, betweenGamesFrames());
       await redraw(game, BOARDS.between);
@@ -229,9 +245,14 @@ for (const locale of wanted) {
       for (const m of matches.filter((m) => m.startedAt > '2026-12-14')) await rpc(ext, 'match:delete', m.id);
       const dashboard = await context.newPage();
       await dashboard.setViewportSize(DASHBOARD);
+      await setStorage(ext, { 'dashboard.theme.v1': 'dark' });
       await dashboard.goto(`chrome-extension://${id}/dashboard.html`);
+      await expect(dashboard.locator('html')).toHaveAttribute('data-theme', 'dark');
       await expect(dashboard.getByRole('definition').first()).toHaveText('44');
       raw.dashboard = await capture(dashboard);
+      await setStorage(ext, { 'dashboard.theme.v1': 'light' });
+      await expect(dashboard.locator('html')).toHaveAttribute('data-theme', 'light');
+      raw.dashboardLight = await capture(dashboard);
     } finally {
       await context.close();
     }
@@ -248,6 +269,7 @@ for (const locale of wanted) {
             title: copy.shots[key].title,
             body: copy.shots[key].body,
             image: raw[key],
+            ...(key === 'dashboard' ? { split: raw.dashboardLight } : {}),
             lang: LOCALE_TAGS[locale],
           }),
           { waitUntil: 'load' },

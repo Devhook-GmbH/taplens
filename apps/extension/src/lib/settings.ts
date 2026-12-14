@@ -6,6 +6,15 @@ export const overlayCollapsed = storage.defineItem<boolean>('local:overlay.colla
 });
 
 /**
+ * Where the player dragged the overlay: top-left `{ x, y }` in CSS px, `null` = default bottom-right
+ * anchor. Untrusted on read (validated with `parseOverlayPosition`, anything else = default).
+ */
+export const overlayPosition = storage.defineItem<unknown>('local:overlay.position.v1', { fallback: null });
+
+/** Dashboard colour theme: 'system' follows `prefers-color-scheme`; validated on read. */
+export const dashboardTheme = storage.defineItem<string>('local:dashboard.theme.v1', { fallback: 'system' });
+
+/**
  * Anonymous sideboard telemetry is OFF until the user turns it on: explicit opt-in (consent, EDPB
  * Guidelines 2/2023 on Art. 5(3) ePrivacy). A new key on purpose: the former `telemetry.optOut.v1`
  * (on by default) is never read, so an update can never opt anyone in.

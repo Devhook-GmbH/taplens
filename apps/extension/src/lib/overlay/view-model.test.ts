@@ -132,4 +132,40 @@ describe('estimateScope', () => {
     expect(anyFormat.length).toBeGreaterThan(0);
     expect(pauper.every((id) => id.startsWith('pauper-'))).toBe(true);
   });
+
+  it("adds the active deck, cards drawn, format, the player's correction and every remaining card", () => {
+    const pool: Array<readonly [string, number]> = Array.from({ length: 12 }, (_, i) => [`Card ${i}`, 1]);
+    const model = toOverlayViewModel(
+      { gameNumber: 1, onThePlay: false, phase: 'playing', opponentCards: ['Island'], format: 'pauper' },
+      estimator,
+      { status: 'exact', librarySize: 52, pool },
+      null,
+      {
+        deck: { name: 'Kuldotha Red', size: 60 },
+        override: { id: 'pauper-dimir-terror', name: 'Dimir Terror' },
+        options: [{ id: 'pauper-dimir-terror', name: 'Dimir Terror' }],
+      },
+    );
+    expect(model).toMatchObject({
+      deckName: 'Kuldotha Red',
+      cardsDrawn: 8,
+      format: 'pauper',
+      archetypeOverride: { id: 'pauper-dimir-terror', name: 'Dimir Terror' },
+      archetypeOptions: [{ id: 'pauper-dimir-terror', name: 'Dimir Terror' }],
+    });
+    expect(model.draws).toHaveLength(12); // no cap: the column scrolls
+  });
+
+  it('omits cards drawn without exact odds or with a deck smaller than the library', () => {
+    const game = { gameNumber: 2, onThePlay: true, phase: 'playing', opponentCards: [] } as const;
+    const deck = { name: 'Mono Red', size: 60 };
+    expect(toOverlayViewModel(game, estimator, undefined, null, { deck }).cardsDrawn).toBeUndefined();
+    expect(
+      toOverlayViewModel(game, estimator, { status: 'exact', librarySize: 70, pool: [] }, null, { deck })
+        .cardsDrawn,
+    ).toBeUndefined();
+    expect(
+      toOverlayViewModel(game, estimator, undefined, null, { options: [] }).archetypeOptions,
+    ).toBeUndefined();
+  });
 });

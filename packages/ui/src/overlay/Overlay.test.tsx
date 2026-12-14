@@ -1,8 +1,10 @@
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { demoOverlayModel, idleOverlayModel } from './demo-model';
 import { Overlay } from './Overlay';
+
+const panel = () => screen.getByRole('region', { name: 'TapLens' });
 
 describe('<Overlay />', () => {
   it('collapses to a single icon button and expands again', async () => {
@@ -16,14 +18,14 @@ describe('<Overlay />', () => {
     expect(expand).toHaveAttribute('aria-expanded', 'false');
 
     await user.click(expand);
-    expect(screen.getByRole('region', { name: 'TapLens' })).toBeInTheDocument();
+    expect(panel()).toBeInTheDocument();
     expect(onChange.mock.calls).toEqual([[true], [false]]);
   });
 
   it('collapses with Escape and keeps keyboard focus on the replacing control', async () => {
     const user = userEvent.setup();
     render(<Overlay model={demoOverlayModel} />);
-    await user.click(screen.getByRole('tab', { name: 'Opponent' }));
+    await user.click(screen.getByRole('region', { name: 'Opponent' }));
     await user.keyboard('{Escape}');
     const expand = screen.getByRole('button', { name: 'Open TapLens' });
     expect(expand).toHaveFocus();
@@ -31,52 +33,45 @@ describe('<Overlay />', () => {
     expect(screen.getByRole('button', { name: 'Collapse TapLens' })).toHaveFocus();
   });
 
-  it('follows the WAI-ARIA tabs pattern (arrow keys, roving tabindex, labelled panel)', async () => {
-    const user = userEvent.setup();
-    render(<Overlay model={demoOverlayModel} />);
-    const opponent = screen.getByRole('tab', { name: 'Opponent' });
-    expect(screen.getByRole('tablist', { name: 'Match details' })).toBeInTheDocument();
-    expect(screen.getByRole('tabpanel', { name: 'Opponent' })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'My draws' })).toHaveAttribute('tabindex', '-1');
-    opponent.focus();
-    await user.keyboard('{ArrowRight}');
-    expect(screen.getByRole('tab', { name: 'My draws' })).toHaveFocus();
-    expect(screen.getByRole('tabpanel', { name: 'My draws' })).toBeInTheDocument();
-    await user.keyboard('{ArrowLeft}');
-    expect(opponent).toHaveFocus();
-    await user.keyboard('a');
-    expect(opponent).toHaveAttribute('aria-selected', 'true');
+  it('shows both columns at once: my deck with draw odds, the opponent with archetype and cards', () => {
+    render(
+      <Overlay model={{ ...demoOverlayModel, deckName: 'Izzet Control', cardsDrawn: 19 }} locale="it" />,
+    );
+    const deck = screen.getByRole('region', { name: 'Mio mazzo' });
+    const opponent = screen.getByRole('region', { name: 'Avversario' });
+    expect(deck).toHaveTextContent('Izzet Control');
+    expect(deck).toHaveTextContent('41 carte nel grimorio · 19 pescate');
+    expect(deck).toHaveTextContent('Counterspell');
+    expect(deck).toHaveTextContent('10%'); // 4 / 41
+    expect(opponent).toHaveTextContent('Izzet Prowess');
+    expect(opponent).toHaveTextContent('72%');
+    expect(opponent).toHaveTextContent('Monastery Swiftspear');
+    expect(opponent).not.toHaveTextContent(/Formato|Pauper|Modern/); // no format chip until it is known
+    // Both columns scroll on their own and are keyboard-focusable (axe scrollable-region-focusable).
+    expect(deck).toHaveAttribute('tabindex', '0');
+    expect(opponent).toHaveAttribute('tabindex', '0');
   });
 
-  it('shows archetype estimate and opponent cards, then draw odds', async () => {
-    const user = userEvent.setup();
-    render(<Overlay model={demoOverlayModel} locale="it" />);
-    expect(screen.getByText('Izzet Prowess')).toBeInTheDocument();
-    expect(screen.getByText('72%')).toBeInTheDocument();
-    expect(screen.getByText('Monastery Swiftspear')).toBeInTheDocument();
-    expect(screen.getByText(/Di pesca/)).toBeInTheDocument();
-
-    await user.click(screen.getByRole('tab', { name: 'Mie pescate' }));
-    expect(screen.getByRole('tab', { name: 'Mie pescate' })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByText('Counterspell')).toBeInTheDocument();
-    expect(screen.getByText('41 carte nel grimorio')).toBeInTheDocument();
+  it('names the detected format and says when no deck is selected', () => {
+    render(<Overlay model={{ ...demoOverlayModel, format: 'modern' }} />);
+    expect(screen.getByRole('region', { name: 'Opponent' })).toHaveTextContent('Modern');
+    expect(screen.getByRole('region', { name: 'My deck' })).toHaveTextContent('No deck selected');
   });
 
-  it('explains in one line why exact draw odds are not shown, with no numbers', async () => {
-    const user = userEvent.setup();
+  it('explains in one line why exact draw odds are not shown, with no numbers', () => {
     const model = { ...demoOverlayModel, draws: [], drawsUnavailable: 'not-game-one' as const };
     const { rerender } = render(<Overlay model={model} />);
-    await user.click(screen.getByRole('tab', { name: 'My draws' }));
+    const deck = screen.getByRole('region', { name: 'My deck' });
     expect(screen.getByRole('status')).toHaveTextContent('Exact odds are shown in game 1 only');
-    expect(screen.queryByText(/%$/)).not.toBeInTheDocument();
+    expect(deck.textContent).not.toMatch(/%/);
     rerender(<Overlay model={{ ...model, drawsUnavailable: 'no-deck' }} locale="it" />);
     expect(screen.getByRole('status')).toHaveTextContent('Scegli il mazzo che stai giocando');
   });
 
-  it('renders the idle state without tabs', () => {
+  it('renders the idle state without columns', () => {
     render(<Overlay model={idleOverlayModel} />);
     expect(screen.getByText('Waiting for a match')).toBeInTheDocument();
-    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'My deck' })).not.toBeInTheDocument();
   });
 
   it('shows the live dot on the collapsed button only while in game', () => {
@@ -89,6 +84,167 @@ describe('<Overlay />', () => {
   it('shows the empty opponent state', () => {
     render(<Overlay model={{ ...demoOverlayModel, opponentCards: [], archetypes: [] }} />);
     expect(screen.getByText('No cards seen yet')).toBeInTheDocument();
+  });
+
+  it('turns off the confidence-bar animation under prefers-reduced-motion', () => {
+    render(<Overlay model={demoOverlayModel} />);
+    const bars = panel().querySelectorAll('progress');
+    expect(bars.length).toBeGreaterThan(0);
+    for (const bar of bars)
+      expect(bar.className).toContain('motion-reduce:[&::-webkit-progress-value]:transition-none');
+  });
+});
+
+describe('<Overlay /> archetype override', () => {
+  const options = [
+    { id: 'modern-burn', name: 'Burn' },
+    { id: 'izzet-prowess', name: 'Izzet Prowess' },
+  ];
+
+  it('lets the player correct the estimate and go back to it', async () => {
+    const user = userEvent.setup();
+    const onOverride = vi.fn();
+    const { rerender } = render(
+      <Overlay model={{ ...demoOverlayModel, archetypeOptions: options }} onOverrideArchetype={onOverride} />,
+    );
+    await user.selectOptions(screen.getByLabelText('Set the archetype'), 'Burn');
+    expect(onOverride).toHaveBeenLastCalledWith('modern-burn');
+
+    rerender(
+      <Overlay
+        model={{ ...demoOverlayModel, archetypeOptions: options, archetypeOverride: options[0] as never }}
+        onOverrideArchetype={onOverride}
+      />,
+    );
+    const opponent = screen.getByRole('region', { name: 'Opponent' });
+    expect(opponent).toHaveTextContent('BurnSet by you');
+    expect(opponent).toHaveTextContent('TapLens estimate: Izzet Prowess 72%');
+    expect(opponent.querySelector('progress')).toBeNull();
+    await user.selectOptions(screen.getByLabelText('Set the archetype'), 'TapLens estimate');
+    expect(onOverride).toHaveBeenLastCalledWith(null);
+  });
+
+  it('hides the selector without options or without a handler (landing demo)', () => {
+    render(<Overlay model={{ ...demoOverlayModel, archetypeOptions: options }} placement="inline" />);
+    expect(screen.queryByLabelText('Set the archetype')).not.toBeInTheDocument();
+  });
+});
+
+describe('<Overlay /> dragging and position', () => {
+  const header = () => panel().querySelector('header') as HTMLElement;
+
+  it('drags by the header past a 4px threshold, clamps 8px inside the viewport and reports the drop', () => {
+    const onPosition = vi.fn();
+    render(<Overlay model={demoOverlayModel} onPositionChange={onPosition} />);
+    fireEvent.pointerDown(header(), { button: 0, pointerId: 1, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(header(), { pointerId: 1, clientX: 102, clientY: 101 }); // below the threshold
+    expect(panel()).not.toHaveAttribute('style');
+    fireEvent.pointerMove(header(), { pointerId: 1, clientX: -500, clientY: 160 });
+    expect(panel().style.left).toBe('8px'); // clamped to the margin
+    expect(panel().style.top).toBe('60px');
+    expect(header().className).toContain('cursor-grabbing');
+    fireEvent.pointerUp(header(), { pointerId: 1, clientX: -500, clientY: 160 });
+    expect(onPosition).toHaveBeenLastCalledWith({ x: 8, y: 60 });
+    expect(header().className).toContain('cursor-grab');
+    expect(header().className).toContain('select-none');
+  });
+
+  it('never starts a drag from a control in the header, and keeps pointer events from the page', () => {
+    const onPosition = vi.fn();
+    const pageListener = vi.fn();
+    render(<Overlay model={demoOverlayModel} onPositionChange={onPosition} />);
+    const collapse = screen.getByRole('button', { name: 'Collapse TapLens' });
+    fireEvent.pointerDown(collapse, { button: 0, pointerId: 2, clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(collapse, { pointerId: 2, clientX: 200, clientY: 200 });
+    fireEvent.pointerUp(collapse, { pointerId: 2 });
+    expect(onPosition).not.toHaveBeenCalled();
+    document.addEventListener('pointerdown', pageListener);
+    fireEvent.pointerDown(header(), { button: 0, pointerId: 3, clientX: 10, clientY: 10 });
+    expect(pageListener).not.toHaveBeenCalled(); // stopPropagation: the game never sees the drag
+    document.removeEventListener('pointerdown', pageListener);
+  });
+
+  it('a drag of the pill does not expand it; a plain click still does', () => {
+    const onCollapsed = vi.fn();
+    render(<Overlay model={demoOverlayModel} defaultCollapsed onCollapsedChange={onCollapsed} />);
+    const pill = screen.getByRole('button', { name: 'Open TapLens' });
+    expect(pill.className).toContain('touch-none');
+    fireEvent.pointerDown(pill, { button: 0, pointerId: 4, clientX: 50, clientY: 50 });
+    fireEvent.pointerMove(pill, { pointerId: 4, clientX: 90, clientY: 90 });
+    fireEvent.pointerUp(pill, { pointerId: 4, clientX: 90, clientY: 90 });
+    fireEvent.click(pill);
+    expect(onCollapsed).not.toHaveBeenCalled();
+    fireEvent.pointerDown(pill, { button: 0, pointerId: 5, clientX: 90, clientY: 90 });
+    fireEvent.pointerUp(pill, { pointerId: 5, clientX: 91, clientY: 90 });
+    fireEvent.click(pill);
+    expect(onCollapsed).toHaveBeenCalledWith(false);
+  });
+
+  it('nudges with the arrow keys (Shift = bigger steps) on the move handle and the pill', async () => {
+    const user = userEvent.setup();
+    const onPosition = vi.fn();
+    const { rerender } = render(
+      <Overlay model={demoOverlayModel} position={{ x: 200, y: 200 }} onPositionChange={onPosition} />,
+    );
+    screen.getByRole('button', { name: 'Move TapLens' }).focus();
+    await user.keyboard('{ArrowRight}');
+    expect(onPosition).toHaveBeenLastCalledWith({ x: 208, y: 200 });
+    await user.keyboard('{Shift>}{ArrowUp}{/Shift}');
+    expect(onPosition).toHaveBeenLastCalledWith({ x: 208, y: 160 });
+    expect(screen.getByRole('button', { name: 'Move TapLens' })).toHaveAccessibleDescription(/arrow keys/);
+
+    rerender(
+      <Overlay
+        model={demoOverlayModel}
+        collapsed
+        position={{ x: 40, y: 40 }}
+        onPositionChange={onPosition}
+      />,
+    );
+    screen.getByRole('button', { name: 'Open TapLens' }).focus();
+    await user.keyboard('{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}');
+    expect(onPosition).toHaveBeenLastCalledWith({ x: 8, y: 40 }); // never past the margin
+  });
+
+  it('resets to the bottom-right anchor with the button or a double-click on the header', async () => {
+    const user = userEvent.setup();
+    const onPosition = vi.fn();
+    render(<Overlay model={demoOverlayModel} onPositionChange={onPosition} />);
+    expect(screen.queryByRole('button', { name: 'Reset position' })).not.toBeInTheDocument();
+    screen.getByRole('button', { name: 'Move TapLens' }).focus();
+    await user.keyboard('{ArrowUp}');
+    expect(panel()).toHaveAttribute('style');
+    await user.click(screen.getByRole('button', { name: 'Reset position' }));
+    expect(onPosition).toHaveBeenLastCalledWith(null);
+    expect(panel()).not.toHaveAttribute('style');
+    expect(panel().className).toContain('right-4 bottom-4');
+
+    await user.keyboard('{ArrowUp}');
+    onPosition.mockClear();
+    await user.dblClick(header());
+    expect(onPosition).toHaveBeenCalledWith(null);
+  });
+
+  it('clamps a stored position back into a smaller window (display only)', () => {
+    const onPosition = vi.fn();
+    render(
+      <Overlay model={demoOverlayModel} position={{ x: 5000, y: 5000 }} onPositionChange={onPosition} />,
+    );
+    const { innerWidth, innerHeight } = window;
+    expect(Number.parseInt(panel().style.left, 10)).toBeLessThanOrEqual(innerWidth - 8);
+    expect(Number.parseInt(panel().style.top, 10)).toBeLessThanOrEqual(innerHeight - 8);
+    act(() => {
+      window.dispatchEvent(new Event('resize'));
+    });
+    expect(onPosition).not.toHaveBeenCalled();
+  });
+
+  it('is never draggable inline (landing demo): no handle, no style attribute', () => {
+    render(<Overlay model={demoOverlayModel} placement="inline" />);
+    expect(screen.queryByRole('button', { name: 'Move TapLens' })).not.toBeInTheDocument();
+    fireEvent.pointerDown(header(), { button: 0, pointerId: 9, clientX: 0, clientY: 0 });
+    fireEvent.pointerMove(header(), { pointerId: 9, clientX: 300, clientY: 300 });
+    expect(panel()).not.toHaveAttribute('style');
   });
 });
 
