@@ -128,3 +128,58 @@ resource "supabase_project" "backend" {
     prevent_destroy = true
   }
 }
+
+# ── Optional free account: e-mail OTP via Resend SMTP (ADR-0013, ADR-0017) ────────────────────────
+# Off by default (ENABLE_ACCOUNT_SYNC). When on, Supabase Auth sends a 6-digit sign-in code (no
+# link, no redirect: the user types it in the extension popup) through Resend, from the same
+# verified sender as the update e-mails. The project may be created here or exist already.
+locals {
+  supabase_project_ref = var.enable_supabase ? one(supabase_project.backend[*].id) : var.supabase_project_ref
+  # "Name <address>" → name + address; null when the variable is empty or malformed.
+  resend_sender     = try(regex("^\\s*(?P<name>[^<>]*?)\\s*<(?P<address>[^<>@\\s]+@[^<>@\\s]+)>\\s*$", var.resend_from), null)
+  sign_in_code_html = file("${path.module}/templates/sign-in-code.html")
+}
+
+resource "supabase_settings" "auth" {
+  count = var.enable_account_sync ? 1 : 0
+
+  project_ref = local.supabase_project_ref
+
+  auth = jsonencode({
+    external_email_enabled           = true
+    external_phone_enabled           = false
+    external_anonymous_users_enabled = false
+    disable_signup                   = false
+    mailer_autoconfirm               = false
+    mailer_otp_length                = 6
+    mailer_otp_exp                   = var.auth_otp_ttl_seconds
+    smtp_host                        = var.auth_smtp_host
+    smtp_port                        = tostring(var.auth_smtp_port)
+    smtp_user                        = "resend"
+    smtp_pass                        = var.resend_api_key
+    smtp_admin_email                 = try(local.resend_sender.address, "")
+    smtp_sender_name                 = try(local.resend_sender.name, "")
+    smtp_max_frequency               = 60
+    # signInWithOtp sends "confirmation" to a new address and "magic link" to a known one: both
+    # carry only the code ({{ .Token }}), never a link.
+    mailer_subjects_confirmation          = "TapLens: {{ .Token }}"
+    mailer_templates_confirmation_content = local.sign_in_code_html
+    mailer_subjects_magic_link            = "TapLens: {{ .Token }}"
+    mailer_templates_magic_link_content   = local.sign_in_code_html
+  })
+
+  lifecycle {
+    precondition {
+      condition     = can(regex("^[a-z0-9]{20}$", local.supabase_project_ref))
+      error_message = "enable_account_sync needs SUPABASE_PROJECT_REF (or enable_supabase) to name the Supabase project."
+    }
+    precondition {
+      condition     = startswith(var.resend_api_key, "re_")
+      error_message = "enable_account_sync needs RESEND_API_KEY (a Resend key, re_…)."
+    }
+    precondition {
+      condition     = local.resend_sender != null
+      error_message = "enable_account_sync needs RESEND_FROM formatted as \"Name <address>\" on a Resend-verified domain."
+    }
+  }
+}

@@ -351,6 +351,8 @@ jobs:
           TF_VAR_state_encryption_passphrase: validate-only-not-a-secret
 
   backend:
+      # Plan-level unit tests with mocked providers (infra/tests): flags and preconditions.
+      - run: tofu test
     name: Edge Functions type-check + tests (Deno)
     runs-on: ${{ (github.event.pull_request.head.repo.fork || github.actor == 'dependabot[bot]' || vars.SELF_HOSTED_RUNNERS == 'false') && 'ubuntu-latest' || fromJSON('{"group":"github-runners","labels":["github-runners"]}') }}
     timeout-minutes: 10

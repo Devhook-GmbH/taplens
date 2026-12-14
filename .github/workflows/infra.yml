@@ -52,8 +52,9 @@ jobs:
           REQUIRED: >-
             CLOUDFLARE_API_TOKEN TOFU_STATE_R2_ACCESS_KEY_ID TOFU_STATE_R2_SECRET_ACCESS_KEY TOFU_STATE_PASSPHRASE
             CLOUDFLARE_ACCOUNT_ID SITE_DOMAIN CF_PAGES_PROJECT TOFU_STATE_BUCKET
+            SUPABASE_ACCESS_TOKEN SUPABASE_PROJECT_REF RESEND_API_KEY RESEND_FROM
           CONDITIONAL_FLAG: ENABLE_SUPABASE
-          REQUIRED_IF_FLAG: SUPABASE_ORG_ID SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD
+          REQUIRED_IF_FLAG: SUPABASE_ORG_ID SUPABASE_DB_PASSWORD
           ENABLE_SUPABASE: ${{ vars.ENABLE_SUPABASE }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           TOFU_STATE_R2_ACCESS_KEY_ID: ${{ secrets.TOFU_STATE_R2_ACCESS_KEY_ID }}
@@ -66,6 +67,9 @@ jobs:
           SUPABASE_ORG_ID: ${{ vars.SUPABASE_ORG_ID }}
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          RESEND_FROM: ${{ vars.RESEND_FROM }}
         run: |
           set -euo pipefail
           # Fail-fast configuration gate (canonical copy). Inlined verbatim as the FIRST step of every
@@ -117,6 +121,11 @@ jobs:
           TF_VAR_enable_supabase: ${{ vars.ENABLE_SUPABASE || 'false' }}
           TF_VAR_supabase_organization_id: ${{ vars.SUPABASE_ORG_ID }}
           TF_VAR_email_dns_records: ${{ vars.EMAIL_DNS_RECORDS_JSON || '[]' }}
+          # Optional account (ADR-0017): Supabase Auth e-mail OTP via Resend SMTP, off unless the flag is "true".
+          TF_VAR_enable_account_sync: ${{ vars.ENABLE_ACCOUNT_SYNC || 'false' }}
+          TF_VAR_supabase_project_ref: ${{ vars.SUPABASE_PROJECT_REF }}
+          TF_VAR_resend_api_key: ${{ secrets.RESEND_API_KEY }}
+          TF_VAR_resend_from: ${{ vars.RESEND_FROM }}
         run: |
           tofu init -lockfile=readonly \
             -backend-config="bucket=${TOFU_STATE_BUCKET}" \
@@ -141,6 +150,11 @@ jobs:
           TF_VAR_enable_supabase: ${{ vars.ENABLE_SUPABASE || 'false' }}
           TF_VAR_supabase_organization_id: ${{ vars.SUPABASE_ORG_ID }}
           TF_VAR_email_dns_records: ${{ vars.EMAIL_DNS_RECORDS_JSON || '[]' }}
+          # Optional account (ADR-0017): Supabase Auth e-mail OTP via Resend SMTP, off unless the flag is "true".
+          TF_VAR_enable_account_sync: ${{ vars.ENABLE_ACCOUNT_SYNC || 'false' }}
+          TF_VAR_supabase_project_ref: ${{ vars.SUPABASE_PROJECT_REF }}
+          TF_VAR_resend_api_key: ${{ secrets.RESEND_API_KEY }}
+          TF_VAR_resend_from: ${{ vars.RESEND_FROM }}
         run: |
           set -euo pipefail
           tofu plan -out=tfplan -no-color | tee plan.txt
@@ -223,6 +237,11 @@ jobs:
           TF_VAR_enable_supabase: ${{ vars.ENABLE_SUPABASE || 'false' }}
           TF_VAR_supabase_organization_id: ${{ vars.SUPABASE_ORG_ID }}
           TF_VAR_email_dns_records: ${{ vars.EMAIL_DNS_RECORDS_JSON || '[]' }}
+          # Optional account (ADR-0017): Supabase Auth e-mail OTP via Resend SMTP, off unless the flag is "true".
+          TF_VAR_enable_account_sync: ${{ vars.ENABLE_ACCOUNT_SYNC || 'false' }}
+          TF_VAR_supabase_project_ref: ${{ vars.SUPABASE_PROJECT_REF }}
+          TF_VAR_resend_api_key: ${{ secrets.RESEND_API_KEY }}
+          TF_VAR_resend_from: ${{ vars.RESEND_FROM }}
         run: |
           tofu init -lockfile=readonly \
             -backend-config="bucket=${TOFU_STATE_BUCKET}" \
@@ -246,4 +265,9 @@ jobs:
           TF_VAR_enable_supabase: ${{ vars.ENABLE_SUPABASE || 'false' }}
           TF_VAR_supabase_organization_id: ${{ vars.SUPABASE_ORG_ID }}
           TF_VAR_email_dns_records: ${{ vars.EMAIL_DNS_RECORDS_JSON || '[]' }}
+          # Optional account (ADR-0017): Supabase Auth e-mail OTP via Resend SMTP, off unless the flag is "true".
+          TF_VAR_enable_account_sync: ${{ vars.ENABLE_ACCOUNT_SYNC || 'false' }}
+          TF_VAR_supabase_project_ref: ${{ vars.SUPABASE_PROJECT_REF }}
+          TF_VAR_resend_api_key: ${{ secrets.RESEND_API_KEY }}
+          TF_VAR_resend_from: ${{ vars.RESEND_FROM }}
         run: tofu apply -auto-approve tfplan

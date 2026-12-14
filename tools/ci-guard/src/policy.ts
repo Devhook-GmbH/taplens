@@ -13,6 +13,8 @@ export const OPTIONAL_KEYS: ReadonlySet<string> = new Set([
   'ENABLE_SUPABASE',
   'ENABLE_BACKEND_DEPLOY',
   'EMAIL_DNS_RECORDS_JSON',
+  // Optional account + cloud sync (ADR-0017): unset means off everywhere.
+  'ENABLE_ACCOUNT_SYNC',
   // Kill switch for the fleet: unset (or anything but "false") means self-hosted.
   'SELF_HOSTED_RUNNERS',
 ]);

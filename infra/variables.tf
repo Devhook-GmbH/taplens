@@ -81,3 +81,52 @@ variable "supabase_db_password" {
   sensitive   = true
   default     = ""
 }
+
+# ── Optional free account (ADR-0013, ADR-0017): e-mail OTP sign-in sent through Resend SMTP ──────
+variable "enable_account_sync" {
+  description = "Configure Supabase Auth for the optional account: 6-digit e-mail OTP sent via Resend SMTP (GitHub Variable ENABLE_ACCOUNT_SYNC, default off)."
+  type        = bool
+  default     = false
+}
+
+variable "supabase_project_ref" {
+  description = "Ref of an existing Supabase project not created by this configuration (GitHub Variable SUPABASE_PROJECT_REF). Ignored when enable_supabase is true."
+  type        = string
+  default     = ""
+}
+
+variable "resend_api_key" {
+  description = "Resend API key, used as the SMTP password for sign-in codes (GitHub Secret RESEND_API_KEY)."
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
+variable "resend_from" {
+  description = "Sender on a Resend-verified domain, formatted \"Name <address>\" (GitHub Variable RESEND_FROM)."
+  type        = string
+  default     = ""
+}
+
+variable "auth_smtp_host" {
+  description = "SMTP relay of the e-mail provider (Resend)."
+  type        = string
+  default     = "smtp.resend.com"
+}
+
+variable "auth_smtp_port" {
+  description = "SMTP port (465 = implicit TLS)."
+  type        = number
+  default     = 465
+}
+
+variable "auth_otp_ttl_seconds" {
+  description = "Lifetime of a sign-in code, in seconds."
+  type        = number
+  default     = 600
+
+  validation {
+    condition     = var.auth_otp_ttl_seconds >= 60 && var.auth_otp_ttl_seconds <= 3600
+    error_message = "auth_otp_ttl_seconds must be between 60 and 3600."
+  }
+}

@@ -53,7 +53,7 @@ Definiscili a livello di **repository** (servono anche ai job di plan/CI che non
 | `SUPABASE_ACCESS_TOKEN`           | `infra.yml`, `cd-backend.yml`   | supabase.com → Account → Access Tokens.                                                                                                                                                                                                                                   |
 | `SUPABASE_DB_PASSWORD`            | `infra.yml`, `cd-backend.yml`   | Password Postgres del progetto (generala casuale, 32+ caratteri).                                                                                                                                                                                                         |
 | `ADMIN_EMAILS`                    | `cd-backend.yml`                | Email degli amministratori della dashboard `/admin`, separate da virgola (es. `ops@…,cto@…`). È un dato personale, per questo è un Secret. Lista vuota = nessun amministratore (fail closed). Vedi §5 punto 7.                                                     |
-| `RESEND_API_KEY`                  | `release.yml` (email changelog) | resend.com → API Keys → _Full access_ (necessario per i Broadcast). Formato `re_…`.                                                                                                                                                                                       |
+| `RESEND_API_KEY`                  | `infra.yml` (SMTP dei codici di accesso), `release.yml` (email changelog) | resend.com → API Keys → _Full access_ (necessario per i Broadcast). Formato `re_…`. Nel workflow infra è la password SMTP di Supabase Auth per i codici OTP dell'account facoltativo (ADR-0017), usata solo con `ENABLE_ACCOUNT_SYNC=true`.                                                                                                                                                                                       |
 | `CWS_CLIENT_ID`                   | `release.yml` (Chrome Web Store) | Client ID OAuth 2.0 di tipo _Desktop app_ del progetto Google Cloud del proprietario dell'estensione (`<num>-<hash>.apps.googleusercontent.com`). Vedi §4. |
 | `CWS_CLIENT_SECRET`               | `release.yml` (Chrome Web Store) | Client secret dello stesso client OAuth. Vedi §4. |
 | `CWS_REFRESH_TOKEN`               | `release.yml` (Chrome Web Store) | Refresh token dell'account proprietario dell'estensione, scope `https://www.googleapis.com/auth/chromewebstore`. Vedi §4. |
@@ -109,12 +109,13 @@ Tutte a livello di **repository**.
 | `ENABLE_SUPABASE`        | `true` / `false`                                                         | crea il progetto Supabase via OpenTofu                   |
 | `SUPABASE_ORG_ID`        | slug organizzazione                                                      | richiesto se `ENABLE_SUPABASE=true`                      |
 | `EMAIL_DNS_RECORDS_JSON` | `[{"name":"resend._domainkey.taplens.it","type":"TXT","content":"p=…"}]` | record DNS forniti da Resend (SPF/DKIM/MX); default `[]` |
+| `ENABLE_ACCOUNT_SYNC`    | `true` / non impostata                                                   | opzionale, **spenta di default**. Account gratuito + sync (ADR-0017): con `true` OpenTofu configura Supabase Auth (OTP a 6 cifre via SMTP Resend, con `SUPABASE_PROJECT_REF`, `RESEND_API_KEY`, `RESEND_FROM`) il sito mostra la sezione account della privacy policy (`PUBLIC_ACCOUNT_SYNC`) e l'estensione viene costruita con la UI dell'account (`WXT_ACCOUNT_SYNC`, costante di build: spenta, il codice non entra nel bundle). Ordine di accensione: ADR-0017. |
 
 ### Backend (`supabase/`)
 
 | Nome                        | Esempio / formato                          | Note                                                    |
 | --------------------------- | ------------------------------------------ | ------------------------------------------------------- |
-| `SUPABASE_PROJECT_REF`      | `abcdefghijklmnop`                         | output `supabase_project_ref` di OpenTofu               |
+| `SUPABASE_PROJECT_REF`      | `abcdefghijklmnop`                         | output `supabase_project_ref` di OpenTofu; usato anche da `infra.yml` per le impostazioni Auth dell'account (ADR-0017) |
 | `ENABLE_BACKEND_DEPLOY`     | `true`                                     | finché non è `true` il workflow backend non parte       |
 | `TELEMETRY_ALLOWED_ORIGINS` | `chrome-extension://<CHROME_EXTENSION_ID>` | CORS della funzione di telemetria (separati da virgola) |
 
@@ -137,7 +138,7 @@ Tutte a livello di **repository**.
 | Nome                    | Esempio / formato              | Note                                                   |
 | ----------------------- | ------------------------------ | ------------------------------------------------------ |
 | `RESEND_SEGMENT_ID`     | ID del segment iscritti        | resend.com → Audience → Segments                       |
-| `RESEND_FROM`           | `TapLens <updates@taplens.it>` | dominio verificato su Resend                           |
+| `RESEND_FROM`           | `TapLens <updates@taplens.it>` | dominio verificato su Resend; formato `Nome <indirizzo>` obbligatorio (è anche il mittente dei codici di accesso, `infra.yml`) |
 | `RELEASE_EMAIL_DRY_RUN` | `true` / `false`               | opzionale; `true` per provare la release senza inviare |
 
 ## 4. Chrome Web Store (OAuth 2.0 con refresh token)
