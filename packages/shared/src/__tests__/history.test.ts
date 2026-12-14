@@ -46,6 +46,13 @@ describe('history filters and summaries', () => {
     expect(filterMatches(all, {})).toHaveLength(3);
   });
 
+  it('filters by deck revision, with "" for the deck as saved', () => {
+    const revision = '00000000-0000-4000-8000-0000000000ee';
+    const list = [match(1, { deckId: id(99), deckRevisionId: revision }), match(2, { deckId: id(99) })];
+    expect(filterMatches(list, { deckRevisionId: revision }).map((m) => m.id)).toEqual([id(1)]);
+    expect(filterMatches(list, { deckRevisionId: '' }).map((m) => m.id)).toEqual([id(2)]);
+  });
+
   it('scores games and summarises by format', () => {
     expect(gameScore(all[0] as Match)).toEqual({ won: 2, lost: 1 });
     const byFormat = summarizePerformance(all).byFormat;

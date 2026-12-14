@@ -9,6 +9,8 @@ export interface HistoryFilter {
   readonly format?: Format;
   readonly result?: GameResult;
   readonly opponentArchetypeId?: string;
+  /** Deck revision (card diff) the match was played with; `''` = the deck as saved (no revision). */
+  readonly deckRevisionId?: string;
   /** Inclusive ISO date-time bounds on `startedAt`. */
   readonly from?: string;
   readonly to?: string;
@@ -21,6 +23,7 @@ export const filterMatches = (matches: readonly Match[], filter: HistoryFilter):
       (filter.format === undefined || m.format === filter.format) &&
       (filter.result === undefined || m.result === filter.result) &&
       (filter.opponentArchetypeId === undefined || m.opponentArchetypeId === filter.opponentArchetypeId) &&
+      (filter.deckRevisionId === undefined || (m.deckRevisionId ?? '') === filter.deckRevisionId) &&
       (filter.from === undefined || m.startedAt >= filter.from) &&
       (filter.to === undefined || m.startedAt <= filter.to),
   );
