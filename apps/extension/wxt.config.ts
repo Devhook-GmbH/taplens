@@ -7,6 +7,7 @@ import { assertCompleteTranslations } from '@taplens/shared/i18n/schema';
 import { overlayLabels } from '@taplens/ui/i18n';
 import { defineConfig } from 'wxt';
 import { extensionMessages, storeMessagesJson } from './src/locales';
+import { accountMessages } from './src/locales/account';
 
 // Local dev reads an untracked .env; CI injects GitHub `vars.*` (already-set variables win).
 if (existsSync('.env')) process.loadEnvFile('.env');
@@ -28,6 +29,7 @@ export default defineConfig({
     'build:before': () => {
       parseEnv(ExtensionEnvSchema, process.env, 'extension');
       assertCompleteTranslations('extension', extensionMessages);
+      assertCompleteTranslations('account', accountMessages);
       assertCompleteTranslations('overlay', overlayLabels);
     },
     // Store listing in 5 languages, generated from the type-checked dictionaries (single source).
@@ -65,7 +67,15 @@ export default defineConfig({
                 strict_min_version: FIREFOX_MIN_VERSION,
                 // Anonymous sideboard telemetry is technical data: on Firefox it is sent only after the
                 // user grants this optional consent (checked at runtime, fail closed).
-                data_collection_permissions: { required: ['none'], optional: ['technicalAndInteraction'] },
+                // With the optional account (ADR-0017): e-mail and the player's own game data, also
+                // optional and requested in the sign-in click.
+                data_collection_permissions: {
+                  required: ['none'],
+                  optional: [
+                    'technicalAndInteraction',
+                    ...(env.WXT_ACCOUNT_SYNC ? ['personallyIdentifyingInfo', 'websiteContent'] : []),
+                  ],
+                },
               },
               gecko_android: { strict_min_version: FIREFOX_ANDROID_MIN_VERSION },
             },
