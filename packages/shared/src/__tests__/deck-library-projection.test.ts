@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { BRIDGE_SOURCE, BRIDGE_VERSION, BridgeEnvelopeSchema } from '../endstep/bridge.ts';
 import { BridgeExternalDeckSchema } from '../endstep/deck-library.ts';
-import { DECK_LIBRARY_LIMITS, projectDeckLibrary } from '../endstep/deck-library-projection.ts';
+import {
+  DECK_LIBRARY_LIMITS,
+  projectDeckIndex,
+  projectDeckLibrary,
+  projectFolders,
+} from '../endstep/deck-library-projection.ts';
 
 const SECRETS = [
   'eyJhbGciOiJIUzI1NiJ9.secret-access',
@@ -151,7 +156,7 @@ describe('projectDeckLibrary: shapes', () => {
 });
 
 describe('projectDeckLibrary: bounds and garbage', () => {
-  it('skips decks without id, title, known format or mainboard', () => {
+  it('skips decks without id, title or mainboard', () => {
     expect(
       project([
         { ...burn, id: undefined },
@@ -159,14 +164,45 @@ describe('projectDeckLibrary: bounds and garbage', () => {
         { ...burn, id: Number.NaN },
         { ...burn, id: 'x'.repeat(DECK_LIBRARY_LIMITS.id + 1) },
         { ...burn, name: '   ' },
-        { ...burn, format: 'Oathbreaker' },
-        { ...burn, format: undefined },
         { ...burn, mainboard: [] },
         { ...burn, mainboard: [{ name: 'X', count: 0 }] },
         'not a deck',
         null,
       ]),
     ).toEqual([]);
+  });
+
+  it('keeps a deck of a format we do not name (casual, Canadian Highlander…) as other', () => {
+    const decks = project([
+      { ...burn, id: 'a', format: 'constructed', formatId: 'canadian-highlander' },
+      { ...burn, id: 'b', format: undefined },
+      { ...burn, id: 'c', format: 'Oathbreaker' },
+    ]);
+    expect(decks.map((d) => [d.id, d.format])).toEqual([
+      ['a', 'other'],
+      ['b', 'other'],
+      ['c', 'other'],
+    ]);
+  });
+
+  it("counts a singleton deck's commanders in its main deck (game client: `commanders` beside `cards`)", () => {
+    const [deck] = project([
+      {
+        id: 'dc',
+        name: 'Atraxa',
+        formatId: 'duel-commander',
+        commanders: [{ name: 'Atraxa, Grand Unifier', quantity: 1 }],
+        cards: [{ name: 'Sol Ring', quantity: 1 }],
+      },
+      { id: 'one', name: 'Solo', formatId: 'duel-commander', commanders: 'Kenrith', cards: ['Island'] },
+    ]);
+    expect(deck).toMatchObject({
+      format: 'commander',
+      mainboard: [
+        { name: 'Atraxa, Grand Unifier', count: 1 },
+        { name: 'Sol Ring', count: 1 },
+      ],
+    });
   });
 
   it('merges duplicate names case-insensitively and caps counts, entries, titles and folders', () => {
@@ -286,5 +322,57 @@ describe('projectDeckLibrary: privacy (allow-list only)', () => {
     input.name = 'changed';
     expect(deck?.name).toBe('Burn');
     expect(deck?.mainboard[0]?.count).toBe(4);
+  });
+});
+
+describe('projectDeckIndex / projectFolders (ADR-0026)', () => {
+  const A = '00000000-0000-4000-8000-0000000000a1';
+  it('lists decks without cards, folder paths from the folder list, UUID ids only', () => {
+    const folders = projectFolders([
+      { id: 'root', name: 'Paper', parentId: null },
+      { id: 'sub', name: '  Premodern ', parentId: 'root' },
+      { id: 'loop-a', name: 'A', parentId: 'loop-b' },
+      { id: 'loop-b', name: 'B', parentId: 'loop-a' },
+      { id: 'nameless', parentId: null },
+      'junk',
+    ]);
+    expect(folders.get('sub')).toBe('Paper / Premodern');
+    expect(folders.get('loop-a')?.split(' / ').length).toBeLessThanOrEqual(8); // a cycle ends
+    expect(folders.has('nameless')).toBe(false);
+    expect(
+      projectDeckIndex(
+        [
+          { id: A, name: 'Goblins', formatId: 'Premodern', cardCount: 75, folderId: 'sub', cards: ['x'] },
+          { id: A, name: 'Duplicate' },
+          { id: '00000000-0000-4000-8000-0000000000b2', title: 'Old', cardCount: -3, folder: 'Box' },
+          { id: 'x/../y', name: 'Path' },
+          { id: '00000000-0000-4000-8000-0000000000c3' },
+        ],
+        folders,
+      ),
+    ).toEqual([
+      { id: A, name: 'Goblins', format: 'premodern', folder: 'Paper / Premodern', cardCount: 75 },
+      {
+        id: '00000000-0000-4000-8000-0000000000b2',
+        name: 'Old',
+        format: 'other',
+        folder: 'Box',
+        cardCount: null,
+      },
+    ]);
+  });
+
+  it('never throws on garbage', () => {
+    expect(projectFolders({ folders: 'x' }).size).toBe(0);
+    expect(projectFolders({ folders: [{ id: 'f', name: 'F' }] }).get('f')).toBe('F');
+    expect(projectFolders(null).size).toBe(0);
+    expect(projectDeckIndex(null)).toEqual([]);
+    const hostile = new Proxy([], {
+      get() {
+        throw new Error('trap');
+      },
+    });
+    expect(projectDeckIndex(hostile)).toEqual([]);
+    expect(projectFolders(hostile).size).toBe(0);
   });
 });

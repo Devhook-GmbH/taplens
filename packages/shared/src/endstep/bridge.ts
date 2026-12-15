@@ -1,9 +1,21 @@
 import * as z from 'zod/mini';
 import { FORMATS } from '../schemas/formats.ts';
-import { BridgeExternalDeckSchema, MAX_LIBRARY_DECKS } from './deck-library.ts';
+import {
+  BridgeDeckIndexEntrySchema,
+  BridgeExternalDeckSchema,
+  MAX_DECK_READS,
+  MAX_LIBRARY_DECKS,
+} from './deck-library.ts';
 import { BRIDGE_SOURCE, BRIDGE_VERSION, MAX_OWN_CARDS } from './protocol.ts';
 
-export { type BridgeExternalDeck, BridgeExternalDeckSchema, MAX_LIBRARY_DECKS } from './deck-library.ts';
+export {
+  type BridgeDeckIndexEntry,
+  BridgeDeckIndexEntrySchema,
+  type BridgeExternalDeck,
+  BridgeExternalDeckSchema,
+  MAX_DECK_READS,
+  MAX_LIBRARY_DECKS,
+} from './deck-library.ts';
 export { BRIDGE_SOURCE, BRIDGE_VERSION };
 
 /**
@@ -113,5 +125,26 @@ export const BridgeEnvelopeSchema = z.discriminatedUnion('kind', [
     kind: z.literal('deck-library'),
     decks: z.array(BridgeExternalDeckSchema).check(z.maxLength(MAX_LIBRARY_DECKS)),
   }),
+  /** The viewer's deck list without cards (ADR-0026): which saved decks exist on the client. */
+  z.strictObject({
+    source: z.literal(BRIDGE_SOURCE),
+    version: z.literal(BRIDGE_VERSION),
+    kind: z.literal('deck-index'),
+    decks: z.array(BridgeDeckIndexEntrySchema).check(z.maxLength(MAX_LIBRARY_DECKS)),
+  }),
 ]);
+
+/**
+ * The other direction (ADR-0026): the isolated script asks the tap to read these saved decks in full
+ * (new or changed ones of the last deck list). Parsed in the page by `readDecksRequest` (no Zod).
+ */
+export const READ_DECKS_KIND = 'read-decks';
+export const ReadDecksRequestSchema = z.strictObject({
+  source: z.literal(BRIDGE_SOURCE),
+  version: z.literal(BRIDGE_VERSION),
+  kind: z.literal(READ_DECKS_KIND),
+  ids: z
+    .array(z.string().check(z.regex(/^[0-9a-f-]{36}$/)))
+    .check(z.minLength(1), z.maxLength(MAX_DECK_READS)),
+});
 export type BridgeEnvelope = z.infer<typeof BridgeEnvelopeSchema>;

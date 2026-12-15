@@ -28,3 +28,17 @@ export const BridgeExternalDeckSchema = z.strictObject({
   sideboard: z.array(BridgeCardEntry).check(z.maxLength(L.sideEntries)),
 });
 export type BridgeExternalDeck = z.infer<typeof BridgeExternalDeckSchema>;
+
+/** One entry of the viewer's deck list as it crosses the bridge (ADR-0026): no cards. */
+export const BridgeDeckIndexEntrySchema = z.strictObject({
+  id: z.string().check(z.regex(/^[0-9a-f-]{36}$/)),
+  name: z.string().check(z.trim(), z.minLength(1), z.maxLength(L.name)),
+  format: z.enum(FORMATS),
+  folder: z.nullable(z.string().check(z.trim(), z.minLength(1), z.maxLength(L.folder))),
+  cardCount: z.nullable(z.int().check(z.minimum(0), z.maximum(1000))),
+});
+export type BridgeDeckIndexEntry = z.infer<typeof BridgeDeckIndexEntrySchema>;
+export const DeckIndexSchema = z.array(BridgeDeckIndexEntrySchema).check(z.maxLength(L.decks));
+
+/** Most saved decks the tap reads in full after one deck list (the rest: at the next visit). */
+export const MAX_DECK_READS = 60;

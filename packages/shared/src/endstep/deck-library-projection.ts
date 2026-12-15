@@ -52,6 +52,8 @@ const NAME_KEYS = ['name', 'title'] as const;
 const FORMAT_KEYS = ['formatId', 'format', 'formatName', 'legality'] as const;
 const FOLDER_KEYS = ['folder', 'folderName', 'category', 'tag', 'tags'] as const;
 const MAIN_KEYS = ['mainboard', 'mainBoard', 'main', 'maindeck', 'cards'] as const;
+/** Commander(s) of a singleton deck, listed apart from `cards` on the game client: part of the deck. */
+const COMMANDER_KEYS = ['commanders', 'commander'] as const;
 const SIDE_KEYS = ['sideboard', 'sideBoard', 'side'] as const;
 const CARD_NAME_KEYS = ['name', 'cardName'] as const;
 const COUNT_KEYS = ['count', 'quantity', 'qty', 'amount'] as const;
@@ -154,10 +156,16 @@ const projectDeck = (v: unknown, inheritedFolder: string | null): ProjectedDeck 
   if (!isDict(v)) return null;
   const id = deckId(v);
   const name = text(first(v, NAME_KEYS), DECK_LIBRARY_LIMITS.name, true);
+  // A format we do not name (casual, Canadian Highlander, Momir…) is still the player's deck: 'other'.
   const format =
-    FORMAT_KEYS.map((key) => normalizeFormatName(label(v[key], 40))).find((f) => f !== null) ?? null;
-  if (id === null || name === null || format === null) return null;
-  const entries = [...entriesOf(first(v, MAIN_KEYS), 'main'), ...entriesOf(first(v, SIDE_KEYS), 'side')];
+    FORMAT_KEYS.map((key) => normalizeFormatName(label(v[key], 40))).find((f) => f !== null) ?? 'other';
+  if (id === null || name === null) return null;
+  const commanders = first(v, COMMANDER_KEYS);
+  const entries = [
+    ...entriesOf(Array.isArray(commanders) || commanders === undefined ? commanders : [commanders], 'main'),
+    ...entriesOf(first(v, MAIN_KEYS), 'main'),
+    ...entriesOf(first(v, SIDE_KEYS), 'side'),
+  ];
   const mainboard = board(entries, 'main', DECK_LIBRARY_LIMITS.mainEntries);
   if (mainboard.length === 0) return null;
   return {
@@ -204,6 +212,84 @@ export const projectDeckLibrary = (raw: unknown): ProjectedDeck[] => {
       if (decks.length === DECK_LIBRARY_LIMITS.decks) break;
     }
     return decks;
+  } catch {
+    return [];
+  }
+};
+
+/** One entry of the viewer's deck list (no cards): enough to tell which saved decks are new or changed. */
+export interface ProjectedDeckIndexEntry {
+  readonly id: string;
+  readonly name: string;
+  readonly format: FormatName;
+  readonly folder: string | null;
+  /** Cards in the deck as the client counts them; null when not sent. */
+  readonly cardCount: number | null;
+}
+
+const UUID = /^[0-9a-f-]{36}$/;
+
+/**
+ * Folder paths of the client's folder list (`[{ id, name, parentId }]`), "Parent / Child" as the
+ * client shows them. Never throws.
+ */
+export const projectFolders = (raw: unknown): Map<string, string> => {
+  const paths = new Map<string, string>();
+  try {
+    const list = Array.isArray(raw) ? raw : isDict(raw) && Array.isArray(raw.folders) ? raw.folders : [];
+    const byId = new Map<string, { name: string; parent: string | null }>();
+    for (const f of list.slice(0, 500)) {
+      if (!isDict(f) || typeof f.id !== 'string') continue;
+      const name = text(f.name, DECK_LIBRARY_LIMITS.folder, true);
+      if (name) byId.set(f.id, { name, parent: typeof f.parentId === 'string' ? f.parentId : null });
+    }
+    for (const id of byId.keys()) {
+      const parts: string[] = [];
+      for (let at: string | null = id, depth = 0; at && depth < 8; depth++) {
+        const f = byId.get(at);
+        if (!f) break;
+        parts.unshift(f.name);
+        at = f.parent;
+      }
+      paths.set(id, parts.join(' / ').slice(0, DECK_LIBRARY_LIMITS.folder).trim());
+    }
+  } catch {
+    // Nothing usable: decks keep no folder.
+  }
+  return paths;
+};
+
+/**
+ * The client's deck-list response (`[{ id, name, format, formatId, cardCount, folderId }]`) on the
+ * same allow-list as a deck, without cards. Only UUID ids (the tap builds same-origin URLs from them).
+ */
+export const projectDeckIndex = (
+  raw: unknown,
+  folders: ReadonlyMap<string, string> = new Map(),
+): ProjectedDeckIndexEntry[] => {
+  try {
+    const out: ProjectedDeckIndexEntry[] = [];
+    const ids = new Set<string>();
+    for (const { deck } of candidatesOf(raw)) {
+      if (!isDict(deck)) continue;
+      const id = deckId(deck);
+      const name = text(first(deck, NAME_KEYS), DECK_LIBRARY_LIMITS.name, true);
+      if (id === null || !UUID.test(id) || name === null || ids.has(id)) continue;
+      ids.add(id);
+      const count = deck.cardCount;
+      out.push({
+        id,
+        name,
+        format:
+          FORMAT_KEYS.map((key) => normalizeFormatName(label(deck[key], 40))).find((f) => f !== null) ??
+          'other',
+        folder: (typeof deck.folderId === 'string' ? folders.get(deck.folderId) : null) || folderOf(deck),
+        cardCount:
+          typeof count === 'number' && Number.isInteger(count) && count >= 0 && count <= 1000 ? count : null,
+      });
+      if (out.length === DECK_LIBRARY_LIMITS.decks) break;
+    }
+    return out;
   } catch {
     return [];
   }

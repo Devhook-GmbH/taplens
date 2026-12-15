@@ -7,7 +7,7 @@
  *
  * Trademark note: "Endstep" may appear only in compatibility statements, never in product naming.
  */
-export const CONTRACT_VERSION = '2026.12.15.1';
+export const CONTRACT_VERSION = '2026.12.15.2';
 
 export const ENDSTEP_ORIGIN = 'https://endstep.cc';
 
@@ -144,6 +144,34 @@ export const PROTOCOL_CONTRACT = {
 export const API_CONTRACT = {
   matchDetailsPath: /^\/api\/matches\/[0-9a-f-]{36}$/,
   deckPath: /^\/api\/decks\/[0-9a-f-]{36}$/,
+  /**
+   * The viewer's deck list (`[{ id, name, format, formatId, cardCount, folderId }]`, no cards) and
+   * folders (`[{ id, name, parentId }]`), read from the client's own GET responses (ADR-0026): they
+   * say which saved decks exist, so only new or changed ones are read in full.
+   */
+  deckListPath: /^\/api\/decks$/,
+  foldersPath: /^\/api\/folders$/,
+  /** Full list of one saved deck, read by the tap itself: GET, same origin, cookies only (ADR-0026). */
+  deckUrl: (id: string) => `/api/decks/${id}`,
+  deckId: /^[0-9a-f-]{36}$/,
   formatKeys: ['formatId', 'format'],
   ownDeckKey: 'myDeck',
+} as const;
+
+/**
+ * The client's PUBLIC metagame API (ADR-0026), unauthenticated, read by the background without
+ * cookies: per format, the archetypes by share (`decks.items[]`: name, slug, share.rate, players)
+ * and each archetype's cards by play rate (`cards.items[]`: name, playRate.rate). Verified live on
+ * 2026-12-15: 300 requests per minute per client (`x-ratelimit-remaining`, `x-ratelimit-reset`,
+ * `retry-after` on 429/503), no ETag; each format carries a `derivationVersion` that changes when
+ * its data is rebuilt, used as the change marker.
+ */
+export const METAGAME_API = {
+  formats: `${ENDSTEP_ORIGIN}/api/metagame/v1/formats`,
+  archetypes: (formatId: string) =>
+    `${ENDSTEP_ORIGIN}/api/metagame/v1/${encodeURIComponent(formatId)}/decks?pageSize=50&page=1`,
+  cards: (formatId: string, slug: string) =>
+    `${ENDSTEP_ORIGIN}/api/metagame/v1/${encodeURIComponent(formatId)}/decks/${encodeURIComponent(slug)}/cards?pageSize=50`,
+  /** Requests per window always left to the client itself (the player may be on the site). */
+  reserve: 150,
 } as const;
