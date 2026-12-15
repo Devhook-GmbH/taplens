@@ -6,6 +6,11 @@ export interface OverlayErrorBoundaryProps {
   /** Report the failure (e.g. to the diagnostic log). Must not throw. */
   readonly onError?: (error: Error, info: ErrorInfo) => void;
   readonly label?: string;
+  /** Delay before the overlay is rendered again after a failure. */
+  readonly retryMs?: number;
+  /** Failures within `windowMs` after which the fallback stays (a fault that is not transient). */
+  readonly maxFailures?: number;
+  readonly windowMs?: number;
 }
 
 interface State {
@@ -14,10 +19,14 @@ interface State {
 
 /**
  * Fallback UI for the injected overlay: if rendering fails, show an inert, dimmed lens icon instead
- * of a broken panel — and never let the error propagate into the host page.
+ * of a broken panel — and never let the error propagate into the host page. The overlay is tried
+ * again after `retryMs` (one odd game state must not cost the rest of the session), unless it keeps
+ * failing (`maxFailures` within `windowMs`): then the icon stays until the page is reloaded.
  */
 export class OverlayErrorBoundary extends Component<OverlayErrorBoundaryProps, State> {
   override state: State = { failed: false };
+  private failures: number[] = [];
+  private timer: ReturnType<typeof setTimeout> | undefined;
 
   static getDerivedStateFromError(): State {
     return { failed: true };
@@ -29,6 +38,16 @@ export class OverlayErrorBoundary extends Component<OverlayErrorBoundaryProps, S
     } catch {
       // Reporting is best-effort.
     }
+    const now = Date.now();
+    const { retryMs = 3_000, maxFailures = 3, windowMs = 60_000 } = this.props;
+    this.failures = [...this.failures.filter((at) => now - at < windowMs), now];
+    clearTimeout(this.timer);
+    if (this.failures.length <= maxFailures)
+      this.timer = setTimeout(() => this.setState({ failed: false }), retryMs);
+  }
+
+  override componentWillUnmount(): void {
+    clearTimeout(this.timer);
   }
 
   override render() {

@@ -1,9 +1,16 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { OverlayErrorBoundary } from './OverlayErrorBoundary';
 
 const Boom = (): never => {
   throw new Error('render failed');
+};
+
+/** Fails while `flaky.fail` is set (a transient fault). */
+const flaky = { fail: true };
+const Flaky = () => {
+  if (flaky.fail) throw new Error('odd state');
+  return <p>back</p>;
 };
 
 describe('<OverlayErrorBoundary />', () => {
@@ -43,5 +50,37 @@ describe('<OverlayErrorBoundary />', () => {
       </OverlayErrorBoundary>,
     );
     expect(screen.getByRole('status')).toBeInTheDocument();
+  });
+
+  it('renders the overlay again after a transient failure', () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    flaky.fail = true;
+    render(
+      <OverlayErrorBoundary retryMs={1000}>
+        <Flaky />
+      </OverlayErrorBoundary>,
+    );
+    expect(screen.getByRole('status')).toBeInTheDocument();
+    flaky.fail = false;
+    act(() => vi.advanceTimersByTime(1000));
+    expect(screen.getByText('back')).toBeInTheDocument();
+    vi.useRealTimers();
+  });
+
+  it('keeps the fallback when the overlay keeps failing', () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const onError = vi.fn();
+    const { unmount } = render(
+      <OverlayErrorBoundary retryMs={10} maxFailures={2} onError={onError}>
+        <Boom />
+      </OverlayErrorBoundary>,
+    );
+    for (let i = 0; i < 5; i++) act(() => vi.advanceTimersByTime(10));
+    expect(onError).toHaveBeenCalledTimes(3); // first failure + two retries, then it gives up
+    expect(screen.getByRole('status')).toBeInTheDocument();
+    unmount();
+    vi.useRealTimers();
   });
 });
