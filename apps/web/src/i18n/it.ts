@@ -151,6 +151,53 @@ export const it: Dictionary = {
       'TapLens è un progetto indipendente, non affiliato, sponsorizzato o approvato da Endstep o da Wizards of the Coast. Magic: The Gathering è un marchio di Wizards of the Coast LLC.',
     madeBy: 'Un prodotto',
   },
+  updates: {
+    title: 'Novità sulle versioni',
+    hint: 'Un’email quando esce una nuova versione. Nient’altro, e ti cancelli con un clic.',
+    label: 'Indirizzo email',
+    placeholder: 'tu@esempio.it',
+    submit: 'Avvisami',
+    consent: 'Prima ti mandiamo un’email di conferma: non succede nulla finché non confermi.',
+    privacyLink: 'Come trattiamo il tuo indirizzo',
+    honeypot: 'Lascia vuoto questo campo',
+    page: {
+      title: 'Novità sulle versioni · TapLens',
+      description: 'Ricevi un’email quando esce una nuova versione di TapLens.',
+      heading: 'Ricevi le novità sulle versioni',
+      intro: 'Un’email quando esce una nuova versione di TapLens, con cosa è cambiato. Nient’altro.',
+      back: 'Torna a TapLens',
+      checkEmail: {
+        title: 'Controlla la posta',
+        body: 'Se l’indirizzo è valido, ti stiamo inviando un’email di conferma. Apri il link che contiene entro 48 ore per confermare.',
+      },
+      confirmed: {
+        title: 'Iscrizione confermata',
+        body: 'Riceverai un’email quando esce una nuova versione di TapLens. Ogni email contiene il link per cancellarti.',
+      },
+      expired: {
+        title: 'Questo link non funziona più',
+        body: 'I link di conferma valgono 48 ore. Chiedine uno nuovo qui sotto.',
+      },
+      invalid: {
+        title: 'Controlla l’indirizzo',
+        body: 'Non sembra un indirizzo email valido. Riprova qui sotto.',
+      },
+      busy: {
+        title: 'Troppe richieste in questo momento',
+        body: 'Limitiamo le email di conferma per proteggere la casella di tutti. Riprova tra un’ora.',
+      },
+      error: {
+        title: 'Qualcosa è andato storto',
+        body: 'La richiesta non è andata a buon fine. Riprova tra qualche minuto.',
+      },
+      confirm: {
+        title: 'Conferma l’iscrizione',
+        body: 'Premi il pulsante per ricevere un’email a ogni nuova versione di TapLens.',
+        button: 'Conferma l’iscrizione',
+        noscript: 'Per confermare serve JavaScript: attivalo per questa pagina e riapri il link dell’email.',
+      },
+    },
+  },
   langSwitch: { label: 'Lingua' },
   notFound: {
     meta: 'Pagina non trovata.',
@@ -186,7 +233,7 @@ export const it: Dictionary = {
           items: [
             '**Statistiche anonime sulle sidate** (disattivate di default: inviate solo se le attivi nell’estensione): carte entrate e uscite dal sideboard, archetipi, numero del game, mano o pesca, esito e settimana ISO. Non contengono nome utente, indirizzo IP né identificativi di dispositivo o di sessione e servono solo a calcolare i suggerimenti aggregati della community; l’indirizzo IP necessario al trasporto della richiesta non viene registrato. Base giuridica: il tuo consenso (art. 6, par. 1, lett. a GDPR e art. 122 del Codice privacy, che recepisce l’art. 5, par. 3 della direttiva ePrivacy), revocabile in qualsiasi momento con lo stesso interruttore, senza pregiudicare gli invii precedenti. In Firefox vengono inviate solo se concedi anche l’autorizzazione del browser alla raccolta dati.',
             '**Segnalazione bug** (solo su tua iniziativa): versione dell’estensione, tipo e versione del browser, eventi diagnostici ripuliti da email, URL con parametri, IP e token, e la descrizione che scrivi. Puoi rivedere lo snapshot prima dell’invio. Base giuridica: tua richiesta di assistenza (art. 6.1.b GDPR).',
-            '**Email di aggiornamento**: indirizzo email, solo previo tuo consenso, revocabile in ogni momento tramite il link presente in ogni email (art. 6.1.a).',
+            '**Email di aggiornamento**: indirizzo email, solo previo tuo consenso, espresso confermando il link dell’email che ti inviamo dopo l’iscrizione (double opt-in) e revocabile in ogni momento tramite il link presente in ogni email (art. 6.1.a). Come prova del consenso e per limitare gli abusi conserviamo un registro pseudonimo: un hash con chiave dell’indirizzo (mai l’indirizzo stesso) con le date delle email di conferma e della tua conferma.',
             '**Sito web**: il sito è statico, non usa cookie di profilazione né strumenti di analisi. Il fornitore di hosting può trattare log tecnici di sicurezza (indirizzo IP, user agent) per il tempo strettamente necessario (art. 6.1.f, legittimo interesse alla sicurezza del servizio).',
             '**Aggiornamento del catalogo degli archetipi**: al massimo una volta al giorno e mai durante un match, l’estensione scarica dal nostro sito il catalogo pubblico degli archetipi, per riconoscere mazzi e formati senza connessione. La richiesta non contiene dati personali, cookie, identificativi né dati di gioco; come per ogni visita al sito, il fornitore di hosting può trattare l’indirizzo IP nei log tecnici di sicurezza per il tempo strettamente necessario (art. 6.1.f GDPR, legittimo interesse a mantenere aggiornata la funzione e sicuro il servizio).',
             '**Metagame di endstep.cc e i tuoi mazzi**: al massimo una volta all’ora e solo per i formati cambiati, l’estensione legge direttamente da endstep.cc le statistiche pubbliche del suo metagame (archetipi e carte più giocate), senza cookie né dati che ti riguardano, per riconoscere gli archetipi avversari con gli stessi nomi che vedi lì. Su endstep.cc legge anche la lista completa dei tuoi mazzi salvati nuovi o modificati, con la sessione con cui hai già effettuato l’accesso; nulla viene inviato a noi e le liste restano sul tuo dispositivo. endstep.cc è un terzo indipendente: come per ogni richiesta, riceve il tuo indirizzo IP, secondo la propria informativa (art. 6.1.f GDPR, legittimo interesse alle funzioni che usi).',
@@ -195,14 +242,14 @@ export const it: Dictionary = {
         {
           heading: '4. Responsabili del trattamento e trasferimenti',
           paragraphs: [
-            'Ci avvaliamo di fornitori nominati responsabili del trattamento ai sensi dell’art. 28 GDPR: Cloudflare (hosting del sito), Supabase (statistiche anonime e segnalazioni di bug, regione UE), Resend (invio e-mail). Eventuali trasferimenti fuori dall’UE si basano sull’EU-US Data Privacy Framework o sulle Clausole Contrattuali Standard.',
+            'Ci avvaliamo di fornitori nominati responsabili del trattamento ai sensi dell’art. 28 GDPR: Cloudflare (hosting del sito), Supabase (statistiche anonime, segnalazioni di bug e iscrizioni agli aggiornamenti, regione UE), Resend (invio e-mail). Eventuali trasferimenti fuori dall’UE si basano sull’EU-US Data Privacy Framework o sulle Clausole Contrattuali Standard.',
           ],
           items: [],
         },
         {
           heading: '5. Conservazione',
           paragraphs: [
-            'I dati locali restano sul tuo dispositivo finché non disinstalli l’estensione o non li elimini dalle impostazioni. Le statistiche anonime sulle sidate sono cancellate automaticamente 12 mesi dopo la settimana a cui si riferiscono. L’indirizzo e-mail per gli aggiornamenti è conservato finché non annulli l’iscrizione o non ci chiedi di cancellarlo. Le segnalazioni di bug sono cancellate entro 12 mesi dalla chiusura.',
+            'I dati locali restano sul tuo dispositivo finché non disinstalli l’estensione o non li elimini dalle impostazioni. Le statistiche anonime sulle sidate sono cancellate automaticamente 12 mesi dopo la settimana a cui si riferiscono. L’indirizzo e-mail per gli aggiornamenti è conservato finché non annulli l’iscrizione o non ci chiedi di cancellarlo; il registro di una richiesta mai confermata è cancellato dopo 30 giorni. Le segnalazioni di bug sono cancellate entro 12 mesi dalla chiusura.',
           ],
           items: [],
         },

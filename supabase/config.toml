@@ -35,3 +35,9 @@ import_map = "./functions/deno.json"
 # The gateway rejects requests without a valid Supabase Auth JWT before the function runs.
 verify_jwt = true
 import_map = "./functions/deno.json"
+
+[functions.updates]
+# Release-update e-mails (ADR-0027): a plain HTML form on the landing posts here, so there is no JWT.
+# Abuse is bounded in the function: Origin check, honeypot, per-address and global limits (database).
+verify_jwt = false
+import_map = "./functions/deno.json"

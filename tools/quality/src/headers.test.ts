@@ -81,11 +81,23 @@ describe('security headers', () => {
       cspProblems('/admin', CSP.replace("connect-src 'self'", "connect-src 'self' http://evil.test"), {
         allowConnectOrigins: true,
       }),
-    ).toEqual(['/admin: CSP connect-src origin http://evil.test must be a single https origin']);
+    ).toEqual(['/admin: CSP origin http://evil.test must be a single https origin']);
     expect(
       cspProblems('/x', CSP.replace("connect-src 'self'", "connect-src 'self' http://localhost:54321"), {
         allowConnectOrigins: true,
       }),
     ).toEqual([]);
+  });
+
+  it('form-action may add one https origin (release-update form, ADR-0027), never a scheme or wildcard', () => {
+    const form = (value: string) => CSP.replace("form-action 'self'", `form-action 'self' ${value}`);
+    expect(cspProblems('/*', form('https://ref.supabase.co'))).toEqual([]);
+    expect(cspProblems('/*', form('https:'))).toEqual([
+      '/*: CSP origin https: must be a single https origin',
+    ]);
+    expect(cspProblems('/*', form('*'))).toEqual(['/*: CSP origin * must be a single https origin']);
+    expect(cspProblems('/*', CSP.replace("form-action 'self'", 'form-action https://x.test'))).toContain(
+      "/*: CSP form-action must include 'self'",
+    );
   });
 });

@@ -1,0 +1,56 @@
+---
+import { HONEYPOT_FIELD, UPDATES_FUNCTION_PATH } from '@taplens/shared/updates';
+import { env } from '../config/env';
+import { type Locale, localePath, t } from '../i18n';
+
+/**
+ * Release-update signup (ADR-0027): a plain HTML form, no JavaScript, no background request. It posts
+ * to the `updates` Edge Function, which sends a confirmation e-mail (double opt-in) and redirects back
+ * to /updates. The hidden field is a honeypot: invisible to people and assistive tech, filled by bots.
+ */
+interface Props {
+  locale: Locale;
+  /** Unique per page: the footer and the /updates page can both render a form. */
+  id: string;
+  /** Visible heading level: the footer uses h2, the /updates page already has its own h1. */
+  heading?: boolean;
+}
+const { locale, id, heading = true } = Astro.props;
+const dict = t(locale).updates;
+const action = new URL(UPDATES_FUNCTION_PATH, env.PUBLIC_SUPABASE_URL).toString();
+const hintId = `${id}-hint`;
+---
+
+<form method="post" action={action} class="max-w-sm" data-updates-signup>
+  {heading && <h2 class="text-xs font-semibold tracking-[0.12em] text-ink-400 uppercase">{dict.title}</h2>}
+  <p id={hintId} class="mt-2 text-sm text-ink-300">{dict.hint}</p>
+  <input type="hidden" name="intent" value="subscribe" />
+  <input type="hidden" name="locale" value={locale} />
+  <label for={id} class="sr-only">{dict.label}</label>
+  <div class="mt-3 flex gap-2">
+    <input
+      id={id}
+      name="email"
+      type="email"
+      required
+      maxlength="254"
+      autocomplete="email"
+      inputmode="email"
+      spellcheck="false"
+      placeholder={dict.placeholder}
+      aria-describedby={hintId}
+      class="min-h-11 min-w-0 flex-1 rounded-full border border-white/10 bg-ink-950/60 px-4 text-sm text-ink-50 placeholder:text-ink-400 transition duration-300 ease-lens hover:border-white/20"
+    />
+    <button
+      type="submit"
+      class="inline-flex min-h-11 shrink-0 items-center rounded-full bg-lens-400 px-4 text-sm font-semibold text-ink-950 transition duration-300 ease-lens hover:bg-lens-300 hover:shadow-glow active:scale-[0.97]"
+    >
+      {dict.submit}
+    </button>
+  </div>
+  <div hidden>
+    <label>{dict.honeypot} <input type="text" name={HONEYPOT_FIELD} tabindex="-1" autocomplete="off" /></label>
+  </div>
+  <p class="mt-2 text-xs leading-relaxed text-ink-400">{dict.consent}</p>
+  <a class="inline-flex min-h-11 items-center text-xs text-ink-200 underline underline-offset-4 hover:text-ink-50" href={localePath(locale, '/privacy')}>{dict.privacyLink}</a>
+</form>

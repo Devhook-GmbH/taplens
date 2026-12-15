@@ -151,6 +151,54 @@ export const de: Dictionary = {
       'TapLens ist ein unabhängiges Projekt und steht in keiner Verbindung zu Endstep oder Wizards of the Coast; es wird von diesen weder gesponsert noch unterstützt. Magic: The Gathering ist eine Marke von Wizards of the Coast LLC.',
     madeBy: 'Ein Produkt von',
   },
+  updates: {
+    title: 'Versions-Updates',
+    hint: 'Eine E-Mail, wenn eine neue Version erscheint. Sonst nichts, und du meldest dich mit einem Klick ab.',
+    label: 'E-Mail-Adresse',
+    placeholder: 'du@beispiel.de',
+    submit: 'Benachrichtigen',
+    consent: 'Zuerst senden wir eine Bestätigungs-E-Mail: Erst nach deiner Bestätigung passiert etwas.',
+    privacyLink: 'So gehen wir mit deiner Adresse um',
+    honeypot: 'Dieses Feld leer lassen',
+    page: {
+      title: 'Versions-Updates · TapLens',
+      description: 'Erhalte eine E-Mail, wenn eine neue Version von TapLens erscheint.',
+      heading: 'Versions-Updates erhalten',
+      intro: 'Eine E-Mail, wenn eine neue Version von TapLens erscheint, mit allen Änderungen. Sonst nichts.',
+      back: 'Zurück zu TapLens',
+      checkEmail: {
+        title: 'Sieh in dein Postfach',
+        body: 'Wenn die Adresse gültig ist, ist eine Bestätigungs-E-Mail unterwegs. Öffne den Link darin innerhalb von 48 Stunden.',
+      },
+      confirmed: {
+        title: 'Abonnement bestätigt',
+        body: 'Du erhältst eine E-Mail, sobald eine neue Version von TapLens erscheint. Jede E-Mail enthält einen Abmeldelink.',
+      },
+      expired: {
+        title: 'Dieser Link funktioniert nicht mehr',
+        body: 'Bestätigungslinks sind 48 Stunden gültig. Fordere unten einen neuen an.',
+      },
+      invalid: {
+        title: 'Prüfe die Adresse',
+        body: 'Das sieht nicht nach einer gültigen E-Mail-Adresse aus. Versuche es unten erneut.',
+      },
+      busy: {
+        title: 'Gerade zu viele Anfragen',
+        body: 'Wir begrenzen Bestätigungs-E-Mails, um alle Postfächer zu schützen. Versuche es in einer Stunde erneut.',
+      },
+      error: {
+        title: 'Etwas ist schiefgelaufen',
+        body: 'Deine Anfrage ist nicht angekommen. Versuche es in ein paar Minuten erneut.',
+      },
+      confirm: {
+        title: 'Bestätige dein Abonnement',
+        body: 'Drücke die Schaltfläche, um bei jeder neuen Version von TapLens eine E-Mail zu erhalten.',
+        button: 'Abonnement bestätigen',
+        noscript:
+          'Zum Bestätigen wird JavaScript benötigt: Aktiviere es für diese Seite und öffne den Link aus der E-Mail erneut.',
+      },
+    },
+  },
   langSwitch: { label: 'Sprache' },
   notFound: {
     meta: 'Seite nicht gefunden.',
@@ -187,7 +235,7 @@ export const de: Dictionary = {
           items: [
             '**Anonyme Sideboard-Statistiken** (standardmäßig aus: nur gesendet, wenn du sie in der Erweiterung einschaltest): ein- und ausgesidete Karten, Archetypen, Game-Nummer, Play/Draw, Ergebnis und ISO-Woche. Sie enthalten keinen Benutzernamen, keine IP-Adresse und keine Geräte- oder Sitzungskennung und dienen nur der Berechnung der aggregierten Community-Empfehlungen; die für den Transport der Anfrage nötige IP-Adresse wird nicht gespeichert. Rechtsgrundlage: deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO und Art. 122 des italienischen Datenschutzgesetzes, der Art. 5 Abs. 3 der ePrivacy-Richtlinie umsetzt), die du jederzeit mit demselben Schalter widerrufen kannst, ohne dass frühere Übermittlungen berührt werden. In Firefox werden sie zusätzlich nur gesendet, wenn du die Berechtigung des Browsers zur Datenerhebung erteilst.',
             '**Bug-Reports** (nur auf deine Initiative): Version der Erweiterung, Browsertyp und -version, Diagnoseereignisse, aus denen E-Mail-Adressen, URLs mit Parametern, IP-Adressen und Tokens entfernt wurden, sowie die von dir verfasste Beschreibung. Du kannst den Snapshot vor dem Senden prüfen. Rechtsgrundlage: deine Supportanfrage (Art. 6 Abs. 1 lit. b DSGVO).',
-            '**Update-E-Mails**: E-Mail-Adresse, nur mit deiner Einwilligung, die du jederzeit über den Link in jeder E-Mail widerrufen kannst (Art. 6 Abs. 1 lit. a DSGVO).',
+            '**Update-E-Mails**: E-Mail-Adresse, nur mit deiner Einwilligung, die du durch den Link in der E-Mail erteilst, die wir dir nach der Anmeldung senden (Double-Opt-in), und jederzeit über den Link in jeder E-Mail widerrufen kannst (Art. 6 Abs. 1 lit. a DSGVO). Als Nachweis der Einwilligung und gegen Missbrauch speichern wir einen pseudonymen Eintrag: einen Schlüssel-Hash der Adresse (nie die Adresse selbst) mit den Zeitpunkten der Bestätigungs-E-Mails und deiner Bestätigung.',
             '**Website**: Die Website ist statisch und verwendet weder Profiling-Cookies noch Analysetools. Der Hosting-Anbieter kann technische Sicherheitsprotokolle (IP-Adresse, User-Agent) für die unbedingt erforderliche Dauer verarbeiten (Art. 6 Abs. 1 lit. f DSGVO, berechtigtes Interesse an der Sicherheit des Dienstes).',
             '**Aktualisierung des Archetyp-Katalogs**: Höchstens einmal täglich und nie während eines Matches lädt die Erweiterung den öffentlichen Archetyp-Katalog von unserer Website, um Decks und Formate offline zu erkennen. Die Anfrage enthält keine personenbezogenen Daten, Cookies, Kennungen oder Spieldaten; wie bei jedem Website-Besuch kann der Hosting-Anbieter die IP-Adresse in technischen Sicherheitsprotokollen für die unbedingt erforderliche Dauer verarbeiten (Art. 6 Abs. 1 lit. f DSGVO, berechtigtes Interesse an einer aktuellen Funktion und der Sicherheit des Dienstes).',
             '**Metagame von endstep.cc und deine Decks dort**: Höchstens einmal pro Stunde und nur für geänderte Formate liest die Erweiterung die öffentlichen Metagame-Statistiken von endstep.cc (Archetypen und ihre meistgespielten Karten) direkt von endstep.cc, ohne Cookies und ohne Daten über dich, um gegnerische Archetypen mit denselben Namen wie dort zu erkennen. Auf endstep.cc liest sie außerdem die vollständige Liste deiner eigenen gespeicherten Decks, die neu sind oder sich geändert haben, mit der Sitzung, mit der du bereits angemeldet bist; nichts wird an uns gesendet, und die Listen bleiben auf deinem Gerät. endstep.cc ist ein unabhängiger Dritter: Wie bei jeder Anfrage erhält es deine IP-Adresse, nach seiner eigenen Datenschutzerklärung (Art. 6 Abs. 1 lit. f DSGVO, berechtigtes Interesse an den Funktionen, die du nutzt).',
@@ -196,14 +244,14 @@ export const de: Dictionary = {
         {
           heading: '4. Auftragsverarbeiter und Übermittlungen',
           paragraphs: [
-            'Wir setzen Dienstleister als Auftragsverarbeiter nach Art. 28 DSGVO ein: Cloudflare (Website-Hosting), Supabase (anonyme Statistiken und Fehlerberichte, EU-Region), Resend (E-Mail-Versand). Übermittlungen außerhalb der EU stützen sich auf das EU-US Data Privacy Framework oder auf Standardvertragsklauseln.',
+            'Wir setzen Dienstleister als Auftragsverarbeiter nach Art. 28 DSGVO ein: Cloudflare (Website-Hosting), Supabase (anonyme Statistiken, Fehlerberichte und Update-Anmeldungen, EU-Region), Resend (E-Mail-Versand). Übermittlungen außerhalb der EU stützen sich auf das EU-US Data Privacy Framework oder auf Standardvertragsklauseln.',
           ],
           items: [],
         },
         {
           heading: '5. Speicherdauer',
           paragraphs: [
-            'Lokale Daten bleiben auf deinem Gerät, bis du die Erweiterung deinstallierst oder sie in den Einstellungen löschst. Anonyme Sideboard-Statistiken werden 12 Monate nach der Woche, auf die sie sich beziehen, automatisch gelöscht. Die E-Mail-Adresse für Updates speichern wir, bis du dich abmeldest oder ihre Löschung verlangst. Fehlerberichte werden spätestens 12 Monate nach ihrem Abschluss gelöscht.',
+            'Lokale Daten bleiben auf deinem Gerät, bis du die Erweiterung deinstallierst oder sie in den Einstellungen löschst. Anonyme Sideboard-Statistiken werden 12 Monate nach der Woche, auf die sie sich beziehen, automatisch gelöscht. Die E-Mail-Adresse für Updates speichern wir, bis du dich abmeldest oder ihre Löschung verlangst; der Eintrag einer nie bestätigten Anfrage wird nach 30 Tagen gelöscht. Fehlerberichte werden spätestens 12 Monate nach ihrem Abschluss gelöscht.',
           ],
           items: [],
         },

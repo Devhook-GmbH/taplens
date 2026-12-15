@@ -151,6 +151,55 @@ export const fr: Dictionary = {
       'TapLens est un projet indépendant, qui n’est ni affilié à Endstep ou à Wizards of the Coast, ni sponsorisé ou approuvé par eux. Magic: The Gathering est une marque de Wizards of the Coast LLC.',
     madeBy: 'Un produit de',
   },
+  updates: {
+    title: 'Nouvelles versions',
+    hint: 'Un e-mail à chaque nouvelle version. Rien d’autre, et un clic suffit pour se désabonner.',
+    label: 'Adresse e-mail',
+    placeholder: 'vous@exemple.fr',
+    submit: 'Me prévenir',
+    consent:
+      'Nous envoyons d’abord un e-mail de confirmation : rien ne se passe tant que vous ne confirmez pas.',
+    privacyLink: 'Comment nous traitons votre adresse',
+    honeypot: 'Laissez ce champ vide',
+    page: {
+      title: 'Nouvelles versions · TapLens',
+      description: 'Recevez un e-mail à chaque nouvelle version de TapLens.',
+      heading: 'Recevoir les nouvelles versions',
+      intro: 'Un e-mail à chaque nouvelle version de TapLens, avec ce qui a changé. Rien d’autre.',
+      back: 'Retour à TapLens',
+      checkEmail: {
+        title: 'Consultez votre boîte de réception',
+        body: 'Si l’adresse est valide, un e-mail de confirmation est en route. Ouvrez le lien qu’il contient dans les 48 heures pour confirmer.',
+      },
+      confirmed: {
+        title: 'Abonnement confirmé',
+        body: 'Vous recevrez un e-mail à chaque nouvelle version de TapLens. Chaque e-mail contient un lien de désabonnement.',
+      },
+      expired: {
+        title: 'Ce lien ne fonctionne plus',
+        body: 'Les liens de confirmation sont valables 48 heures. Demandez-en un nouveau ci-dessous.',
+      },
+      invalid: {
+        title: 'Vérifiez l’adresse',
+        body: 'Cela ne ressemble pas à une adresse e-mail valide. Réessayez ci-dessous.',
+      },
+      busy: {
+        title: 'Trop de demandes en ce moment',
+        body: 'Nous limitons les e-mails de confirmation pour protéger toutes les boîtes de réception. Réessayez dans une heure.',
+      },
+      error: {
+        title: 'Un problème est survenu',
+        body: 'Votre demande n’a pas abouti. Réessayez dans quelques minutes.',
+      },
+      confirm: {
+        title: 'Confirmez votre abonnement',
+        body: 'Appuyez sur le bouton pour recevoir un e-mail à chaque nouvelle version de TapLens.',
+        button: 'Confirmer l’abonnement',
+        noscript:
+          'La confirmation nécessite JavaScript : activez-le pour cette page, puis rouvrez le lien de l’e-mail.',
+      },
+    },
+  },
   langSwitch: { label: 'Langue' },
   notFound: {
     meta: 'Page introuvable.',
@@ -187,7 +236,7 @@ export const fr: Dictionary = {
           items: [
             '**Statistiques de sideboard anonymes** (désactivées par défaut : envoyées uniquement si vous les activez dans l’extension) : cartes entrées et sorties du sideboard, archétypes, numéro de manche, commencer/piocher, résultat et semaine ISO. Elles ne contiennent aucun nom d’utilisateur, aucune adresse IP ni aucun identifiant d’appareil ou de session et servent uniquement à calculer les suggestions agrégées de la communauté ; l’adresse IP nécessaire à l’acheminement de la requête n’est pas enregistrée. Base juridique : votre consentement (art. 6, par. 1, point a du RGPD et art. 122 du Code italien de la vie privée, qui transpose l’art. 5, par. 3 de la directive ePrivacy), que vous pouvez retirer à tout moment avec le même interrupteur, sans effet sur les envois antérieurs. Dans Firefox, elles ne sont en outre envoyées que si vous accordez l’autorisation de collecte de données du navigateur.',
             '**Signalements de bugs** (uniquement à votre initiative) : version de l’extension, type et version du navigateur, événements de diagnostic expurgés des adresses e-mail, des URL avec paramètres, des adresses IP et des jetons, ainsi que la description que vous rédigez. Vous pouvez vérifier l’instantané avant de l’envoyer. Base juridique : votre demande d’assistance (art. 6, paragraphe 1, point b) du RGPD).',
-            '**E-mails de mise à jour** : adresse e-mail, uniquement avec votre consentement, que vous pouvez retirer à tout moment au moyen du lien figurant dans chaque e-mail (art. 6, paragraphe 1, point a) du RGPD).',
+            '**E-mails de mise à jour** : adresse e-mail, uniquement avec votre consentement, donné en confirmant le lien de l’e-mail que nous vous envoyons après l’inscription (double opt-in), que vous pouvez retirer à tout moment au moyen du lien figurant dans chaque e-mail (art. 6, paragraphe 1, point a) du RGPD). Comme preuve du consentement et pour limiter les abus, nous conservons un enregistrement pseudonymisé : une empreinte à clé de l’adresse (jamais l’adresse elle-même) avec les dates des e-mails de confirmation et de votre confirmation.',
             '**Site web** : le site est statique et n’utilise ni cookies de profilage ni outils de mesure d’audience. L’hébergeur peut traiter des journaux techniques de sécurité (adresse IP, user agent) pendant la durée strictement nécessaire (art. 6, paragraphe 1, point f) du RGPD, intérêt légitime à assurer la sécurité du service).',
             '**Mise à jour du catalogue des archétypes** : au plus une fois par jour et jamais pendant un match, l’extension télécharge depuis notre site le catalogue public des archétypes, pour reconnaître decks et formats hors connexion. La requête ne contient aucune donnée personnelle, aucun cookie, identifiant ni donnée de jeu ; comme pour toute visite du site, l’hébergeur peut traiter l’adresse IP dans des journaux techniques de sécurité pendant la durée strictement nécessaire (art. 6, paragraphe 1, point f) du RGPD, intérêt légitime à maintenir la fonction à jour et le service sûr).',
             '**Métagame d’endstep.cc et vos decks sur ce site** : au plus une fois par heure et seulement pour les formats modifiés, l’extension lit directement sur endstep.cc ses statistiques publiques de métagame (archétypes et cartes les plus jouées), sans cookie ni donnée vous concernant, pour reconnaître les archétypes adverses sous les mêmes noms que sur ce site. Sur endstep.cc, elle lit aussi la liste complète de vos propres decks enregistrés nouveaux ou modifiés, avec la session à laquelle vous êtes déjà connecté ; rien ne nous est envoyé et les listes restent sur votre appareil. endstep.cc est un tiers indépendant : comme pour toute requête, il reçoit votre adresse IP, selon sa propre politique de confidentialité (art. 6, paragraphe 1, point f) du RGPD, intérêt légitime aux fonctions que vous utilisez).',
@@ -196,14 +245,14 @@ export const fr: Dictionary = {
         {
           heading: '4. Sous-traitants et transferts',
           paragraphs: [
-            'Nous faisons appel à des prestataires désignés sous-traitants au sens de l’art. 28 du RGPD : Cloudflare (hébergement du site), Supabase (statistiques anonymes et signalements de bugs, région UE), Resend (envoi d’e-mails). Tout transfert hors de l’UE repose sur le cadre de protection des données UE-États-Unis ou sur des clauses contractuelles types.',
+            'Nous faisons appel à des prestataires désignés sous-traitants au sens de l’art. 28 du RGPD : Cloudflare (hébergement du site), Supabase (statistiques anonymes, signalements de bugs et inscriptions aux nouveautés, région UE), Resend (envoi d’e-mails). Tout transfert hors de l’UE repose sur le cadre de protection des données UE-États-Unis ou sur des clauses contractuelles types.',
           ],
           items: [],
         },
         {
           heading: '5. Durée de conservation',
           paragraphs: [
-            'Les données locales restent sur votre appareil jusqu’à ce que vous désinstalliez l’extension ou les supprimiez dans les réglages. Les statistiques de sideboard anonymes sont supprimées automatiquement 12 mois après la semaine à laquelle elles se rapportent. L’adresse e-mail pour les nouveautés est conservée jusqu’à votre désinscription ou jusqu’à ce que vous nous demandiez de la supprimer. Les signalements de bugs sont supprimés dans les 12 mois suivant leur clôture.',
+            'Les données locales restent sur votre appareil jusqu’à ce que vous désinstalliez l’extension ou les supprimiez dans les réglages. Les statistiques de sideboard anonymes sont supprimées automatiquement 12 mois après la semaine à laquelle elles se rapportent. L’adresse e-mail pour les nouveautés est conservée jusqu’à votre désinscription ou jusqu’à ce que vous nous demandiez de la supprimer ; l’enregistrement d’une demande jamais confirmée est supprimé après 30 jours. Les signalements de bugs sont supprimés dans les 12 mois suivant leur clôture.',
           ],
           items: [],
         },

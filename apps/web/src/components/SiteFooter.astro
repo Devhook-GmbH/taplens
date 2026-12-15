@@ -1,12 +1,15 @@
 ---
 import { env } from '../config/env';
 import { type Locale, localePath, t } from '../i18n';
+import UpdatesSignup from './UpdatesSignup.astro';
 import Wordmark from './Wordmark.astro';
 
 interface Props {
   locale: Locale;
+  /** The release-update signup; off on /updates, which carries its own form. */
+  signup?: boolean;
 }
-const { locale } = Astro.props;
+const { locale, signup = true } = Astro.props;
 const dict = t(locale);
 const year = new Date().getFullYear();
 ---
@@ -16,6 +19,7 @@ const year = new Date().getFullYear();
     <div>
       <Wordmark href={localePath(locale)} />
       <p class="mt-3 max-w-xs text-sm text-ink-400">{dict.footer.tagline}</p>
+      {signup && <div class="mt-8"><UpdatesSignup locale={locale} id="footer-updates-email" /></div>}
     </div>
     <nav aria-label={dict.footer.legal}>
       <h2 class="text-xs font-semibold tracking-[0.12em] text-ink-400 uppercase">{dict.footer.legal}</h2>

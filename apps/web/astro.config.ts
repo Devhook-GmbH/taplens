@@ -15,6 +15,7 @@ import {
   adminHeadersRule,
   completeMetaCsp,
   mergeHashes,
+  withSiteFormAction,
   withSiteInlineHashes,
 } from './src/lib/security-headers';
 
@@ -75,7 +76,7 @@ export default defineConfig({
     react(),
     sitemap({
       i18n: { defaultLocale: DEFAULT_LOCALE, locales: { ...LOCALE_TAGS } },
-      filter: (page) => !page.includes('/404') && !page.includes('/admin'),
+      filter: (page) => !page.includes('/404') && !page.includes('/admin') && !page.includes('/updates'),
     }),
     {
       // The header CSP must allow the same inline hashes as Astro's <meta> CSP (both are enforced),
@@ -96,8 +97,12 @@ export default defineConfig({
               return pageHashes;
             }),
           );
-          const headers = withSiteInlineHashes(readFileSync(file, 'utf8'), hashes);
-          writeFileSync(file, headers + adminHeadersRule(headers, gate.env().PUBLIC_SUPABASE_URL));
+          const supabaseUrl = gate.env().PUBLIC_SUPABASE_URL;
+          const headers = withSiteFormAction(
+            withSiteInlineHashes(readFileSync(file, 'utf8'), hashes),
+            supabaseUrl,
+          );
+          writeFileSync(file, headers + adminHeadersRule(headers, supabaseUrl));
         },
       },
     },

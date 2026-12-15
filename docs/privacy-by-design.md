@@ -13,6 +13,7 @@
 | Telemetria sidate                   | inviata all'Edge Function | Sì, anonima, solo con opt-in esplicito; cancellata 12 mesi dopo la settimana ISO — schema `SideboardTelemetryEventSchema` |
 | Snapshot diagnostico / bug report   | generato su richiesta     | Solo se l'utente lo invia (dopo averlo visto); allow-list + redazione su dispositivo e server; nessun id utente né IP; cancellato 12 mesi dopo la chiusura |
 | Email (account facoltativo / newsletter) | Supabase Auth / Resend    | Sì, con base giuridica contratto/consenso                     |
+| Iscrizione alle e-mail di aggiornamento (ADR-0027) | Resend (contatto nel segment) + Supabase (registro pseudonimo) | Sì, solo con double opt-in: l'indirizzo entra in Resend dopo la conferma; in Supabase solo un HMAC con chiave e le date (mai l'indirizzo né l'IP); richieste non confermate cancellate dopo 30 giorni |
 
 Garanzie tecniche: schemi `strictObject` (chiavi extra rifiutate), test che verificano il rifiuto di
 campi identificativi, `redactText` su ogni testo libero, nessun IP registrato dall'ingest, RLS su

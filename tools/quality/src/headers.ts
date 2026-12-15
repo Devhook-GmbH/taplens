@@ -82,11 +82,14 @@ export const cspProblems = (
   if (!opts.allowConnectOrigins && extra.length > 0) {
     problems.push(`${where}: CSP connect-src must be 'self' only (found ${extra.join(' ')})`);
   }
-  for (const origin of extra) {
+  // form-action may add single origins too (the release-update form posts to the Supabase project,
+  // ADR-0027): never a scheme or wildcard.
+  const formExtra = (d.get('form-action') ?? []).filter((v) => v !== "'self'");
+  for (const origin of [...extra, ...formExtra]) {
     const ok =
       /^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(origin) ||
       /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(origin);
-    if (!ok) problems.push(`${where}: CSP connect-src origin ${origin} must be a single https origin`);
+    if (!ok) problems.push(`${where}: CSP origin ${origin} must be a single https origin`);
   }
   return problems;
 };

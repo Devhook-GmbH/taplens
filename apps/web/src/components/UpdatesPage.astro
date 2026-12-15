@@ -1,0 +1,100 @@
+---
+import { UPDATES_FUNCTION_PATH, type UpdatesStatus } from '@taplens/shared/updates';
+import { env } from '../config/env';
+import { type Locale, localePath, t } from '../i18n';
+import Base from '../layouts/Base.astro';
+import SiteFooter from './SiteFooter.astro';
+import SiteHeader from './SiteHeader.astro';
+import UpdatesSignup from './UpdatesSignup.astro';
+
+/**
+ * /updates (ADR-0027): where the `updates` function sends the browser back. The outcome is the URL
+ * fragment and CSS `:target` shows the matching message, so every status works without JavaScript.
+ * `#confirm?t=…` (link from the confirmation e-mail) is the one step that needs a click on a POST
+ * button, never a bare link: mail scanners open links, they do not press buttons. A small script
+ * moves the token into that form and out of the address bar.
+ */
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+const dict = t(locale);
+const page = dict.updates.page;
+const action = new URL(UPDATES_FUNCTION_PATH, env.PUBLIC_SUPABASE_URL).toString();
+
+const statuses: ReadonlyArray<{
+  id: UpdatesStatus;
+  copy: { title: string; body: string };
+  tone: 'lens' | 'flare';
+}> = [
+  { id: 'check-email', copy: page.checkEmail, tone: 'lens' },
+  { id: 'confirmed', copy: page.confirmed, tone: 'lens' },
+  { id: 'expired', copy: page.expired, tone: 'flare' },
+  { id: 'invalid', copy: page.invalid, tone: 'flare' },
+  { id: 'busy', copy: page.busy, tone: 'flare' },
+  { id: 'error', copy: page.error, tone: 'flare' },
+];
+// The signup form stays visible except where it would be noise: after a request or a confirmation.
+const formHidden =
+  'group-has-[#check-email:target]/updates:hidden group-has-[#confirmed:target]/updates:hidden group-has-[#confirm:target]/updates:hidden';
+---
+
+<Base title={page.title} description={page.description} locale={locale} path="/updates" noindex>
+  <SiteHeader locale={locale} />
+  <main id="main" class="group/updates mx-auto min-h-[60vh] max-w-xl px-5 py-20">
+    <section class="group-has-[:target]/updates:hidden" aria-labelledby="updates-heading">
+      <h1 id="updates-heading" class="font-display text-4xl font-semibold tracking-[-0.03em] text-ink-50">{page.heading}</h1>
+      <p class="mt-4 text-lg leading-relaxed text-ink-300">{page.intro}</p>
+    </section>
+
+    {statuses.map(({ id, copy, tone }) => (
+      <section id={id} tabindex="-1" class="hidden target:block focus:outline-none" aria-labelledby={`${id}-title`}>
+        <p class:list={['font-mono text-xs tracking-[0.12em] uppercase', tone === 'lens' ? 'text-lens-400' : 'text-flare-400']}>TapLens</p>
+        <h1 id={`${id}-title`} class="mt-3 font-display text-4xl font-semibold tracking-[-0.03em] text-ink-50">{copy.title}</h1>
+        <p class="mt-4 text-lg leading-relaxed text-ink-300">{copy.body}</p>
+      </section>
+    ))}
+
+    <section id="confirm" tabindex="-1" class="hidden target:block focus:outline-none" aria-labelledby="confirm-title">
+      <h1 id="confirm-title" class="font-display text-4xl font-semibold tracking-[-0.03em] text-ink-50">{page.confirm.title}</h1>
+      <p class="mt-4 text-lg leading-relaxed text-ink-300">{page.confirm.body}</p>
+      <form method="post" action={action} class="mt-8" data-updates-confirm hidden>
+        <input type="hidden" name="intent" value="confirm" />
+        <input type="hidden" name="locale" value={locale} />
+        <input type="hidden" name="token" value="" />
+        <button
+          type="submit"
+          class="inline-flex min-h-11 items-center rounded-full bg-lens-400 px-6 font-semibold text-ink-950 transition duration-300 ease-lens hover:bg-lens-300 hover:shadow-glow active:scale-[0.97]"
+        >
+          {page.confirm.button}
+        </button>
+      </form>
+      <noscript><p class="mt-6 text-ink-300">{page.confirm.noscript}</p></noscript>
+    </section>
+
+    <div class:list={['mt-10', formHidden]}>
+      <UpdatesSignup locale={locale} id="updates-page-email" heading={false} />
+    </div>
+
+    <p class="mt-10">
+      <a class="inline-flex min-h-11 items-center text-lens-300 underline underline-offset-4" href={localePath(locale)}>{page.back}</a>
+    </p>
+  </main>
+  <SiteFooter locale={locale} signup={false} />
+</Base>
+
+<script>
+  // The token from the e-mail link goes into the POST form, then out of the address bar and history.
+  const form = document.querySelector<HTMLFormElement>('[data-updates-confirm]');
+  const token = new URLSearchParams(window.location.search).get('t');
+  const field = form?.elements.namedItem('token');
+  if (form && field instanceof HTMLInputElement) {
+    if (token) {
+      field.value = token;
+      form.hidden = false;
+      window.history.replaceState(null, '', `${window.location.pathname}#confirm`);
+    } else if (window.location.hash === '#confirm') {
+      window.location.replace('#expired'); // a confirmation link without its token cannot work
+    }
+  }
+</script>

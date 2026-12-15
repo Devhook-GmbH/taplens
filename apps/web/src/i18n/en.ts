@@ -150,6 +150,54 @@ export const en = {
       'TapLens is an independent project, not affiliated with, sponsored or endorsed by Endstep or Wizards of the Coast. Magic: The Gathering is a trademark of Wizards of the Coast LLC.',
     madeBy: 'A product by',
   },
+  updates: {
+    title: 'Release updates',
+    hint: 'One e-mail when a new version is out. Nothing else, and you can leave in one click.',
+    label: 'E-mail address',
+    placeholder: 'you@example.com',
+    submit: 'Notify me',
+    consent: 'We first send a confirmation e-mail: nothing happens until you confirm.',
+    privacyLink: 'How we handle your address',
+    honeypot: 'Leave this field empty',
+    page: {
+      title: 'Release updates · TapLens',
+      description: 'Get an e-mail when a new version of TapLens is out.',
+      heading: 'Get release updates',
+      intro: 'One e-mail when a new version of TapLens is out, with what changed. Nothing else.',
+      back: 'Back to TapLens',
+      checkEmail: {
+        title: 'Check your inbox',
+        body: 'If the address is valid, a confirmation e-mail is on its way. Open the link inside within 48 hours to confirm.',
+      },
+      confirmed: {
+        title: 'Subscription confirmed',
+        body: 'You will get an e-mail when a new version of TapLens is out. Every e-mail has an unsubscribe link.',
+      },
+      expired: {
+        title: 'This link no longer works',
+        body: 'Confirmation links are valid for 48 hours. Ask for a new one below.',
+      },
+      invalid: {
+        title: 'Check the address',
+        body: 'That does not look like a valid e-mail address. Try again below.',
+      },
+      busy: {
+        title: 'Too many requests right now',
+        body: 'We limit confirmation e-mails to protect everyone’s inbox. Please try again in an hour.',
+      },
+      error: {
+        title: 'Something went wrong',
+        body: 'Your request did not go through. Please try again in a few minutes.',
+      },
+      confirm: {
+        title: 'Confirm your subscription',
+        body: 'Press the button to start receiving an e-mail for each new version of TapLens.',
+        button: 'Confirm subscription',
+        noscript:
+          'Confirming needs JavaScript: enable it for this page, then open the link from the e-mail again.',
+      },
+    },
+  },
   langSwitch: { label: 'Language' },
   notFound: {
     meta: 'Page not found.',
@@ -185,7 +233,7 @@ export const en = {
           items: [
             '**Anonymous sideboard statistics** (off by default: sent only if you turn them on in the extension): cards sided in/out, archetypes, game number, play/draw, result and ISO week. They contain no username, IP address, device or session identifier and are used only to compute the community’s aggregated suggestions; the IP address needed to transport the request is not recorded. Legal basis: your consent (Art. 6(1)(a) GDPR and Art. 122 of the Italian Privacy Code, which implements Art. 5(3) of the ePrivacy Directive), which you can withdraw at any time with the same switch, without affecting earlier sending. In Firefox they are also sent only if you grant the browser’s data-collection permission.',
             '**Bug reports** (only on your initiative): extension version, browser type and version, diagnostic events scrubbed of e-mails, URLs with parameters, IPs and tokens, and the description you write. You can review the snapshot before sending it. Legal basis: your support request (Art. 6(1)(b) GDPR).',
-            '**Update e-mails**: e-mail address, only with your consent, which you can withdraw at any time through the link in every e-mail (Art. 6(1)(a)).',
+            '**Update e-mails**: e-mail address, only with your consent, given by confirming the link in the e-mail we send you after you sign up (double opt-in), which you can withdraw at any time through the link in every e-mail (Art. 6(1)(a)). As proof of consent and to limit abuse we keep a pseudonymous record: a keyed hash of the address (never the address itself) with the dates of the confirmation e-mails and of your confirmation.',
             '**Website**: the site is static and uses no profiling cookies or analytics tools. The hosting provider may process technical security logs (IP address, user agent) for the strictly necessary time (Art. 6(1)(f), legitimate interest in the security of the service).',
             '**Archetype catalogue updates**: at most once a day and never during a match, the extension downloads the public archetype catalogue from our website, to recognise decks and formats offline. The request carries no personal data, cookies, identifiers or game data; as for any visit to the website, the hosting provider may process the IP address in technical security logs for the strictly necessary time (Art. 6(1)(f) GDPR, legitimate interest in keeping the feature up to date and the service secure).',
             '**endstep.cc metagame and your decks there**: at most once an hour and only formats that changed, the extension reads the public metagame statistics of endstep.cc (archetypes and their most played cards) directly from endstep.cc, without cookies or any data about you, to recognise opponent archetypes with the same names you see there. On endstep.cc, it also reads the full list of your own saved decks that are new or changed, with the session you are already signed in with; nothing is sent to us and the lists stay on your device. endstep.cc is an independent third party: as for any request, it receives your IP address, under its own privacy policy (Art. 6(1)(f) GDPR, legitimate interest in the features you use).',
@@ -194,14 +242,14 @@ export const en = {
         {
           heading: '4. Processors and transfers',
           paragraphs: [
-            'We use providers appointed as processors under Art. 28 GDPR: Cloudflare (website hosting), Supabase (anonymous statistics and bug reports, EU region), Resend (e-mail delivery). Any transfer outside the EU relies on the EU-US Data Privacy Framework or Standard Contractual Clauses.',
+            'We use providers appointed as processors under Art. 28 GDPR: Cloudflare (website hosting), Supabase (anonymous statistics, bug reports and update sign-ups, EU region), Resend (e-mail delivery). Any transfer outside the EU relies on the EU-US Data Privacy Framework or Standard Contractual Clauses.',
           ],
           items: [],
         },
         {
           heading: '5. Retention',
           paragraphs: [
-            'Local data stays on your device until you uninstall the extension or delete it in the settings. Anonymous sideboard statistics are deleted automatically 12 months after the week they refer to. The e-mail address for updates is kept until you unsubscribe or ask us to delete it. Bug reports are deleted within 12 months of being closed.',
+            'Local data stays on your device until you uninstall the extension or delete it in the settings. Anonymous sideboard statistics are deleted automatically 12 months after the week they refer to. The e-mail address for updates is kept until you unsubscribe or ask us to delete it; the record of a request that was never confirmed is deleted after 30 days. Bug reports are deleted within 12 months of being closed.',
           ],
           items: [],
         },

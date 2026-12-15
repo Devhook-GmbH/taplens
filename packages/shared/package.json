@@ -25,7 +25,8 @@
     "./metagame/seed-catalogue.json": "./src/metagame/seed-catalogue.json",
     "./metagame/build": "./src/metagame/build.ts",
     "./metagame/refresh-plan": "./src/metagame/refresh-plan.ts",
-    "./metagame/endstep": "./src/metagame/endstep-metagame.ts"
+    "./metagame/endstep": "./src/metagame/endstep-metagame.ts",
+    "./updates": "./src/updates/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

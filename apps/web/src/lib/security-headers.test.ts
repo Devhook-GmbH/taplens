@@ -9,7 +9,9 @@ import {
   sha256Source,
   siteCsp,
   withConnectSrc,
+  withFormAction,
   withInlineHashes,
+  withSiteFormAction,
   withSiteInlineHashes,
 } from './security-headers';
 
@@ -43,6 +45,32 @@ describe('admin security headers', () => {
     expect(rule).not.toContain('/some/path');
     expect(rule).toContain('Cache-Control: no-store');
     expect(rule).toContain('X-Robots-Tag: noindex, nofollow');
+  });
+});
+
+describe('release-update signup: form-action (ADR-0027)', () => {
+  it('lets every page submit a form to the Supabase origin only; connect-src stays first-party', () => {
+    const finished = withSiteFormAction(headers, 'https://ref.supabase.co/functions/v1/updates');
+    const csp = siteCsp(finished);
+    expect(csp).toContain("form-action 'self' https://ref.supabase.co");
+    expect(csp).toContain("connect-src 'self';");
+    expect(csp.replace("form-action 'self' https://ref.supabase.co", "form-action 'self'")).toBe(
+      siteCsp(headers).replace(/;\s*$/, ''),
+    );
+    expect(withFormAction("default-src 'self'", 'https://x.test')).toBe(
+      "default-src 'self'; form-action 'self' https://x.test",
+    );
+  });
+
+  it('/admin inherits it: its CSP still differs from the site one in connect-src alone', () => {
+    const finished = withSiteFormAction(headers, 'https://ref.supabase.co');
+    const admin = adminHeadersRule(finished, 'https://ref.supabase.co').match(
+      /Content-Security-Policy: (.+)/,
+    )?.[1];
+    expect(admin).toContain("form-action 'self' https://ref.supabase.co");
+    expect(admin?.replace("connect-src 'self' https://ref.supabase.co", "connect-src 'self'")).toBe(
+      siteCsp(finished).replace(/;\s*$/, ''),
+    );
   });
 });
 

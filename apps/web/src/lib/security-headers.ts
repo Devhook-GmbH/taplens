@@ -25,17 +25,36 @@ export const siteCsp = (headersFile: string): string => {
   return csp;
 };
 
-/** Replaces the connect-src directive (or adds one) with `'self'` + the given origin. */
-export const withConnectSrc = (csp: string, origin: string): string => {
+/** Replaces a directive (or adds one) with `'self'` + the given origin. */
+const withSelfAnd = (csp: string, name: string, origin: string): string => {
   const directives = csp
     .split(';')
     .map((d) => d.trim())
     .filter(Boolean);
-  const next = `connect-src 'self' ${origin}`;
-  const index = directives.findIndex((d) => /^connect-src(\s|$)/i.test(d));
+  const next = `${name} 'self' ${origin}`;
+  const index = directives.findIndex((d) => new RegExp(`^${name}(\\s|$)`, 'i').test(d));
   if (index === -1) directives.push(next);
   else directives[index] = next;
   return directives.join('; ');
+};
+
+/** Replaces the connect-src directive (or adds one) with `'self'` + the given origin. */
+export const withConnectSrc = (csp: string, origin: string): string =>
+  withSelfAnd(csp, 'connect-src', origin);
+
+/** Replaces the form-action directive (or adds one) with `'self'` + the given origin. */
+export const withFormAction = (csp: string, origin: string): string =>
+  withSelfAnd(csp, 'form-action', origin);
+
+/**
+ * 3. Release-update signup (ADR-0027). Every page may *submit a form* to the Supabase project's
+ *    `updates` function (the footer form, a plain HTML POST the user sends): form-action gains that
+ *    single origin. connect-src stays 'self': no page makes a background request.
+ */
+export const withSiteFormAction = (headersFile: string, supabaseUrl: string): string => {
+  const csp = siteCsp(headersFile);
+  const origin = new URL(supabaseUrl).origin;
+  return headersFile.replace(CSP_LINE, (line) => line.replace(csp, withFormAction(csp, origin)));
 };
 
 /** The `_headers` rule appended to the build output for /admin. */

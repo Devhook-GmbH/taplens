@@ -151,6 +151,54 @@ export const es: Dictionary = {
       'TapLens es un proyecto independiente, no afiliado, patrocinado ni respaldado por Endstep ni por Wizards of the Coast. Magic: The Gathering es una marca de Wizards of the Coast LLC.',
     madeBy: 'Un producto de',
   },
+  updates: {
+    title: 'Novedades de versiones',
+    hint: 'Un correo cuando sale una nueva versión. Nada más, y te das de baja con un clic.',
+    label: 'Correo electrónico',
+    placeholder: 'tu@ejemplo.es',
+    submit: 'Avísame',
+    consent: 'Primero te enviamos un correo de confirmación: no pasa nada hasta que confirmes.',
+    privacyLink: 'Cómo tratamos tu dirección',
+    honeypot: 'Deja este campo vacío',
+    page: {
+      title: 'Novedades de versiones · TapLens',
+      description: 'Recibe un correo cuando salga una nueva versión de TapLens.',
+      heading: 'Recibe las novedades de versiones',
+      intro: 'Un correo cuando sale una nueva versión de TapLens, con lo que ha cambiado. Nada más.',
+      back: 'Volver a TapLens',
+      checkEmail: {
+        title: 'Revisa tu correo',
+        body: 'Si la dirección es válida, te estamos enviando un correo de confirmación. Abre el enlace que contiene en un plazo de 48 horas para confirmar.',
+      },
+      confirmed: {
+        title: 'Suscripción confirmada',
+        body: 'Recibirás un correo cuando salga una nueva versión de TapLens. Cada correo incluye un enlace para darte de baja.',
+      },
+      expired: {
+        title: 'Este enlace ya no funciona',
+        body: 'Los enlaces de confirmación son válidos durante 48 horas. Pide uno nuevo aquí abajo.',
+      },
+      invalid: {
+        title: 'Revisa la dirección',
+        body: 'No parece una dirección de correo válida. Inténtalo de nuevo aquí abajo.',
+      },
+      busy: {
+        title: 'Demasiadas solicitudes ahora mismo',
+        body: 'Limitamos los correos de confirmación para proteger el buzón de todos. Inténtalo de nuevo dentro de una hora.',
+      },
+      error: {
+        title: 'Algo ha salido mal',
+        body: 'Tu solicitud no se ha completado. Inténtalo de nuevo en unos minutos.',
+      },
+      confirm: {
+        title: 'Confirma tu suscripción',
+        body: 'Pulsa el botón para recibir un correo con cada nueva versión de TapLens.',
+        button: 'Confirmar suscripción',
+        noscript:
+          'Para confirmar hace falta JavaScript: actívalo para esta página y vuelve a abrir el enlace del correo.',
+      },
+    },
+  },
   langSwitch: { label: 'Idioma' },
   notFound: {
     meta: 'Página no encontrada.',
@@ -186,7 +234,7 @@ export const es: Dictionary = {
           items: [
             '**Estadísticas anónimas de sideboard** (desactivadas por defecto: solo se envían si las activas en la extensión): cartas que entran y salen del sideboard, arquetipos, número de game, si empiezas o robas, resultado y semana ISO. No contienen nombre de usuario, dirección IP ni identificadores de dispositivo o de sesión y solo sirven para calcular las sugerencias agregadas de la comunidad; la dirección IP necesaria para transportar la solicitud no se registra. Base jurídica: tu consentimiento (art. 6.1.a RGPD y art. 122 del Código de privacidad italiano, que transpone el art. 5.3 de la Directiva ePrivacy), que puedes retirar en cualquier momento con el mismo interruptor, sin que ello afecte a los envíos anteriores. En Firefox, además, solo se envían si concedes el permiso de recopilación de datos del navegador.',
             '**Informes de errores** (solo por iniciativa tuya): versión de la extensión, tipo y versión del navegador, eventos de diagnóstico depurados de direcciones de correo electrónico, URL con parámetros, IP y tokens, y la descripción que escribas. Puedes revisar el snapshot antes de enviarlo. Base jurídica: tu solicitud de asistencia (art. 6.1.b) RGPD).',
-            '**Correos electrónicos de actualizaciones**: dirección de correo electrónico, solo con tu consentimiento, que puedes retirar en cualquier momento mediante el enlace incluido en cada correo (art. 6.1.a) RGPD).',
+            '**Correos electrónicos de actualizaciones**: dirección de correo electrónico, solo con tu consentimiento, que das al confirmar el enlace del correo que te enviamos tras la suscripción (doble opt-in) y que puedes retirar en cualquier momento mediante el enlace incluido en cada correo (art. 6.1.a) RGPD). Como prueba del consentimiento y para limitar abusos conservamos un registro seudonimizado: un hash con clave de la dirección (nunca la dirección en sí) con las fechas de los correos de confirmación y de tu confirmación.',
             '**Sitio web**: el sitio es estático y no utiliza cookies de elaboración de perfiles ni herramientas de analítica. El proveedor de alojamiento puede tratar registros técnicos de seguridad (dirección IP, user agent) durante el tiempo estrictamente necesario (art. 6.1.f) RGPD, interés legítimo en la seguridad del servicio).',
             '**Actualización del catálogo de arquetipos**: como máximo una vez al día y nunca durante una partida, la extensión descarga de nuestro sitio el catálogo público de arquetipos, para reconocer mazos y formatos sin conexión. La solicitud no contiene datos personales, cookies, identificadores ni datos de juego; como en cualquier visita al sitio, el proveedor de alojamiento puede tratar la dirección IP en registros técnicos de seguridad durante el tiempo estrictamente necesario (art. 6.1.f) RGPD, interés legítimo en mantener la función actualizada y el servicio seguro).',
             '**Metagame de endstep.cc y tus mazos allí**: como máximo una vez por hora y solo para los formatos que cambiaron, la extensión lee directamente de endstep.cc sus estadísticas públicas de metagame (arquetipos y sus cartas más jugadas), sin cookies ni datos sobre ti, para reconocer los arquetipos rivales con los mismos nombres que ves allí. En endstep.cc también lee la lista completa de tus propios mazos guardados nuevos o modificados, con la sesión que ya tienes iniciada; no se nos envía nada y las listas se quedan en tu dispositivo. endstep.cc es un tercero independiente: como en cualquier solicitud, recibe tu dirección IP, según su propia política de privacidad (art. 6.1.f) RGPD, interés legítimo en las funciones que usas).',
@@ -195,14 +243,14 @@ export const es: Dictionary = {
         {
           heading: '4. Encargados del tratamiento y transferencias',
           paragraphs: [
-            'Recurrimos a proveedores designados como encargados del tratamiento conforme al art. 28 RGPD: Cloudflare (alojamiento del sitio), Supabase (estadísticas anónimas e informes de errores, región UE), Resend (envío de correos). Cualquier transferencia fuera de la UE se basa en el Marco de Privacidad de Datos UE-EE. UU. o en Cláusulas Contractuales Tipo.',
+            'Recurrimos a proveedores designados como encargados del tratamiento conforme al art. 28 RGPD: Cloudflare (alojamiento del sitio), Supabase (estadísticas anónimas, informes de errores y suscripciones a las novedades, región UE), Resend (envío de correos). Cualquier transferencia fuera de la UE se basa en el Marco de Privacidad de Datos UE-EE. UU. o en Cláusulas Contractuales Tipo.',
           ],
           items: [],
         },
         {
           heading: '5. Conservación',
           paragraphs: [
-            'Los datos locales permanecen en tu dispositivo hasta que desinstalas la extensión o los eliminas en los ajustes. Las estadísticas anónimas de sideboard se eliminan automáticamente 12 meses después de la semana a la que se refieren. La dirección de correo para las novedades se conserva hasta que te das de baja o nos pides que la eliminemos. Los informes de errores se eliminan en un plazo de 12 meses desde su cierre.',
+            'Los datos locales permanecen en tu dispositivo hasta que desinstalas la extensión o los eliminas en los ajustes. Las estadísticas anónimas de sideboard se eliminan automáticamente 12 meses después de la semana a la que se refieren. La dirección de correo para las novedades se conserva hasta que te das de baja o nos pides que la eliminemos; el registro de una solicitud nunca confirmada se elimina a los 30 días. Los informes de errores se eliminan en un plazo de 12 meses desde su cierre.',
           ],
           items: [],
         },
