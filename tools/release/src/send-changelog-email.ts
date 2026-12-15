@@ -18,9 +18,19 @@ if (env.DRY_RUN === 'true') {
 const resend = new Resend(env.RESEND_API_KEY);
 const name = `changelog ${env.RELEASE_TAG}`;
 
+/** Fixes for the setup errors seen in practice: fixed text, never values. */
+const HINTS: Partial<Record<string, string>> = {
+  restricted_api_key:
+    'RESEND_API_KEY is a sending-only key: Broadcasts need a Full access key (docs/setup-secrets.md).',
+  validation_error:
+    'Most often the RESEND_FROM domain is not verified on Resend: publish its records via EMAIL_DNS_RECORDS_JSON and the infra workflow (docs/setup-secrets.md).',
+};
+
 const fail = (step: string, error: { name?: string } | null | undefined): never => {
   // Error names only: API responses may echo request data.
   console.error(`Resend: ${step} failed (${error?.name ?? 'unknown'})`);
+  const hint = HINTS[error?.name ?? ''];
+  if (hint) console.error(hint);
   process.exit(1);
 };
 
