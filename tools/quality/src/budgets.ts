@@ -7,6 +7,9 @@ import { gzipSize, kb, listFiles } from './fs-utils.ts';
  * Measured 2026-12-08: landing initial JS ≈ 72 KB (React DOM ≈ 64 KB), content script ≈ 95 KB.
  * Extension JS total raised 260 → 268 KB on 2026-12-14 (owner decision): 260.5 KB measured with the
  * pre-migration snapshot guard and saved-decks sync, plus room for the theme/settings work.
+ * Extension CSS raised on 2026-12-15 (owner decision): total 16 → 18 KB, per file 8 → 9 KB. Measured
+ * 15.9 KB (two sheets of ~8.1 KB) with three themes; the overlay sheet now scans only its own sources
+ * (≈ 5.9 KB), and the headroom keeps the dashboard sheet free to grow with the Settings view.
  */
 export interface FileBudget {
   readonly label: string;
@@ -32,8 +35,8 @@ const extension = (target: 'chrome-mv3' | 'firefox-mv3'): FileBudget[] => [
     label: `extension ${target} CSS`,
     root: `apps/extension/.output/${target}`,
     include: /\.css$/,
-    maxFile: 8 * KB,
-    maxTotal: 16 * KB,
+    maxFile: 9 * KB,
+    maxTotal: 18 * KB,
   },
 ];
 
