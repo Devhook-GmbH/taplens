@@ -43,6 +43,7 @@ export const PublicGameMessageSchema = z.discriminatedUnion('kind', [
     kind: z.literal('card-public'),
     seat: Seat,
     card: z.string().check(z.trim(), z.minLength(1), z.maxLength(200)),
+    revealed: z.optional(z.literal(true)),
   }),
   z.strictObject({ kind: z.literal('game-outcome'), winnerSeat: z.nullable(Seat) }),
   z.strictObject({ kind: z.literal('spectator'), reason: z.enum(['flag', 'hidden-hands']) }),

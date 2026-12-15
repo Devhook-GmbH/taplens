@@ -40,8 +40,17 @@ export type PublicGameMessage =
   | { readonly kind: 'hand-kept'; readonly seat: string }
   /** A turn began (used to open a game when attaching mid-game). */
   | { readonly kind: 'turn-began'; readonly seat: string; readonly turnNumber: number }
-  /** A card became visible to both players (played, cast, or moved to a public zone). */
-  | { readonly kind: 'card-public'; readonly seat: string; readonly card: string }
+  /**
+   * A card of `seat` became visible: played, cast, or moved to a public zone — or, with `revealed`,
+   * shown by name to the viewer from a hidden zone (a hand or library revealed by an effect, or
+   * revealed on its way to a hand), which the client lists among its reveals.
+   */
+  | {
+      readonly kind: 'card-public';
+      readonly seat: string;
+      readonly card: string;
+      readonly revealed?: true | undefined;
+    }
   /** The match format, when the client names it (only our format names, never free text). */
   | { readonly kind: 'match-format'; readonly format: FormatName }
   /**
@@ -132,6 +141,8 @@ const MAX_NAME = 200;
 export const MAX_OWN_CARDS = 250;
 const MAX_CARD_ID = 1_000_000;
 const MAX_IDS = 20;
+/** Names read from one reveal (the bridge envelope carries at most 20 messages). */
+const MAX_REVEALED = 15;
 
 type Dict = Readonly<Record<string, unknown>>;
 const isDict = (v: unknown): v is Dict => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -209,19 +220,35 @@ const projectEvent = (e: Dict): PublicGameMessage[] => {
       const card = publicCard(e.cardName);
       return card && isPublicZone(e.toZone) ? [{ kind: 'card-public', seat: s, card }] : [];
     }
-    case 'CARD_REVEALED': {
+    case 'CARD_REVEALED':
+    case 'CARD_REVEALED_TO_HAND': {
       // Whose library is concerned is not explicit: flag every seat the event names (fail closed).
       const ids = cardIds(e.cardIds ?? e.cardId);
-      const seats = [...new Set([seat(e.playerIndex), seat(e.ownerEcho)])].filter(
-        (s): s is string => s !== null,
+      const seats =
+        e.type === 'CARD_REVEALED'
+          ? [...new Set([seat(e.playerIndex), seat(e.ownerEcho)])].filter((s): s is string => s !== null)
+          : [];
+      const touched = seats.map(
+        (s): PublicGameMessage => ({
+          kind: 'library-touched',
+          seat: s,
+          reason: 'revealed',
+          fromZone: null,
+          cardIds: ids,
+        }),
       );
-      return seats.map((s) => ({
-        kind: 'library-touched',
-        seat: s,
-        reason: 'revealed',
-        fromZone: null,
-        cardIds: ids,
-      }));
+      // The cards belong to the player who revealed them (`playerIndex`); `ownerEcho` = the owner's
+      // own copy of the notice, i.e. the viewer's cards: never reported as someone else's.
+      const owner = e.ownerEcho === true ? null : seat(e.playerIndex);
+      if (!owner) return touched;
+      const names = (Array.isArray(e.cardNames) ? e.cardNames : [e.cardName]).map(publicCard);
+      return [
+        ...touched,
+        ...[...new Set(names)]
+          .filter((card): card is string => card !== null)
+          .slice(0, MAX_REVEALED)
+          .map((card): PublicGameMessage => ({ kind: 'card-public', seat: owner, card, revealed: true })),
+      ];
     }
     case 'GAME_OUTCOME':
       return [{ kind: 'game-outcome', winnerSeat: seat(e.playerIndex) }];

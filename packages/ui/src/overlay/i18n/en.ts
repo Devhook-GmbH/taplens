@@ -17,7 +17,7 @@ export const en = {
   oddsNotGameOne: 'Exact odds are shown in game 1 only: sideboarding changes your deck.',
   oddsAttachedLate: 'Exact odds need the game from its opening hand: they return next game.',
   oddsDeckMismatch: 'Your active deck doesn’t match the deck in this game: no odds shown.',
-  oddsOrderKnown: 'Your library’s order is partly known: odds are paused.',
+  oddsApproximate: 'Library order partly known: odds are approximate (~).',
   oddsWaiting: 'Updating…',
   unavailable: 'TapLens is temporarily unavailable',
   betweenGames: 'Between games',
@@ -51,6 +51,7 @@ export const en = {
   badgeSyncedHint: 'Read from your decks on the game client',
   badgeRevisionHint: '{added} cards in and {removed} out, compared with your saved deck',
   signatureCard: 'Signature card of {archetype}',
+  revealedCard: 'revealed',
   learnedTitle: 'Your last swaps vs {archetype}',
   learnedFrom: 'Recorded matches: {n}',
 } as const;

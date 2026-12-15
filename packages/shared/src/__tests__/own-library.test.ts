@@ -59,7 +59,7 @@ describe('own library on the recorded game (mulligan to 6, two turns)', () => {
 
   it('reconstructs the library exactly, the bottomed Lava Spike excluded from the next draws', () => {
     const view = replay(messages).libraryView(deck);
-    if (view.status !== 'exact') throw new Error(`expected exact odds, got ${view.reason}`);
+    if (view.status !== 'exact') throw new Error(`expected exact odds, got ${view.status}`);
     // 60 − hand (Chain Lightning, Lightning Bolt, Monastery Swiftspear, 2 Mountain) − battlefield
     // (Mountain, Goblin Guide) = 53 in the library, one of them the bottomed Lava Spike.
     expect(view.librarySize).toBe(53);
@@ -130,13 +130,13 @@ describe('OwnLibraryTracker rules', () => {
     t.observe(opening);
     t.enterGame(1, 3);
     t.touched({ kind: 'library-touched', seat: '0', reason: 'to-library', fromZone: null, cardIds: [] });
-    expect(t.view(toy)).toEqual({ status: 'unavailable', reason: 'order-known' });
+    expect(t.view(toy).status).toBe('approximate');
     t.enterGame(1, 0);
     t.observe(opening);
     expect(t.view(toy).status).toBe('exact');
   });
 
-  it('turns off for the game when a card is put into the library after the opening', () => {
+  it('keeps approximate odds for the game when a card is put into the library after the opening', () => {
     const t = new OwnLibraryTracker();
     t.enterGame(1, 0);
     t.observe(opening);
@@ -151,7 +151,17 @@ describe('OwnLibraryTracker rules', () => {
         8,
       ),
     );
-    expect(t.view(toy)).toEqual({ status: 'unavailable', reason: 'order-known' });
+    // Brainstorm-like: the Shock went back (on top, say). The composition is still exact.
+    expect(t.view(toy)).toEqual({
+      status: 'approximate',
+      librarySize: 8,
+      pool: [
+        ['Mountain', 4],
+        ['Shock', 4],
+      ],
+    });
+    t.observe(own([[1, 'Mountain', 'hand']], 9)); // still approximate for the rest of the game
+    expect(t.view(toy).status).toBe('approximate');
   });
 
   it('ignores cards shuffled back by a mulligan before keeping', () => {
@@ -172,33 +182,41 @@ describe('OwnLibraryTracker rules', () => {
     expect(t.view(toy).status).toBe('exact');
   });
 
-  it('turns off when the put-back cards cannot be identified', () => {
+  it('turns approximate when the put-back cards cannot be identified', () => {
     const t = new OwnLibraryTracker();
     t.enterGame(1, 0);
     t.observe(opening);
     t.handKept();
     t.touched({ kind: 'library-touched', seat: '0', reason: 'to-library', fromZone: 'Hand', cardIds: [] });
-    expect(t.view(toy)).toEqual({ status: 'unavailable', reason: 'order-known' }); // still in flight
+    expect(t.view(toy).status).toBe('approximate'); // still in flight
     t.observe(opening); // nothing left the hand yet: keep waiting
-    expect(t.view(toy)).toEqual({ status: 'unavailable', reason: 'order-known' });
+    expect(t.view(toy).status).toBe('approximate');
     t.observe(own([[1, 'Mountain', 'hand']], 9)); // two left, one announced
-    expect(t.view(toy)).toEqual({ status: 'unavailable', reason: 'order-known' });
+    // Which card is at the bottom is unknown: both stay in the pool, odds approximate.
+    expect(t.view(toy)).toEqual({
+      status: 'approximate',
+      librarySize: 9,
+      pool: [
+        ['Mountain', 5],
+        ['Shock', 4],
+      ],
+    });
   });
 
-  it('pauses on revealed cards until they are seen outside the library', () => {
+  it('turns approximate on revealed cards until they are seen outside the library', () => {
     const t = new OwnLibraryTracker();
     t.enterGame(1, 0);
     t.observe(opening);
     t.turnBegan();
     t.touched({ kind: 'library-touched', seat: '0', reason: 'revealed', fromZone: null, cardIds: [9] });
     t.observe(opening);
-    expect(t.view(toy)).toEqual({ status: 'unavailable', reason: 'order-known' }); // known on top
+    expect(t.view(toy).status).toBe('approximate'); // known on top
     t.observe(
       own([...opening.cards.map((c) => [c.id, c.name, c.zone] as const), [9, 'Mountain', 'hand']], 6),
     );
     expect(t.view(toy).status).toBe('exact');
     t.touched({ kind: 'library-touched', seat: '0', reason: 'revealed', fromZone: null, cardIds: [] });
-    expect(t.view(toy)).toEqual({ status: 'unavailable', reason: 'order-known' });
+    expect(t.view(toy).status).toBe('approximate');
   });
 
   it('waits while an own card cannot be identified, or a card is in flight and the library moved', () => {
@@ -237,7 +255,7 @@ describe('OwnLibraryTracker rules', () => {
       (id, i) => [id, i < 4 ? 'Mountain' : 'Shock', 'graveyard'] as const,
     );
     t.observe(own([[1, 'Mountain', 'hand'], [3, 'Mountain', 'hand'], ...all], 1));
-    expect(t.view(toy)).toEqual({ status: 'unavailable', reason: 'order-known' });
+    expect(t.view(toy)).toEqual({ status: 'approximate', librarySize: 1, pool: [['Shock', 1]] });
     t.observe(own([[1, 'Mountain', 'hand'], [3, 'Mountain', 'hand'], [2, 'Shock', 'hand'], ...all], 0));
     expect(t.view(toy)).toEqual({ status: 'exact', librarySize: 0, pool: [] });
   });

@@ -210,7 +210,9 @@ describe('EndstepMatchTracker in spectator mode (shown, never recorded)', () => 
     t.handle({ kind: 'turn-began', seat: '1', turnNumber: 1 });
     t.handle({ kind: 'card-public', seat: '1', card: 'Mountain' });
     t.handle({ kind: 'card-public', seat: '0', card: 'Island' });
+    t.handle({ kind: 'card-public', seat: '1', card: 'Snuff Out', revealed: true }); // not public
     t.handle({ kind: 'spectator', reason: 'hidden-hands' });
+    t.handle({ kind: 'card-public', seat: '0', card: 'Duress', revealed: true }); // watched: public only
     expect(t.spectated).toEqual({
       gameNumber: 1,
       phase: 'playing',

@@ -47,8 +47,8 @@ export interface OverlayExtras {
 
 /**
  * One row per card of the main deck, in a stable order (most copies, then name): copies left and,
- * with exact odds, the chance of being the next draw. Without exact odds, copies left = copies in
- * the list minus the player's own copies seen outside the library this game.
+ * with exact or approximate odds, the chance of being the next draw. Without odds, copies left =
+ * copies in the list minus the player's own copies seen outside the library this game.
  */
 const deckRows = (
   deck: OwnDeckState,
@@ -57,7 +57,7 @@ const deckRows = (
 ): { rows: DeckRow[]; total: number; librarySize?: number } => {
   const total = deck.mainboard.reduce((n, e) => n + e.count, 0);
   const odds =
-    library.status === 'exact'
+    library.status !== 'unavailable'
       ? new Map(libraryDrawOdds(new Map(library.pool)).map((o) => [cardKey(o.card), o] as const))
       : null;
   const outside = new Map<string, number>();
@@ -82,7 +82,11 @@ const deckRows = (
       return { card: name, total: count, left: count - out };
     });
   const librarySize =
-    library.status === 'exact' ? library.librarySize : game.ownCards.length > 0 ? total - seen : undefined;
+    library.status !== 'unavailable'
+      ? library.librarySize
+      : game.ownCards.length > 0
+        ? total - seen
+        : undefined;
   return { rows, total, ...(librarySize === undefined ? {} : { librarySize }) };
 };
 
@@ -90,7 +94,7 @@ const deckRows = (
 export const toOverlayViewModel = (
   game: GameSnapshot | null,
   estimator: ArchetypeEstimator,
-  /** The player's library (ADR-0016): exact odds only, otherwise the reason there are none. */
+  /** The player's library (ADR-0016): exact or approximate odds, otherwise why there are none. */
   library: LibraryView = { status: 'unavailable', reason: 'no-deck' },
   extras: OverlayExtras = {},
 ): OverlayViewModel => {
@@ -103,6 +107,7 @@ export const toOverlayViewModel = (
     .filter((e, i) => i === 0 || e.confidence >= MIN_SHOWN_CONFIDENCE);
   const [top] = estimates;
   const signature = new Set((override ? [] : (top?.matchedCards ?? [])).map(cardKey));
+  const revealed = new Set((game.opponentRevealed ?? []).map(cardKey));
   const format = scope.format ?? (game.format && game.format !== 'other' ? game.format : undefined);
   const between = game.phase === 'between' || game.gameNumber >= 2;
   const plan =
@@ -148,12 +153,18 @@ export const toOverlayViewModel = (
         }
       : { ownCards: game.ownCards.map(({ name, count }) => ({ name, count })) }),
     ...(format ? { format } : {}),
-    ...(library.status === 'exact' ? {} : { drawsUnavailable: library.reason }),
+    ...(library.status === 'unavailable'
+      ? { drawsUnavailable: library.reason }
+      : library.status === 'approximate'
+        ? { drawsApproximate: true }
+        : {}),
     ...(override ? { archetypeOverride: { id: override.id, name: override.name } } : {}),
     ...(options && options.length > 0 ? { archetypeOptions: options } : {}),
-    opponentCards: countCards(game.opponentCards).map((c) =>
-      signature.has(cardKey(c.name)) ? { ...c, signature: true } : c,
-    ),
+    opponentCards: countCards(game.opponentCards).map((c) => ({
+      ...c,
+      ...(signature.has(cardKey(c.name)) ? { signature: true } : {}),
+      ...(revealed.has(cardKey(c.name)) ? { revealed: true } : {}),
+    })),
     archetypes: estimates.map(({ archetypeId, name, confidence }) => ({ id: archetypeId, name, confidence })),
   };
 };

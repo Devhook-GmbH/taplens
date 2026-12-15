@@ -1,0 +1,1506 @@
+{
+  "note": "Excerpt of the endstep.cc public Pauper metagame (2026-12-15, via liveArchetypes/liveSignature): every archetype whose signature holds a card of the Dimir regression boards. Test data only.",
+  "archetypes": [
+    {
+      "id": "pauper-dimir-control",
+      "name": "Dimir Control",
+      "share": 0.09169956807240714,
+      "signature": [
+        {
+          "name": "Counterspell",
+          "weight": 0.998
+        },
+        {
+          "name": "Lórien Revealed",
+          "weight": 0.992
+        },
+        {
+          "name": "Snuff Out",
+          "weight": 0.99
+        },
+        {
+          "name": "Cast Down",
+          "weight": 0.984
+        },
+        {
+          "name": "Baleful Strix",
+          "weight": 0.981
+        },
+        {
+          "name": "Thorn of the Black Rose",
+          "weight": 0.956
+        },
+        {
+          "name": "Bojuka Bog",
+          "weight": 0.953
+        },
+        {
+          "name": "Contaminated Aquifer",
+          "weight": 0.916
+        },
+        {
+          "name": "Plunder the Trollshaws",
+          "weight": 0.796
+        },
+        {
+          "name": "Extract a Confession",
+          "weight": 0.775
+        },
+        {
+          "name": "Brainstorm",
+          "weight": 0.646
+        },
+        {
+          "name": "Spellstutter Sprite",
+          "weight": 0.616
+        },
+        {
+          "name": "Dispel",
+          "weight": 0.612
+        },
+        {
+          "name": "Faerie Seer",
+          "weight": 0.609
+        },
+        {
+          "name": "Ninja of the Deep Hours",
+          "weight": 0.511
+        },
+        {
+          "name": "Dimir Aqueduct",
+          "weight": 0.471
+        },
+        {
+          "name": "Murmuring Mystic",
+          "weight": 0.46
+        },
+        {
+          "name": "Augur of Bolas",
+          "weight": 0.455
+        },
+        {
+          "name": "Suffocating Fumes",
+          "weight": 0.45
+        },
+        {
+          "name": "Campfire",
+          "weight": 0.424
+        },
+        {
+          "name": "Cut Down",
+          "weight": 0.418
+        },
+        {
+          "name": "Seething Landscape",
+          "weight": 0.418
+        },
+        {
+          "name": "Mukotai Ambusher",
+          "weight": 0.392
+        },
+        {
+          "name": "Arms of Hadar",
+          "weight": 0.381
+        },
+        {
+          "name": "Preordain",
+          "weight": 0.369
+        },
+        {
+          "name": "Ice Tunnel",
+          "weight": 0.333
+        },
+        {
+          "name": "Lose Focus",
+          "weight": 0.263
+        },
+        {
+          "name": "Spell Pierce",
+          "weight": 0.24
+        },
+        {
+          "name": "Moon-Circuit Hacker",
+          "weight": 0.217
+        },
+        {
+          "name": "Nihil Spellbomb",
+          "weight": 0.212
+        }
+      ]
+    },
+    {
+      "id": "pauper-affinity",
+      "name": "Affinity",
+      "share": 0.08922809694145784,
+      "signature": [
+        {
+          "name": "Seat of the Synod",
+          "weight": 0.987
+        },
+        {
+          "name": "Thoughtcast",
+          "weight": 0.982
+        },
+        {
+          "name": "Refurbished Familiar",
+          "weight": 0.961
+        },
+        {
+          "name": "Vault of Whispers",
+          "weight": 0.948
+        },
+        {
+          "name": "Mistvault Bridge",
+          "weight": 0.948
+        },
+        {
+          "name": "Myr Enforcer",
+          "weight": 0.864
+        },
+        {
+          "name": "Utrom Monitor",
+          "weight": 0.843
+        },
+        {
+          "name": "Blood Fountain",
+          "weight": 0.808
+        },
+        {
+          "name": "Reckoner's Bargain",
+          "weight": 0.775
+        },
+        {
+          "name": "Nihil Spellbomb",
+          "weight": 0.699
+        },
+        {
+          "name": "Dispatch",
+          "weight": 0.586
+        },
+        {
+          "name": "Razortide Bridge",
+          "weight": 0.584
+        },
+        {
+          "name": "Ancient Den",
+          "weight": 0.582
+        },
+        {
+          "name": "Cryogen Relic",
+          "weight": 0.566
+        },
+        {
+          "name": "Giant's Boulder",
+          "weight": 0.517
+        },
+        {
+          "name": "Goldmire Bridge",
+          "weight": 0.488
+        },
+        {
+          "name": "Glint Hawk",
+          "weight": 0.446
+        },
+        {
+          "name": "Baleful Strix",
+          "weight": 0.445
+        },
+        {
+          "name": "Makeshift Munitions",
+          "weight": 0.408
+        },
+        {
+          "name": "Silverbluff Bridge",
+          "weight": 0.395
+        },
+        {
+          "name": "Great Furnace",
+          "weight": 0.389
+        },
+        {
+          "name": "Drossforge Bridge",
+          "weight": 0.389
+        },
+        {
+          "name": "Galvanic Blast",
+          "weight": 0.379
+        },
+        {
+          "name": "Krark-Clan Shaman",
+          "weight": 0.35
+        },
+        {
+          "name": "Black Mage's Rod",
+          "weight": 0.35
+        },
+        {
+          "name": "Ichor Wellspring",
+          "weight": 0.305
+        },
+        {
+          "name": "Toxin Analysis",
+          "weight": 0.3
+        },
+        {
+          "name": "Sewer-veillance Cam",
+          "weight": 0.221
+        }
+      ]
+    },
+    {
+      "id": "pauper-blue-terror",
+      "name": "Blue Terror",
+      "share": 0.051055593926211514,
+      "signature": [
+        {
+          "name": "Tolarian Terror",
+          "weight": 0.998
+        },
+        {
+          "name": "Brainstorm",
+          "weight": 0.996
+        },
+        {
+          "name": "Lórien Revealed",
+          "weight": 0.996
+        },
+        {
+          "name": "Counterspell",
+          "weight": 0.994
+        },
+        {
+          "name": "Thought Scour",
+          "weight": 0.976
+        },
+        {
+          "name": "Mental Note",
+          "weight": 0.929
+        },
+        {
+          "name": "Cryptic Serpent",
+          "weight": 0.895
+        },
+        {
+          "name": "Ponder",
+          "weight": 0.879
+        },
+        {
+          "name": "Sleep of the Dead",
+          "weight": 0.87
+        },
+        {
+          "name": "Dispel",
+          "weight": 0.702
+        },
+        {
+          "name": "Deem Inferior",
+          "weight": 0.674
+        },
+        {
+          "name": "Deep Analysis",
+          "weight": 0.478
+        },
+        {
+          "name": "Artful Dodge",
+          "weight": 0.444
+        },
+        {
+          "name": "Spell Pierce",
+          "weight": 0.414
+        },
+        {
+          "name": "Force Spike",
+          "weight": 0.377
+        },
+        {
+          "name": "Murmuring Mystic",
+          "weight": 0.358
+        },
+        {
+          "name": "Delver of Secrets",
+          "weight": 0.344
+        },
+        {
+          "name": "Preordain",
+          "weight": 0.227
+        }
+      ]
+    },
+    {
+      "id": "pauper-orzhov-blade",
+      "name": "Orzhov Blade",
+      "share": 0.02201645242095931,
+      "signature": [
+        {
+          "name": "Refurbished Familiar",
+          "weight": 0.992
+        },
+        {
+          "name": "Kor Skyfisher",
+          "weight": 0.989
+        },
+        {
+          "name": "Ancient Den",
+          "weight": 0.987
+        },
+        {
+          "name": "Vault of Whispers",
+          "weight": 0.983
+        },
+        {
+          "name": "Glint Hawk",
+          "weight": 0.979
+        },
+        {
+          "name": "Dispatch",
+          "weight": 0.963
+        },
+        {
+          "name": "Goldmire Bridge",
+          "weight": 0.932
+        },
+        {
+          "name": "Lembas",
+          "weight": 0.889
+        },
+        {
+          "name": "Orzhov Basilica",
+          "weight": 0.859
+        },
+        {
+          "name": "Bojuka Bog",
+          "weight": 0.85
+        },
+        {
+          "name": "Grim Bauble",
+          "weight": 0.844
+        },
+        {
+          "name": "Oroku Saki, Shredder Rising",
+          "weight": 0.806
+        },
+        {
+          "name": "Omen of the Dead",
+          "weight": 0.761
+        },
+        {
+          "name": "Tithing Blade",
+          "weight": 0.757
+        },
+        {
+          "name": "Mukotai Ambusher",
+          "weight": 0.704
+        },
+        {
+          "name": "Thraben Charm",
+          "weight": 0.668
+        },
+        {
+          "name": "Thraben Inspector",
+          "weight": 0.646
+        },
+        {
+          "name": "Hopeless Nightmare",
+          "weight": 0.544
+        },
+        {
+          "name": "Novice Inspector",
+          "weight": 0.538
+        },
+        {
+          "name": "Eviscerator's Insight",
+          "weight": 0.484
+        },
+        {
+          "name": "Kabira Crossroads",
+          "weight": 0.472
+        },
+        {
+          "name": "Okiba-Gang Shinobi",
+          "weight": 0.465
+        },
+        {
+          "name": "Mortuary Mire",
+          "weight": 0.395
+        },
+        {
+          "name": "Aviary Mechanic",
+          "weight": 0.27
+        },
+        {
+          "name": "Suffocating Fumes",
+          "weight": 0.267
+        },
+        {
+          "name": "Cast Down",
+          "weight": 0.222
+        },
+        {
+          "name": "Tithing Blade // Consuming Sepulcher",
+          "weight": 0.218
+        },
+        {
+          "name": "Giant's Boulder",
+          "weight": 0.203
+        }
+      ]
+    },
+    {
+      "id": "pauper-naya-gates",
+      "name": "Naya Gates",
+      "share": 0.020209881761110025,
+      "signature": [
+        {
+          "name": "Basilisk Gate",
+          "weight": 0.998
+        },
+        {
+          "name": "Citadel Gate",
+          "weight": 0.993
+        },
+        {
+          "name": "Sacred Cat",
+          "weight": 0.903
+        },
+        {
+          "name": "Thraben Charm",
+          "weight": 0.89
+        },
+        {
+          "name": "Outlaw Medic",
+          "weight": 0.889
+        },
+        {
+          "name": "Prismatic Strands",
+          "weight": 0.883
+        },
+        {
+          "name": "Journey to Nowhere",
+          "weight": 0.834
+        },
+        {
+          "name": "Cliffgate",
+          "weight": 0.789
+        },
+        {
+          "name": "Sneaky Snacker",
+          "weight": 0.762
+        },
+        {
+          "name": "Pursue the Past",
+          "weight": 0.752
+        },
+        {
+          "name": "Manor Gate",
+          "weight": 0.743
+        },
+        {
+          "name": "Malevolent Rumble",
+          "weight": 0.727
+        },
+        {
+          "name": "Lightning Bolt",
+          "weight": 0.679
+        },
+        {
+          "name": "Melded Moxite",
+          "weight": 0.664
+        },
+        {
+          "name": "Writhing Chrysalis",
+          "weight": 0.585
+        },
+        {
+          "name": "Heap Gate",
+          "weight": 0.582
+        },
+        {
+          "name": "Guardian of the Guildpact",
+          "weight": 0.439
+        },
+        {
+          "name": "Sea Gate",
+          "weight": 0.217
+        },
+        {
+          "name": "Counterspell",
+          "weight": 0.2
+        }
+      ]
+    },
+    {
+      "id": "pauper-esper-ephemerate",
+      "name": "Esper Ephemerate",
+      "share": 0.018215180347809952,
+      "signature": [
+        {
+          "name": "Counterspell",
+          "weight": 0.977
+        },
+        {
+          "name": "Ephemerate",
+          "weight": 0.97
+        },
+        {
+          "name": "Archaeomancer",
+          "weight": 0.961
+        },
+        {
+          "name": "Lórien Revealed",
+          "weight": 0.945
+        },
+        {
+          "name": "Murmuring Mystic",
+          "weight": 0.922
+        },
+        {
+          "name": "Mulldrifter",
+          "weight": 0.911
+        },
+        {
+          "name": "Dispel",
+          "weight": 0.798
+        },
+        {
+          "name": "Bender's Waterskin",
+          "weight": 0.763
+        },
+        {
+          "name": "Glacial Floodplain",
+          "weight": 0.731
+        },
+        {
+          "name": "Preordain",
+          "weight": 0.666
+        },
+        {
+          "name": "Volatile Fjord",
+          "weight": 0.521
+        },
+        {
+          "name": "Augur of Bolas",
+          "weight": 0.514
+        },
+        {
+          "name": "Skred",
+          "weight": 0.495
+        },
+        {
+          "name": "Plunder the Trollshaws",
+          "weight": 0.494
+        },
+        {
+          "name": "Perilous Landscape",
+          "weight": 0.492
+        },
+        {
+          "name": "Ride's End",
+          "weight": 0.452
+        },
+        {
+          "name": "Campfire",
+          "weight": 0.442
+        },
+        {
+          "name": "Union of the Third Path",
+          "weight": 0.43
+        },
+        {
+          "name": "Dispatch",
+          "weight": 0.407
+        },
+        {
+          "name": "Baleful Strix",
+          "weight": 0.395
+        },
+        {
+          "name": "Razortide Bridge",
+          "weight": 0.377
+        },
+        {
+          "name": "Seat of the Synod",
+          "weight": 0.374
+        },
+        {
+          "name": "Ancient Den",
+          "weight": 0.33
+        },
+        {
+          "name": "Mistvault Bridge",
+          "weight": 0.309
+        },
+        {
+          "name": "Vault of Whispers",
+          "weight": 0.294
+        },
+        {
+          "name": "Refurbished Familiar",
+          "weight": 0.289
+        },
+        {
+          "name": "Cut Down",
+          "weight": 0.262
+        },
+        {
+          "name": "Brainstorm",
+          "weight": 0.245
+        },
+        {
+          "name": "Contaminated Aquifer",
+          "weight": 0.232
+        },
+        {
+          "name": "Cast Down",
+          "weight": 0.224
+        }
+      ]
+    },
+    {
+      "id": "pauper-izzet-control",
+      "name": "Izzet Control",
+      "share": 0.016887956539218818,
+      "signature": [
+        {
+          "name": "Lórien Revealed",
+          "weight": 0.993
+        },
+        {
+          "name": "Counterspell",
+          "weight": 0.979
+        },
+        {
+          "name": "Volatile Fjord",
+          "weight": 0.96
+        },
+        {
+          "name": "Skred",
+          "weight": 0.955
+        },
+        {
+          "name": "Murmuring Mystic",
+          "weight": 0.863
+        },
+        {
+          "name": "Plunder the Trollshaws",
+          "weight": 0.859
+        },
+        {
+          "name": "Breath Weapon",
+          "weight": 0.805
+        },
+        {
+          "name": "Perilous Landscape",
+          "weight": 0.687
+        },
+        {
+          "name": "Campfire",
+          "weight": 0.685
+        },
+        {
+          "name": "Preordain",
+          "weight": 0.671
+        },
+        {
+          "name": "Dispel",
+          "weight": 0.536
+        },
+        {
+          "name": "Brainstorm",
+          "weight": 0.514
+        },
+        {
+          "name": "Augur of Bolas",
+          "weight": 0.48
+        },
+        {
+          "name": "Galvanic Discharge",
+          "weight": 0.466
+        },
+        {
+          "name": "Twinned Vision",
+          "weight": 0.444
+        },
+        {
+          "name": "Spell Pierce",
+          "weight": 0.432
+        },
+        {
+          "name": "Azure Fleet Admiral",
+          "weight": 0.425
+        },
+        {
+          "name": "Lose Focus",
+          "weight": 0.424
+        },
+        {
+          "name": "Tolarian Terror",
+          "weight": 0.356
+        },
+        {
+          "name": "Suplex",
+          "weight": 0.337
+        },
+        {
+          "name": "Crimson Fleet Commodore",
+          "weight": 0.304
+        },
+        {
+          "name": "Lightning Bolt",
+          "weight": 0.242
+        }
+      ]
+    },
+    {
+      "id": "pauper-mono-blue-faeries",
+      "name": "Mono Blue Faeries",
+      "share": 0.016524580700361828,
+      "signature": [
+        {
+          "name": "Spellstutter Sprite",
+          "weight": 0.999
+        },
+        {
+          "name": "Faerie Seer",
+          "weight": 0.999
+        },
+        {
+          "name": "Counterspell",
+          "weight": 0.997
+        },
+        {
+          "name": "Moon-Circuit Hacker",
+          "weight": 0.997
+        },
+        {
+          "name": "Ninja of the Deep Hours",
+          "weight": 0.996
+        },
+        {
+          "name": "Faerie Miscreant",
+          "weight": 0.989
+        },
+        {
+          "name": "Of One Mind",
+          "weight": 0.982
+        },
+        {
+          "name": "Cryoshatter",
+          "weight": 0.866
+        },
+        {
+          "name": "Sewer-veillance Cam",
+          "weight": 0.862
+        },
+        {
+          "name": "Brinebarrow Intruder",
+          "weight": 0.812
+        },
+        {
+          "name": "Snap",
+          "weight": 0.659
+        },
+        {
+          "name": "Harrier Strix",
+          "weight": 0.592
+        },
+        {
+          "name": "Dispel",
+          "weight": 0.447
+        },
+        {
+          "name": "Humbling Elder",
+          "weight": 0.23
+        }
+      ]
+    },
+    {
+      "id": "pauper-familiars",
+      "name": "Familiars",
+      "share": 0.014099497974372984,
+      "signature": [
+        {
+          "name": "Sunscape Familiar",
+          "weight": 0.996
+        },
+        {
+          "name": "Mulldrifter",
+          "weight": 0.99
+        },
+        {
+          "name": "Ghostly Flicker",
+          "weight": 0.976
+        },
+        {
+          "name": "Archaeomancer",
+          "weight": 0.976
+        },
+        {
+          "name": "Snap",
+          "weight": 0.976
+        },
+        {
+          "name": "Azorius Chancery",
+          "weight": 0.975
+        },
+        {
+          "name": "Preordain",
+          "weight": 0.923
+        },
+        {
+          "name": "God-Pharaoh's Faithful",
+          "weight": 0.916
+        },
+        {
+          "name": "Ephemerate",
+          "weight": 0.913
+        },
+        {
+          "name": "Mortuary Mire",
+          "weight": 0.888
+        },
+        {
+          "name": "Lórien Revealed",
+          "weight": 0.87
+        },
+        {
+          "name": "Murmuring Mystic",
+          "weight": 0.743
+        },
+        {
+          "name": "Negate",
+          "weight": 0.736
+        },
+        {
+          "name": "Plunder the Trollshaws",
+          "weight": 0.566
+        },
+        {
+          "name": "Idyllic Beachfront",
+          "weight": 0.48
+        },
+        {
+          "name": "Contaminated Landscape",
+          "weight": 0.435
+        },
+        {
+          "name": "Glacial Floodplain",
+          "weight": 0.398
+        },
+        {
+          "name": "Meeting of Minds",
+          "weight": 0.337
+        },
+        {
+          "name": "Sea Gate Oracle",
+          "weight": 0.298
+        },
+        {
+          "name": "Perilous Landscape",
+          "weight": 0.289
+        },
+        {
+          "name": "Remove Soul",
+          "weight": 0.288
+        },
+        {
+          "name": "Glorious Gale",
+          "weight": 0.287
+        },
+        {
+          "name": "Molten Tributary",
+          "weight": 0.218
+        }
+      ]
+    },
+    {
+      "id": "pauper-jund-wildfire",
+      "name": "Jund Wildfire",
+      "share": 0.010277608832352304,
+      "signature": [
+        {
+          "name": "Drossforge Bridge",
+          "weight": 0.994
+        },
+        {
+          "name": "Cleansing Wildfire",
+          "weight": 0.993
+        },
+        {
+          "name": "Writhing Chrysalis",
+          "weight": 0.973
+        },
+        {
+          "name": "Slagwoods Bridge",
+          "weight": 0.972
+        },
+        {
+          "name": "Refurbished Familiar",
+          "weight": 0.907
+        },
+        {
+          "name": "Nihil Spellbomb",
+          "weight": 0.895
+        },
+        {
+          "name": "Cast Down",
+          "weight": 0.886
+        },
+        {
+          "name": "Twisted Landscape",
+          "weight": 0.88
+        },
+        {
+          "name": "Eviscerator's Insight",
+          "weight": 0.855
+        },
+        {
+          "name": "Vault of Whispers",
+          "weight": 0.827
+        },
+        {
+          "name": "Krark-Clan Shaman",
+          "weight": 0.811
+        },
+        {
+          "name": "Lembas",
+          "weight": 0.805
+        },
+        {
+          "name": "Makeshift Munitions",
+          "weight": 0.793
+        },
+        {
+          "name": "Fanatical Offering",
+          "weight": 0.789
+        },
+        {
+          "name": "Ichor Wellspring",
+          "weight": 0.789
+        },
+        {
+          "name": "Blood Fountain",
+          "weight": 0.746
+        },
+        {
+          "name": "Nyxborn Hydra",
+          "weight": 0.73
+        },
+        {
+          "name": "Pulse of Murasa",
+          "weight": 0.593
+        },
+        {
+          "name": "Toxin Analysis",
+          "weight": 0.446
+        },
+        {
+          "name": "Gixian Infiltrator",
+          "weight": 0.336
+        },
+        {
+          "name": "Suffocating Fumes",
+          "weight": 0.32
+        }
+      ]
+    },
+    {
+      "id": "pauper-poison-storm",
+      "name": "Poison Storm",
+      "share": 0.007440184728937087,
+      "signature": [
+        {
+          "name": "Experimental Augury",
+          "weight": 1
+        },
+        {
+          "name": "Saprazzan Skerry",
+          "weight": 0.999
+        },
+        {
+          "name": "Contentious Plan",
+          "weight": 0.982
+        },
+        {
+          "name": "Vivisurgeon's Insight",
+          "weight": 0.973
+        },
+        {
+          "name": "Peat Bog",
+          "weight": 0.969
+        },
+        {
+          "name": "Pentad Prism",
+          "weight": 0.969
+        },
+        {
+          "name": "Prologue to Phyresis",
+          "weight": 0.963
+        },
+        {
+          "name": "Hickory Woodlot",
+          "weight": 0.96
+        },
+        {
+          "name": "Weather the Storm",
+          "weight": 0.95
+        },
+        {
+          "name": "Infectious Inquiry",
+          "weight": 0.948
+        },
+        {
+          "name": "Steady Progress",
+          "weight": 0.917
+        },
+        {
+          "name": "Snap",
+          "weight": 0.85
+        },
+        {
+          "name": "Lórien Revealed",
+          "weight": 0.608
+        },
+        {
+          "name": "Sandstone Needle",
+          "weight": 0.483
+        },
+        {
+          "name": "Manamorphose",
+          "weight": 0.479
+        },
+        {
+          "name": "Thirsting Roots",
+          "weight": 0.459
+        },
+        {
+          "name": "Moment's Peace",
+          "weight": 0.37
+        },
+        {
+          "name": "Protege's Awakening",
+          "weight": 0.295
+        },
+        {
+          "name": "Teach by Example",
+          "weight": 0.261
+        },
+        {
+          "name": "Focus the Mind",
+          "weight": 0.248
+        },
+        {
+          "name": "Everflowing Chalice",
+          "weight": 0.225
+        }
+      ]
+    },
+    {
+      "id": "pauper-turbo-fog",
+      "name": "Turbo Fog",
+      "share": 0.007429876194501427,
+      "signature": [
+        {
+          "name": "Simic Growth Chamber",
+          "weight": 1
+        },
+        {
+          "name": "Moment's Peace",
+          "weight": 0.997
+        },
+        {
+          "name": "Weather the Storm",
+          "weight": 0.997
+        },
+        {
+          "name": "Tangle",
+          "weight": 0.99
+        },
+        {
+          "name": "Stream of Thought",
+          "weight": 0.987
+        },
+        {
+          "name": "Lórien Revealed",
+          "weight": 0.945
+        },
+        {
+          "name": "Bojuka Bog",
+          "weight": 0.943
+        },
+        {
+          "name": "Arcane Denial",
+          "weight": 0.935
+        },
+        {
+          "name": "Growth Spiral",
+          "weight": 0.891
+        },
+        {
+          "name": "Behold the Multiverse",
+          "weight": 0.869
+        },
+        {
+          "name": "Embrace the Paradox",
+          "weight": 0.838
+        },
+        {
+          "name": "Fog",
+          "weight": 0.807
+        },
+        {
+          "name": "Tangled Islet",
+          "weight": 0.775
+        },
+        {
+          "name": "Thornwood Falls",
+          "weight": 0.703
+        },
+        {
+          "name": "Desert",
+          "weight": 0.655
+        },
+        {
+          "name": "Plunder the Trollshaws",
+          "weight": 0.639
+        },
+        {
+          "name": "Heritage Reclamation",
+          "weight": 0.555
+        },
+        {
+          "name": "Paradox Gardens",
+          "weight": 0.414
+        },
+        {
+          "name": "Campfire",
+          "weight": 0.296
+        },
+        {
+          "name": "Preordain",
+          "weight": 0.271
+        },
+        {
+          "name": "Dimir Aqueduct",
+          "weight": 0.256
+        },
+        {
+          "name": "Eureka Moment",
+          "weight": 0.236
+        },
+        {
+          "name": "Radiant Fountain",
+          "weight": 0.214
+        }
+      ]
+    },
+    {
+      "id": "pauper-dimir-faeries",
+      "name": "Dimir Faeries",
+      "share": 0.004352778665457132,
+      "signature": [
+        {
+          "name": "Seat of the Synod",
+          "weight": 0.959
+        },
+        {
+          "name": "Cast Down",
+          "weight": 0.941
+        },
+        {
+          "name": "Mistvault Bridge",
+          "weight": 0.934
+        },
+        {
+          "name": "Vault of Whispers",
+          "weight": 0.927
+        },
+        {
+          "name": "Counterspell",
+          "weight": 0.925
+        },
+        {
+          "name": "Refurbished Familiar",
+          "weight": 0.911
+        },
+        {
+          "name": "Baleful Strix",
+          "weight": 0.899
+        },
+        {
+          "name": "Lórien Revealed",
+          "weight": 0.769
+        },
+        {
+          "name": "Blood Fountain",
+          "weight": 0.686
+        },
+        {
+          "name": "Ninja of the Deep Hours",
+          "weight": 0.646
+        },
+        {
+          "name": "Thoughtcast",
+          "weight": 0.627
+        },
+        {
+          "name": "Cut Down",
+          "weight": 0.567
+        },
+        {
+          "name": "Mukotai Ambusher",
+          "weight": 0.509
+        },
+        {
+          "name": "Moon-Circuit Hacker",
+          "weight": 0.506
+        },
+        {
+          "name": "Contaminated Aquifer",
+          "weight": 0.485
+        },
+        {
+          "name": "Cryogen Relic",
+          "weight": 0.412
+        },
+        {
+          "name": "Suffocating Fumes",
+          "weight": 0.372
+        },
+        {
+          "name": "Faerie Seer",
+          "weight": 0.367
+        },
+        {
+          "name": "Spellstutter Sprite",
+          "weight": 0.36
+        },
+        {
+          "name": "Ghostly Flicker",
+          "weight": 0.342
+        },
+        {
+          "name": "Bojuka Bog",
+          "weight": 0.342
+        },
+        {
+          "name": "Thorn of the Black Rose",
+          "weight": 0.311
+        },
+        {
+          "name": "Gearseeker Serpent",
+          "weight": 0.309
+        },
+        {
+          "name": "Nihil Spellbomb",
+          "weight": 0.29
+        },
+        {
+          "name": "Hard Evidence",
+          "weight": 0.281
+        },
+        {
+          "name": "Snuff Out",
+          "weight": 0.275
+        },
+        {
+          "name": "Abjure",
+          "weight": 0.261
+        },
+        {
+          "name": "Sewer-veillance Cam",
+          "weight": 0.239
+        },
+        {
+          "name": "Ice Tunnel",
+          "weight": 0.231
+        },
+        {
+          "name": "Tithing Blade",
+          "weight": 0.224
+        }
+      ]
+    },
+    {
+      "id": "pauper-simic-petitioners-mill",
+      "name": "Simic Petitioners Mill",
+      "share": 0.0035847928500005156,
+      "signature": [
+        {
+          "name": "Persistent Petitioners",
+          "weight": 1
+        },
+        {
+          "name": "Glistener Seer",
+          "weight": 0.981
+        },
+        {
+          "name": "Gnaw to the Bone",
+          "weight": 0.972
+        },
+        {
+          "name": "Generous Ent",
+          "weight": 0.966
+        },
+        {
+          "name": "Pond Prophet",
+          "weight": 0.96
+        },
+        {
+          "name": "Winding Way",
+          "weight": 0.953
+        },
+        {
+          "name": "Masked Vandal",
+          "weight": 0.95
+        },
+        {
+          "name": "Mothdust Changeling",
+          "weight": 0.84
+        },
+        {
+          "name": "Simic Growth Chamber",
+          "weight": 0.832
+        },
+        {
+          "name": "Tangled Islet",
+          "weight": 0.746
+        },
+        {
+          "name": "Universal Automaton",
+          "weight": 0.5
+        },
+        {
+          "name": "Forecasting Fortune Teller",
+          "weight": 0.431
+        },
+        {
+          "name": "Cloistered Telepath",
+          "weight": 0.277
+        },
+        {
+          "name": "Spellstutter Sprite",
+          "weight": 0.272
+        },
+        {
+          "name": "Deep Analysis",
+          "weight": 0.271
+        }
+      ]
+    },
+    {
+      "id": "pauper-grixis-control",
+      "name": "Grixis Control",
+      "share": 0.002873503973940025,
+      "signature": [
+        {
+          "name": "Abjure",
+          "weight": 0.989
+        },
+        {
+          "name": "Murmuring Mystic",
+          "weight": 0.983
+        },
+        {
+          "name": "Counterspell",
+          "weight": 0.981
+        },
+        {
+          "name": "Lórien Revealed",
+          "weight": 0.979
+        },
+        {
+          "name": "Cryogen Relic",
+          "weight": 0.917
+        },
+        {
+          "name": "Hard Evidence",
+          "weight": 0.896
+        },
+        {
+          "name": "Campfire",
+          "weight": 0.837
+        },
+        {
+          "name": "Plunder the Trollshaws",
+          "weight": 0.437
+        },
+        {
+          "name": "Volatile Fjord",
+          "weight": 0.422
+        },
+        {
+          "name": "Omen of the Sea",
+          "weight": 0.404
+        },
+        {
+          "name": "Snuff Out",
+          "weight": 0.355
+        },
+        {
+          "name": "Cast Down",
+          "weight": 0.35
+        },
+        {
+          "name": "Contaminated Aquifer",
+          "weight": 0.335
+        },
+        {
+          "name": "Thorn of the Black Rose",
+          "weight": 0.292
+        },
+        {
+          "name": "Bojuka Bog",
+          "weight": 0.277
+        },
+        {
+          "name": "Baleful Strix",
+          "weight": 0.276
+        },
+        {
+          "name": "Breath Weapon",
+          "weight": 0.247
+        },
+        {
+          "name": "Seat of the Synod",
+          "weight": 0.235
+        },
+        {
+          "name": "Dispatch",
+          "weight": 0.23
+        },
+        {
+          "name": "Idyllic Beachfront",
+          "weight": 0.23
+        },
+        {
+          "name": "Brainstorm",
+          "weight": 0.229
+        },
+        {
+          "name": "Razortide Bridge",
+          "weight": 0.228
+        },
+        {
+          "name": "Ice Tunnel",
+          "weight": 0.226
+        },
+        {
+          "name": "Deduce",
+          "weight": 0.219
+        },
+        {
+          "name": "Forecasting Fortune Teller",
+          "weight": 0.217
+        },
+        {
+          "name": "Suffocating Fumes",
+          "weight": 0.214
+        },
+        {
+          "name": "Skred",
+          "weight": 0.211
+        }
+      ]
+    }
+  ]
+}

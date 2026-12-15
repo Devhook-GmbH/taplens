@@ -13,8 +13,10 @@ export interface GameSnapshot {
   readonly gameNumber: number;
   readonly onThePlay: boolean;
   readonly phase: 'playing' | 'between';
-  /** Opponent cards seen in public zones across the whole match so far (first seen first). */
+  /** Opponent cards seen across the whole match so far, played or revealed (first seen first). */
   readonly opponentCards: readonly string[];
+  /** Those of `opponentCards` only ever revealed (hand, library), not played yet. */
+  readonly opponentRevealed?: readonly string[];
   /** The match format when known (client label or deck size); 'other' = not yet known. */
   readonly format?: FormatName;
   /** The viewer's own cards outside the library this game (drawn, played…), name → copies. */
@@ -126,6 +128,9 @@ export class EndstepMatchTracker {
   private winsSoFar = 0;
   /** The format the client named for this match, as soon as it does (before any game starts). */
   private clientFormat: FormatName | null = null;
+  /** This match's opponent cards revealed but not seen played yet (card keys). */
+  private revealedOnly = new Set<string>();
+  private playedKeys = new Set<string>();
 
   constructor(
     deps: MatchSessionDeps,
@@ -222,10 +227,20 @@ export class EndstepMatchTracker {
       case 'sideboard-submitted':
         this.onSubmitted(message.kept);
         return;
-      case 'card-public':
-        if (this.session.gameInProgress) addSeen(this.seenThisGame, message.seat, message.card);
-        if (message.seat !== viewer) this.session.observe({ type: 'opponent-card-seen', name: message.card });
+      case 'card-public': {
+        // The viewer's own reveals say nothing new: their cards are known by name already.
+        if (message.revealed && message.seat === viewer) return;
+        if (this.session.gameInProgress && !message.revealed)
+          addSeen(this.seenThisGame, message.seat, message.card);
+        if (message.seat === viewer) return;
+        const key = cardKey(message.card);
+        if (!message.revealed) {
+          this.playedKeys.add(key);
+          this.revealedOnly.delete(key);
+        } else if (!this.playedKeys.has(key)) this.revealedOnly.add(key);
+        this.session.observe({ type: 'opponent-card-seen', name: message.card });
         return;
+      }
       case 'game-outcome':
         this.seenThisGame = new Map();
         this.emit(
@@ -327,11 +342,14 @@ export class EndstepMatchTracker {
     const last = match?.games.at(-1);
     if (!match || !last) return null;
     const playing = this.session.gameInProgress;
+    const opponentCards = [...new Set(match.games.flatMap((g) => g.opponentCardsSeen))];
+    const revealed = opponentCards.filter((name) => this.revealedOnly.has(cardKey(name)));
     return {
       gameNumber: playing ? last.number : last.number + 1,
       onThePlay: last.onThePlay,
       phase: playing ? 'playing' : 'between',
-      opponentCards: [...new Set(match.games.flatMap((g) => g.opponentCardsSeen))],
+      opponentCards,
+      ...(revealed.length > 0 ? { opponentRevealed: revealed } : {}),
       format: match.format,
       ownCards: playing ? entries(this.library.outside()) : [],
     };
@@ -381,6 +399,8 @@ export class EndstepMatchTracker {
     this.prompt = null;
     this.winsSoFar = 0;
     this.clientFormat = null;
+    this.revealedOnly = new Set();
+    this.playedKeys = new Set();
   }
 
   /**
@@ -440,7 +460,8 @@ export class EndstepMatchTracker {
           this.watched = { gameNumber: message.gameNumber, playing: true, seats: new Map() };
         return;
       case 'card-public':
-        if (this.watched?.playing) addSeen(this.watched.seats, message.seat, message.card);
+        if (this.watched?.playing && !message.revealed)
+          addSeen(this.watched.seats, message.seat, message.card);
         return;
       case 'game-outcome':
         // The game is over: everything seen in it is dropped.

@@ -6,7 +6,6 @@ export type DrawsUnavailableReason =
   | 'not-game-one'
   | 'attached-late'
   | 'deck-mismatch'
-  | 'order-known'
   | 'waiting';
 
 /** How the list played relates to the saved deck (ADR-0025). */
@@ -20,7 +19,7 @@ export interface DeckRow {
   readonly card: string;
   readonly total: number;
   readonly left: number;
-  /** Chance it is the next card drawn; only with exact odds (ADR-0016). */
+  /** Chance it is the next card drawn; with exact or approximate odds (ADR-0016). */
   readonly nextDraw?: number;
 }
 
@@ -46,11 +45,15 @@ export interface OverlayViewModel {
   readonly ownCards?: ReadonlyArray<{ readonly name: string; readonly count: number }>;
   /** Detected match format (`FormatName`); absent or 'other' = not detected yet. */
   readonly format?: string;
-  /** Opponent cards seen in public zones; `signature` = characteristic of the likely archetype. */
+  /**
+   * Opponent cards seen, played or revealed; `signature` = characteristic of the likely archetype,
+   * `revealed` = only revealed (from a hand or library) so far, not played.
+   */
   readonly opponentCards: ReadonlyArray<{
     readonly name: string;
     readonly count: number;
     readonly signature?: boolean;
+    readonly revealed?: boolean;
   }>;
   readonly archetypes: ReadonlyArray<{
     readonly id: string;
@@ -61,8 +64,10 @@ export interface OverlayViewModel {
   readonly archetypeOptions?: ReadonlyArray<{ readonly id: string; readonly name: string }>;
   /** The archetype the player set by hand for this match; it wins over the estimate. */
   readonly archetypeOverride?: { readonly id: string; readonly name: string };
-  /** Set when there are no exact draw odds to show, with the reason. */
+  /** Set when there are no draw odds to show, with the reason. */
   readonly drawsUnavailable?: DrawsUnavailableReason;
+  /** The library's order is partly known (scry, bottom, reveal): odds shown as approximate (~). */
+  readonly drawsApproximate?: boolean;
   /** After a match: ask the player which archetype the opponent played (top estimates). */
   readonly confirm?: {
     readonly options: ReadonlyArray<{

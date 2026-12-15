@@ -18,7 +18,7 @@ export const it: OverlayLabels = {
   oddsNotGameOne: 'Le probabilità esatte si vedono solo nel game 1: il sideboard cambia il mazzo.',
   oddsAttachedLate: 'Servono la partita dalla mano iniziale: le probabilità tornano dal prossimo game.',
   oddsDeckMismatch: 'Il mazzo attivo non corrisponde a quello in gioco: nessuna probabilità.',
-  oddsOrderKnown: 'L’ordine del grimorio è in parte noto: probabilità in pausa.',
+  oddsApproximate: 'Ordine del grimorio in parte noto: probabilità approssimate (~).',
   oddsWaiting: 'Aggiornamento…',
   unavailable: 'TapLens non è disponibile al momento',
   betweenGames: 'Tra un game e l’altro',
@@ -53,6 +53,7 @@ export const it: OverlayLabels = {
   badgeSyncedHint: 'Letto dai tuoi mazzi sul client di gioco',
   badgeRevisionHint: '{added} carte dentro e {removed} fuori rispetto al mazzo salvato',
   signatureCard: 'Carta tipica di {archetype}',
+  revealedCard: 'rivelata',
   learnedTitle: 'I tuoi ultimi cambi contro {archetype}',
   learnedFrom: 'Partite registrate: {n}',
 };

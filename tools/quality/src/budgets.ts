@@ -12,6 +12,9 @@ import { gzipSize, kb, listFiles } from './fs-utils.ts';
  * row overlay: in-game content script +4.9 KB, MAIN-world tap +2.2 KB (fetch tap and two allow-list
  * projections), background +1.9 KB. No new dependency; the in-game bundles still carry no Zod beyond
  * the bridge validator.
+ * Extension JS total raised 276 → 278 KB on 2026-12-15 (owner decision, ADR-0028): 276.1 KB measured
+ * (was 275.6 KB) with the opponent's revealed cards (MAIN-world tap +94 B, in-game script +379 B:
+ * tracker, overlay mark, five dictionaries) and approximate draw odds. No new dependency.
  * Extension CSS raised on 2026-12-15 (owner decision): total 16 → 18 KB, per file 8 → 9 KB. Measured
  * 15.9 KB (two sheets of ~8.1 KB) with three themes; the overlay sheet now scans only its own sources
  * (≈ 5.9 KB), and the headroom keeps the dashboard sheet free to grow with the Settings view.
@@ -34,7 +37,7 @@ const extension = (target: 'chrome-mv3' | 'firefox-mv3'): FileBudget[] => [
     root: `apps/extension/.output/${target}`,
     include: /\.js$/,
     maxFile: 110 * KB,
-    maxTotal: 276 * KB,
+    maxTotal: 278 * KB,
   },
   {
     label: `extension ${target} CSS`,

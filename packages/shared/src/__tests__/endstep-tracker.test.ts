@@ -98,6 +98,33 @@ describe('EndstepMatchTracker on the recorded Bo3 (viewer seat 0, conceded 0–2
     });
   });
 
+  it('counts the opponent’s revealed cards as seen, marked until they are played', () => {
+    const { t, events } = tracker();
+    t.setViewerSeat('0');
+    t.handle({ kind: 'game-started', firstSeat: '0' });
+    t.handle({ kind: 'card-public', seat: '1', card: 'Faerie Seer' });
+    // Duress: the opponent's hand, revealed to the viewer.
+    t.handle({ kind: 'card-public', seat: '1', card: 'Snuff Out', revealed: true });
+    t.handle({ kind: 'card-public', seat: '1', card: 'Counterspell', revealed: true });
+    t.handle({ kind: 'card-public', seat: '1', card: 'Faerie Seer', revealed: true }); // already played
+    // The viewer's own reveal is never an opponent card, nor a public one.
+    t.handle({ kind: 'card-public', seat: '0', card: 'Lightning Bolt', revealed: true });
+    expect(t.game?.opponentCards).toEqual(['Faerie Seer', 'Snuff Out', 'Counterspell']);
+    expect(t.game?.opponentRevealed).toEqual(['Snuff Out', 'Counterspell']);
+    t.handle({ kind: 'card-public', seat: '1', card: 'Counterspell' }); // now cast
+    expect(t.game?.opponentRevealed).toEqual(['Snuff Out']);
+    t.handle({ kind: 'game-outcome', winnerSeat: '1' });
+    t.handle({ kind: 'game-started', firstSeat: '0' });
+    t.handle({ kind: 'game-outcome', winnerSeat: '1' });
+    const [done] = events;
+    if (done?.type !== 'match-completed') throw new Error('expected a completed match');
+    expect(done.match.games[0]?.opponentCardsSeen).toEqual(['Faerie Seer', 'Snuff Out', 'Counterspell']);
+    // The next match starts with nothing revealed.
+    t.handle({ kind: 'game-started', firstSeat: '0' });
+    t.handle({ kind: 'card-public', seat: '1', card: 'Snuff Out' });
+    expect(t.game?.opponentRevealed).toBeUndefined();
+  });
+
   it('a Bo1 completes after one game; leaving mid-match saves what was decided', () => {
     const bo1 = tracker();
     bo1.t.setViewerSeat('1');

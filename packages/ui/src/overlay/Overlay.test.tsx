@@ -137,13 +137,45 @@ describe('<Overlay />', () => {
     const model = {
       ...demoOverlayModel,
       deck: { ...deck, rows: deck.rows.map(({ nextDraw: _, ...row }) => row) },
-      drawsUnavailable: 'order-known' as const,
+      drawsUnavailable: 'deck-mismatch' as const,
     };
     render(<Overlay model={model} />);
     const column = screen.getByRole('region', { name: 'My deck' });
-    expect(within(column).getByRole('status')).toHaveTextContent('odds are paused');
+    expect(within(column).getByRole('status')).toHaveTextContent('doesn’t match');
     expect(column.textContent).not.toMatch(/%/);
     expect(column).toHaveTextContent('4/4Counterspell'); // the rows stay
+  });
+
+  it('keeps every draw chance when the library order is partly known, marked as approximate', () => {
+    render(<Overlay model={{ ...demoOverlayModel, drawsApproximate: true }} />);
+    const column = screen.getByRole('region', { name: 'My deck' });
+    expect(within(column).getByRole('status')).toHaveTextContent('odds are approximate (~)');
+    const rows = within(column).getAllByRole('listitem');
+    const withOdds = rows.filter((r) => /%/.test(r.textContent ?? ''));
+    expect(withOdds.length).toBeGreaterThan(0);
+    for (const row of withOdds) {
+      expect(row.textContent).toMatch(/~\d+(\.\d+)?%/);
+      expect(row.textContent).toMatch(/\d+(\.\d+)?% to be your next draw/);
+    }
+  });
+
+  it('marks opponent cards only revealed so far, in words for assistive tech', () => {
+    render(
+      <Overlay
+        model={{
+          ...demoOverlayModel,
+          opponentCards: [
+            { name: 'Faerie Seer', count: 1 },
+            { name: 'Snuff Out', count: 1, revealed: true },
+          ],
+        }}
+      />,
+    );
+    const [played, revealed] = within(screen.getByRole('region', { name: 'Opponent' })).getAllByRole(
+      'listitem',
+    );
+    expect(played).not.toHaveTextContent('revealed');
+    expect(revealed).toHaveTextContent('Snuff Out, revealed');
   });
 
   it('renders the idle state without columns', () => {

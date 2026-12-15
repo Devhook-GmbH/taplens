@@ -18,7 +18,7 @@ export const fr: OverlayLabels = {
   oddsNotGameOne: 'Probabilités exactes en game 1 seulement : le sideboard modifie votre deck.',
   oddsAttachedLate: 'Il faut la partie depuis la main de départ : retour à la prochaine game.',
   oddsDeckMismatch: 'Votre deck actif ne correspond pas à celui de cette partie : aucune probabilité.',
-  oddsOrderKnown: 'L’ordre de votre bibliothèque est en partie connu : probabilités en pause.',
+  oddsApproximate: 'Ordre de la bibliothèque en partie connu : probabilités approximatives (~).',
   oddsWaiting: 'Mise à jour…',
   unavailable: 'TapLens est momentanément indisponible',
   betweenGames: 'Entre deux manches',
@@ -53,6 +53,7 @@ export const fr: OverlayLabels = {
   badgeSyncedHint: 'Lu depuis vos decks sur le client de jeu',
   badgeRevisionHint: '{added} cartes entrées et {removed} sorties par rapport à votre deck enregistré',
   signatureCard: 'Carte emblématique de {archetype}',
+  revealedCard: 'révélée',
   learnedTitle: 'Vos derniers changements contre {archetype}',
   learnedFrom: 'Matchs enregistrés : {n}',
 };

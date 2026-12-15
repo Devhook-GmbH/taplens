@@ -18,7 +18,7 @@ export const es: OverlayLabels = {
   oddsNotGameOne: 'Las probabilidades exactas solo se muestran en el game 1: el sideboard cambia tu mazo.',
   oddsAttachedLate: 'Hace falta la partida desde la mano inicial: vuelven en el próximo game.',
   oddsDeckMismatch: 'Tu mazo activo no coincide con el de esta partida: sin probabilidades.',
-  oddsOrderKnown: 'El orden de tu biblioteca se conoce en parte: probabilidades en pausa.',
+  oddsApproximate: 'Orden de la biblioteca en parte conocido: probabilidades aproximadas (~).',
   oddsWaiting: 'Actualizando…',
   unavailable: 'TapLens no está disponible temporalmente',
   betweenGames: 'Entre games',
@@ -53,6 +53,7 @@ export const es: OverlayLabels = {
   badgeSyncedHint: 'Leído de tus mazos en el cliente de juego',
   badgeRevisionHint: '{added} cartas dentro y {removed} fuera respecto a tu mazo guardado',
   signatureCard: 'Carta característica de {archetype}',
+  revealedCard: 'revelada',
   learnedTitle: 'Tus últimos cambios contra {archetype}',
   learnedFrom: 'Partidas registradas: {n}',
 };

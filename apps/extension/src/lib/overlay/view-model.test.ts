@@ -89,6 +89,48 @@ describe('toOverlayViewModel', () => {
     expect(model.ownCards).toBeUndefined();
   });
 
+  it('a partly known library order keeps every draw chance, flagged approximate (never hidden)', () => {
+    const model = toOverlayViewModel(
+      game({ ownCards: [{ name: 'Island', count: 1 }] }),
+      estimator,
+      // After a scry to the bottom: the composition is still known, its order no longer random.
+      {
+        status: 'approximate',
+        librarySize: 10,
+        pool: [
+          ['Counterspell', 4],
+          ['Island', 5],
+          ['Brazen Borrower', 1],
+        ],
+      },
+      { deck: deck() },
+    );
+    expect(model.drawsApproximate).toBe(true);
+    expect(model.drawsUnavailable).toBeUndefined();
+    expect(model.deck?.librarySize).toBe(10);
+    expect(model.deck?.rows).toEqual([
+      { card: 'Island', total: 6, left: 5, nextDraw: 5 / 10 },
+      { card: 'Counterspell', total: 4, left: 4, nextDraw: 4 / 10 },
+      { card: 'Brazen Borrower', total: 1, left: 1, nextDraw: 1 / 10 },
+    ]);
+  });
+
+  it('marks the opponent cards only revealed so far, and estimates from them too', () => {
+    const model = toOverlayViewModel(
+      game({
+        opponentCards: ['Island', 'Tolarian Terror'],
+        opponentRevealed: ['Tolarian Terror'],
+        format: 'pauper',
+      }),
+      estimator,
+    );
+    expect(model.opponentCards).toEqual([
+      { name: 'Island', count: 1 },
+      { name: 'Tolarian Terror', count: 1, signature: true, revealed: true },
+    ]);
+    expect(model.archetypes[0]?.name).toBe('Dimir Terror');
+  });
+
   it('without exact odds: copies left from the cards seen, and why there are no odds', () => {
     const model = toOverlayViewModel(
       game({

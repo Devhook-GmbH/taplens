@@ -257,6 +257,7 @@ describe('projectFrame (strict allow-list before the bridge)', () => {
       ).toEqual([
         { kind: 'library-touched', seat: '0', reason: 'revealed', fromZone: null, cardIds: [9] },
         { kind: 'library-touched', seat: '1', reason: 'revealed', fromZone: null, cardIds: [9] },
+        { kind: 'card-public', seat: '0', card: 'Mountain', revealed: true },
       ]);
       expect(ev({ type: 'CARD_REVEALED', cardId: 3, playerIndex: 'me' })).toEqual([]);
       expect(ev({ type: 'HAND_KEPT', playerIndex: '1', amount: 7, playerName: 'Someone' })).toEqual([
@@ -264,6 +265,58 @@ describe('projectFrame (strict allow-list before the bridge)', () => {
       ]);
       expect(ev({ type: 'HAND_KEPT', playerIndex: 9 })).toEqual([]);
       expect(ev({ type: 'CARD_ZONE_CHANGE', toZone: 'Library', zoneOwnerIndex: 'x' })).toEqual([]);
+    });
+
+    it('names the cards a player revealed (hand, library, to hand), as theirs, bounded', () => {
+      const ev = (payload: object) => messages({ type: 'GAME_EVENT', protocolVersion: 1, payload });
+      // Duress / a reveal effect: the opponent (seat 1) reveals their hand to the viewer.
+      expect(
+        ev({
+          type: 'CARD_REVEALED',
+          cardNames: ['Snuff Out', 'Counterspell', 'Snuff Out', 'Hidden card', 7],
+          cardIds: [41, 42, 43],
+          toZone: 'Hand',
+          playerIndex: '1',
+          playerName: 'Someone',
+          message: 'Someone revealed 3 cards from hand',
+        }),
+      ).toEqual([
+        { kind: 'library-touched', seat: '1', reason: 'revealed', fromZone: null, cardIds: [41, 42, 43] },
+        { kind: 'card-public', seat: '1', card: 'Snuff Out', revealed: true },
+        { kind: 'card-public', seat: '1', card: 'Counterspell', revealed: true },
+      ]);
+      // Revealed on its way to a hand: named, and the library's order is untouched.
+      expect(
+        ev({ type: 'CARD_REVEALED_TO_HAND', cardName: 'Faerie Seer', cardId: 5, playerIndex: '1' }),
+      ).toEqual([{ kind: 'card-public', seat: '1', card: 'Faerie Seer', revealed: true }]);
+      // The owner's own echo of a reveal: their own cards, never reported by name.
+      expect(
+        ev({
+          type: 'CARD_REVEALED',
+          cardNames: ['Lightning Bolt'],
+          cardIds: [8],
+          playerIndex: '0',
+          ownerEcho: true,
+        }),
+      ).toEqual([{ kind: 'library-touched', seat: '0', reason: 'revealed', fromZone: null, cardIds: [8] }]);
+      // No seat, no names.
+      expect(ev({ type: 'CARD_REVEALED_TO_HAND', cardName: 'Faerie Seer' })).toEqual([]);
+      // A big reveal stays within one bridge envelope.
+      const many = ev({
+        type: 'CARD_REVEALED',
+        cardNames: Array.from({ length: 40 }, (_, i) => `Card ${i}`),
+        cardIds: Array.from({ length: 40 }, (_, i) => i),
+        playerIndex: '1',
+      });
+      expect(many.filter((m) => m.kind === 'card-public')).toHaveLength(15);
+      expect(
+        BridgeEnvelopeSchema.safeParse({
+          source: BRIDGE_SOURCE,
+          version: 1,
+          kind: 'messages',
+          messages: many,
+        }).success,
+      ).toBe(true);
     });
 
     it('produces bridge-valid envelopes for the whole recorded game', () => {

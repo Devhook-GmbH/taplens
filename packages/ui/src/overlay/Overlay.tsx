@@ -435,7 +435,6 @@ const DRAWS_UNAVAILABLE = {
   'not-game-one': 'oddsNotGameOne',
   'attached-late': 'oddsAttachedLate',
   'deck-mismatch': 'oddsDeckMismatch',
-  'order-known': 'oddsOrderKnown',
   waiting: 'oddsWaiting',
 } as const satisfies Record<DrawsUnavailableReason, keyof OverlayLabels>;
 
@@ -480,6 +479,12 @@ const DeckColumn = ({ model, labels, percent }: PanelProps) => {
       </>
     );
   const best = Math.max(0, ...deck.rows.map((r) => r.nextDraw ?? 0));
+  // Approximate odds (the library's order is partly known) carry a "~", never disappear; the
+  // status line says so, also to assistive tech.
+  const reason = model.drawsUnavailable;
+  const notice = reason
+    ? reason !== 'no-deck' && labels[DRAWS_UNAVAILABLE[reason]]
+    : model.drawsApproximate && labels.oddsApproximate;
   return (
     <>
       <div className="mb-2 flex min-w-0 items-center gap-2">
@@ -488,9 +493,9 @@ const DeckColumn = ({ model, labels, percent }: PanelProps) => {
         </p>
         {deck.badge && <Badge badge={deck.badge} labels={labels} />}
       </div>
-      {model.drawsUnavailable && model.drawsUnavailable !== 'no-deck' && (
+      {notice && (
         <p role="status" className="mb-1.5 text-xs text-ink-300">
-          {labels[DRAWS_UNAVAILABLE[model.drawsUnavailable]]}
+          {notice}
         </p>
       )}
       <ul className="space-y-px">
@@ -530,7 +535,7 @@ const DeckColumn = ({ model, labels, percent }: PanelProps) => {
                 aria-hidden="true"
                 className="relative text-right font-mono text-xs text-lens-300 tabular-nums"
               >
-                {odds ? percent.format(row.nextDraw ?? 0) : ''}
+                {odds ? (model.drawsApproximate ? '~' : '') + percent.format(row.nextDraw ?? 0) : ''}
               </span>
             </li>
           );
@@ -741,14 +746,17 @@ const OpponentColumn = ({
   );
 };
 
-/** Cards seen, one per row: copies, name, and a mark on the likely archetype's signature cards. */
+/**
+ * Cards seen, one per row: copies, name, and a mark on the likely archetype's signature cards. A card
+ * only revealed so far (not played) is set in muted italics, and said so to assistive tech.
+ */
 const CardRows = ({
   cards,
   labels,
   tone,
   archetype,
 }: {
-  cards: ReadonlyArray<{ name: string; count: number; signature?: boolean }>;
+  cards: ReadonlyArray<{ name: string; count: number; signature?: boolean; revealed?: boolean }>;
   labels: OverlayLabels;
   tone: 'flare' | 'lens';
   archetype?: string | undefined;
@@ -767,7 +775,10 @@ const CardRows = ({
           >
             {card.count}×
           </span>
-          <span className="truncate text-ink-100">{card.name}</span>
+          <span className={cx('truncate', card.revealed ? 'text-ink-300 italic' : 'text-ink-100')}>
+            {card.name}
+            {card.revealed && <span className="sr-only">, {labels.revealedCard}</span>}
+          </span>
           {card.signature && archetype ? (
             <svg
               viewBox="0 0 12 12"
