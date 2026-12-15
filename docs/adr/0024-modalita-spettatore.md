@@ -14,7 +14,10 @@ giocate).
 **Decisione.**
 1. **Due segnali indipendenti, basta uno.** DOM: il game root corrisponde a
    `GAME_SELECTORS.spectatorRoot` (`[data-spectate="true"]`, attributo osservato). Flusso: uno stato
-   completo con un flag esplicito in lista bianca (`spectatorFlagKeys`, `viewerRoleKeys`) oppure in cui
+   completo con un flag esplicito in lista bianca (`spectatorFlagKeys`, `viewerRoleKeys`), in cima
+   o un solo livello sotto, in un oggetto stanza/tavolo (`spectatorScopeKeys`: `room`, `match`,
+   `game`, `table`) o nella voce dello spettatore (`viewerKeys`: `viewer`, `you`, `self`, `me`),
+   oppure in cui
    **ogni** giocatore ha una mano non vuota inviata solo come segnaposto nascosti: nessun posto è dello
    spettatore. Mano vuota, assente o in parte nominata ⇒ nessuna prova (mai un falso spettatore per
    chi gioca senza carte in mano). Il ponte porta solo `{ kind: 'spectator', reason }`.
@@ -27,7 +30,8 @@ giocate).
    pubbliche di ogni giocatore della partita in corso, nessuna colonna del mazzo né probabilità.
    Tutto in memoria: le carte si scartano a fine partita, lo stato a fine match e all'uscita.
 
-**Conseguenze.** `CONTRACT_VERSION` 2026.12.14. Il valore `data-spectate="true"` è dedotto
+**Conseguenze.** `CONTRACT_VERSION` 2026.12.14, poi 2026.12.15 (chiavi annidate). Un posto
+mancante o `null` non è mai una prova da solo; anche le chiavi annidate sono dedotte, non catturate. Il valore `data-spectate="true"` è dedotto
 dall'attributo osservato, non ancora catturato in una partita guardata: da verificare con una
 cattura reale e da aggiungere alle fixture; se il flusso usa chiavi diverse, aggiornare la lista
 bianca. Nel dubbio si sbaglia per difetto: una partita non registrata, mai una registrata per errore.

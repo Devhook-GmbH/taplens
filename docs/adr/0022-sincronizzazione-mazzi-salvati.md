@@ -1,7 +1,8 @@
 # ADR-0022 — Mazzi salvati sul client di gioco: sincronizzazione in sola lettura, per formato e cartella
 
-**Stato:** proposta · 2026-12-14 (implementati dominio, archiviazione e interfaccia:
-`packages/shared/src/domain/deck-sync.ts`, `packages/shared/src/endstep/bridge.ts`,
+**Stato:** proposta · 2026-12-14, aggiornata 2026-12-15 (implementati dominio, archiviazione,
+interfaccia e proiezione: `packages/shared/src/domain/deck-sync.ts`,
+`packages/shared/src/endstep/bridge.ts`, `endstep/deck-library-projection.ts`,
 `apps/extension/src/lib/decks/deck-library-sync.ts`, `DecksPanel.tsx`; **manca la cattura**)
 
 **Contesto.** Incollare una lista è l'unico modo per avere un mazzo completo (probabilità di pescata
@@ -16,6 +17,19 @@ dati) **non è ancora mappato**: serve un'ispezione con un account reale, a mano
    id del mazzo sul client, titolo, formato, cartella, nomi delle carte e copie. Token, id utente,
    proprietari, condivisioni e date non escono mai dallo script. Finché non è mappata, nessuno
    script la legge e niente posta il messaggio.
+   **Proiezione pronta, non collegata (2026-12-15):** `projectDeckLibrary`
+   (`endstep/deck-library-projection.ts`, senza Zod come `protocol.ts`, per lo script `MAIN`)
+   accetta le forme comuni di un'API di mazzi, senza indovinare quale usa il client: lista in cima
+   o dentro `decks`/`data`/`items`/`results` (un solo livello), albero `folders[].decks`; alias per
+   id (`id`/`deckId`/`uuid`), titolo (`name`/`title`), formato (`format`/`formatName`/`legality`,
+   via `normalizeFormatName`: formato ignoto ⇒ mazzo scartato), cartella
+   (`folder`/`folderName`/`category`/`tag`/`tags[0]`), liste (`mainboard`/`main`/`cards`…,
+   `sideboard`/`side`; voci `{name|cardName, count|quantity|qty|amount}`, `{card:{name}}`, mappa
+   nome → copie, o `board`/`zone`/`section` per separare la sideboard; maybeboard e simili esclusi).
+   Costruisce oggetti nuovi da primitivi, unisce i doppioni, rispetta i limiti
+   (`DECK_LIBRARY_LIMITS`, unica fonte anche per lo schema Zod) e non lancia mai. Token, utenti,
+   e-mail, link di condivisione e date non escono (test dedicati). Nessuno script la chiama finché
+   una cattura reale non conferma la forma.
 2. **Ponte:** messaggio `deck-library` (`BridgeExternalDeckSchema`, `strictObject`, limiti di
    dimensione), rivalidato nel content script e di nuovo nel background.
 3. **Dominio (`syncExternalDecks`, puro):** un mazzo nuovo diventa un mazzo `synced` con il link
