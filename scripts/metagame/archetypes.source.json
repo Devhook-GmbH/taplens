@@ -1673,6 +1673,158 @@
           {
             "name": "Duress",
             "weight": 0.3
+          },
+          {
+            "name": "Phyrexian Plaguelord",
+            "weight": 0.6
+          }
+        ]
+      },
+      {
+        "id": "premodern-landstill",
+        "name": "Landstill",
+        "signature": [
+          {
+            "name": "Standstill",
+            "weight": 1
+          },
+          {
+            "name": "Mishra's Factory",
+            "weight": 0.6
+          },
+          {
+            "name": "Fact or Fiction",
+            "weight": 0.6
+          },
+          {
+            "name": "Powder Keg",
+            "weight": 0.5
+          },
+          {
+            "name": "Counterspell",
+            "weight": 0.3
+          }
+        ]
+      },
+      {
+        "id": "premodern-madness",
+        "name": "Madness",
+        "signature": [
+          {
+            "name": "Wild Mongrel",
+            "weight": 0.8
+          },
+          {
+            "name": "Basking Rootwalla",
+            "weight": 0.8
+          },
+          {
+            "name": "Arrogant Wurm",
+            "weight": 0.8
+          },
+          {
+            "name": "Roar of the Wurm",
+            "weight": 0.6
+          },
+          {
+            "name": "Circular Logic",
+            "weight": 0.5
+          }
+        ]
+      },
+      {
+        "id": "premodern-psychatog",
+        "name": "Psychatog",
+        "signature": [
+          {
+            "name": "Psychatog",
+            "weight": 1
+          },
+          {
+            "name": "Upheaval",
+            "weight": 0.7
+          },
+          {
+            "name": "Fact or Fiction",
+            "weight": 0.5
+          },
+          {
+            "name": "Counterspell",
+            "weight": 0.4
+          },
+          {
+            "name": "Deep Analysis",
+            "weight": 0.5
+          }
+        ]
+      },
+      {
+        "id": "premodern-enchantress",
+        "name": "Enchantress",
+        "signature": [
+          {
+            "name": "Argothian Enchantress",
+            "weight": 1
+          },
+          {
+            "name": "Enchantress's Presence",
+            "weight": 0.9
+          },
+          {
+            "name": "Sterling Grove",
+            "weight": 0.8
+          },
+          {
+            "name": "Words of Wind",
+            "weight": 0.6
+          },
+          {
+            "name": "Mirri's Guile",
+            "weight": 0.6
+          }
+        ]
+      },
+      {
+        "id": "premodern-oath",
+        "name": "Oath of Druids",
+        "signature": [
+          {
+            "name": "Oath of Druids",
+            "weight": 1
+          },
+          {
+            "name": "Spike Feeder",
+            "weight": 0.6
+          },
+          {
+            "name": "Morphling",
+            "weight": 0.5
+          },
+          {
+            "name": "Gaea's Blessing",
+            "weight": 0.5
+          }
+        ]
+      },
+      {
+        "id": "premodern-terrageddon",
+        "name": "Terrageddon",
+        "signature": [
+          {
+            "name": "Armageddon",
+            "weight": 1
+          },
+          {
+            "name": "Terravore",
+            "weight": 0.9
+          },
+          {
+            "name": "Exalted Angel",
+            "weight": 0.4
+          },
+          {
+            "name": "Swords to Plowshares",
+            "weight": 0.3
           }
         ]
       }
@@ -1863,6 +2015,132 @@
           {
             "name": "Mana Vault",
             "weight": 0.4
+          }
+        ]
+      },
+      {
+        "id": "vintage-breach",
+        "name": "Breach Combo",
+        "signature": [
+          {
+            "name": "Underworld Breach",
+            "weight": 1
+          },
+          {
+            "name": "Brain Freeze",
+            "weight": 0.9
+          },
+          {
+            "name": "Lion's Eye Diamond",
+            "weight": 0.8
+          },
+          {
+            "name": "Dark Ritual",
+            "weight": 0.4
+          }
+        ]
+      },
+      {
+        "id": "vintage-eldrazi",
+        "name": "Eldrazi",
+        "signature": [
+          {
+            "name": "Eldrazi Temple",
+            "weight": 1
+          },
+          {
+            "name": "Thought-Knot Seer",
+            "weight": 0.8
+          },
+          {
+            "name": "Devourer of Destiny",
+            "weight": 0.7
+          },
+          {
+            "name": "Kozilek's Command",
+            "weight": 0.6
+          },
+          {
+            "name": "Vexing Bauble",
+            "weight": 0.5
+          }
+        ]
+      },
+      {
+        "id": "vintage-white-initiative",
+        "name": "White Initiative",
+        "signature": [
+          {
+            "name": "White Plume Adventurer",
+            "weight": 0.9
+          },
+          {
+            "name": "Seasoned Dungeoneer",
+            "weight": 0.8
+          },
+          {
+            "name": "Archon of Emeria",
+            "weight": 0.6
+          },
+          {
+            "name": "Solitude",
+            "weight": 0.6
+          },
+          {
+            "name": "Containment Priest",
+            "weight": 0.5
+          }
+        ]
+      },
+      {
+        "id": "vintage-tinker",
+        "name": "Tinker",
+        "signature": [
+          {
+            "name": "Tinker",
+            "weight": 1
+          },
+          {
+            "name": "Blightsteel Colossus",
+            "weight": 0.8
+          },
+          {
+            "name": "Urza, Lord High Artificer",
+            "weight": 0.6
+          },
+          {
+            "name": "Timetwister",
+            "weight": 0.4
+          },
+          {
+            "name": "Mox Sapphire",
+            "weight": 0.3
+          }
+        ]
+      },
+      {
+        "id": "vintage-jeskai-karn",
+        "name": "Jeskai Karn",
+        "signature": [
+          {
+            "name": "Karn, the Great Creator",
+            "weight": 0.8
+          },
+          {
+            "name": "Mystic Forge",
+            "weight": 0.6
+          },
+          {
+            "name": "Teferi, Time Raveler",
+            "weight": 0.6
+          },
+          {
+            "name": "Leovold, Emissary of Trest",
+            "weight": 0.2
+          },
+          {
+            "name": "Ancestral Recall",
+            "weight": 0.3
           }
         ]
       }
@@ -2175,6 +2453,186 @@
             "weight": 0.4
           }
         ]
+      },
+      {
+        "id": "brawl-kenrith",
+        "name": "Kenrith, the Returned King",
+        "signature": [
+          {
+            "name": "Kenrith, the Returned King",
+            "weight": 1
+          },
+          {
+            "name": "Cultivate",
+            "weight": 0.3
+          },
+          {
+            "name": "Farseek",
+            "weight": 0.3
+          }
+        ]
+      },
+      {
+        "id": "brawl-golos",
+        "name": "Golos, Tireless Pilgrim",
+        "signature": [
+          {
+            "name": "Golos, Tireless Pilgrim",
+            "weight": 1
+          },
+          {
+            "name": "Cultivate",
+            "weight": 0.3
+          },
+          {
+            "name": "Valakut Exploration",
+            "weight": 0.4
+          }
+        ]
+      },
+      {
+        "id": "brawl-muldrotha",
+        "name": "Muldrotha, the Gravetide",
+        "signature": [
+          {
+            "name": "Muldrotha, the Gravetide",
+            "weight": 1
+          },
+          {
+            "name": "Satyr Wayfinder",
+            "weight": 0.5
+          },
+          {
+            "name": "Grisly Salvage",
+            "weight": 0.4
+          },
+          {
+            "name": "Ramunap Excavator",
+            "weight": 0.4
+          },
+          {
+            "name": "Eternal Witness",
+            "weight": 0.4
+          }
+        ]
+      },
+      {
+        "id": "brawl-chulane",
+        "name": "Chulane, Teller of Tales",
+        "signature": [
+          {
+            "name": "Chulane, Teller of Tales",
+            "weight": 1
+          },
+          {
+            "name": "Paradise Druid",
+            "weight": 0.4
+          },
+          {
+            "name": "Brazen Borrower",
+            "weight": 0.3
+          },
+          {
+            "name": "Cavalier of Thorns",
+            "weight": 0.3
+          }
+        ]
+      },
+      {
+        "id": "brawl-korvold",
+        "name": "Korvold, Fae-Cursed King",
+        "signature": [
+          {
+            "name": "Korvold, Fae-Cursed King",
+            "weight": 1
+          },
+          {
+            "name": "Witch's Oven",
+            "weight": 0.5
+          },
+          {
+            "name": "Woe Strider",
+            "weight": 0.4
+          },
+          {
+            "name": "Mayhem Devil",
+            "weight": 0.5
+          },
+          {
+            "name": "Claim the Firstborn",
+            "weight": 0.4
+          }
+        ]
+      },
+      {
+        "id": "brawl-lathril",
+        "name": "Lathril, Blade of the Elves",
+        "signature": [
+          {
+            "name": "Lathril, Blade of the Elves",
+            "weight": 1
+          },
+          {
+            "name": "Elvish Archdruid",
+            "weight": 0.5
+          },
+          {
+            "name": "Elvish Warmaster",
+            "weight": 0.5
+          },
+          {
+            "name": "Dwynen, Gilt-Leaf Daen",
+            "weight": 0.4
+          },
+          {
+            "name": "Shaman of the Pack",
+            "weight": 0.4
+          }
+        ]
+      },
+      {
+        "id": "brawl-jodah",
+        "name": "Jodah, the Unifier",
+        "signature": [
+          {
+            "name": "Jodah, the Unifier",
+            "weight": 1
+          },
+          {
+            "name": "Jegantha, the Wellspring",
+            "weight": 0.4
+          },
+          {
+            "name": "Raffine, Scheming Seer",
+            "weight": 0.3
+          },
+          {
+            "name": "Esika, God of the Tree",
+            "weight": 0.3
+          }
+        ]
+      },
+      {
+        "id": "brawl-atraxa-grand-unifier",
+        "name": "Atraxa, Grand Unifier",
+        "signature": [
+          {
+            "name": "Atraxa, Grand Unifier",
+            "weight": 1
+          },
+          {
+            "name": "Tezzeret's Gambit",
+            "weight": 0.4
+          },
+          {
+            "name": "Evolution Sage",
+            "weight": 0.5
+          },
+          {
+            "name": "Flux Channeler",
+            "weight": 0.5
+          }
+        ]
       }
     ],
     "historic": [
@@ -2253,6 +2711,18 @@
           {
             "name": "Phlage, Titan of Fire's Fury",
             "weight": 0.7
+          },
+          {
+            "name": "Amped Raptor",
+            "weight": 0.7
+          },
+          {
+            "name": "Static Prison",
+            "weight": 0.6
+          },
+          {
+            "name": "Thraben Charm",
+            "weight": 0.4
           }
         ]
       },
@@ -2331,6 +2801,158 @@
           {
             "name": "Absorb",
             "weight": 0.5
+          },
+          {
+            "name": "Shark Typhoon",
+            "weight": 0.5
+          }
+        ]
+      },
+      {
+        "id": "historic-dimir-tempo",
+        "name": "Dimir Tempo",
+        "signature": [
+          {
+            "name": "Psychic Frog",
+            "weight": 1
+          },
+          {
+            "name": "Brazen Borrower",
+            "weight": 0.6
+          },
+          {
+            "name": "Fatal Push",
+            "weight": 0.5
+          },
+          {
+            "name": "Spell Pierce",
+            "weight": 0.4
+          },
+          {
+            "name": "Thoughtseize",
+            "weight": 0.3
+          }
+        ]
+      },
+      {
+        "id": "historic-lotus-field",
+        "name": "Lotus Field Combo",
+        "signature": [
+          {
+            "name": "Lotus Field",
+            "weight": 1
+          },
+          {
+            "name": "Hidden Strings",
+            "weight": 1
+          },
+          {
+            "name": "Thespian's Stage",
+            "weight": 0.7
+          },
+          {
+            "name": "Pore Over the Pages",
+            "weight": 0.8
+          }
+        ]
+      },
+      {
+        "id": "historic-elves",
+        "name": "Elves",
+        "signature": [
+          {
+            "name": "Elvish Archdruid",
+            "weight": 0.9
+          },
+          {
+            "name": "Allosaurus Shepherd",
+            "weight": 0.7
+          },
+          {
+            "name": "Collected Company",
+            "weight": 0.7
+          },
+          {
+            "name": "Llanowar Elves",
+            "weight": 0.4
+          }
+        ]
+      },
+      {
+        "id": "historic-goblins",
+        "name": "Goblins",
+        "signature": [
+          {
+            "name": "Muxus, Goblin Grandee",
+            "weight": 1
+          },
+          {
+            "name": "Goblin Matron",
+            "weight": 0.8
+          },
+          {
+            "name": "Conspicuous Snoop",
+            "weight": 0.7
+          },
+          {
+            "name": "Skirk Prospector",
+            "weight": 0.6
+          },
+          {
+            "name": "Goblin Ringleader",
+            "weight": 0.5
+          }
+        ]
+      },
+      {
+        "id": "historic-mono-green-devotion",
+        "name": "Mono-Green Devotion",
+        "signature": [
+          {
+            "name": "Nykthos, Shrine to Nyx",
+            "weight": 1
+          },
+          {
+            "name": "Storm the Festival",
+            "weight": 0.8
+          },
+          {
+            "name": "Old-Growth Troll",
+            "weight": 0.8
+          },
+          {
+            "name": "Karn, the Great Creator",
+            "weight": 0.5
+          },
+          {
+            "name": "Llanowar Elves",
+            "weight": 0.3
+          }
+        ]
+      },
+      {
+        "id": "historic-jund-sacrifice",
+        "name": "Jund Sacrifice",
+        "signature": [
+          {
+            "name": "Mayhem Devil",
+            "weight": 0.7
+          },
+          {
+            "name": "Korvold, Fae-Cursed King",
+            "weight": 0.8
+          },
+          {
+            "name": "Woe Strider",
+            "weight": 0.6
+          },
+          {
+            "name": "Claim the Firstborn",
+            "weight": 0.6
+          },
+          {
+            "name": "Cauldron Familiar",
+            "weight": 0.4
           }
         ]
       }
@@ -2465,6 +3087,180 @@
             "weight": 0.5
           }
         ]
+      },
+      {
+        "id": "timeless-show-and-tell",
+        "name": "Show and Tell",
+        "signature": [
+          {
+            "name": "Show and Tell",
+            "weight": 1
+          },
+          {
+            "name": "Omniscience",
+            "weight": 0.9
+          },
+          {
+            "name": "Emrakul, the Aeons Torn",
+            "weight": 0.7
+          },
+          {
+            "name": "Brainstorm",
+            "weight": 0.4
+          },
+          {
+            "name": "Force of Will",
+            "weight": 0.4
+          }
+        ]
+      },
+      {
+        "id": "timeless-lotus-field",
+        "name": "Lotus Field Combo",
+        "signature": [
+          {
+            "name": "Lotus Field",
+            "weight": 1
+          },
+          {
+            "name": "Hidden Strings",
+            "weight": 1
+          },
+          {
+            "name": "Thespian's Stage",
+            "weight": 0.7
+          },
+          {
+            "name": "Pore Over the Pages",
+            "weight": 0.8
+          }
+        ]
+      },
+      {
+        "id": "timeless-izzet-phoenix",
+        "name": "Izzet Phoenix",
+        "signature": [
+          {
+            "name": "Arclight Phoenix",
+            "weight": 1
+          },
+          {
+            "name": "Treasure Cruise",
+            "weight": 0.6
+          },
+          {
+            "name": "Consider",
+            "weight": 0.4
+          },
+          {
+            "name": "Sleight of Hand",
+            "weight": 0.4
+          },
+          {
+            "name": "Lightning Bolt",
+            "weight": 0.3
+          }
+        ]
+      },
+      {
+        "id": "timeless-amalia-combo",
+        "name": "Amalia Combo",
+        "signature": [
+          {
+            "name": "Amalia Benavides Aguirre",
+            "weight": 1
+          },
+          {
+            "name": "Wildgrowth Walker",
+            "weight": 0.9
+          },
+          {
+            "name": "Chord of Calling",
+            "weight": 0.7
+          },
+          {
+            "name": "Lunarch Veteran",
+            "weight": 0.6
+          }
+        ]
+      },
+      {
+        "id": "timeless-ruby-storm",
+        "name": "Ruby Storm",
+        "signature": [
+          {
+            "name": "Ruby Medallion",
+            "weight": 1
+          },
+          {
+            "name": "Ral, Monsoon Mage",
+            "weight": 0.8
+          },
+          {
+            "name": "Grapeshot",
+            "weight": 0.8
+          },
+          {
+            "name": "Manamorphose",
+            "weight": 0.6
+          },
+          {
+            "name": "Past in Flames",
+            "weight": 0.6
+          }
+        ]
+      },
+      {
+        "id": "timeless-goblins",
+        "name": "Goblins",
+        "signature": [
+          {
+            "name": "Muxus, Goblin Grandee",
+            "weight": 1
+          },
+          {
+            "name": "Goblin Matron",
+            "weight": 0.8
+          },
+          {
+            "name": "Goblin Bombardment",
+            "weight": 0.7
+          },
+          {
+            "name": "Conspicuous Snoop",
+            "weight": 0.7
+          },
+          {
+            "name": "Skirk Prospector",
+            "weight": 0.5
+          }
+        ]
+      },
+      {
+        "id": "timeless-jeskai-control",
+        "name": "Jeskai Control",
+        "signature": [
+          {
+            "name": "Teferi, Time Raveler",
+            "weight": 0.8
+          },
+          {
+            "name": "Solitude",
+            "weight": 0.7
+          },
+          {
+            "name": "Force of Negation",
+            "weight": 0.6
+          },
+          {
+            "name": "Supreme Verdict",
+            "weight": 0.6
+          },
+          {
+            "name": "Expressive Iteration",
+            "weight": 0.5
+          }
+        ]
       }
     ],
     "alchemy": [
@@ -2543,6 +3339,22 @@
           {
             "name": "Preacher of the Schism",
             "weight": 0.6
+          },
+          {
+            "name": "Enduring Curiosity",
+            "weight": 0.7
+          },
+          {
+            "name": "Floodpits Drowner",
+            "weight": 0.6
+          },
+          {
+            "name": "Cecil, Dark Knight",
+            "weight": 0.6
+          },
+          {
+            "name": "Fear of Isolation",
+            "weight": 0.4
           }
         ]
       },
@@ -2568,6 +3380,18 @@
           },
           {
             "name": "Get Lost",
+            "weight": 0.5
+          },
+          {
+            "name": "Elspeth, Storm Slayer",
+            "weight": 0.7
+          },
+          {
+            "name": "Day of Judgment",
+            "weight": 0.6
+          },
+          {
+            "name": "Floodpits Drowner",
             "weight": 0.5
           }
         ]
@@ -2617,6 +3441,94 @@
           {
             "name": "Llanowar Elves",
             "weight": 0.3
+          },
+          {
+            "name": "Gatekeeper of Malakir",
+            "weight": 0.5
+          },
+          {
+            "name": "Tyvar, the Pummeler",
+            "weight": 0.5
+          }
+        ]
+      },
+      {
+        "id": "alchemy-mono-green-landfall",
+        "name": "Mono-Green Landfall",
+        "signature": [
+          {
+            "name": "Mossborn Hydra",
+            "weight": 0.9
+          },
+          {
+            "name": "Sazh's Chocobo",
+            "weight": 0.8
+          },
+          {
+            "name": "Earthbender Ascension",
+            "weight": 0.6
+          },
+          {
+            "name": "Llanowar Elves",
+            "weight": 0.3
+          }
+        ]
+      },
+      {
+        "id": "alchemy-boros-auras",
+        "name": "Boros Auras",
+        "signature": [
+          {
+            "name": "Sheltered by Ghosts",
+            "weight": 0.6
+          },
+          {
+            "name": "Shardmage's Rescue",
+            "weight": 0.6
+          },
+          {
+            "name": "Optimistic Scavenger",
+            "weight": 0.5
+          }
+        ]
+      },
+      {
+        "id": "alchemy-orzhov-bats",
+        "name": "Orzhov Bats",
+        "signature": [
+          {
+            "name": "Starscape Cleric",
+            "weight": 0.9
+          },
+          {
+            "name": "Enduring Innocence",
+            "weight": 0.6
+          },
+          {
+            "name": "Vengeful Bloodwitch",
+            "weight": 0.7
+          }
+        ]
+      },
+      {
+        "id": "alchemy-izzet-lessons",
+        "name": "Izzet Lessons",
+        "signature": [
+          {
+            "name": "Gran-Gran",
+            "weight": 0.8
+          },
+          {
+            "name": "Accumulate Wisdom",
+            "weight": 0.7
+          },
+          {
+            "name": "Firebending Lesson",
+            "weight": 0.6
+          },
+          {
+            "name": "Iroh's Demonstration",
+            "weight": 0.5
           }
         ]
       }
@@ -2645,6 +3557,14 @@
           {
             "name": "Llanowar Elves",
             "weight": 0.4
+          },
+          {
+            "name": "Elvish Warmaster",
+            "weight": 0.6
+          },
+          {
+            "name": "Fyndhorn Elves",
+            "weight": 0.4
           }
         ]
       },
@@ -2671,6 +3591,14 @@
           {
             "name": "Chain Lightning",
             "weight": 0.5
+          },
+          {
+            "name": "Fiery Temper",
+            "weight": 0.8
+          },
+          {
+            "name": "Firebolt",
+            "weight": 0.7
           }
         ]
       },
@@ -2692,6 +3620,10 @@
           },
           {
             "name": "Rally the Peasants",
+            "weight": 0.5
+          },
+          {
+            "name": "Rally the Ranks",
             "weight": 0.5
           }
         ]
@@ -2715,6 +3647,138 @@
           {
             "name": "Rattlechains",
             "weight": 0.5
+          }
+        ]
+      },
+      {
+        "id": "penny-zombies",
+        "name": "Mono-Black Zombies",
+        "signature": [
+          {
+            "name": "Gravecrawler",
+            "weight": 0.8
+          },
+          {
+            "name": "Diregraf Captain",
+            "weight": 0.6
+          },
+          {
+            "name": "Cryptbreaker",
+            "weight": 0.7
+          },
+          {
+            "name": "Death Baron",
+            "weight": 0.6
+          },
+          {
+            "name": "Diregraf Ghoul",
+            "weight": 0.5
+          }
+        ]
+      },
+      {
+        "id": "penny-merfolk",
+        "name": "Merfolk",
+        "signature": [
+          {
+            "name": "Merrow Reejerey",
+            "weight": 0.7
+          },
+          {
+            "name": "Silvergill Adept",
+            "weight": 0.6
+          },
+          {
+            "name": "Master of the Pearl Trident",
+            "weight": 0.6
+          }
+        ]
+      },
+      {
+        "id": "penny-slivers",
+        "name": "Slivers",
+        "signature": [
+          {
+            "name": "Galerider Sliver",
+            "weight": 0.6
+          },
+          {
+            "name": "Manaweft Sliver",
+            "weight": 0.5
+          },
+          {
+            "name": "Bonescythe Sliver",
+            "weight": 0.6
+          },
+          {
+            "name": "Striking Sliver",
+            "weight": 0.6
+          },
+          {
+            "name": "Megantic Sliver",
+            "weight": 0.6
+          },
+          {
+            "name": "Sliver Hive",
+            "weight": 0.7
+          }
+        ]
+      },
+      {
+        "id": "penny-affinity",
+        "name": "Affinity",
+        "signature": [
+          {
+            "name": "Myr Enforcer",
+            "weight": 0.9
+          },
+          {
+            "name": "Frogmite",
+            "weight": 0.9
+          },
+          {
+            "name": "Somber Hoverguard",
+            "weight": 0.6
+          },
+          {
+            "name": "Carapace Forger",
+            "weight": 0.6
+          }
+        ]
+      },
+      {
+        "id": "penny-familiars",
+        "name": "Familiars",
+        "signature": [
+          {
+            "name": "Sage's Row Denizen",
+            "weight": 0.6
+          },
+          {
+            "name": "Mnemonic Wall",
+            "weight": 0.7
+          },
+          {
+            "name": "Phantasmal Image",
+            "weight": 0.5
+          }
+        ]
+      },
+      {
+        "id": "penny-goblins",
+        "name": "Goblins",
+        "signature": [
+          {
+            "name": "Mogg War Marshal",
+            "weight": 0.7
+          },
+          {
+            "name": "Legion Loyalist",
+            "weight": 0.5
+          },
+          {
+            "name": "Goblin Rally",
+            "weight": 0.6
           }
         ]
       }
