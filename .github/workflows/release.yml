@@ -211,9 +211,11 @@ jobs:
             exit 1
           fi
           echo "Configuration gate passed: ${checked} keys present."
+      # Publisher tooling from this run's commit (main), not from the tag: what ships is the package
+      # built from the tag (artifact below), so a broken publisher is fixed on trunk and the release
+      # re-shipped (workflow_dispatch tag=…) without cutting a new version.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.release-please.outputs.tag }}
           persist-credentials: false
       - uses: ./.github/actions/setup
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -231,7 +233,9 @@ jobs:
           FIREFOX_ZIP=$(ls "${GITHUB_WORKSPACE}"/dist/taplens-*-firefox.zip)
           FIREFOX_SOURCES_ZIP=$(ls "${GITHUB_WORKSPACE}"/dist/taplens-*-sources.zip)
           export FIREFOX_ZIP FIREFOX_SOURCES_ZIP
-          pnpm --filter @taplens/extension exec wxt submit
+          # The standalone publisher, not the wxt CLI alias: that loads the build config (WXT_* env absent
+          # here) and exits 1 silently.
+          pnpm --filter @taplens/extension exec wxt-publish-extension
 
   publish-chrome:
     needs: [release-please, build]
@@ -241,9 +245,11 @@ jobs:
     permissions:
       contents: read
     steps:
+      # Publisher tooling from this run's commit (main), not from the tag: what ships is the package
+      # built from the tag (artifact below), so a broken publisher is fixed on trunk and the release
+      # re-shipped (workflow_dispatch tag=…) without cutting a new version.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.release-please.outputs.tag }}
           persist-credentials: false
       - uses: ./.github/actions/setup
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2

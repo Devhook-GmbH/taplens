@@ -6,7 +6,7 @@ import { z } from 'zod';
  *
  * The publisher account is an individual one (no Group Publisher), so the store cannot authorize a
  * service account: we exchange the owner's refresh token for a short-lived (≈1 h) access token at
- * publish time and hand it to `wxt submit` (API v2) as a bearer token.
+ * publish time and hand it to `wxt-publish-extension` (API v2) as a bearer token.
  *
  * SECURITY: errors carry only the HTTP status and Google's OAuth error code (e.g. `invalid_grant`),
  * never request or response bodies — both contain credentials.
@@ -83,7 +83,7 @@ export const fetchCwsAccessToken = async (
 export const CWS_CREDENTIAL_KEYS = ['CWS_CLIENT_ID', 'CWS_CLIENT_SECRET', 'CWS_REFRESH_TOKEN'] as const;
 
 /**
- * Environment for `wxt submit`: the parent's, minus the OAuth client credentials, plus the access
+ * Environment for `wxt-publish-extension`: the parent's, minus the OAuth client credentials, plus the access
  * token as wxt's bearer-token input (named after service accounts; API v2 accepts any OAuth2 access
  * token with the chromewebstore scope).
  */

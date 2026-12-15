@@ -69,6 +69,29 @@ describe('repository workflows', () => {
     expect(String(apply?.steps?.at(-1)?.run)).toBe('tofu apply -auto-approve tfplan');
   });
 
+  it('submits to the stores with wxt-publish-extension, never `wxt submit` (0.3.0 release failure)', () => {
+    // `wxt submit` loads wxt.config.ts first: without the WXT_* build env of the build job it exits 1
+    // and prints nothing. The standalone publisher needs only the store credentials.
+    const releaseSources = readdirSync(path.join(root, 'tools/release/src'))
+      .filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'))
+      .map((f): [string, string] => [
+        `tools/release/src/${f}`,
+        readFileSync(path.join(root, 'tools/release/src', f), 'utf8'),
+      ]);
+    // Parsed YAML (comments dropped) and spawn argument lists (comments may explain the rule).
+    const runs = workflows.map((w): [string, string] => [w.file, JSON.stringify(w.doc)]);
+    const offending = [
+      ...runs.filter(([, text]) => /\bwxt submit\b/.test(String(text))),
+      ...releaseSources.filter(([, text]) => /'wxt',\s*'submit'/.test(String(text))),
+    ].map(([file]) => file);
+    expect(offending).toEqual([]);
+    const release = runs.find(([file]) => file === 'release.yml')?.[1] ?? '';
+    expect(release).toContain('wxt-publish-extension');
+    expect(releaseSources.find(([f]) => f.endsWith('submit-chrome.ts'))?.[1]).toContain(
+      "'wxt-publish-extension'",
+    );
+  });
+
   it('never points a test origin at a Fetch "bad port" (Firefox/WebKit block it before page.route)', () => {
     // https://fetch.spec.whatwg.org/#port-blocking
     const BAD_PORTS = new Set([
