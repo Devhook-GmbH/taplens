@@ -5,6 +5,7 @@
  */
 import { parseEnv, ReleaseEmailEnvSchema } from '@taplens/shared/env';
 import { Resend } from 'resend';
+import { audienceState } from './audience';
 import { renderChangelogEmail } from './changelog-email';
 import { describeResendError } from './resend-error';
 
@@ -30,6 +31,17 @@ if (existing.error) fail('list', existing.error);
 const previous = existing.data?.data.find((b) => b.name === name);
 if (previous && previous.status !== 'draft') {
   console.info(`Broadcast for ${env.RELEASE_TAG} already ${previous.status}; nothing to do.`);
+  process.exit(0);
+}
+
+// Nobody to reach (no subscribers yet, or all unsubscribed): Resend would refuse the send with 422.
+// Not a failure: the release is out; later subscribers get the next changelog. No draft is created.
+const contacts = await resend.contacts.list({ segmentId: env.RESEND_SEGMENT_ID, limit: 100 });
+if (contacts.error || !contacts.data) fail('contacts', contacts.error);
+const audience = audienceState(contacts.data?.data ?? [], contacts.data?.has_more ?? false);
+if (audience !== 'reachable') {
+  const why = audience === 'empty' ? 'has no contacts yet' : 'has only unsubscribed contacts';
+  console.info(`::notice::The subscribers segment ${why}: no changelog e-mail for ${env.RELEASE_TAG}.`);
   process.exit(0);
 }
 
