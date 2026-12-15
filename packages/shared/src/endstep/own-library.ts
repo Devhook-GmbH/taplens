@@ -9,7 +9,8 @@ import type { PublicGameMessage } from './protocol.ts';
  * order known. Whenever any of that cannot be proven, the view is `unavailable` and the overlay
  * shows no numbers:
  *
- * - no active deck, or a game after the first of a match (sideboarding is invisible);
+ * - no active deck, or a game after the first of a match whose sideboarding was not seen (the
+ *   main deck of games 2+ is known only from the player's own sideboarding answer, ADR-0025);
  * - the game was not observed from its opening hand (bottomed cards unknown);
  * - the deck does not match what the server shows (size, or more copies than the list holds);
  * - a card was put into the library during the game, or revealed and not yet seen leaving it;
@@ -146,10 +147,23 @@ export class OwnLibraryTracker {
       this.consistent = snapshot;
   }
 
-  /** The library as it can be shown for the given active deck (null = no active deck). */
-  view(deck: Decklist | null): LibraryView {
+  /**
+   * The player's own cards outside the library right now (latest full state of this game), as
+   * name → copies: what they drew, played or lost. Empty before the first state of a game.
+   */
+  outside(): ReadonlyMap<string, number> {
+    const counts = new Map<string, number>();
+    for (const name of this.latest?.known.values() ?? []) counts.set(name, (counts.get(name) ?? 0) + 1);
+    return counts;
+  }
+
+  /**
+   * The library as it can be shown for the given deck (null = no deck). `sideboarded`: the deck is
+   * the main deck the player submitted for this very game, so games after the first are exact too.
+   */
+  view(deck: Decklist | null, options: { readonly sideboarded?: boolean } = {}): LibraryView {
     if (!deck || deck.size === 0) return unavailable('no-deck');
-    if (this.gameNumber !== 1) return unavailable('not-game-one');
+    if (this.gameNumber !== 1 && options.sideboarded !== true) return unavailable('not-game-one');
     if (this.offForGame) return unavailable(this.offForGame);
     if (!this.latest) return unavailable('waiting');
     if (this.startTotal === null) return unavailable('attached-late');

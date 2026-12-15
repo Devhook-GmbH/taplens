@@ -1,6 +1,6 @@
 import type { CardEntry, Format } from '../schemas/card.ts';
 import { isFormat } from '../schemas/formats.ts';
-import type { GameResult, Match } from '../schemas/match.ts';
+import type { DeckLink, GameResult, Match, SideboardPlan } from '../schemas/match.ts';
 
 /**
  * What the detector reports about the game client, already translated from the DOM. Only PUBLIC
@@ -23,6 +23,18 @@ export type MatchObservation =
    * recognition. Local only: never part of telemetry.
    */
   | { readonly type: 'own-cards'; readonly cards: readonly CardEntry[] }
+  /**
+   * The deck the player plays in this match, as the game client registered it and the background
+   * reconciled it with the saved decks (ADR-0025); wins over recognition when the match is saved.
+   */
+  | {
+      readonly type: 'deck';
+      readonly deckId: string;
+      readonly link: DeckLink;
+      readonly revisionId?: string;
+    }
+  /** The player's real sideboarding before a game (cards in / out against game 1's main deck). */
+  | { readonly type: 'sideboard'; readonly gameNumber: number; readonly plan: SideboardPlan }
   | { readonly type: 'game-ended'; readonly result: GameResult }
   /** The player left the match screen (navigation, concession, closed tab). */
   | { readonly type: 'left' };
@@ -56,6 +68,10 @@ export class MatchSession {
   private winsNeeded: number;
   /** A format seen before the match object exists (applied when it starts). */
   private pendingFormat: { format: Format; source: 'protocol' | 'deck-size' } | null = null;
+  /** The deck link seen before the match object exists (applied when it starts). */
+  private pendingDeck: Extract<MatchObservation, { type: 'deck' }> | null = null;
+  /** Sideboard plans for games not started yet, by game number. */
+  private pendingPlans = new Map<number, SideboardPlan>();
 
   constructor(private readonly deps: MatchSessionDeps) {
     this.winsNeeded = deps.winsNeeded ?? 2;
@@ -92,6 +108,12 @@ export class MatchSession {
       case 'own-cards':
         this.recordOwnCards(observation.cards);
         return null;
+      case 'deck':
+        this.recordDeck(observation);
+        return null;
+      case 'sideboard':
+        this.recordPlan(observation.gameNumber, observation.plan);
+        return null;
       case 'game-ended':
         return this.endGame(observation.result);
       case 'left':
@@ -117,11 +139,17 @@ export class MatchSession {
       const pending = this.pendingFormat;
       this.pendingFormat = null;
       if (pending) this.recordFormat(pending.format, pending.source);
+      const deck = this.pendingDeck;
+      this.pendingDeck = null;
+      if (deck) this.recordDeck(deck);
     }
     const games = this.match.games;
     // A new game while the previous one never ended: keep it, unfinished (no result).
     if (games.length >= MAX_GAMES) return this.finish();
-    games.push({ number: games.length + 1, onThePlay, opponentCardsSeen: [] });
+    const number = games.length + 1;
+    const plan = this.pendingPlans.get(number);
+    this.pendingPlans.delete(number);
+    games.push({ number, onThePlay, opponentCardsSeen: [], ...(plan ? { sideboardPlan: plan } : {}) });
     this.gameOpen = true;
     return null;
   }
@@ -147,6 +175,35 @@ export class MatchSession {
     if (SOURCE_RANK[source] < rank) return;
     this.match.format = format;
     this.match.formatSource = source;
+  }
+
+  private recordDeck(observation: Extract<MatchObservation, { type: 'deck' }>): void {
+    if (observation.deckId.length === 0) return;
+    if (!this.match) {
+      this.pendingDeck = observation;
+      return;
+    }
+    const { deckRevisionId: _old, ...rest } = this.match;
+    this.match = {
+      ...rest,
+      deckId: observation.deckId,
+      deckLink: observation.link,
+      ...(observation.revisionId === undefined ? {} : { deckRevisionId: observation.revisionId }),
+    };
+  }
+
+  /** Bounded copy (schema limits: 30 entries a side). Game 1 is never sideboarded. */
+  private recordPlan(gameNumber: number, plan: SideboardPlan): void {
+    if (!Number.isInteger(gameNumber) || gameNumber < 2 || gameNumber > MAX_GAMES) return;
+    const clean = (entries: readonly CardEntry[]) =>
+      entries
+        .filter((e) => e.name.trim().length > 0 && e.name.length <= 200 && Number.isInteger(e.count))
+        .map((e) => ({ name: e.name.trim(), count: Math.min(Math.max(e.count, 1), 250) }))
+        .slice(0, 30);
+    const bounded: SideboardPlan = { in: clean(plan.in), out: clean(plan.out) };
+    const game = this.match?.games.find((g) => g.number === gameNumber);
+    if (game) game.sideboardPlan = bounded;
+    else this.pendingPlans.set(gameNumber, bounded);
   }
 
   private recordOwnCards(cards: readonly CardEntry[]): void {
@@ -206,5 +263,7 @@ export class MatchSession {
     this.match = null;
     this.gameOpen = false;
     this.pendingFormat = null;
+    this.pendingDeck = null;
+    this.pendingPlans = new Map();
   }
 }

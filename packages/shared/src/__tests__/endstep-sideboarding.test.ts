@@ -1,0 +1,227 @@
+import { describe, expect, it } from 'vitest';
+import { MatchSession, type SessionEvent } from '../domain/match-session.ts';
+import { OwnLibraryTracker } from '../endstep/own-library.ts';
+import type { PublicGameMessage } from '../endstep/protocol.ts';
+import { EndstepMatchTracker, sideboardDiff } from '../endstep/tracker.ts';
+import { MatchSchema } from '../schemas/match.ts';
+
+const MAIN = ['Thoughtcast', 'Thoughtcast', 'Galvanic Blast', 'Galvanic Blast', 'Myr Enforcer', 'Island'];
+const SIDE = ['Pyroblast', 'Pyroblast', 'Duress'];
+
+const setup = () => {
+  const events: SessionEvent[] = [];
+  let tick = 0;
+  const t = new EndstepMatchTracker(
+    {
+      now: () => new Date(Date.UTC(2026, 11, 15, 12, 0, tick++)),
+      newId: () => '00000000-0000-4000-8000-000000000001',
+    },
+    (e) => events.push(e),
+  );
+  t.setViewerSeat('0');
+  const play = (...messages: PublicGameMessage[]) => {
+    for (const m of messages) t.handle(m);
+  };
+  const score = (gameNumber: number, wins: [number, number]): PublicGameMessage => ({
+    kind: 'score',
+    gameNumber,
+    gamesPerMatch: 3,
+    winsBySeat: wins,
+    isMatchOver: false,
+    active: true,
+    turnNumber: 0,
+    activeSeat: '0',
+  });
+  return { t, events, play, score };
+};
+
+const won = (winnerSeat: string): PublicGameMessage => ({ kind: 'game-outcome', winnerSeat });
+const started: PublicGameMessage = { kind: 'game-started', firstSeat: '0' };
+
+describe('the viewer’s deck as the client shows it (ADR-0025)', () => {
+  it('takes the registered main deck from the match details', () => {
+    const { t, play, score } = setup();
+    play({ kind: 'own-decklist', mainboard: [{ name: 'Thoughtcast', count: 4 }] }, score(1, [0, 0]));
+    expect(t.clientDeck).toEqual({
+      mainboard: [{ name: 'Thoughtcast', count: 4 }],
+      sideboard: [],
+      source: 'match',
+    });
+    expect(t.currentMain).toEqual([{ name: 'Thoughtcast', count: 4 }]);
+  });
+
+  it('learns the whole deck from game 1’s sideboarding prompt, and records the real swaps', () => {
+    const { t, events, play, score } = setup();
+    play(score(1, [0, 0]), started, won('0'), score(1, [1, 0]));
+    play({ kind: 'sideboarding', options: [...MAIN, ...SIDE], mainCount: MAIN.length });
+    expect(t.clientDeck).toEqual({
+      mainboard: [
+        { name: 'Thoughtcast', count: 2 },
+        { name: 'Galvanic Blast', count: 2 },
+        { name: 'Myr Enforcer', count: 1 },
+        { name: 'Island', count: 1 },
+      ],
+      sideboard: [
+        { name: 'Pyroblast', count: 2 },
+        { name: 'Duress', count: 1 },
+      ],
+      source: 'sideboarding',
+    });
+    // −2 Galvanic Blast, +2 Pyroblast: every position but 2 and 3, plus 6 and 7.
+    play({ kind: 'sideboard-submitted', kept: [0, 1, 4, 5, 6, 7] }, score(2, [1, 0]), started);
+    expect(t.currentMain).toEqual([
+      { name: 'Thoughtcast', count: 2 },
+      { name: 'Myr Enforcer', count: 1 },
+      { name: 'Island', count: 1 },
+      { name: 'Pyroblast', count: 2 },
+    ]);
+    play(won('0'));
+    const [done] = events;
+    if (done?.type !== 'match-completed') throw new Error('expected a completed match');
+    expect(MatchSchema.parse(done.match).games[1]?.sideboardPlan).toEqual({
+      in: [{ name: 'Pyroblast', count: 2 }],
+      out: [{ name: 'Galvanic Blast', count: 2 }],
+    });
+    expect(t.clientDeck).toBeNull(); // the next match brings its own deck
+  });
+
+  it('a decline keeps the main deck; a later prompt tells a game whose answer was missed', () => {
+    const { events, play, score } = setup();
+    play({
+      kind: 'own-decklist',
+      mainboard: [
+        { name: 'Thoughtcast', count: 2 },
+        { name: 'Island', count: 1 },
+      ],
+    });
+    play(score(1, [0, 0]), started, won('1'));
+    play({ kind: 'sideboarding', options: ['Thoughtcast', 'Thoughtcast', 'Island', 'Duress'], mainCount: 3 });
+    play({ kind: 'sideboard-submitted', kept: null }, score(2, [0, 1]), started, won('0'));
+    // Game 3's prompt shows game 2's main deck (its answer was a decline: unchanged).
+    play({ kind: 'sideboarding', options: ['Thoughtcast', 'Thoughtcast', 'Island', 'Duress'], mainCount: 3 });
+    play({ kind: 'sideboard-submitted', kept: [0, 1, 3] }, score(3, [1, 1]), started, won('0'));
+    const [done] = events;
+    if (done?.type !== 'match-completed') throw new Error('expected a completed match');
+    expect(done.match.games.map((g) => g.sideboardPlan)).toEqual([
+      undefined,
+      { in: [], out: [] },
+      { in: [{ name: 'Duress', count: 1 }], out: [{ name: 'Island', count: 1 }] },
+    ]);
+  });
+
+  it('ignores an answer without an open prompt, and positions beyond it', () => {
+    const { t, play, score } = setup();
+    play(score(1, [0, 0]), started, won('0'));
+    play({ kind: 'sideboard-submitted', kept: null }); // DECLINE of something else
+    play({ kind: 'sideboarding', options: ['Island', 'Duress'], mainCount: 1 });
+    play({ kind: 'sideboard-submitted', kept: [0, 9] }, score(2, [1, 0]));
+    expect(t.currentMain).toBeNull();
+  });
+
+  it('forgets the client deck in spectator mode', () => {
+    const { t, play } = setup();
+    play({ kind: 'own-decklist', mainboard: [{ name: 'Island', count: 1 }] });
+    t.setSpectator();
+    expect(t.clientDeck).toBeNull();
+    expect(t.currentMain).toBeNull();
+    t.linkDeck({ deckId: '00000000-0000-4000-8000-000000000002', link: 'exact' }); // ignored
+  });
+
+  it('links the match to the reconciled deck, even before the first game', () => {
+    const { t, events, play, score } = setup();
+    t.linkDeck({
+      deckId: '00000000-0000-4000-8000-000000000002',
+      link: 'variant',
+      revisionId: '00000000-0000-4000-8000-000000000003',
+    });
+    play(score(1, [0, 0]), started, won('0'), score(2, [1, 0]), started, won('0'));
+    const [done] = events;
+    if (done?.type !== 'match-completed') throw new Error('expected a completed match');
+    expect(done.match).toMatchObject({
+      deckId: '00000000-0000-4000-8000-000000000002',
+      deckLink: 'variant',
+      deckRevisionId: '00000000-0000-4000-8000-000000000003',
+    });
+  });
+});
+
+describe('sideboardDiff', () => {
+  it('compares names loosely and sorts by copies', () => {
+    expect(
+      sideboardDiff(
+        new Map([
+          ['Lightning Bolt', 4],
+          ['Fable of the Mirror-Breaker // Reflection of Kiki-Jiki', 2],
+        ]),
+        new Map([
+          ['lightning bolt', 1],
+          ['Fable of the Mirror-Breaker', 2],
+          ['Pyroblast', 3],
+        ]),
+      ),
+    ).toEqual({ in: [{ name: 'Pyroblast', count: 3 }], out: [{ name: 'Lightning Bolt', count: 3 }] });
+  });
+});
+
+describe('MatchSession sideboard plans and deck links', () => {
+  const session = () =>
+    new MatchSession({
+      now: () => new Date(Date.UTC(2026, 11, 15)),
+      newId: () => '00000000-0000-4000-8000-000000000009',
+    });
+
+  it('bounds plans, never on game 1, and replaces an earlier link’s revision', () => {
+    const s = session();
+    s.observe({ type: 'game-started', onThePlay: true });
+    s.observe({
+      type: 'deck',
+      deckId: '00000000-0000-4000-8000-000000000002',
+      link: 'variant',
+      revisionId: '00000000-0000-4000-8000-000000000003',
+    });
+    s.observe({ type: 'deck', deckId: '00000000-0000-4000-8000-000000000004', link: 'exact' });
+    s.observe({ type: 'deck', deckId: '', link: 'exact' });
+    s.observe({ type: 'sideboard', gameNumber: 1, plan: { in: [{ name: 'X', count: 1 }], out: [] } });
+    const many = Array.from({ length: 40 }, (_, i) => ({ name: ` Card ${i} `, count: 999 }));
+    s.observe({ type: 'sideboard', gameNumber: 2, plan: { in: many, out: [{ name: '', count: 1 }] } });
+    s.observe({ type: 'game-ended', result: 'win' });
+    s.observe({ type: 'game-started', onThePlay: false });
+    const match = s.current;
+    expect(match?.deckId).toBe('00000000-0000-4000-8000-000000000004');
+    expect(match?.deckRevisionId).toBeUndefined();
+    expect(match?.games[0]?.sideboardPlan).toBeUndefined();
+    expect(match?.games[1]?.sideboardPlan?.in).toHaveLength(30);
+    expect(match?.games[1]?.sideboardPlan?.in[0]).toEqual({ name: 'Card 0', count: 250 });
+    expect(match?.games[1]?.sideboardPlan?.out).toEqual([]);
+    s.observe({ type: 'sideboard', gameNumber: 9, plan: { in: [], out: [] } }); // beyond a match
+  });
+});
+
+describe('OwnLibraryTracker after sideboarding', () => {
+  it('gives exact odds in game 2 only for the submitted main deck', () => {
+    const lib = new OwnLibraryTracker();
+    lib.enterGame(2, 0);
+    lib.observe({
+      kind: 'own-cards',
+      seat: '0',
+      librarySize: 2,
+      handSize: 1,
+      complete: true,
+      cards: [{ id: 1, name: 'Island', zone: 'hand' }],
+    });
+    const deck = new Map([
+      ['Island', 2],
+      ['Duress', 1],
+    ]);
+    expect(lib.view(deck)).toEqual({ status: 'unavailable', reason: 'not-game-one' });
+    expect(lib.view(deck, { sideboarded: true })).toEqual({
+      status: 'exact',
+      librarySize: 2,
+      pool: [
+        ['Duress', 1],
+        ['Island', 1],
+      ],
+    });
+    expect(lib.outside()).toEqual(new Map([['Island', 1]]));
+  });
+});

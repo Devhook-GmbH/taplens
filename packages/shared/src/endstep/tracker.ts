@@ -1,6 +1,9 @@
 import { MatchSession, type MatchSessionDeps, type SessionEvent } from '../domain/match-session.ts';
+import { cardKey } from '../metagame/card-key.ts';
 import { formatFromDeckSize } from '../metagame/format-detection.ts';
+import type { CardEntry } from '../schemas/card.ts';
 import type { FormatName } from '../schemas/formats.ts';
+import type { DeckLink, SideboardPlan } from '../schemas/match.ts';
 import { type Decklist, type LibraryView, OwnLibraryTracker } from './own-library.ts';
 import type { PublicGameMessage } from './protocol.ts';
 
@@ -14,7 +17,60 @@ export interface GameSnapshot {
   readonly opponentCards: readonly string[];
   /** The match format when known (client label or deck size); 'other' = not yet known. */
   readonly format?: FormatName;
+  /** The viewer's own cards outside the library this game (drawn, played…), name → copies. */
+  readonly ownCards: readonly CardEntry[];
 }
+
+/**
+ * The viewer's own deck as the game client shows it (ADR-0025): registered for the match (match
+ * details), or read from the sideboarding prompt before game 2. Main deck of game 1 + sideboard.
+ */
+export interface ClientDeck {
+  readonly mainboard: readonly CardEntry[];
+  readonly sideboard: readonly CardEntry[];
+  readonly source: 'match' | 'sideboarding';
+}
+
+type Counts = Map<string, number>;
+
+/** Names → copies, first spelling kept (names compared with cardKey). */
+const countNames = (names: readonly string[]): Counts => {
+  const byKey = new Map<string, { name: string; count: number }>();
+  for (const name of names) {
+    const key = cardKey(name);
+    const current = byKey.get(key);
+    if (current) current.count++;
+    else byKey.set(key, { name, count: 1 });
+  }
+  return new Map([...byKey.values()].map(({ name, count }) => [name, count]));
+};
+const entries = (counts: ReadonlyMap<string, number>): CardEntry[] =>
+  [...counts].map(([name, count]) => ({ name, count }));
+
+/** What game N's main deck changes from game 1's: cards in (added) and out (removed). */
+export const sideboardDiff = (
+  game1: ReadonlyMap<string, number>,
+  next: ReadonlyMap<string, number>,
+): SideboardPlan => {
+  const keyed = (m: ReadonlyMap<string, number>) => {
+    const out = new Map<string, { name: string; count: number }>();
+    for (const [name, count] of m) {
+      const key = cardKey(name);
+      const current = out.get(key);
+      out.set(key, { name: current?.name ?? name, count: (current?.count ?? 0) + count });
+    }
+    return out;
+  };
+  const before = keyed(game1);
+  const after = keyed(next);
+  const side = (from: typeof before, to: typeof before) =>
+    [...to]
+      .map(([key, { name, count }]) => ({ name, count: count - (from.get(key)?.count ?? 0) }))
+      .filter((e) => e.count > 0)
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+      .slice(0, 30);
+  return { in: side(before, after), out: side(after, before) };
+};
 
 /**
  * A game the viewer is watching, not playing (spectator mode): shown, never recorded. Lives in
@@ -61,6 +117,13 @@ export class EndstepMatchTracker {
    * (the stream says so only in its next full state) still show what was already on the table.
    */
   private seenThisGame = new Map<string, string[]>();
+  /** Main deck per game number, as the client showed it (game 1: registered; 2+: sideboarded). */
+  private mains = new Map<number, Counts>();
+  private clientSideboard: CardEntry[] | null = null;
+  private clientSource: ClientDeck['source'] | null = null;
+  /** The sideboarding prompt waiting for the viewer's answer. */
+  private prompt: { options: readonly string[]; mainCount: number; nextGame: number } | null = null;
+  private winsSoFar = 0;
 
   constructor(
     deps: MatchSessionDeps,
@@ -85,6 +148,7 @@ export class EndstepMatchTracker {
     const playing = this.session.gameInProgress;
     this.session.abandon();
     this.library = new OwnLibraryTracker();
+    this.forgetClientDeck();
     this.watched = playing ? { gameNumber: this.gameNumber, playing: true, seats: this.seenThisGame } : null;
     this.seenThisGame = new Map();
     const queued = this.pending;
@@ -145,6 +209,16 @@ export class EndstepMatchTracker {
       case 'library-touched':
         if (message.seat === viewer) this.library.touched(message);
         return;
+      case 'own-decklist':
+        this.mains.set(1, new Map(message.mainboard.map((e) => [e.name, e.count])));
+        this.clientSource = 'match';
+        return;
+      case 'sideboarding':
+        this.onPrompt(message.options, message.mainCount);
+        return;
+      case 'sideboard-submitted':
+        this.onSubmitted(message.kept);
+        return;
       case 'card-public':
         if (this.session.gameInProgress) addSeen(this.seenThisGame, message.seat, message.card);
         if (message.seat !== viewer) this.session.observe({ type: 'opponent-card-seen', name: message.card });
@@ -161,6 +235,7 @@ export class EndstepMatchTracker {
       case 'score':
         this.gamesPerMatch = message.gamesPerMatch;
         this.gameNumber = message.gameNumber;
+        this.winsSoFar = message.winsBySeat.reduce((t, w) => t + w, 0);
         this.library.enterGame(message.gameNumber, message.turnNumber);
         if (
           message.active &&
@@ -173,12 +248,34 @@ export class EndstepMatchTracker {
     }
   }
 
-  /** The viewer's library for exact draw odds, given their active decklist (ADR-0016). */
+  /**
+   * The viewer's library for exact draw odds (ADR-0016). The main deck the client showed for this
+   * game wins (registered, or submitted when sideboarding); otherwise `deck` (the player's choice).
+   */
   libraryView(deck: Decklist | null): LibraryView {
     // A spectator has no library of their own: no odds are ever computed.
-    return this.viewer === null || this.spectating
-      ? { status: 'unavailable', reason: 'waiting' }
-      : this.library.view(deck);
+    if (this.viewer === null || this.spectating) return { status: 'unavailable', reason: 'waiting' };
+    const client = this.mains.get(this.gameNumber);
+    return client ? this.library.view(client, { sideboarded: this.gameNumber > 1 }) : this.library.view(deck);
+  }
+
+  /** The main deck the client showed for the game in progress (null = not shown). */
+  get currentMain(): readonly CardEntry[] | null {
+    const main = this.spectating ? undefined : this.mains.get(this.gameNumber);
+    return main ? entries(main) : null;
+  }
+
+  /** The viewer's own deck for this match as the client showed it (null until it does). */
+  get clientDeck(): ClientDeck | null {
+    const main = this.spectating ? undefined : this.mains.get(1);
+    if (!main || this.clientSource === null) return null;
+    return { mainboard: entries(main), sideboard: this.clientSideboard ?? [], source: this.clientSource };
+  }
+
+  /** The background reconciled the client's deck with the saved decks: the match is linked to it. */
+  linkDeck(link: { deckId: string; link: DeckLink; revisionId?: string }): void {
+    if (this.spectating) return;
+    this.session.observe({ type: 'deck', ...link });
   }
 
   /** The viewer left the game screen (navigation, concession, closed tab). */
@@ -220,7 +317,53 @@ export class EndstepMatchTracker {
       phase: playing ? 'playing' : 'between',
       opponentCards: [...new Set(match.games.flatMap((g) => g.opponentCardsSeen))],
       format: match.format,
+      ownCards: playing ? entries(this.library.outside()) : [],
     };
+  }
+
+  /**
+   * The viewer's sideboarding prompt: its first `mainCount` options are the main deck of the game
+   * just played, the rest the sideboard. Game 1's prompt also tells the whole deck when the match
+   * details did not; a later prompt tells the main deck of a game whose answer was not seen.
+   */
+  private onPrompt(options: readonly string[], mainCount: number): void {
+    const played = Math.max(this.session.current?.games.length ?? 0, this.winsSoFar, 1);
+    const shown = countNames(options.slice(0, mainCount));
+    const side = entries(countNames(options.slice(mainCount))).slice(0, 30);
+    if (played === 1) {
+      if (!this.mains.has(1)) {
+        this.mains.set(1, shown);
+        this.clientSource = 'sideboarding';
+      }
+      this.clientSideboard ??= side;
+    } else if (!this.mains.has(played)) this.recordMain(played, shown);
+    this.prompt = { options, mainCount, nextGame: played + 1 };
+  }
+
+  /** The viewer's answer: the next game's main deck (DECLINE keeps the one shown). */
+  private onSubmitted(kept: readonly number[] | null): void {
+    const prompt = this.prompt;
+    if (!prompt) return; // a DECLINE of anything else than sideboarding
+    this.prompt = null;
+    const names =
+      kept === null ? prompt.options.slice(0, prompt.mainCount) : kept.map((i) => prompt.options[i]);
+    if (names.some((n) => n === undefined)) return;
+    this.recordMain(prompt.nextGame, countNames(names as string[]));
+  }
+
+  private recordMain(gameNumber: number, main: Counts): void {
+    this.mains.set(gameNumber, main);
+    const game1 = this.mains.get(1);
+    if (gameNumber >= 2 && game1)
+      this.session.observe({ type: 'sideboard', gameNumber, plan: sideboardDiff(game1, main) });
+  }
+
+  private forgetClientDeck(): void {
+    this.mains = new Map();
+    this.clientSideboard = null;
+    this.clientSource = null;
+    this.prompt = null;
+    this.winsSoFar = 0;
   }
 
   /**
@@ -294,6 +437,9 @@ export class EndstepMatchTracker {
   }
 
   private emit(event: SessionEvent | null): void {
-    if (event) this.onEvent(event);
+    if (!event) return;
+    // The match is over (saved or discarded): the next one brings its own deck.
+    this.forgetClientDeck();
+    this.onEvent(event);
   }
 }
