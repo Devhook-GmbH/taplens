@@ -3,6 +3,7 @@ import {
   BRIDGE_VERSION,
   isGameSocketUrl,
   projectFrame,
+  projectOutgoingFrame,
 } from '@taplens/shared/endstep/protocol';
 
 /** The slice of `window` the tap needs (a fake in tests). */
@@ -22,6 +23,9 @@ export interface TapWindow {
  *   and profile sockets are never listened to.
  * - Each frame goes through the strict allow-list projection BEFORE the bridge: only public game
  *   facts are posted, to this page's own origin.
+ * - Outgoing (ADR-0025): on the game socket only, after the native `send` has sent the frame
+ *   untouched, the viewer's own answer to the sideboarding prompt is read (option positions only);
+ *   every other outgoing frame is dropped by a cheap pattern test, unparsed.
  * - Unsupported protocol version ⇒ the listener removes itself and tracking stops, silently.
  * - Never throws into the page and never writes to the console.
  */
@@ -56,6 +60,24 @@ export const installWebSocketTap = (win: TapWindow): void => {
       }
     };
     socket.addEventListener('message', onMessage);
+
+    const nativeSend = socket.send;
+    socket.send = function tappedSend(
+      this: WebSocket,
+      data: string | ArrayBufferLike | Blob | ArrayBufferView,
+    ) {
+      // biome-ignore lint/complexity/noArguments: forward exactly what the page passed.
+      const result = Reflect.apply(nativeSend, this, arguments);
+      if (!disabled) {
+        try {
+          const answer = projectOutgoingFrame(data);
+          if (answer) post({ kind: 'messages', messages: [answer] });
+        } catch {
+          // Never let tracking affect the game.
+        }
+      }
+      return result;
+    };
   };
 
   win.WebSocket = new Proxy(Native, {

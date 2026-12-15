@@ -84,6 +84,50 @@ describe('installWebSocketTap (MAIN world, passive)', () => {
     expect(seen).toEqual([frame]);
   });
 
+  it('reads only the viewer’s sideboarding answer on the way out, after sending it untouched', () => {
+    const { open, posted } = setup();
+    const game = open('wss://c1.endstep.cc/play/x/ws');
+    const submit = JSON.stringify({
+      type: 'GAME_ACTION',
+      payload: { matchId: 'secret-match', type: 'SIDEBOARD_SUBMIT', orderedCards: [0, 2, 3] },
+    });
+    const cast = JSON.stringify({ type: 'GAME_ACTION', payload: { type: 'CAST_SPELL', cardId: 4 } });
+    game.send(cast);
+    game.send(submit);
+    game.send(new ArrayBuffer(4));
+    expect(game.sent).toEqual([cast, submit, expect.any(ArrayBuffer)]);
+    expect(posted.map((p) => p.message)).toEqual([
+      {
+        source: 'taplens:endstep-tap',
+        version: 1,
+        kind: 'messages',
+        messages: [{ kind: 'sideboard-submitted', kept: [0, 2, 3] }],
+      },
+    ]);
+    expect(BridgeEnvelopeSchema.safeParse(posted[0]?.message).success).toBe(true);
+    expect(JSON.stringify(posted)).not.toContain('secret-match');
+  });
+
+  it('lets a failing send throw as it would without the tap, and reads nothing then', () => {
+    const { open, posted } = setup();
+    const game = open('wss://c1.endstep.cc/play/x/ws');
+    Object.getPrototypeOf(game).send.call(game, 'warm-up');
+    const failing = Object.assign(Object.create(Object.getPrototypeOf(game)), game) as FakeSocket;
+    expect(() =>
+      game.send.call(
+        Object.assign(failing, {
+          sent: {
+            push: () => {
+              throw new Error('InvalidStateError');
+            },
+          },
+        }),
+        '{"type":"GAME_ACTION","payload":{"type":"DECLINE"}}',
+      ),
+    ).toThrow('InvalidStateError');
+    expect(posted).toEqual([]);
+  });
+
   it('on an unsupported protocol version: one silent notice, then the listener is gone', () => {
     const { open, posted } = setup();
     const game = open('wss://c1.endstep.cc/play/x/ws');
