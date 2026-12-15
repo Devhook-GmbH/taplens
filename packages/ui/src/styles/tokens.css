@@ -48,6 +48,8 @@
 
   --animate-pulse-dot: pulse-dot 2.4s var(--ease-lens) infinite;
   --animate-lens-in: lens-in 420ms var(--ease-lens) both;
+  /* Scroll-driven (see scroll-fade below): progress follows the scroll position, not the clock. */
+  --animate-scroll-fade: scroll-fade linear both;
 
   @keyframes pulse-dot {
     0%,
@@ -58,6 +60,16 @@
     50% {
       opacity: 0.45;
       transform: scale(0.8);
+    }
+  }
+  /* The fade covers the last 2rem until the end is near, then the mask grows past the box. */
+  @keyframes scroll-fade {
+    0%,
+    85% {
+      mask-size: 100% 100%;
+    }
+    100% {
+      mask-size: 100% calc(100% + 2rem);
     }
   }
   @keyframes lens-in {
@@ -114,6 +126,23 @@
     &:focus-visible {
       scrollbar-color: color-mix(in oklab, var(--color-ink-400) 45%, transparent) transparent;
     }
+  }
+}
+
+/*
+ * Bottom fade while a scroll region has content below (overlay panel body), without JavaScript: a
+ * scroll-driven animation on the region's own scroll timeline. Without overflow the timeline is
+ * inactive and the base style applies (mask taller than the box: no fade); engines without scroll
+ * timelines get no fade at all.
+ */
+@utility scroll-fade {
+  @supports (animation-timeline: scroll()) {
+    mask-image: linear-gradient(to bottom, black calc(100% - 2rem), transparent);
+    mask-repeat: no-repeat;
+    mask-position: top;
+    mask-size: 100% calc(100% + 2rem);
+    animation: var(--animate-scroll-fade);
+    animation-timeline: scroll(self);
   }
 }
 

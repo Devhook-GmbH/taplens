@@ -13,7 +13,6 @@ import {
 import { LensIcon } from '../icons/LensIcon';
 import { type OverlayLabels, overlayLabels } from './i18n';
 import type { Point } from './position';
-import { useScrollAffordance } from './scroll-affordance';
 import type { DeckBadge, DrawsUnavailableReason, OverlayViewModel } from './types';
 import { useOverlayPosition } from './use-overlay-position';
 
@@ -367,30 +366,27 @@ interface PanelProps {
  * The panel body under the header. With `scroll` (in-game, fixed) it is the panel's only scroll
  * region: it grows with its content (a 60-card deck shows no scrollbar) and scrolls only past the
  * panel's height cap, with a 4 px stealth scrollbar and a bottom fade while content remains below.
- * Focusable only while it actually scrolls (WCAG 2.1.1, axe scrollable-region-focusable).
+ * CSS only, no observers or listeners in the game page (the fade is a scroll-driven animation).
+ * Always one named tab stop: browsers make a scroller focusable only when it holds no controls, and
+ * the deck rows below the fold have none, so keyboard users could not otherwise reach them (WCAG
+ * 2.1.1, axe scrollable-region-focusable).
  */
-/** Only while it scrolls: a named, focusable group so keyboard and screen-reader users can scroll it. */
-const focusableRegion = (label: string) => ({ role: 'group', 'aria-label': label, tabIndex: 0 }) as const;
-
-const ScrollBody = ({ scroll, label, children }: { scroll: boolean; label: string; children: ReactNode }) => {
-  const scroller = useRef<HTMLDivElement>(null);
-  const content = useRef<HTMLDivElement>(null);
-  const { scrollable, moreBelow } = useScrollAffordance(scroller, content, scroll);
-  if (!scroll) return <div>{children}</div>;
-  return (
+const ScrollBody = ({ scroll, label, children }: { scroll: boolean; label: string; children: ReactNode }) =>
+  scroll ? (
+    // biome-ignore lint/a11y/useSemanticElements: a <fieldset> would announce a form; this is a scroll region.
     <div
-      ref={scroller}
-      {...(scrollable ? focusableRegion(label) : {})}
-      data-more-below={moreBelow || undefined}
-      className={cx(
-        'scrollbar-stealth min-h-0 overflow-y-auto overscroll-contain focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-lens-400',
-        moreBelow && '[mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)]',
-      )}
+      data-scroll-body
+      role="group"
+      aria-label={label}
+      // biome-ignore lint/a11y/noNoninteractiveTabindex: WCAG 2.1.1: a scrollable region must be keyboard-scrollable (axe scrollable-region-focusable).
+      tabIndex={0}
+      className="scrollbar-stealth scroll-fade min-h-0 overflow-y-auto overscroll-contain focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-lens-400"
     >
-      <div ref={content}>{children}</div>
+      {children}
     </div>
+  ) : (
+    <div>{children}</div>
   );
-};
 
 /** One column of the panel: natural height, the panel body scrolls (never a nested scrollbar). */
 const Column = ({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) => {

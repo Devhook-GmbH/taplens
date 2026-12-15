@@ -595,26 +595,40 @@ test.describe('overlay height: no nested scrollbars', () => {
       },
     );
 
-    // Desktop: the whole list at its natural height, no scroll region, no fade, inside the viewport.
-    const scroller = overlay.getByRole('group', { name: 'TapLens' });
-    await expect(scroller).toHaveCount(0);
-    await expect(overlay.locator('[data-more-below]')).toHaveCount(0);
+    // The body's real scroll state and its CSS fade (a scroll-driven mask: full box when no fade).
+    const body = overlay.getByRole('group', { name: 'TapLens' });
+    const scrollState = () =>
+      body.evaluate((el) => ({
+        overflow: el.scrollHeight - el.clientHeight,
+        atEnd: el.scrollTop + el.clientHeight >= el.scrollHeight - 1,
+        fade: getComputedStyle(el).maskSize === '100% 100%',
+      }));
+
+    // Desktop: the whole list at its natural height, nothing to scroll, no fade, inside the viewport.
+    expect(await scrollState()).toEqual({ overflow: 0, atEnd: true, fade: false });
     const tall = await overlay.boundingBox();
     expect(tall && tall.y >= 0 && tall.y + tall.height <= 900).toBe(true);
 
     // Short window: the panel stops 16 px from the edges and only its body scrolls, with a fade.
     await game.setViewportSize({ width: 1280, height: 560 });
-    await expect(scroller).toHaveAttribute('tabindex', '0');
-    await expect(scroller).toHaveAttribute('data-more-below', 'true');
+    await expect.poll(scrollState).toMatchObject({ atEnd: false, fade: true });
+    expect((await scrollState()).overflow).toBeGreaterThan(0);
     const capped = await overlay.boundingBox();
     expect(capped && capped.y >= 8 && capped.y + capped.height <= 560 - 8).toBe(true);
     expect(capped?.height).toBeLessThanOrEqual(560 - 32 + 1);
     await expect(overlay.getByRole('button', { name: 'Collapse TapLens' })).toBeInViewport();
 
-    // Keyboard: focus the region, End reaches the last card and the fade goes away.
-    await scroller.focus();
+    // Keyboard: the body is a tab stop; End reaches the last card and the fade goes away.
+    await body.focus();
+    await expect(body).toBeFocused();
     await game.keyboard.press('End');
-    await expect(scroller).not.toHaveAttribute('data-more-below');
+    await expect.poll(scrollState).toMatchObject({ atEnd: true, fade: false });
+    // Reduced motion (the global rule forces animation-duration: 1ms): the fade still follows the scroll.
+    await game.emulateMedia({ reducedMotion: 'reduce' });
+    await game.keyboard.press('Home');
+    await expect.poll(scrollState).toMatchObject({ atEnd: false, fade: true });
+    await game.keyboard.press('End');
+    await expect.poll(scrollState).toMatchObject({ atEnd: true, fade: false });
     expect(await axe(game)).toEqual([]);
     expect(errors).toEqual([]);
   });

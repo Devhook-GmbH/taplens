@@ -15,15 +15,19 @@ const openGame = async (page: Page) => {
   await expect(page.getByRole('region', { name: 'TapLens' })).toBeVisible();
 };
 
-/** Waits for the overlay's open animation (it scales the panel: boxes measured mid-way are off). */
+/**
+ * Waits for the overlay's open animation (it scales the panel: boxes measured mid-way are off). Only
+ * clock-driven animations: a scroll-driven one (the body's bottom fade) follows the scroll position
+ * and never "finishes".
+ */
 const settled = (page: Page) =>
   page
     .locator('taplens-overlay')
     .evaluate((host) =>
       Promise.all(
-        (host.shadowRoot?.getAnimations?.() ?? document.getAnimations()).map((a) =>
-          a.finished.catch(() => a),
-        ),
+        (host.shadowRoot?.getAnimations?.() ?? document.getAnimations())
+          .filter((a) => a.timeline === document.timeline)
+          .map((a) => a.finished.catch(() => a)),
       ),
     );
 
