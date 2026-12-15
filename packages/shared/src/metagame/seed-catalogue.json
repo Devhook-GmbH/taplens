@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "version": "2026-12-15.1",
+  "version": "2026-12-15.2",
   "source": "TapLens curated archetype signatures (scripts/metagame/archetypes.source.json); card legality from Scryfall",
   "formats": {
     "standard": [
@@ -32,7 +32,7 @@
           },
           {
             "name": "Burst Lightning",
-            "weight": 0.4
+            "weight": 0.35
           }
         ]
       },
@@ -166,11 +166,11 @@
           },
           {
             "name": "Consider",
-            "weight": 0.4
+            "weight": 0.25
           },
           {
             "name": "Opt",
-            "weight": 0.3
+            "weight": 0.25
           }
         ]
       },
@@ -192,11 +192,11 @@
           },
           {
             "name": "Thoughtseize",
-            "weight": 0.5
+            "weight": 0.35
           },
           {
             "name": "Fatal Push",
-            "weight": 0.4
+            "weight": 0.35
           },
           {
             "name": "Bonecrusher Giant",
@@ -480,7 +480,7 @@
           },
           {
             "name": "Lightning Bolt",
-            "weight": 0.4
+            "weight": 0.35
           }
         ]
       },
@@ -546,7 +546,7 @@
           },
           {
             "name": "Counterspell",
-            "weight": 0.5
+            "weight": 0.35
           },
           {
             "name": "Expressive Iteration",
@@ -750,7 +750,7 @@
           },
           {
             "name": "Thoughtseize",
-            "weight": 0.4
+            "weight": 0.35
           },
           {
             "name": "Temur Battle Rage",
@@ -904,7 +904,7 @@
           },
           {
             "name": "Counterspell",
-            "weight": 0.4
+            "weight": 0.35
           }
         ]
       }
@@ -936,7 +936,7 @@
           },
           {
             "name": "Brainstorm",
-            "weight": 0.3
+            "weight": 0.25
           }
         ]
       },
@@ -1507,6 +1507,102 @@
     ],
     "pauper": [
       {
+        "id": "pauper-azorius-ephemerate",
+        "name": "Azorius Ephemerate",
+        "signature": [
+          {
+            "name": "Ephemerate",
+            "weight": 1
+          },
+          {
+            "name": "Mulldrifter",
+            "weight": 0.9
+          },
+          {
+            "name": "Augur of Bolas",
+            "weight": 0.8
+          },
+          {
+            "name": "Archaeomancer",
+            "weight": 0.8
+          },
+          {
+            "name": "Glacial Floodplain",
+            "weight": 0.7
+          },
+          {
+            "name": "Stonehorn Dignitary",
+            "weight": 0.5
+          },
+          {
+            "name": "Prismatic Strands",
+            "weight": 0.5
+          },
+          {
+            "name": "Kor Skyfisher",
+            "weight": 0.5
+          },
+          {
+            "name": "Ghostly Flicker",
+            "weight": 0.4
+          },
+          {
+            "name": "Perilous Landscape",
+            "weight": 0.4
+          },
+          {
+            "name": "Counterspell",
+            "weight": 0.3
+          }
+        ]
+      },
+      {
+        "id": "pauper-jeskai-ephemerate",
+        "name": "Jeskai Ephemerate",
+        "signature": [
+          {
+            "name": "Ephemerate",
+            "weight": 0.9
+          },
+          {
+            "name": "Kor Skyfisher",
+            "weight": 0.7
+          },
+          {
+            "name": "Fiery Cannonade",
+            "weight": 0.7
+          },
+          {
+            "name": "Mulldrifter",
+            "weight": 0.6
+          },
+          {
+            "name": "Archaeomancer",
+            "weight": 0.6
+          },
+          {
+            "name": "Thriving Bluff",
+            "weight": 0.5
+          },
+          {
+            "name": "Lightning Bolt",
+            "weight": 0.35
+          },
+          {
+            "name": "Augur of Bolas",
+            "weight": 0.3
+          },
+          {
+            "name": "Glacial Floodplain",
+            "weight": 0.3
+          },
+          {
+            "name": "Perilous Landscape",
+            "weight": 0.3
+          }
+        ]
+      },
+      {
         "id": "pauper-affinity",
         "name": "Affinity",
         "signature": [
@@ -1560,19 +1656,19 @@
           },
           {
             "name": "Counterspell",
-            "weight": 0.5
+            "weight": 0.35
           },
           {
             "name": "Brainstorm",
-            "weight": 0.4
+            "weight": 0.25
           },
           {
             "name": "Ponder",
-            "weight": 0.4
+            "weight": 0.25
           },
           {
             "name": "Preordain",
-            "weight": 0.4
+            "weight": 0.25
           }
         ]
       },
@@ -1642,7 +1738,7 @@
           },
           {
             "name": "Counterspell",
-            "weight": 0.4
+            "weight": 0.35
           }
         ]
       },
@@ -2376,7 +2472,7 @@
           },
           {
             "name": "Thoughtseize",
-            "weight": 0.5
+            "weight": 0.35
           },
           {
             "name": "Kolaghan's Command",
@@ -2454,7 +2550,7 @@
           },
           {
             "name": "Fatal Push",
-            "weight": 0.5
+            "weight": 0.35
           },
           {
             "name": "Spell Pierce",
@@ -2630,11 +2726,11 @@
           },
           {
             "name": "Thoughtseize",
-            "weight": 0.5
+            "weight": 0.35
           },
           {
             "name": "Fatal Push",
-            "weight": 0.5
+            "weight": 0.35
           },
           {
             "name": "Spell Pierce",
@@ -2700,7 +2796,7 @@
           },
           {
             "name": "Lightning Bolt",
-            "weight": 0.6
+            "weight": 0.35
           },
           {
             "name": "Heartfire Hero",
@@ -2708,7 +2804,7 @@
           },
           {
             "name": "Burst Lightning",
-            "weight": 0.5
+            "weight": 0.35
           }
         ]
       },
@@ -2730,7 +2826,7 @@
           },
           {
             "name": "Brainstorm",
-            "weight": 0.4
+            "weight": 0.25
           },
           {
             "name": "Force of Will",
@@ -2774,7 +2870,7 @@
           },
           {
             "name": "Consider",
-            "weight": 0.4
+            "weight": 0.25
           },
           {
             "name": "Sleight of Hand",
@@ -2932,7 +3028,7 @@
           },
           {
             "name": "Burst Lightning",
-            "weight": 0.4
+            "weight": 0.35
           }
         ]
       },
@@ -3320,7 +3416,7 @@
           },
           {
             "name": "Counterspell",
-            "weight": 0.4
+            "weight": 0.35
           },
           {
             "name": "Deep Analysis",
@@ -3638,6 +3734,7 @@
     "Ancestral Recall": 16,
     "Ancient Tomb": 1240,
     "Arboreal Grazer": 1918,
+    "Archaeomancer": 1918,
     "Architects of Will": 4220,
     "Archive Trap": 1884,
     "Archon of Cruelty": 92,
@@ -3650,6 +3747,7 @@
     "Atraxa, Grand Unifier": 1886,
     "Atraxa, Praetors' Voice": 1880,
     "Attunement": 216,
+    "Augur of Bolas": 1918,
     "Ball Lightning": 8159,
     "Basking Rootwalla": 4344,
     "Battle Screech": 6140,
@@ -3759,6 +3857,7 @@
     "Farseek": 1916,
     "Fatal Push": 1886,
     "Fear of Isolation": 3935,
+    "Fiery Cannonade": 1918,
     "Fiery Temper": 6142,
     "Firebending Lesson": 3967,
     "Fireblast": 1528,
@@ -3781,6 +3880,7 @@
     "Get Lost": 1887,
     "Ghostly Flicker": 124,
     "Gilded Goose": 5982,
+    "Glacial Floodplain": 1918,
     "Gladecover Scout": 1918,
     "Gleeful Demolition": 1886,
     "Glimpse of Nature": 1880,
@@ -3837,6 +3937,7 @@
     "Kenrith, the Returned King": 5982,
     "Knight-Errant of Eos": 5982,
     "Kolaghan's Command": 5982,
+    "Kor Skyfisher": 6012,
     "Korvold, Fae-Cursed King": 5982,
     "Kozilek's Command": 1884,
     "Krenko, Mob Boss": 8031,
@@ -3892,6 +3993,7 @@
     "Mox Diamond": 216,
     "Mox Sapphire": 16,
     "Muldrotha, the Gravetide": 8031,
+    "Mulldrifter": 1916,
     "Murktide Regent": 92,
     "Muxus, Goblin Grandee": 1880,
     "Myr Enforcer": 6012,
@@ -3923,6 +4025,7 @@
     "Parallax Wave": 2008,
     "Parhelion II": 5982,
     "Past in Flames": 1884,
+    "Perilous Landscape": 1916,
     "Pernicious Deed": 216,
     "Persist": 5980,
     "Pestilence": 248,
@@ -3942,6 +4045,7 @@
     "Priest of Titania": 2044,
     "Primeval Titan": 1820,
     "Prismatic Ending": 1884,
+    "Prismatic Strands": 248,
     "Prized Amalgam": 5982,
     "Psychatog": 216,
     "Psychic Frog": 1876,
@@ -4057,6 +4161,7 @@
     "Thoughtseize": 1886,
     "Thraben Charm": 1916,
     "Three Steps Ahead": 1887,
+    "Thriving Bluff": 1912,
     "Thundermaw Hellkite": 4188,
     "Timetwister": 80,
     "Tinker": 144,

@@ -66,7 +66,7 @@
           },
           {
             "name": "Lightning Bolt",
-            "weight": 0.4
+            "weight": 0.35
           }
         ]
       },
@@ -132,7 +132,7 @@
           },
           {
             "name": "Counterspell",
-            "weight": 0.5
+            "weight": 0.35
           },
           {
             "name": "Expressive Iteration",
@@ -336,7 +336,7 @@
           },
           {
             "name": "Thoughtseize",
-            "weight": 0.4
+            "weight": 0.35
           },
           {
             "name": "Temur Battle Rage",
@@ -490,12 +490,108 @@
           },
           {
             "name": "Counterspell",
-            "weight": 0.4
+            "weight": 0.35
           }
         ]
       }
     ],
     "pauper": [
+      {
+        "id": "pauper-azorius-ephemerate",
+        "name": "Azorius Ephemerate",
+        "signature": [
+          {
+            "name": "Ephemerate",
+            "weight": 1
+          },
+          {
+            "name": "Mulldrifter",
+            "weight": 0.9
+          },
+          {
+            "name": "Augur of Bolas",
+            "weight": 0.8
+          },
+          {
+            "name": "Archaeomancer",
+            "weight": 0.8
+          },
+          {
+            "name": "Glacial Floodplain",
+            "weight": 0.7
+          },
+          {
+            "name": "Stonehorn Dignitary",
+            "weight": 0.5
+          },
+          {
+            "name": "Prismatic Strands",
+            "weight": 0.5
+          },
+          {
+            "name": "Kor Skyfisher",
+            "weight": 0.5
+          },
+          {
+            "name": "Ghostly Flicker",
+            "weight": 0.4
+          },
+          {
+            "name": "Perilous Landscape",
+            "weight": 0.4
+          },
+          {
+            "name": "Counterspell",
+            "weight": 0.3
+          }
+        ]
+      },
+      {
+        "id": "pauper-jeskai-ephemerate",
+        "name": "Jeskai Ephemerate",
+        "signature": [
+          {
+            "name": "Ephemerate",
+            "weight": 0.9
+          },
+          {
+            "name": "Kor Skyfisher",
+            "weight": 0.7
+          },
+          {
+            "name": "Fiery Cannonade",
+            "weight": 0.7
+          },
+          {
+            "name": "Mulldrifter",
+            "weight": 0.6
+          },
+          {
+            "name": "Archaeomancer",
+            "weight": 0.6
+          },
+          {
+            "name": "Thriving Bluff",
+            "weight": 0.5
+          },
+          {
+            "name": "Lightning Bolt",
+            "weight": 0.35
+          },
+          {
+            "name": "Augur of Bolas",
+            "weight": 0.3
+          },
+          {
+            "name": "Glacial Floodplain",
+            "weight": 0.3
+          },
+          {
+            "name": "Perilous Landscape",
+            "weight": 0.3
+          }
+        ]
+      },
       {
         "id": "pauper-affinity",
         "name": "Affinity",
@@ -558,19 +654,19 @@
           },
           {
             "name": "Counterspell",
-            "weight": 0.5
+            "weight": 0.35
           },
           {
             "name": "Brainstorm",
-            "weight": 0.4
+            "weight": 0.25
           },
           {
             "name": "Ponder",
-            "weight": 0.4
+            "weight": 0.25
           },
           {
             "name": "Preordain",
-            "weight": 0.4
+            "weight": 0.25
           }
         ]
       },
@@ -640,7 +736,7 @@
           },
           {
             "name": "Counterspell",
-            "weight": 0.4
+            "weight": 0.35
           }
         ]
       },
@@ -844,7 +940,7 @@
           },
           {
             "name": "Burst Lightning",
-            "weight": 0.4
+            "weight": 0.35
           }
         ]
       },
@@ -982,11 +1078,11 @@
           },
           {
             "name": "Consider",
-            "weight": 0.4
+            "weight": 0.25
           },
           {
             "name": "Opt",
-            "weight": 0.3
+            "weight": 0.25
           }
         ]
       },
@@ -1008,11 +1104,11 @@
           },
           {
             "name": "Thoughtseize",
-            "weight": 0.5
+            "weight": 0.35
           },
           {
             "name": "Fatal Push",
-            "weight": 0.4
+            "weight": 0.35
           },
           {
             "name": "Bonecrusher Giant",
@@ -1270,7 +1366,7 @@
           },
           {
             "name": "Brainstorm",
-            "weight": 0.3
+            "weight": 0.25
           }
         ]
       },
@@ -1628,7 +1724,7 @@
           },
           {
             "name": "Brainstorm",
-            "weight": 0.4
+            "weight": 0.25
           }
         ]
       },
@@ -1750,7 +1846,7 @@
           },
           {
             "name": "Counterspell",
-            "weight": 0.4
+            "weight": 0.35
           },
           {
             "name": "Deep Analysis",
@@ -2744,7 +2840,7 @@
           },
           {
             "name": "Thoughtseize",
-            "weight": 0.5
+            "weight": 0.35
           },
           {
             "name": "Kolaghan's Command",
@@ -2822,7 +2918,7 @@
           },
           {
             "name": "Fatal Push",
-            "weight": 0.5
+            "weight": 0.35
           },
           {
             "name": "Spell Pierce",
@@ -2998,11 +3094,11 @@
           },
           {
             "name": "Thoughtseize",
-            "weight": 0.5
+            "weight": 0.35
           },
           {
             "name": "Fatal Push",
-            "weight": 0.5
+            "weight": 0.35
           },
           {
             "name": "Spell Pierce",
@@ -3076,7 +3172,7 @@
           },
           {
             "name": "Lightning Bolt",
-            "weight": 0.6
+            "weight": 0.35
           },
           {
             "name": "Heartfire Hero",
@@ -3084,7 +3180,7 @@
           },
           {
             "name": "Burst Lightning",
-            "weight": 0.5
+            "weight": 0.35
           }
         ]
       },
@@ -3106,7 +3202,7 @@
           },
           {
             "name": "Brainstorm",
-            "weight": 0.4
+            "weight": 0.25
           },
           {
             "name": "Force of Will",
@@ -3150,7 +3246,7 @@
           },
           {
             "name": "Consider",
-            "weight": 0.4
+            "weight": 0.25
           },
           {
             "name": "Sleight of Hand",
@@ -3316,7 +3412,7 @@
           },
           {
             "name": "Burst Lightning",
-            "weight": 0.4
+            "weight": 0.35
           }
         ]
       },
