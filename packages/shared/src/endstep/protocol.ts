@@ -284,22 +284,35 @@ const projectFormat = (p: Dict): PublicGameMessage | null => {
 const isHiddenCard = (c: unknown): boolean =>
   isDict(c) && (c.faceDown === true || c.name === PROTOCOL_CONTRACT.hiddenCardName);
 
+/** An explicit spectator flag (`true`) or spectator role on this object, nothing inferred. */
+const isFlaggedSpectator = (d: Dict): boolean =>
+  PROTOCOL_CONTRACT.spectatorFlagKeys.some((key) => d[key] === true) ||
+  PROTOCOL_CONTRACT.viewerRoleKeys.some((key) => {
+    const role = d[key];
+    return (
+      typeof role === 'string' &&
+      (PROTOCOL_CONTRACT.spectatorRoles as readonly string[]).includes(role.trim().toLowerCase())
+    );
+  });
+
+/**
+ * Explicit evidence only, at the top level or exactly one level down: a room/table object or the
+ * viewer's own entry. Never deeper, never inferred from a missing seat.
+ */
+const hasSpectatorFlag = (p: Dict): boolean =>
+  isFlaggedSpectator(p) ||
+  [...PROTOCOL_CONTRACT.spectatorScopeKeys, ...PROTOCOL_CONTRACT.viewerKeys].some((key) => {
+    const nested = p[key];
+    return isDict(nested) && isFlaggedSpectator(nested);
+  });
+
 /**
  * Is the viewer a spectator? An explicit flag wins; otherwise every listed player must hold a
  * non-empty hand sent in full length but only as hidden placeholders. A player with an empty or
  * absent hand gives no evidence (a hellbent viewer, or a trimmed state): never a false spectator.
  */
 const projectSpectator = (p: Dict): PublicGameMessage | null => {
-  const flagged =
-    PROTOCOL_CONTRACT.spectatorFlagKeys.some((key) => p[key] === true) ||
-    PROTOCOL_CONTRACT.viewerRoleKeys.some((key) => {
-      const role = p[key];
-      return (
-        typeof role === 'string' &&
-        (PROTOCOL_CONTRACT.spectatorRoles as readonly string[]).includes(role.trim().toLowerCase())
-      );
-    });
-  if (flagged) return { kind: 'spectator', reason: 'flag' };
+  if (hasSpectatorFlag(p)) return { kind: 'spectator', reason: 'flag' };
   const players = Array.isArray(p.players) ? p.players : [];
   const allHidden =
     players.length >= 2 &&

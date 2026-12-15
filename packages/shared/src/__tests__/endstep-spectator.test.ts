@@ -77,6 +77,39 @@ describe('spectator detection in the projection (before the bridge)', () => {
       expect(project(state({ ...flag, players: [] })), JSON.stringify(flag)).toEqual([]);
   });
 
+  it('the same flag or role one level down, in a room/table object or the viewer’s entry, means spectator', () => {
+    for (const nested of [
+      { room: { isSpectator: true } },
+      { match: { role: 'Observer' } },
+      { game: { spectating: true } },
+      { table: { viewerRole: 'spectator' } },
+      { viewer: { isSpectating: true } },
+      { you: { role: 'spectator' } },
+      { self: { spectator: true } },
+      { me: { viewerRole: ' SPECTATING ' } },
+    ])
+      expect(project(state({ ...nested, players: [] })), JSON.stringify(nested)).toEqual([
+        { kind: 'spectator', reason: 'flag' },
+      ]);
+  });
+
+  it('nested shapes need explicit evidence: no deeper levels, no unlisted scopes, no missing seat', () => {
+    for (const nested of [
+      { room: { isSpectator: false, role: 'player' } },
+      { room: { settings: { isSpectator: true } } }, // two levels down
+      { lobby: { isSpectator: true } }, // not an allow-listed scope
+      { viewer: 'spectator' }, // not an object
+      { room: [{ isSpectator: true }] }, // arrays are not scopes
+      { viewer: { seat: null } }, // a missing seat alone is no evidence
+      { viewerSeat: null, yourSeat: null }, // neither at the top level
+      { players: [{ id: '0', role: 'spectator' }] }, // per-player roles are not the viewer's
+    ])
+      expect(
+        project(state(nested)).some((m) => m.kind === 'spectator'),
+        JSON.stringify(nested),
+      ).toBe(false);
+  });
+
   it('every hand sent only as hidden placeholders ⇒ no seat is the viewer’s ⇒ spectator', () => {
     expect(project(state({ players: players(hiddenHand(7), hiddenHand(6)) }))).toEqual([
       { kind: 'spectator', reason: 'hidden-hands' },

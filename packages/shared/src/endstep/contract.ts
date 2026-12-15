@@ -7,7 +7,7 @@
  *
  * Trademark note: "Endstep" may appear only in compatibility statements, never in product naming.
  */
-export const CONTRACT_VERSION = '2026.12.14';
+export const CONTRACT_VERSION = '2026.12.15';
 
 export const ENDSTEP_ORIGIN = 'https://endstep.cc';
 
@@ -91,8 +91,13 @@ export const PROTOCOL_CONTRACT = {
    * a boolean `true` under one of `spectatorFlagKeys`, or a role under `viewerRoleKeys` equal to
    * one of `spectatorRoles` (case-insensitive). Without them, a full state in which EVERY player's
    * hand is sent only as hidden placeholders means no seat is the viewer's: spectator as well.
+   * The same flag or role is also read one level down, in a room/table object
+   * (`spectatorScopeKeys`) or in the viewer's own entry (`viewerKeys`). A missing or null seat is
+   * never evidence on its own (deduced shapes, not yet captured: ADR-0024).
    */
   spectatorFlagKeys: ['isSpectator', 'spectator', 'spectating', 'isSpectating'],
   viewerRoleKeys: ['viewerRole', 'role'],
   spectatorRoles: ['spectator', 'spectating', 'observer'],
+  spectatorScopeKeys: ['room', 'match', 'game', 'table'],
+  viewerKeys: ['viewer', 'you', 'self', 'me'],
 } as const;
