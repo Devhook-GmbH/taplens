@@ -125,6 +125,37 @@ describe('EndstepMatchTracker on the recorded Bo3 (viewer seat 0, conceded 0–2
     expect(t.game?.opponentRevealed).toBeUndefined();
   });
 
+  it('never counts a card twice when its reveal and its play spell it differently', () => {
+    const { t, events } = tracker();
+    t.setViewerSeat('0');
+    t.handle({ kind: 'game-started', firstSeat: '0' });
+    t.handle({
+      kind: 'card-public',
+      seat: '1',
+      card: 'Tithing Blade // Consuming Sepulcher',
+      revealed: true,
+    });
+    t.handle({ kind: 'card-public', seat: '1', card: 'Lórien Revealed', revealed: true });
+    t.handle({ kind: 'card-public', seat: '1', card: 'Tithing Blade' }); // cast by its front face
+    t.handle({ kind: 'card-public', seat: '1', card: 'lórien revealed' });
+    t.handle({ kind: 'card-public', seat: '1', card: 'Gurmag Angler' });
+    t.handle({ kind: 'card-public', seat: '1', card: 'Gurmag Angler', revealed: true }); // seen again
+    expect(t.game?.opponentCards).toEqual([
+      'Tithing Blade // Consuming Sepulcher',
+      'Lórien Revealed',
+      'Gurmag Angler',
+    ]);
+    expect(t.game?.opponentRevealed).toBeUndefined(); // all played by now
+    t.handle({ kind: 'game-outcome', winnerSeat: '1' });
+    t.handle({ kind: 'game-started', firstSeat: '1' });
+    t.handle({ kind: 'card-public', seat: '1', card: 'Tithing Blade' }); // game 2, other spelling
+    expect(t.game?.opponentCards).toHaveLength(3);
+    t.handle({ kind: 'game-outcome', winnerSeat: '1' });
+    const [done] = events;
+    if (done?.type !== 'match-completed') throw new Error('expected a completed match');
+    expect(done.match.games[0]?.opponentCardsSeen).toHaveLength(3);
+  });
+
   it('a Bo1 completes after one game; leaving mid-match saves what was decided', () => {
     const bo1 = tracker();
     bo1.t.setViewerSeat('1');

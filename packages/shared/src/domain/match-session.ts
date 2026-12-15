@@ -1,3 +1,4 @@
+import { cardKey } from '../metagame/card-key.ts';
 import type { CardEntry, Format } from '../schemas/card.ts';
 import { isFormat } from '../schemas/formats.ts';
 import type { DeckLink, GameResult, Match, SideboardPlan } from '../schemas/match.ts';
@@ -158,7 +159,10 @@ export class MatchSession {
     const game = this.gameOpen ? this.match?.games.at(-1) : undefined;
     const name = rawName.trim();
     if (!game || name.length === 0 || name.length > 200) return;
-    if (game.opponentCardsSeen.includes(name) || game.opponentCardsSeen.length >= MAX_CARDS_PER_GAME) return;
+    // One entry per card, however the client spells it (a reveal may name both faces, a cast one).
+    const key = cardKey(name);
+    if (game.opponentCardsSeen.some((seen) => cardKey(seen) === key)) return;
+    if (game.opponentCardsSeen.length >= MAX_CARDS_PER_GAME) return;
     game.opponentCardsSeen.push(name);
   }
 

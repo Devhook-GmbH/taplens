@@ -342,7 +342,11 @@ export class EndstepMatchTracker {
     const last = match?.games.at(-1);
     if (!match || !last) return null;
     const playing = this.session.gameInProgress;
-    const opponentCards = [...new Set(match.games.flatMap((g) => g.opponentCardsSeen))];
+    // One entry per card across the games, however the client spelt it (first spelling kept).
+    const byKey = new Map<string, string>();
+    for (const name of match.games.flatMap((g) => g.opponentCardsSeen))
+      if (!byKey.has(cardKey(name))) byKey.set(cardKey(name), name);
+    const opponentCards = [...byKey.values()];
     const revealed = opponentCards.filter((name) => this.revealedOnly.has(cardKey(name)));
     return {
       gameNumber: playing ? last.number : last.number + 1,
