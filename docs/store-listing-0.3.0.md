@@ -323,8 +323,9 @@ TapLens is a match tracker for Magic: The Gathering games played on the endstep.
 
 ### 2.2 Giustificazione dei permessi
 
-Il manifest chiede **un solo permesso API**, `storage`, e **un solo host**: i content script su
-`https://endstep.cc/*`. Non c'è `host_permissions` esplicito e non ci sono `tabs`, `scripting`,
+Il manifest chiede **un solo permesso API**, `storage`, e **un solo host**, `https://endstep.cc/*`:
+i content script e, dallo stesso host, `host_permissions` per leggere dal background il metagame
+pubblico del client (ADR-0026, nessun nuovo avviso all'installazione). Non ci sono `tabs`, `scripting`,
 `webRequest`, `cookies` né `<all_urls>`.
 
 **`storage`**
@@ -341,6 +342,8 @@ TapLens only works on endstep.cc, the web client where the user plays Magic: The
 Two content scripts run there:
 1. An isolated-world script that renders the collapsible in-game overlay (inside a Shadow DOM) and observes only the game screen's container to know when a game is mounted and which seat is the user's.
 2. A small script in the page's main world, injected at document_start, that observes the game's WebSocket stream in read-only mode. It wraps the WebSocket constructor with a Proxy so every socket is created exactly as the page requested; it never sends, delays, modifies or reorders any frame. It attaches a listener only to the game-stream socket (path /play/<engine>/ws) and only to incoming messages; authentication, lobby and profile sockets are never listened to. Each frame passes through a strict allow-list that keeps only public game facts (game start, turn, cards played to public zones such as battlefield, stack, graveyard and exile, game result) and, for draw odds, the user's own cards outside the library (names and per-game card numbers the server already sends to that user alone) plus the size of the user's library. A hand is kept only when the server sent it with every card named, which is only ever the user's own; the opponent's hidden cards are never projected, and the contents and order of any library are never read. Credentials, tickets and raw messages never leave this script. The public facts are posted to the extension's isolated script on the same page origin, where they are re-validated against strict schemas. If the protocol version changes, the listener removes itself and tracking stops.
+
+The same main-world script reads, in read-only mode, the responses the page itself receives for the user's own match details, saved-deck list and folders (allow-listed fields only: format, deck names, card names and counts). For the user's own saved decks that are new or changed since the last visit, it requests the full list itself: GET, same origin, one at a time, at most 60 per visit, with the browser's own cookies only; it never reads, copies or adds any header or token, and it stops at the first refusal or rate limit. The extension's background also reads endstep.cc's public, unauthenticated metagame statistics (archetypes and their most played cards) without cookies, at most once an hour and only for formats that changed, to recognise opponent archetypes; this is why the single host is also declared in host_permissions.
 
 The server already hides the opponent's hidden information (hand, library), and TapLens never reads or reports it. Draw odds are computed locally from the user's own decklist minus the cards the user can already see; they reveal nothing the user could not count by hand, and they stop as soon as the library order is no longer random. This complies with endstep.cc's rules against tools that reveal hidden information or give an unfair advantage. TapLens does not automate any game action.
 ```
