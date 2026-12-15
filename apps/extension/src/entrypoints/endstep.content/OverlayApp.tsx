@@ -7,7 +7,13 @@ import {
   MetagameClassifier,
 } from '@taplens/shared';
 import { formatDisplayName } from '@taplens/shared/formats';
-import { Overlay, type OverlayPosition, parseOverlayPosition } from '@taplens/ui';
+import {
+  Overlay,
+  type OverlayPosition,
+  type OverlaySize,
+  parseOverlayPosition,
+  parseOverlaySize,
+} from '@taplens/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { SideboardSuggestion } from '../../lib/decks/client-deck-service';
 import { type LanguagePreference, useLocale } from '../../lib/i18n';
@@ -71,12 +77,37 @@ const safely = <T,>(run: () => T, fallback: T, report?: (error: unknown) => void
 /** A plan is looked up only for a confident estimate (avoids flashing the wrong plan). */
 const GUIDE_CONFIDENCE = 0.5;
 
-/** Port for the persisted overlay position (chrome.storage in production). Values are untrusted. */
-export interface PositionPreference {
+/** Port for a persisted overlay geometry value (chrome.storage in production). Values are untrusted. */
+export interface StoredPreference<T> {
   getValue(): Promise<unknown>;
-  setValue(value: OverlayPosition | null): Promise<void>;
+  setValue(value: T | null): Promise<void>;
   watch(callback: (value: unknown) => void): () => void;
 }
+/** Where the player dragged the overlay. */
+export type PositionPreference = StoredPreference<OverlayPosition>;
+/** The size the player gave the expanded overlay. */
+export type SizePreference = StoredPreference<OverlaySize>;
+
+/**
+ * A stored geometry value: read before the first paint (`undefined` until then, so nothing jumps),
+ * then followed across tabs; unreadable or invalid ⇒ `null` (the default). Without a port: `null`.
+ */
+const useStored = <T,>(port: StoredPreference<T> | undefined, parse: (value: unknown) => T | null) => {
+  const [value, setValue] = useState<T | null | undefined>(port ? undefined : null);
+  useEffect(() => {
+    if (!port) return;
+    Promise.resolve()
+      .then(() => port.getValue())
+      .then((stored) => setValue(parse(stored)))
+      .catch(() => setValue(null));
+    return watchSafely(port, (stored) => setValue(parse(stored)));
+  }, [port, parse]);
+  const save = (next: T | null) => {
+    setValue(next);
+    port?.setValue(next).catch(() => undefined);
+  };
+  return [value, save] as const;
+};
 
 /** Port for the persisted collapsed preference (chrome.storage in production, fakes in tests). */
 export interface CollapsedPreference {
@@ -94,6 +125,8 @@ export const OverlayApp = ({
   confirmation,
   preference,
   position,
+  size,
+  onOpenDashboard,
   deck,
   language,
   languages,
@@ -119,6 +152,10 @@ export const OverlayApp = ({
   preference: CollapsedPreference;
   /** Where the player dragged the overlay; optional: without it, the default corner, not persisted. */
   position?: PositionPreference;
+  /** The size the player gave the panel; optional: without it, the default size, not persisted. */
+  size?: SizePreference;
+  /** Opens the dashboard (header logo); optional: without it, the logo only moves the overlay. */
+  onOpenDashboard?: () => void;
   /** The player's deck for the left column (client list, popup pick or recognised); optional. */
   deck?: OwnDeckStore;
   /** Shared UI-language preference: changing it in the popup re-renders the overlay instantly. */
@@ -174,16 +211,8 @@ export const OverlayApp = ({
   const [libraryView, setLibraryView] = useState(library?.current);
   useEffect(() => library?.subscribe(setLibraryView), [library]);
 
-  // Position: read before the first paint (no jump), then follow other tabs. Unreadable ⇒ default corner.
-  const [stored, setStored] = useState<OverlayPosition | null | undefined>(position ? undefined : null);
-  useEffect(() => {
-    if (!position) return;
-    Promise.resolve()
-      .then(() => position.getValue())
-      .then((value) => setStored(parseOverlayPosition(value)))
-      .catch(() => setStored(null));
-    return watchSafely(position, (value) => setStored(parseOverlayPosition(value)));
-  }, [position]);
+  const [stored, savePosition] = useStored(position, parseOverlayPosition);
+  const [storedSize, saveSize] = useStored(size, parseOverlaySize);
 
   const [deckState, setDeckState] = useState(deck?.current ?? null);
   useEffect(() => deck?.subscribe(setDeckState), [deck]);
@@ -309,7 +338,7 @@ export const OverlayApp = ({
   }, [spectated, current, estimator, plan, libraryView, pending, deckState, scope, chosen, options, fail]);
 
   // Avoid a flash of the expanded panel before the persisted preference is read.
-  if (collapsed === undefined || stored === undefined) return null;
+  if (collapsed === undefined || stored === undefined || storedSize === undefined) return null;
 
   // `display: contents`: the wrapper only scopes the theme variables, it adds no box to the layout.
   return (
@@ -321,10 +350,10 @@ export const OverlayApp = ({
         onDismissConfirm={() => confirmation?.dismiss()}
         onOverrideArchetype={setOverride}
         position={stored}
-        onPositionChange={(next) => {
-          setStored(next);
-          position?.setValue(next).catch(() => undefined);
-        }}
+        onPositionChange={savePosition}
+        size={storedSize}
+        onSizeChange={saveSize}
+        {...(onOpenDashboard ? { onOpenDashboard } : {})}
         collapsed={collapsed}
         onCollapsedChange={(next) => {
           setCollapsed(next);

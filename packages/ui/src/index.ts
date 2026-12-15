@@ -6,8 +6,10 @@ export { OverlayErrorBoundary, type OverlayErrorBoundaryProps } from './overlay/
 export {
   clampPosition,
   keepAnchored,
+  type PanelSize as OverlaySize,
   type Point as OverlayPosition,
   parsePosition as parseOverlayPosition,
+  parseSize as parseOverlaySize,
 } from './overlay/position';
 export type {
   DeckBadge,

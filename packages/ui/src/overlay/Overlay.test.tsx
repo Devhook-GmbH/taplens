@@ -320,11 +320,11 @@ describe('<Overlay /> dragging and position', () => {
     const user = userEvent.setup();
     const onPosition = vi.fn();
     render(<Overlay model={demoOverlayModel} onPositionChange={onPosition} />);
-    expect(screen.queryByRole('button', { name: 'Reset position' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reset position and size' })).not.toBeInTheDocument();
     screen.getByRole('button', { name: 'Move TapLens' }).focus();
     await user.keyboard('{ArrowUp}');
     expect(panel()).toHaveAttribute('style');
-    await user.click(screen.getByRole('button', { name: 'Reset position' }));
+    await user.click(screen.getByRole('button', { name: 'Reset position and size' }));
     expect(onPosition).toHaveBeenLastCalledWith(null);
     expect(panel()).not.toHaveAttribute('style');
     expect(panel().className).toContain('right-4 bottom-4');
@@ -355,6 +355,201 @@ describe('<Overlay /> dragging and position', () => {
     fireEvent.pointerDown(header(), { button: 0, pointerId: 9, clientX: 0, clientY: 0 });
     fireEvent.pointerMove(header(), { pointerId: 9, clientX: 300, clientY: 300 });
     expect(panel()).not.toHaveAttribute('style');
+  });
+});
+
+describe('<Overlay /> resizing', () => {
+  /** jsdom has no layout: the panel measures as a 400×300 box at (100, 100) in a 1024×768 window. */
+  const layout = () => {
+    const box = { offsetLeft: 100, offsetTop: 100, offsetWidth: 400, offsetHeight: 300 };
+    const spies = Object.entries(box).map(([key, value]) =>
+      vi.spyOn(HTMLElement.prototype, key as keyof typeof box, 'get').mockReturnValue(value),
+    );
+    return () => {
+      for (const spy of spies) spy.mockRestore();
+    };
+  };
+  const grip = (edges: string) => panel().querySelector(`[data-resize="${edges}"]`) as HTMLElement;
+  const drag = (edges: string, dx: number, dy: number, release = true) => {
+    const target = grip(edges);
+    fireEvent.pointerDown(target, { button: 0, pointerId: 7, clientX: 500, clientY: 400 });
+    fireEvent.pointerMove(target, { pointerId: 7, clientX: 500 + dx, clientY: 400 + dy });
+    if (release) fireEvent.pointerUp(target, { pointerId: 7, clientX: 500 + dx, clientY: 400 + dy });
+  };
+
+  it('has a pointer grip on every edge and corner, hidden from assistive tech, with a resize cursor', () => {
+    render(<Overlay model={demoOverlayModel} />);
+    for (const edges of ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw']) {
+      expect(grip(edges)).toHaveAttribute('aria-hidden', 'true');
+      expect(grip(edges).className).toMatch(/cursor-(ns|ew|nesw|nwse)-resize/);
+      expect(grip(edges).className).toContain('touch-none'); // touch drags resize, never scroll the page
+    }
+  });
+
+  it('resizes by a corner or an edge, clamped inside the window, and reports size and place on release', () => {
+    const restore = layout();
+    const onSize = vi.fn();
+    const onPosition = vi.fn();
+    render(<Overlay model={demoOverlayModel} onSizeChange={onSize} onPositionChange={onPosition} />);
+    drag('se', 100, 50, false);
+    expect(panel().style.width).toBe('500px');
+    expect(panel().style.height).toBe('350px');
+    expect(onSize).not.toHaveBeenCalled(); // only on release
+    fireEvent.pointerUp(grip('se'), { pointerId: 7 });
+    expect(onSize).toHaveBeenLastCalledWith({ width: 500, height: 350 });
+    expect(onPosition).toHaveBeenLastCalledWith({ x: 100, y: 100 });
+
+    drag('nw', -5000, -5000); // west and north edges stop 8 px inside the window
+    expect(onPosition).toHaveBeenLastCalledWith({ x: 8, y: 8 });
+    expect(onSize).toHaveBeenLastCalledWith({ width: 492, height: 392 });
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    restore();
+  });
+
+  it('under 240×150 shows a collapse hint; released there, collapses to the pill and reopens at the last usable size', async () => {
+    const restore = layout();
+    const user = userEvent.setup();
+    const onSize = vi.fn();
+    const onCollapsed = vi.fn();
+    render(
+      <Overlay
+        model={demoOverlayModel}
+        size={{ width: 520, height: 360 }}
+        onSizeChange={onSize}
+        onCollapsedChange={onCollapsed}
+      />,
+    );
+    expect(panel().style.width).toBe('520px');
+    drag('e', -250, 0, false); // 400 − 250 → stops at the 160 px floor
+    expect(panel().style.width).toBe('160px');
+    expect(screen.getByRole('status')).toHaveTextContent('Release to collapse');
+    fireEvent.pointerMove(grip('e'), { pointerId: 7, clientX: 480, clientY: 400 }); // back above it
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    fireEvent.pointerUp(grip('e'), { pointerId: 7 }); // released there: kept, nothing collapses
+    expect(onSize).toHaveBeenLastCalledWith({ width: 380, height: 360 }); // an edge: the height is kept
+    expect(onCollapsed).not.toHaveBeenCalled();
+    onSize.mockClear();
+    drag('s', 0, -200); // too short this time: released under the threshold
+    expect(onCollapsed).toHaveBeenLastCalledWith(true);
+    expect(onSize).not.toHaveBeenCalled(); // the unusable size is never stored
+    await user.click(screen.getByRole('button', { name: 'Open TapLens' }));
+    expect(panel().style.width).toBe('380px'); // the last usable size, not the one it collapsed at
+    expect(panel().style.height).toBe('360px');
+    restore();
+  });
+
+  it('an edge sets one side only: widening a short panel (idle, 120 px tall) never collapses it', () => {
+    const restore = layout();
+    const short = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(120);
+    const onSize = vi.fn();
+    const onCollapsed = vi.fn();
+    render(<Overlay model={idleOverlayModel} onSizeChange={onSize} onCollapsedChange={onCollapsed} />);
+    drag('e', 100, 40);
+    expect(onSize).toHaveBeenLastCalledWith({ width: 500 });
+    expect(onCollapsed).not.toHaveBeenCalled();
+    expect(panel().style.width).toBe('500px');
+    expect(panel().style.height).toBe(''); // still its natural height, which follows the content
+    expect(panel().className).toContain('max-h-[calc(100vh-2rem)]');
+    short.mockRestore();
+    restore();
+  });
+
+  it('a stored size alone offers Reset, which restores the default size and corner', async () => {
+    const user = userEvent.setup();
+    const onSize = vi.fn();
+    const onPosition = vi.fn();
+    render(
+      <Overlay
+        model={demoOverlayModel}
+        size={{ width: 520, height: 360 }}
+        onSizeChange={onSize}
+        onPositionChange={onPosition}
+      />,
+    );
+    expect(panel().className).toContain('max-h-[calc(100vh-1rem)]'); // the drawn height, 8 px margins
+    await user.click(screen.getByRole('button', { name: 'Reset position and size' }));
+    expect(onSize).toHaveBeenLastCalledWith(null);
+    expect(onPosition).toHaveBeenLastCalledWith(null);
+    expect(panel()).not.toHaveAttribute('style');
+  });
+
+  it('stacks the two columns in one under 460 px (container query), side by side above', () => {
+    render(<Overlay model={demoOverlayModel} />);
+    const columns = screen.getByRole('region', { name: 'My deck' }).parentElement as HTMLElement;
+    expect(columns.className).toContain('@min-[460px]:grid-cols-2');
+    expect(columns.className).not.toMatch(/(^| )grid-cols-2/);
+  });
+
+  it('inline (landing demo): no grips', () => {
+    render(<Overlay model={demoOverlayModel} placement="inline" />);
+    expect(panel().querySelector('[data-resize]')).toBeNull();
+  });
+});
+
+describe('<Overlay /> header logo', () => {
+  it('opens the dashboard on click, once on a double-click, never after a drag; it still moves the overlay', async () => {
+    const user = userEvent.setup();
+    const onOpen = vi.fn();
+    const onPosition = vi.fn();
+    render(
+      <Overlay
+        model={demoOverlayModel}
+        position={{ x: 200, y: 200 }}
+        onPositionChange={onPosition}
+        onOpenDashboard={onOpen}
+      />,
+    );
+    const logo = screen.getByRole('button', { name: 'Open your TapLens dashboard' });
+    expect(logo).toHaveAttribute('title', 'Open your TapLens dashboard'); // tooltip
+    expect(logo).toHaveAccessibleDescription(/arrow keys/); // still the move handle
+    await user.click(logo);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    await user.dblClick(logo);
+    expect(onOpen).toHaveBeenCalledTimes(2);
+    expect(onPosition).not.toHaveBeenCalledWith(null); // a double-click on it is not a reset
+
+    fireEvent.pointerDown(logo, { button: 0, pointerId: 8, clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(logo, { pointerId: 8, clientX: 80, clientY: 60 });
+    fireEvent.pointerUp(logo, { pointerId: 8, clientX: 80, clientY: 60 });
+    fireEvent.click(logo);
+    expect(onOpen).toHaveBeenCalledTimes(2);
+    expect(onPosition).toHaveBeenCalled(); // the drag moved it
+
+    logo.focus();
+    await user.keyboard('{Enter}');
+    expect(onOpen).toHaveBeenCalledTimes(3);
+    await user.keyboard('{ArrowLeft}');
+    expect(onPosition).toHaveBeenLastCalledWith(expect.objectContaining({ y: expect.any(Number) }));
+  });
+
+  it('a press on it is captured by the logo itself, so the browser sends the click to it (not the header)', () => {
+    const capture = vi.spyOn(HTMLElement.prototype, 'setPointerCapture').mockImplementation(() => undefined);
+    render(<Overlay model={demoOverlayModel} onOpenDashboard={() => undefined} />);
+    const logo = screen.getByRole('button', { name: 'Open your TapLens dashboard' });
+    fireEvent.pointerDown(logo, { button: 0, pointerId: 3, clientX: 10, clientY: 10 });
+    expect(capture.mock.contexts).toEqual([logo]);
+    fireEvent.pointerUp(logo, { pointerId: 3 });
+    capture.mockClear();
+    fireEvent.pointerDown(panel().querySelector('header p') as HTMLElement, { button: 0, pointerId: 4 });
+    expect(capture.mock.contexts).toEqual([panel().querySelector('header')]); // elsewhere: the header
+    capture.mockRestore();
+  });
+
+  it('in every language', () => {
+    const names = { it: 'Apri la tua dashboard TapLens', de: 'Dein TapLens-Dashboard öffnen' } as const;
+    for (const [locale, name] of Object.entries(names)) {
+      const { unmount } = render(
+        <Overlay model={demoOverlayModel} locale={locale as 'it' | 'de'} onOpenDashboard={() => undefined} />,
+      );
+      expect(screen.getByRole('button', { name })).toBeInTheDocument();
+      unmount();
+    }
+  });
+
+  it('without a dashboard (landing demo, tests) it is only the move handle', () => {
+    render(<Overlay model={demoOverlayModel} />);
+    expect(screen.getByRole('button', { name: 'Move TapLens' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /dashboard/ })).not.toBeInTheDocument();
   });
 });
 

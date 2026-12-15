@@ -38,7 +38,9 @@ export const fr: OverlayLabels = {
   move: 'Déplacer TapLens',
   moveHint:
     'Faites-le glisser ou utilisez les flèches (Maj pour des pas plus grands). Double-clic pour le remettre en place.',
-  resetPosition: 'Réinitialiser la position',
+  resetPosition: 'Réinitialiser la position et la taille',
+  openDashboard: 'Ouvrir votre tableau de bord TapLens',
+  releaseToCollapse: 'Relâchez pour réduire TapLens',
   spectatorNotice: 'Mode spectateur — le match ne sera pas enregistré',
   spectatorPlayer: 'Joueur {n}',
   libraryCount: 'Cartes restantes dans la bibliothèque : {left} sur {total}',

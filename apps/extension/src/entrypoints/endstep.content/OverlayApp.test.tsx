@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { LanguagePreference } from '../../lib/i18n';
@@ -9,6 +9,7 @@ import {
   type CollapsedPreference,
   OverlayApp,
   type PositionPreference,
+  type SizePreference,
 } from './OverlayApp';
 
 const catalogue: CataloguePort = { load: async () => seedCatalogue };
@@ -422,7 +423,7 @@ describe('<OverlayApp />', () => {
     screen.getByRole('button', { name: 'Move TapLens' }).focus();
     await user.keyboard('{ArrowDown}');
     expect(good.setValue).toHaveBeenLastCalledWith({ x: 120, y: 98 });
-    await user.click(screen.getByRole('button', { name: 'Reset position' }));
+    await user.click(screen.getByRole('button', { name: 'Reset position and size' }));
     expect(good.setValue).toHaveBeenLastCalledWith(null);
     unmount();
 
@@ -442,6 +443,82 @@ describe('<OverlayApp />', () => {
       expect(await screen.findByRole('region', { name: 'TapLens' })).not.toHaveAttribute('style');
       view.unmount();
     }
+  });
+
+  it('restores the size the player drew, ignores a corrupt or unusable value and persists resizes', async () => {
+    const user = userEvent.setup();
+    const port = (value: unknown): SizePreference => ({
+      getValue: vi.fn(async () => value),
+      setValue: vi.fn(async () => undefined),
+      watch: vi.fn(() => () => undefined),
+    });
+    const good = port({ width: 480, height: 320 });
+    const { unmount } = render(
+      <OverlayApp
+        game={detector()}
+        size={good}
+        language={languagePort().port}
+        languages={['en-US']}
+        preference={preference()}
+      />,
+    );
+    const panel = await screen.findByRole('region', { name: 'TapLens' });
+    expect(panel.style.width).toBe('480px');
+    expect(panel.style.height).toBe('320px');
+    // jsdom has no layout: the box measures 0 px, so a drag starts from the 160×96 floor.
+    const resize = (edges: string, dx: number, dy: number) => {
+      const grip = screen
+        .getByRole('region', { name: 'TapLens' })
+        .querySelector(`[data-resize="${edges}"]`) as HTMLElement;
+      fireEvent.pointerDown(grip, { button: 0, pointerId: 1, clientX: 0, clientY: 0 });
+      fireEvent.pointerMove(grip, { pointerId: 1, clientX: dx, clientY: dy });
+      fireEvent.pointerUp(grip, { pointerId: 1 });
+    };
+    resize('e', 400, 0); // an edge: the stored height is kept
+    expect(good.setValue).toHaveBeenLastCalledWith({ width: 400, height: 320 });
+    vi.mocked(good.setValue).mockClear();
+    resize('s', 0, 20); // 96 px tall: too small, so it collapses instead
+    expect(good.setValue).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Open TapLens' }));
+    expect(screen.getByRole('region', { name: 'TapLens' }).style.width).toBe('400px');
+    expect(screen.getByRole('region', { name: 'TapLens' }).style.height).toBe('320px');
+    await user.click(screen.getByRole('button', { name: 'Reset position and size' }));
+    expect(good.setValue).toHaveBeenLastCalledWith(null);
+    unmount();
+
+    for (const bad of [
+      port({ width: 'evil', height: 300 }),
+      port({ width: 90, height: 60 }),
+      { ...port(null), getValue: async () => Promise.reject(new Error('x')) },
+    ]) {
+      const view = render(
+        <OverlayApp
+          game={detector()}
+          size={bad}
+          language={languagePort().port}
+          languages={['en-US']}
+          preference={preference()}
+        />,
+      );
+      expect(await screen.findByRole('region', { name: 'TapLens' })).not.toHaveAttribute('style');
+      view.unmount();
+    }
+  });
+
+  it('the header logo opens the dashboard through the given opener', async () => {
+    const user = userEvent.setup();
+    const onOpenDashboard = vi.fn();
+    render(
+      <OverlayApp
+        game={detector()}
+        onOpenDashboard={onOpenDashboard}
+        language={languagePort().port}
+        languages={['en-US']}
+        preference={preference()}
+      />,
+    );
+    await user.click(await screen.findByRole('button', { name: 'Open your TapLens dashboard' }));
+    expect(onOpenDashboard).toHaveBeenCalledTimes(1);
   });
 
   it("the player's archetype correction drives the guide, comes first after the match and resets next match", async () => {

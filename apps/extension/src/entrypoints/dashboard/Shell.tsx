@@ -85,8 +85,21 @@ const SidebarContent = ({
   return (
     <>
       <div className="flex items-center gap-2.5 px-5 pt-5 pb-6">
-        <LensIcon className="size-7 text-lens-400" />
-        <span className="font-display text-lg font-semibold tracking-tight text-ink-50">TapLens</span>
+        {/* The logo leads to the public site: news, changelog and guides (the name keeps "TapLens"). */}
+        <a
+          href={about.siteUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`${s.linkWebsite} ${s.newTab}`}
+          title={s.linkWebsite}
+          className={cx(
+            'group -mx-1.5 flex min-h-11 items-center gap-2.5 rounded-lg px-1.5 transition duration-200 ease-lens hover:bg-ink-50/5',
+            ring,
+          )}
+        >
+          <LensIcon className="size-7 text-lens-400 transition-colors group-hover:text-lens-300" />
+          <span className="font-display text-lg font-semibold tracking-tight text-ink-50">TapLens</span>
+        </a>
         <span className="rounded-full border border-lens-400/30 bg-lens-400/10 px-2 py-0.5 font-mono text-[0.6875rem] text-lens-300">
           v{about.version}
         </span>

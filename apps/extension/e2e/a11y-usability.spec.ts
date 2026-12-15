@@ -219,23 +219,23 @@ test.describe('extension accessibility (axe, zero violations) and usability', ()
     await expect(panel).toBeVisible();
     await settled(page);
     expect(await box()).toMatchObject({ x: 8, y: 8 });
-    await panel.getByRole('button', { name: 'Move TapLens' }).focus();
+    await panel.getByRole('button', { name: 'Open your TapLens dashboard' }).focus();
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('Shift+ArrowDown');
     expect(await box()).toMatchObject({ x: 16, y: 48 });
 
     // A smaller window clamps it back inside (display only).
-    await panel.getByRole('button', { name: 'Move TapLens' }).focus();
+    await panel.getByRole('button', { name: 'Open your TapLens dashboard' }).focus();
     for (let i = 0; i < 40; i++) await page.keyboard.press('Shift+ArrowRight');
     await page.setViewportSize({ width: 800, height: 600 });
     await expect.poll(async () => (await box()).x + (await box()).width).toBeLessThanOrEqual(800 - 8);
 
     // Reset (button), then double-click on the header after a move: back to the bottom-right anchor.
-    await panel.getByRole('button', { name: 'Reset position' }).click();
+    await panel.getByRole('button', { name: 'Reset position and size' }).click();
     const anchored = await box();
     expect(Math.abs(anchored.x + anchored.width - (800 - 16))).toBeLessThanOrEqual(2); // whole-pixel positions on a fractional layout
     expect(Math.abs(anchored.y + anchored.height - (600 - 16))).toBeLessThanOrEqual(2); // whole-pixel positions on a fractional layout
-    await panel.getByRole('button', { name: 'Move TapLens' }).focus();
+    await panel.getByRole('button', { name: 'Open your TapLens dashboard' }).focus();
     await page.keyboard.press('Shift+ArrowUp');
     await header.locator('p').first().dblclick();
     expect(Math.abs((await box()).y + (await box()).height - (600 - 16))).toBeLessThanOrEqual(2); // whole-pixel positions on a fractional layout
@@ -273,5 +273,110 @@ test.describe('extension accessibility (axe, zero violations) and usability', ()
     expect(Math.abs((back?.x ?? 0) - (parked?.x ?? 0))).toBeLessThanOrEqual(2); // whole-pixel positions on a fractional layout
     expect(Math.abs((back?.y ?? 0) - (parked?.y ?? 0))).toBeLessThanOrEqual(2); // whole-pixel positions on a fractional layout
     await expectNoAxeViolations(page);
+  });
+
+  test('overlay: resizes by any edge or corner, persists, collapses under 240×150 and reopens at the last usable size', async ({
+    context,
+  }) => {
+    const page = await context.newPage();
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await openGame(page);
+    await settled(page);
+    const panel = page.getByRole('region', { name: 'TapLens' });
+    const box = async () => {
+      const b = await panel.boundingBox();
+      if (!b) throw new Error('overlay not rendered');
+      return b;
+    };
+    const near = (actual: number, expected: number) =>
+      expect(Math.abs(actual - expected)).toBeLessThanOrEqual(2); // whole-pixel sizes on a fractional layout
+    /** Presses the grip of an edge or corner and drags it by (dx, dy); released unless `hold`. */
+    const pull = async (edges: string, dx: number, dy: number, hold = false) => {
+      const grip = await panel.locator(`[data-resize="${edges}"]`).boundingBox();
+      if (!grip) throw new Error(`no ${edges} grip`);
+      const at = { x: grip.x + grip.width / 2, y: grip.y + grip.height / 2 };
+      await page.mouse.move(at.x, at.y);
+      await page.mouse.down();
+      await page.mouse.move(at.x + dx, at.y + dy, { steps: 6 });
+      if (!hold) await page.mouse.up();
+    };
+
+    // Subtle affordance: the system resize cursor on each grip.
+    for (const [edges, cursor] of [
+      ['nw', 'nwse-resize'],
+      ['ne', 'nesw-resize'],
+      ['e', 'ew-resize'],
+      ['s', 'ns-resize'],
+    ] as const) {
+      expect(
+        await panel.locator(`[data-resize="${edges}"]`).evaluate((el) => getComputedStyle(el).cursor),
+      ).toBe(cursor);
+    }
+
+    // A corner: the opposite corner stays put (here the default bottom-right anchor).
+    const start = await box();
+    await pull('nw', -200, -150);
+    const grown = await box();
+    near(grown.width, start.width + 200);
+    near(grown.height, start.height + 150);
+    near(grown.x + grown.width, start.x + start.width);
+    near(grown.y + grown.height, start.y + start.height);
+
+    // Remembered across reloads (chrome.storage.local).
+    await page.reload();
+    await expect(panel).toBeVisible();
+    await settled(page);
+    near((await box()).width, grown.width);
+    near((await box()).height, grown.height);
+
+    // Narrow: one line per row, nothing overflows the panel or its header.
+    await pull('w', grown.width - 250, 0);
+    near((await box()).width, 250);
+    expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    expect(await panel.locator('header').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+
+    // Under 150 px tall: a hint while held, the pill once released, the last usable size on reopening.
+    const usable = await box();
+    await pull('n', 0, usable.height - 110, true);
+    await expect(panel.getByRole('status')).toHaveText('Release to collapse');
+    await page.mouse.up();
+    const pill = page.getByRole('button', { name: 'Open TapLens' });
+    await expect(pill).toBeVisible();
+    expect((await pill.boundingBox())?.width).toBe(48);
+    await pill.click();
+    await expect(panel).toBeVisible();
+    await settled(page);
+    near((await box()).width, usable.width);
+    near((await box()).height, usable.height);
+    await expectNoAxeViolations(page);
+
+    // Reset: the default size (and corner) again.
+    await panel.getByRole('button', { name: 'Reset position and size' }).click();
+    near((await box()).width, start.width);
+    near((await box()).height, start.height);
+  });
+
+  test('overlay: the header logo opens the dashboard in a new tab; its logo links to the public site', async ({
+    context,
+    extensionId,
+  }) => {
+    const page = await context.newPage();
+    await openGame(page);
+    const logo = page.getByRole('region', { name: 'TapLens' }).getByRole('button', {
+      name: 'Open your TapLens dashboard',
+    });
+    await expect(logo).toHaveAttribute('title', 'Open your TapLens dashboard'); // tooltip
+    const [dashboard] = await Promise.all([context.waitForEvent('page'), logo.click()]);
+    await expect(dashboard).toHaveURL(`chrome-extension://${extensionId}/dashboard.html`);
+    await expect(dashboard.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'TapLens' })).toBeVisible(); // the overlay stays as it was
+
+    const site = dashboard
+      .getByRole('link', { name: 'TapLens website (opens in a new tab)' })
+      .filter({ hasText: /^TapLens$/, visible: true });
+    await expect(site).toHaveAttribute('href', /^https?:\/\/[^/]+\/?$/);
+    await expect(site).toHaveAttribute('target', '_blank');
+    await expect(site).toHaveAttribute('rel', 'noopener noreferrer');
+    await expectNoAxeViolations(dashboard);
   });
 });

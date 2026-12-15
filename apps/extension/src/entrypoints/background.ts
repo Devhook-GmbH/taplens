@@ -197,6 +197,14 @@ export default defineBackground({
       if (!sender.tab) refreshCatalogue();
       return (await catalogueInUse()).catalogue;
     });
+    // The overlay's header logo: the dashboard opens right after the game's tab, which stays its opener.
+    onMessage('dashboard:open', async ({ sender }) => {
+      const game = sender.tab;
+      await browser.tabs.create({
+        url: getUrl('/dashboard.html'),
+        ...(game?.id === undefined ? {} : { openerTabId: game.id, index: game.index + 1 }),
+      });
+    });
     onMessage('match:set-format', async ({ data }) => {
       const match = await matches.get(data.id);
       const format = FormatSchema.safeParse(data.format);

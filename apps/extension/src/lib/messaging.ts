@@ -47,6 +47,8 @@ export type DeckLibrarySyncResult =
 /** Typed RPC between content script / popup and the background service worker. */
 interface ProtocolMap {
   'match:save'(match: Match): void;
+  /** The overlay's header logo: opens the dashboard in a new tab, next to the game. */
+  'dashboard:open'(): void;
   'deck:list'(): Deck[];
   'deck:import'(input: DeckImportInput): DeckImportResult;
   'deck:delete'(id: string): void;

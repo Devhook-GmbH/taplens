@@ -13,10 +13,15 @@ import {
   clampPosition,
   cornerOf,
   DRAG_THRESHOLD,
+  drawnSize,
+  type Edges,
   keepAnchored,
   nudgeOffset,
+  type PanelSize,
   type Point,
+  resizeRect,
   type Size,
+  tooSmall,
 } from './position';
 
 /** Presses on these never start a drag (their own click must work); `[data-drag-handle]` always may. */
@@ -42,32 +47,48 @@ interface Drag {
   readonly startY: number;
   readonly origin: Point;
   readonly size: Size;
+  /** Resizing by these edges; `null` = moving the whole box. */
+  readonly edges: Edges | null;
+  /** The drawn size when the resize began: kept if the resize ends in a collapse. */
+  readonly before: PanelSize | null;
   moved: boolean;
   last: Point;
+  lastSize: PanelSize;
 }
 
 /**
- * Position of the floating overlay (pill or panel). `null` = the default bottom-right anchor (CSS).
- * Controlled when `position` is given (persisted preference), uncontrolled otherwise. Only explicit
- * moves are reported through `onChange` (drag end, arrow keys, collapse ⇄ expand, reset); clamping
- * after a window resize is display-only, so a larger window restores the chosen spot.
+ * Position and size of the floating overlay (pill or panel). Position `null` = the default
+ * bottom-right anchor (CSS); size `null` = the panel's default size (CSS). Both are controlled when
+ * given (persisted preferences), uncontrolled otherwise. Only explicit changes are reported (drag or
+ * resize end, arrow keys, collapse ⇄ expand, reset); clamping after a window resize is display-only,
+ * so a larger window restores the chosen spot. A resize released under `COLLAPSE_BELOW` collapses
+ * the panel instead (`onCollapse`) and keeps the size it had before.
  */
 export const useOverlayPosition = ({
   enabled,
   position,
   onChange,
+  size,
+  onSizeChange,
+  onCollapse,
   box,
   collapsed,
 }: {
   enabled: boolean;
   position: Point | null | undefined;
   onChange: ((position: Point | null) => void) | undefined;
+  size?: PanelSize | null | undefined;
+  onSizeChange?: ((size: PanelSize | null) => void) | undefined;
+  onCollapse?: () => void;
   /** The element that moves (pill wrapper or panel): measured after every render. */
   box: RefObject<HTMLElement | null>;
   collapsed: boolean;
 }) => {
   const [pos, setPos] = useState<Point | null>(position ?? null);
+  const [sized, setSized] = useState<PanelSize | null>(size ?? null);
   const [dragging, setDragging] = useState(false);
+  /** A resize is under way and, released now, would collapse the panel (the hint shows). */
+  const [shrinking, setShrinking] = useState(false);
   const posRef = useRef(pos);
   posRef.current = pos;
   const drag = useRef<Drag | null>(null);
@@ -84,6 +105,11 @@ export const useOverlayPosition = ({
     const size = measured.current?.size;
     setPos(position && size ? clampPosition(position, size, viewport()) : position);
   }, [key]);
+  const sizeKey = size ? `${size.width}x${size.height}` : String(size);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `sizeKey` is the value identity of `size`.
+  useEffect(() => {
+    if (size !== undefined) setSized(size);
+  }, [sizeKey]);
 
   const commit = useCallback(
     (next: Point | null, keepCorner = false) => {
@@ -130,26 +156,32 @@ export const useOverlayPosition = ({
     return () => window.removeEventListener('resize', onResize);
   }, [enabled]);
 
-  const onPointerDown = (event: PointerEvent<HTMLElement>) => {
+  const start = (event: PointerEvent<HTMLElement>, edges: Edges | null) => {
     suppressClick.current = false;
     const element = box.current;
-    if (!enabled || !element || event.button !== 0 || isControl(event.target)) {
+    if (!enabled || !element || event.button !== 0 || (!edges && isControl(event.target))) {
       // A press on the handle itself (pill, lens) is ours even when we do not drag.
       return;
     }
     event.stopPropagation();
-    const { origin, size } = measure(element);
+    const { origin, size: measuredSize } = measure(element);
     drag.current = {
       id: event.pointerId,
       startX: event.clientX,
       startY: event.clientY,
       origin,
-      size,
+      size: measuredSize,
+      edges,
+      before: sized,
       moved: false,
       last: posRef.current ?? origin,
+      lastSize: sized ?? {},
     };
     try {
-      event.currentTarget.setPointerCapture(event.pointerId);
+      // Captured by the pressed handle (header logo, pill, grip), not the header around it: the browser
+      // sends the click to the common ancestor of press and release targets, and the logo needs its own.
+      const handle = event.target instanceof Element ? event.target.closest('[data-drag-handle]') : null;
+      (handle ?? event.currentTarget).setPointerCapture(event.pointerId);
     } catch {
       // Synthetic or already-released pointer: dragging still works while the pointer is over us.
     }
@@ -166,11 +198,26 @@ export const useOverlayPosition = ({
       current.moved = true;
       setDragging(true);
     }
-    current.last = clampPosition(
-      { x: current.origin.x + dx, y: current.origin.y + dy },
-      current.size,
-      viewport(),
-    );
+    if (current.edges) {
+      const { width, height, ...point } = resizeRect(
+        current.origin,
+        current.size,
+        current.edges,
+        dx,
+        dy,
+        viewport(),
+      );
+      current.last = point;
+      current.lastSize = drawnSize(current.before, { width, height }, current.edges);
+      setSized(current.lastSize);
+      setShrinking(tooSmall(current.lastSize));
+    } else {
+      current.last = clampPosition(
+        { x: current.origin.x + dx, y: current.origin.y + dy },
+        current.size,
+        viewport(),
+      );
+    }
     setPos(current.last);
   };
 
@@ -188,6 +235,13 @@ export const useOverlayPosition = ({
     suppressClick.current = true; // the click that follows a drag must not toggle the overlay
     setDragging(false);
     commit(current.last);
+    if (!current.edges) return;
+    setShrinking(false);
+    if (tooSmall(current.lastSize)) {
+      // Too small to use: collapse, and reopen at the last usable size.
+      setSized(current.before);
+      onCollapse?.();
+    } else onSizeChange?.(current.lastSize);
   };
 
   /** Arrow keys move by 8 px, Shift + arrow by 40 px; other keys pass through. */
@@ -209,17 +263,25 @@ export const useOverlayPosition = ({
     return wasDrag;
   };
 
+  const gesture = { onPointerMove, onPointerUp: onPointerEnd, onPointerCancel: onPointerEnd };
   return {
     position: enabled ? pos : null,
+    size: enabled ? sized : null,
     dragging,
-    dragHandlers: {
-      onPointerDown,
-      onPointerMove,
-      onPointerUp: onPointerEnd,
-      onPointerCancel: onPointerEnd,
-    },
+    shrinking,
+    dragHandlers: { onPointerDown: (event: PointerEvent<HTMLElement>) => start(event, null), ...gesture },
+    /** Pointer handlers for the handle of an edge or corner (`n`, `se`…). */
+    resizeHandlers: (edges: Edges) => ({
+      onPointerDown: (event: PointerEvent<HTMLElement>) => start(event, edges),
+      ...gesture,
+    }),
     onNudgeKey,
     consumeDragClick,
-    reset: () => commit(null),
+    /** Back to the default corner and the default size. */
+    reset: () => {
+      commit(null);
+      setSized(null);
+      onSizeChange?.(null);
+    },
   };
 };

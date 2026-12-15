@@ -38,7 +38,9 @@ export const es: OverlayLabels = {
   move: 'Mover TapLens',
   moveHint:
     'Arrástralo o usa las flechas (Mayús para pasos más largos). Doble clic para devolverlo a su sitio.',
-  resetPosition: 'Restablecer posición',
+  resetPosition: 'Restablecer posición y tamaño',
+  openDashboard: 'Abrir tu panel de TapLens',
+  releaseToCollapse: 'Suelta para contraer TapLens',
   spectatorNotice: 'Modo espectador — la partida no se registrará',
   spectatorPlayer: 'Jugador {n}',
   libraryCount: 'Cartas en la biblioteca: {left} de {total}',

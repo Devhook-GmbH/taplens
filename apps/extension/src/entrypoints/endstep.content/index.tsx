@@ -17,6 +17,7 @@ import {
   localePreference,
   overlayCollapsed,
   overlayPosition,
+  overlaySize,
   themePreference,
 } from '../../lib/settings';
 import { createEndstepTracking } from '../../lib/tracking/endstep-tracking';
@@ -124,6 +125,8 @@ export default defineContentScript({
               }}
               preference={overlayCollapsed}
               position={overlayPosition}
+              size={overlaySize}
+              onOpenDashboard={() => void sendMessage('dashboard:open', undefined).catch(() => undefined)}
               deck={tracking.deck}
               language={localePreference}
               languages={languages}

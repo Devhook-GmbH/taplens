@@ -38,7 +38,9 @@ export const it: OverlayLabels = {
   move: 'Sposta TapLens',
   moveHint:
     'Trascinalo, oppure usa le frecce (Maiusc per passi più lunghi). Doppio clic per rimetterlo al suo posto.',
-  resetPosition: 'Ripristina posizione',
+  resetPosition: 'Ripristina posizione e dimensioni',
+  openDashboard: 'Apri la tua dashboard TapLens',
+  releaseToCollapse: 'Rilascia per ridurre TapLens',
   spectatorNotice: 'Modalità spettatore — la partita non verrà registrata',
   spectatorPlayer: 'Giocatore {n}',
   libraryCount: 'Carte rimaste nel grimorio: {left} su {total}',

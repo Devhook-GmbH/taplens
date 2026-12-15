@@ -154,6 +154,18 @@ describe('<Dashboard /> app shell', () => {
     expect(screen.getByRole('button', { name: 'Export history (CSV)' })).toBeDisabled();
   });
 
+  it('the TapLens logo links to the public site in a new tab, with a tooltip', async () => {
+    setup([]);
+    await screen.findByText(/No matches yet/);
+    const [logo] = screen
+      .getAllByRole('link', { name: 'TapLens website (opens in a new tab)' })
+      .filter((link) => link.textContent === 'TapLens');
+    expect(logo).toHaveAttribute('href', about.siteUrl);
+    expect(logo).toHaveAttribute('target', '_blank');
+    expect(logo).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(logo).toHaveAttribute('title', 'TapLens website');
+  });
+
   it('explains a load failure and recovers on retry (no endless spinner)', async () => {
     const user = userEvent.setup();
     setup(undefined, { failFirstLoad: true });

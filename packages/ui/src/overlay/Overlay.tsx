@@ -12,7 +12,7 @@ import {
 } from 'react';
 import { LensIcon } from '../icons/LensIcon';
 import { type OverlayLabels, overlayLabels } from './i18n';
-import type { Point } from './position';
+import type { PanelSize, Point } from './position';
 import type { DeckBadge, DrawsUnavailableReason, OverlayViewModel } from './types';
 import { useOverlayPosition } from './use-overlay-position';
 
@@ -30,6 +30,12 @@ export interface OverlayProps {
   readonly position?: Point | null;
   /** The player moved the overlay (drag, arrow keys, collapse ⇄ expand) or reset it (`null`). */
   readonly onPositionChange?: (position: Point | null) => void;
+  /** Controlled size of the expanded panel (`fixed` only): the sides the player drew; `null` = default. */
+  readonly size?: PanelSize | null;
+  /** The player resized the panel by an edge or corner, or reset it (`null`). */
+  readonly onSizeChange?: (size: PanelSize | null) => void;
+  /** Opens the player's dashboard: the header logo becomes a link to it (extension only). */
+  readonly onOpenDashboard?: () => void;
   /** The player picked the opponent archetype in the post-match question. */
   readonly onConfirmArchetype?: (archetypeId: string) => void;
   /** The player skipped the post-match question. */
@@ -46,11 +52,25 @@ const iconButton = cx(
 );
 const formatName = formatDisplayName;
 
+/** Resize handles: four edges and four corners, inside the panel's border (it clips overflow). */
+const HANDLES = {
+  n: 'inset-x-3 top-0 h-1.5 cursor-ns-resize pointer-coarse:h-3',
+  s: 'inset-x-3 bottom-0 h-1.5 cursor-ns-resize pointer-coarse:h-3',
+  e: 'inset-y-3 right-0 w-1.5 cursor-ew-resize pointer-coarse:w-3',
+  w: 'inset-y-3 left-0 w-1.5 cursor-ew-resize pointer-coarse:w-3',
+  ne: 'top-0 right-0 size-3 cursor-nesw-resize pointer-coarse:size-6',
+  sw: 'bottom-0 left-0 size-3 cursor-nesw-resize pointer-coarse:size-6',
+  nw: 'top-0 left-0 size-3 cursor-nwse-resize pointer-coarse:size-6',
+  se: 'right-0 bottom-0 size-3 cursor-nwse-resize pointer-coarse:size-6',
+} as const;
+
 /**
  * In-game overlay. Collapses to a single 48px lens button so it never covers the board: zero clutter
  * by default, full detail one click (or Esc) away. Expanded, two columns: the player's deck and odds
- * on the left (lens), the opponent on the right (flare). With `placement="fixed"` the header and the
- * pill drag it anywhere (4 px threshold, clamped 8 px inside the viewport), arrow keys nudge it.
+ * on the left (lens), the opponent on the right (flare), stacked in one column under 460 px. With
+ * `placement="fixed"` the header and the pill drag it anywhere (4 px threshold, clamped 8 px inside
+ * the viewport), arrow keys nudge it, and any edge or corner resizes it; released smaller than
+ * 240×150 px it collapses to the pill (and reopens at its last usable size).
  */
 export const Overlay = ({
   model,
@@ -62,6 +82,9 @@ export const Overlay = ({
   placement = 'fixed',
   position: positionProp,
   onPositionChange,
+  size: sizeProp,
+  onSizeChange,
+  onOpenDashboard,
   onConfirmArchetype,
   onDismissConfirm,
   onOverrideArchetype,
@@ -80,13 +103,6 @@ export const Overlay = ({
     box.current = element;
   }, []);
   const draggable = placement === 'fixed';
-  const { position, dragging, dragHandlers, onNudgeKey, consumeDragClick, reset } = useOverlayPosition({
-    enabled: draggable,
-    position: positionProp,
-    onChange: onPositionChange,
-    box,
-    collapsed,
-  });
 
   // Keyboard users must never lose their place: after a toggle, focus lands on the control that
   // replaced the one they used (collapse ⇄ expand). Pointer toggles also keep focus predictable.
@@ -107,6 +123,26 @@ export const Overlay = ({
     },
     [onCollapsedChange],
   );
+  const {
+    position,
+    size,
+    dragging,
+    shrinking,
+    dragHandlers,
+    resizeHandlers,
+    onNudgeKey,
+    consumeDragClick,
+    reset,
+  } = useOverlayPosition({
+    enabled: draggable,
+    position: positionProp,
+    onChange: onPositionChange,
+    size: sizeProp,
+    onSizeChange,
+    onCollapse: () => setCollapsed(true),
+    box,
+    collapsed,
+  });
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key === 'Escape') {
@@ -122,6 +158,7 @@ export const Overlay = ({
   // Inline style only once the player moved it (`fixed`, extension): server-rendered markup (landing,
   // strict CSP) never carries a style attribute.
   const style = position ? { left: position.x, top: position.y } : undefined;
+  const panelStyle = size ? { ...style, width: size.width, height: size.height } : style;
   const moveHint = draggable && (
     <p id={hintId} hidden>
       {labels.moveHint}
@@ -172,23 +209,52 @@ export const Overlay = ({
       id={panelId}
       aria-label={labels.region}
       onKeyDown={onKeyDown}
-      style={style}
+      style={panelStyle}
       className={cx(
         placed,
-        '@container animate-lens-in overflow-hidden rounded-lens border border-ink-50/8 bg-ink-900/92 font-sans text-ink-100 shadow-float backdrop-blur-xl',
+        '@container animate-lens-in overflow-hidden rounded-lens border border-ink-50/8 bg-ink-900/92 font-sans text-ink-100 shadow-float backdrop-blur-xl transition-[opacity,box-shadow] duration-200 ease-lens',
         inGame ? 'w-[36rem]' : 'w-80',
         // Fixed: never wider than the viewport, and grows with its content up to 16 px from the top
-        // and bottom edges; only the body below the header scrolls past that. Inline (landing demo):
-        // never wider than its box, and always its natural height (no nested scrollbar on the page).
-        draggable ? 'flex max-h-[calc(100vh-2rem)] max-w-[calc(100vw-1rem)] flex-col' : 'max-w-full',
+        // and bottom edges (8 px once resized: the size the player drew); only the body below the
+        // header scrolls past that. Inline (landing demo): never wider than its box, and always its
+        // natural height (no nested scrollbar on the page).
+        draggable
+          ? cx(
+              'flex max-w-[calc(100vw-1rem)] flex-col',
+              size?.height ? 'max-h-[calc(100vh-1rem)]' : 'max-h-[calc(100vh-2rem)]',
+            )
+          : 'max-w-full',
+        shrinking && 'opacity-80 ring-2 ring-lens-400/70',
       )}
     >
+      {draggable &&
+        (Object.keys(HANDLES) as Array<keyof typeof HANDLES>).map((edges) => (
+          // Pointer-only grips (mouse, pen, touch), hidden from assistive tech: Reset restores the default size.
+          <div
+            key={edges}
+            aria-hidden="true"
+            data-resize={edges}
+            {...resizeHandlers(edges)}
+            className={cx(
+              'absolute z-10 touch-none rounded-full transition-colors duration-200 hover:bg-lens-400/25',
+              HANDLES[edges],
+            )}
+          />
+        ))}
+      {shrinking && (
+        <p
+          role="status"
+          className="absolute inset-0 z-20 grid place-content-center justify-items-center gap-1.5 bg-ink-950/75 p-3 text-center text-xs font-semibold text-lens-300 animate-lens-in"
+        >
+          <LensIcon className="size-6" />
+          {labels.releaseToCollapse}
+        </p>
+      )}
       {/* biome-ignore lint/a11y/noStaticElementInteractions: the header is a pointer drag surface; keyboard users move it with the focusable lens handle (arrow keys). */}
       <header
         {...(draggable ? dragHandlers : {})}
         onDoubleClick={(event) => {
-          if (draggable && !(event.target as Element).closest('button:not([data-drag-handle]),select,label'))
-            reset();
+          if (draggable && !(event.target as Element).closest('button,select,label')) reset();
         }}
         className={cx(
           'flex shrink-0 items-center gap-2 px-3 pt-3 pb-2.5',
@@ -197,14 +263,24 @@ export const Overlay = ({
         )}
       >
         {draggable ? (
+          // With a dashboard: a click (not a drag) opens it; still the move handle (drag, arrow keys).
           <button
             type="button"
             data-drag-handle
             onKeyDown={onNudgeKey}
-            aria-label={labels.move}
+            onClick={(event) => {
+              // detail ≥ 2: the second click of a double-click (one dashboard, not two).
+              if (!consumeDragClick() && event.detail < 2) onOpenDashboard?.();
+            }}
+            aria-label={onOpenDashboard ? labels.openDashboard : labels.move}
             aria-describedby={hintId}
-            title={labels.moveHint}
-            className={cx(iconButton, 'text-lens-400', dragging ? 'cursor-grabbing' : 'cursor-grab')}
+            title={onOpenDashboard ? labels.openDashboard : labels.moveHint}
+            className={cx(
+              iconButton,
+              'text-lens-400',
+              onOpenDashboard && 'hover:text-lens-300',
+              dragging ? 'cursor-grabbing' : onOpenDashboard ? 'cursor-pointer' : 'cursor-grab',
+            )}
           >
             <LensIcon className="size-5" />
           </button>
@@ -213,29 +289,31 @@ export const Overlay = ({
         )}
         <div className="min-w-0 flex-1">
           {inGame && model.gameNumber !== undefined ? (
-            <p className="flex items-center gap-2 text-sm font-semibold tracking-tight">
+            // One line that ends in an ellipsis when the panel is narrow (never clipped or wrapped).
+            <p className="truncate text-sm font-semibold tracking-tight">
               <span
                 className={cx(
-                  'size-1.5 rounded-full',
+                  'mr-2 inline-block size-1.5 rounded-full align-middle',
                   model.spectator ? 'bg-ink-300' : 'animate-pulse-dot bg-lens-400',
                 )}
               />
               {interpolate(labels.game, { n: model.gameNumber })}
               {model.between ? (
-                <span className="font-normal text-ink-300">· {labels.betweenGames}</span>
+                <span className="font-normal text-ink-300"> · {labels.betweenGames}</span>
               ) : (
                 model.onThePlay !== undefined && (
                   <span className="font-normal text-ink-300">
+                    {' '}
                     · {model.onThePlay ? labels.onThePlay : labels.onTheDraw}
                   </span>
                 )
               )}
             </p>
           ) : (
-            <p className="text-sm font-semibold tracking-tight text-ink-200">{labels.idle}</p>
+            <p className="truncate text-sm font-semibold tracking-tight text-ink-200">{labels.idle}</p>
           )}
         </div>
-        {draggable && position && (
+        {draggable && (position || size) && (
           <button type="button" onClick={reset} aria-label={labels.resetPosition} className={iconButton}>
             <svg viewBox="0 0 16 16" className="size-4" aria-hidden="true">
               <path
@@ -277,7 +355,7 @@ export const Overlay = ({
 
         {model.spectator ? (
           inGame && (
-            <div className="grid gap-2 px-3 pb-3 @lg:grid-cols-2">
+            <div className="grid gap-2 px-3 pb-3 @min-[460px]:grid-cols-2">
               {model.spectator.players.map((player) => (
                 <Column key={player.number} title={interpolate(labels.spectatorPlayer, { n: player.number })}>
                   <CardRows cards={player.cards} labels={labels} tone="flare" />
@@ -325,7 +403,7 @@ export const Overlay = ({
         ) : (
           <>
             {model.sideboard && <SideboardPanel plan={model.sideboard} labels={labels} />}
-            <div className="grid gap-2 px-3 pb-3 @lg:grid-cols-2">
+            <div className="grid gap-2 px-3 pb-3 @min-[460px]:grid-cols-2">
               <Column title={labels.deckColumn} aside={<LibraryCount model={model} labels={labels} />}>
                 <DeckColumn model={model} labels={labels} percent={percent} />
               </Column>

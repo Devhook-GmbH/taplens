@@ -38,7 +38,9 @@ export const de: OverlayLabels = {
   move: 'TapLens verschieben',
   moveHint:
     'Ziehen oder mit den Pfeiltasten bewegen (Umschalt für größere Schritte). Doppelklick setzt es zurück.',
-  resetPosition: 'Position zurücksetzen',
+  resetPosition: 'Position und Größe zurücksetzen',
+  openDashboard: 'Dein TapLens-Dashboard öffnen',
+  releaseToCollapse: 'Loslassen zum Einklappen',
   spectatorNotice: 'Zuschauermodus — das Match wird nicht aufgezeichnet',
   spectatorPlayer: 'Spieler {n}',
   libraryCount: 'Karten in der Bibliothek: {left} von {total}',

@@ -82,6 +82,116 @@ export const nudgeOffset = (key: string, shift: boolean): Point | null => {
   return { x: direction.x * step, y: direction.y * step };
 };
 
+/** Below this size the panel is not usable: releasing a resize there collapses it to the pill. */
+export const COLLAPSE_BELOW: Size = { width: 240, height: 150 };
+/** The smallest box a resize draws (below the threshold, so the collapse hint has room to show). */
+export const RESIZE_FLOOR: Size = { width: 160, height: 96 };
+
+/**
+ * The size the player drew for the panel. Only the sides they dragged are set: an edge drag sets one
+ * (the other keeps the panel's natural length, which follows its content), a corner drag sets both.
+ */
+export interface PanelSize {
+  readonly width?: number;
+  readonly height?: number;
+}
+
+/** A drawn side under the threshold makes the panel unusable (unset sides are never too small). */
+export const tooSmall = ({ width, height }: PanelSize) =>
+  (width ?? COLLAPSE_BELOW.width) < COLLAPSE_BELOW.width ||
+  (height ?? COLLAPSE_BELOW.height) < COLLAPSE_BELOW.height;
+
+/** The edge or corner being dragged: any of `n`, `s`, `e`, `w`, or two of them (`se`, `nw`…). */
+export type Edges = string;
+
+/**
+ * One axis of a resize: `[start, length]` after its start edge (`low`), its end edge (`high`) or
+ * neither moved by `delta`. The moved edge stops `margin` px inside the viewport and never brings the
+ * length under `floor` (the floor wins when both cannot hold).
+ */
+const resizeAxis = (
+  start: number,
+  length: number,
+  delta: number,
+  edge: 'low' | 'high' | null,
+  viewport: number,
+  floor: number,
+  margin: number,
+): readonly [number, number] => {
+  const end = start + length;
+  if (edge === 'low') {
+    const next = Math.min(Math.max(start + delta, margin), end - floor);
+    return [next, end - next];
+  }
+  if (edge === 'high') {
+    const next = Math.max(Math.min(end + delta, viewport - margin), start + floor);
+    return [start, next - start];
+  }
+  return [start, length];
+};
+
+/**
+ * Place and size of the box while an edge or corner is dragged by (dx, dy): the opposite edges stay
+ * put; whole pixels. It may go under `COLLAPSE_BELOW` (down to `RESIZE_FLOOR`) to show the hint.
+ */
+export const resizeRect = (
+  origin: Point,
+  size: Size,
+  edges: Edges,
+  dx: number,
+  dy: number,
+  viewport: Size,
+  margin = EDGE_MARGIN,
+): Point & Size => {
+  const side = (low: string, high: string) =>
+    edges.includes(low) ? 'low' : edges.includes(high) ? 'high' : null;
+  const [x, width] = resizeAxis(
+    origin.x,
+    size.width,
+    dx,
+    side('w', 'e'),
+    viewport.width,
+    RESIZE_FLOOR.width,
+    margin,
+  );
+  const [y, height] = resizeAxis(
+    origin.y,
+    size.height,
+    dy,
+    side('n', 's'),
+    viewport.height,
+    RESIZE_FLOOR.height,
+    margin,
+  );
+  return { x: Math.round(x), y: Math.round(y), width: Math.round(width), height: Math.round(height) };
+};
+
+/** The drawn size after a resize: the sides of the dragged edges change, the others are kept. */
+export const drawnSize = (kept: PanelSize | null, box: Size, edges: Edges): PanelSize => ({
+  ...kept,
+  ...(/[ew]/.test(edges) && { width: box.width }),
+  ...(/[ns]/.test(edges) && { height: box.height }),
+});
+
+/**
+ * Validates a stored size (untrusted): each side is optional, but a side that is set must be a usable
+ * length; anything else, or no side at all, means "default size".
+ */
+export const parseSize = (value: unknown): PanelSize | null => {
+  if (typeof value !== 'object' || value === null) return null;
+  const { width, height } = value as { width?: unknown; height?: unknown };
+  const side = (length: unknown, min: number) =>
+    // NaN fails the comparison; Infinity fails the second one.
+    typeof length === 'number' && length >= min && length < Number.POSITIVE_INFINITY
+      ? Math.round(length)
+      : undefined;
+  const w = side(width, COLLAPSE_BELOW.width);
+  const h = side(height, COLLAPSE_BELOW.height);
+  const invalid = (raw: unknown, parsed: number | undefined) => raw !== undefined && parsed === undefined;
+  if (invalid(width, w) || invalid(height, h) || (w === undefined && h === undefined)) return null;
+  return { ...(w !== undefined && { width: w }), ...(h !== undefined && { height: h }) };
+};
+
 /** Validates a stored position (storage is untrusted: anything else means "default anchor"). */
 export const parsePosition = (value: unknown): Point | null => {
   if (typeof value !== 'object' || value === null) return null;

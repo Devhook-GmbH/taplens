@@ -12,6 +12,13 @@ export const overlayCollapsed = storage.defineItem<boolean>('local:overlay.colla
 export const overlayPosition = storage.defineItem<unknown>('local:overlay.position.v1', { fallback: null });
 
 /**
+ * Size the player gave the expanded overlay by dragging an edge or corner: `{ width, height }` in CSS
+ * px, `null` = default size. Untrusted on read (`parseOverlaySize`: anything else, or a size too small
+ * to use, = default).
+ */
+export const overlaySize = storage.defineItem<unknown>('local:overlay.size.v1', { fallback: null });
+
+/**
  * Colour theme of every surface (dashboard, popup, in-game overlay): 'dark' (default), 'light',
  * 'endstep' or 'system'; validated on read (lib/theme.ts). The key keeps its 0.3.0 name on purpose:
  * renaming it would lose the choice of players who update. Until 0.3.x an unset value meant 'system'.
