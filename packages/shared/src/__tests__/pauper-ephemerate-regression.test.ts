@@ -70,6 +70,8 @@ describe('Pauper Azorius Ephemerate regression', () => {
     const estimates = strict.estimate(['Ephemerate', 'Test Rare'], 10, { formats: ['modern', 'pauper'] });
     expect(estimates.length).toBeGreaterThan(0);
     expect(estimates.every((e) => e.format === 'modern')).toBe(true);
+    // Within an established format it only decides nothing: the estimate stays.
+    expect(strict.estimate(['Ephemerate', 'Test Rare'], 1, { format: 'pauper' })[0]?.format).toBe('pauper');
   });
 
   it('commons only: Pauper wins over the wider formats they are legal in', () => {

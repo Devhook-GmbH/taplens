@@ -36,11 +36,14 @@ export type DeckBadge =
   | { readonly kind: 'synced' }
   | { readonly kind: 'revision'; readonly added: number; readonly removed: number };
 
+/** How a match is linked to the reconciled deck. */
+export type ClientDeckLink = Extract<DeckLink, 'exact' | 'variant' | 'detected'>;
+
 export interface ClientDeckResolution {
   readonly deck: Deck;
   /** The deck changed (new, completed, revision recorded or selected, sideboard filled): save it. */
   readonly save: boolean;
-  readonly link: DeckLink;
+  readonly link: ClientDeckLink;
   readonly revisionId?: string;
   readonly badge: DeckBadge;
 }
@@ -81,7 +84,7 @@ export const reconcileClientDeck = (
   const finish = (
     deck: Deck,
     changed: boolean,
-    link: DeckLink,
+    link: ClientDeckLink,
     badge: DeckBadge,
     revisionId?: string,
   ): ClientDeckResolution => {

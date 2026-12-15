@@ -18,8 +18,8 @@ import { isLegalIn, LEGALITY_BITS, type LegalityFormat } from './legality.ts';
  *   log P(a|S) ∝ log π(a) + Σ_{c ∈ S ∩ V} log θ(c | a)     π = metagame share (uniform if absent)
  *
  * Only distinct cards seen count (presence, not copies); cards outside every signature carry no
- * evidence. Hard evidence first: an archetype of a format in which a card seen is not legal (catalogue
- * legality table) is impossible and never scored. Without a known format, the candidates are the
+ * evidence. Hard evidence first: across several formats, an archetype of a format in which a card
+ * seen is not legal (catalogue legality table) is impossible and never scored. Without a known format, the candidates are the
  * formats card legality still allows (`options.formats`), never every format at once when it can be
  * avoided. Posteriors are normalised over every archetype of the scope plus the unknown class, so a
  * single shared staple yields a modest confidence and contradictory evidence pulls everything down.
@@ -159,7 +159,10 @@ export class MetagameClassifier implements ArchetypeEstimator {
   estimate(seenCards: readonly string[], limit = 3, options: EstimateOptions = {}): ClassifiedEstimate[] {
     const scope = this.scopeOf(options);
     if (!scope || seenCards.length === 0) return [];
-    const impossible = this.impossibleFormats(seenCards);
+    // Legality decides between formats; within an established format it would only blank the estimate
+    // (casual rooms allow banned cards).
+    const impossible =
+      options.format !== undefined ? new Set<FormatName>() : this.impossibleFormats(seenCards);
 
     const names = new Map<string, string>();
     for (const card of seenCards) {
