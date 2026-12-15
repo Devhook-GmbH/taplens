@@ -168,8 +168,14 @@ Tutte a livello di **repository**.
 L'account sviluppatore è un **publisher individuale** (niente Group Publisher), quindi il Web Store non
 accetta un service account: la pubblicazione usa le credenziali OAuth del proprietario
 dell'estensione (ADR-0011). A ogni release `tools/release` (`submit-chrome`) scambia il refresh
-token con un access token valido circa 1 ora e lo passa a `wxt submit` (Chrome Web Store API v2)
-solo nell'ambiente del processo figlio: non viene mai stampato né passa dalla shell.
+token con un access token valido circa 1 ora e lo passa a `wxt-publish-extension` (Chrome Web Store
+API v2) solo nell'ambiente del processo figlio: non viene mai stampato né passa dalla shell. Mai
+`wxt submit`: quell'alias carica prima `wxt.config.ts`, che senza le variabili `WXT_*` di build esce
+con codice 1 senza messaggio (release 0.3.0; test in `tools/ci-guard`).
+
+Se la pubblicazione fallisce, si corregge su `main` e si rilancia la stessa release: Actions → *Release ·
+Extension* → *Run workflow* con `tag` = `extension-vX.Y.Z`. Il pacchetto viene ricostruito dal tag, mentre
+gli strumenti di pubblicazione vengono da `main`: non serve una nuova versione.
 
 1. **Primo upload manuale** dello zip dal [Developer Dashboard](https://chrome.google.com/webstore/devconsole)
    (il Web Store richiede che l'item esista): annota `CHROME_EXTENSION_ID` e `CHROME_PUBLISHER_ID`.

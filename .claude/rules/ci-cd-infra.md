@@ -20,8 +20,10 @@ paths:
 - **Keyless where possible:** prefer OIDC over long-lived keys for any new cloud integration. Exception:
   Chrome Web Store publishing uses the owner's OAuth2 refresh token (`CWS_*` secrets, ADR-0011) because
   an individual publisher cannot authorize a service account; `tools/release` `submit-chrome` exchanges it
-  per run for a short-lived access token passed only in `wxt submit`'s process env (never printed, so no
-  `::add-mask::`).
+  per run for a short-lived access token passed only in `wxt-publish-extension`'s process env (never
+  printed, so no `::add-mask::`). Never `wxt submit`: it loads the build config and exits 1 silently
+  without the `WXT_*` build env. Publish jobs ship the package built from the tag with tooling from the
+  run's commit, so a failed publish is fixed on `main` and re-shipped via `workflow_dispatch` `tag=`.
 - **Deploy gates:** CD workflows run on `workflow_run` of a successful CI on `main`; production jobs
   use GitHub Environments (`production`, `chrome-web-store`, `infrastructure`) restricted to `main`
   (required reviewers need GitHub Enterprise for private repos; the human gates live in the process).
