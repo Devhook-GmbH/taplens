@@ -3,7 +3,10 @@
 @import "tailwindcss" source(none);
 @import "@taplens/ui/tokens.css";
 @import "@taplens/ui/adaptive-theme.css";
-@source "../..";
+/* Only what the overlay renders: this entrypoint, the lib it imports and the shared ui package.
+   The dashboard, popup and components/ utilities belong to pages.css, not to the in-game sheet. */
+@source "./";
+@source "../../lib";
 @source "../../../../../packages/ui/src";
 
 /* Isolate the overlay from the host page: the shadow root starts from a clean slate. */
