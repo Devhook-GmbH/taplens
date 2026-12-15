@@ -12,6 +12,7 @@
     "./endstep/protocol": "./src/endstep/protocol.ts",
     "./endstep/bridge": "./src/endstep/bridge.ts",
     "./endstep/deck-library": "./src/endstep/deck-library.ts",
+    "./endstep/deck-library-projection": "./src/endstep/deck-library-projection.ts",
     "./endstep/tracker": "./src/endstep/tracker.ts",
     "./endstep/own-library": "./src/endstep/own-library.ts",
     "./pdf": "./src/pdf/text-pdf.ts",
