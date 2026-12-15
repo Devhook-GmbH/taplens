@@ -7,6 +7,11 @@ import { gzipSize, kb, listFiles } from './fs-utils.ts';
  * Measured 2026-12-08: landing initial JS ≈ 72 KB (React DOM ≈ 64 KB), content script ≈ 95 KB.
  * Extension JS total raised 260 → 268 KB on 2026-12-14 (owner decision): 260.5 KB measured with the
  * pre-migration snapshot guard and saved-decks sync, plus room for the theme/settings work.
+ * Extension JS total raised 268 → 276 KB on 2026-12-15 (owner brief for 0.3.0, ADR-0025): 271.9 KB
+ * measured (was 263.1 KB) with the client's own deck, the sideboarding capture and the one-card-per-
+ * row overlay: in-game content script +4.9 KB, MAIN-world tap +2.2 KB (fetch tap and two allow-list
+ * projections), background +1.9 KB. No new dependency; the in-game bundles still carry no Zod beyond
+ * the bridge validator.
  * Extension CSS raised on 2026-12-15 (owner decision): total 16 → 18 KB, per file 8 → 9 KB. Measured
  * 15.9 KB (two sheets of ~8.1 KB) with three themes; the overlay sheet now scans only its own sources
  * (≈ 5.9 KB), and the headroom keeps the dashboard sheet free to grow with the Settings view.
@@ -29,7 +34,7 @@ const extension = (target: 'chrome-mv3' | 'firefox-mv3'): FileBudget[] => [
     root: `apps/extension/.output/${target}`,
     include: /\.js$/,
     maxFile: 110 * KB,
-    maxTotal: 268 * KB,
+    maxTotal: 276 * KB,
   },
   {
     label: `extension ${target} CSS`,
