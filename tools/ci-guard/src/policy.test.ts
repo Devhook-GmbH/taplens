@@ -92,6 +92,20 @@ describe('repository workflows', () => {
     );
   });
 
+  it('release tooling (store publish, changelog e-mail) runs from the trunk, only the build checks out the tag', () => {
+    // A re-ship (workflow_dispatch tag=…) must pick up tooling fixed on main: the 0.3.0 e-mail job
+    // checked out the tag and kept running the broken sender. What ships comes from the tag's build.
+    const release = workflows.find((w) => w.file === 'release.yml')?.doc as {
+      jobs: Record<string, { steps?: Array<{ uses?: string; with?: { ref?: string } }> }>;
+    };
+    const tagCheckouts = Object.entries(release.jobs)
+      .filter(([, job]) =>
+        (job.steps ?? []).some((s) => s.uses?.startsWith('actions/checkout@') && s.with?.ref !== undefined),
+      )
+      .map(([name]) => name);
+    expect(tagCheckouts).toEqual(['build']);
+  });
+
   it('never points a test origin at a Fetch "bad port" (Firefox/WebKit block it before page.route)', () => {
     // https://fetch.spec.whatwg.org/#port-blocking
     const BAD_PORTS = new Set([

@@ -176,6 +176,10 @@ con codice 1 senza messaggio (release 0.3.0; test in `tools/ci-guard`).
 Se la pubblicazione fallisce, si corregge su `main` e si rilancia la stessa release: Actions → *Release ·
 Extension* → *Run workflow* con `tag` = `extension-vX.Y.Z`. Il pacchetto viene ricostruito dal tag, mentre
 gli strumenti di pubblicazione vengono da `main`: non serve una nuova versione.
+Se fallisce solo l'email del changelog, rilanciare con `only` = `email`: riparte solo l'invio
+(idempotente per tag, la bozza già creata su Resend viene riusata) e gli store non vengono toccati. In
+caso di errore il log riporta il JSON completo di Resend (`name`, `statusCode`, `message`, ripulito da
+e-mail e token).
 
 1. **Primo upload manuale** dello zip dal [Developer Dashboard](https://chrome.google.com/webstore/devconsole)
    (il Web Store richiede che l'item esista): annota `CHROME_EXTENSION_ID` e `CHROME_PUBLISHER_ID`.

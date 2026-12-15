@@ -13,6 +13,13 @@ on:
           already be a GitHub Release on main. Leave empty for a normal release-please run.
         required: false
         default: ""
+      only:
+        description: >-
+          With a tag: `all` re-runs build, store submission and e-mail; `email` re-sends only the
+          changelog e-mail (idempotent per tag), never touching the stores.
+        type: choice
+        options: [all, email]
+        default: all
 
 permissions:
   contents: read
@@ -84,6 +91,11 @@ jobs:
             exit 1
           fi
           echo "Configuration gate passed: ${checked} keys present."
+      - name: Refuse an e-mail-only run without a release tag
+        if: github.event_name == 'workflow_dispatch' && inputs.only == 'email' && inputs.tag == ''
+        run: |
+          echo "::error::only=email needs tag=extension-vX.Y.Z (an existing release)"
+          exit 1
       - id: rp
         uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
         with:
@@ -108,7 +120,8 @@ jobs:
 
   build:
     needs: release-please
-    if: needs.release-please.outputs.created == 'true'
+    # Skipped for an e-mail-only re-ship; both publish jobs need it, so they skip too.
+    if: needs.release-please.outputs.created == 'true' && inputs.only != 'email'
     runs-on: ubuntu-latest # GitHub-hosted: holds production/infrastructure credentials (ADR-0006)
     timeout-minutes: 15
     permissions:
@@ -274,13 +287,20 @@ jobs:
 
   notify-subscribers:
     needs: [release-please, publish-chrome]
+    # After a successful Chrome submission, or alone in an e-mail-only re-ship (workflow_dispatch).
+    if: >-
+      !cancelled() && needs.release-please.result == 'success' &&
+      needs.release-please.outputs.created == 'true' &&
+      (needs.publish-chrome.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.only == 'email'))
     runs-on: ubuntu-latest # GitHub-hosted: holds production/infrastructure credentials (ADR-0006)
     timeout-minutes: 10
     environment: production
     steps:
+      # E-mail tooling from this run's commit (main), not from the tag: the content comes from the
+      # GitHub Release notes (below), so a broken sender is fixed on trunk and the e-mail re-sent
+      # (workflow_dispatch tag=… only=email) without cutting a new version or touching the stores.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.release-please.outputs.tag }}
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
