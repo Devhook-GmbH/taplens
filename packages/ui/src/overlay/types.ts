@@ -9,17 +9,49 @@ export type DrawsUnavailableReason =
   | 'order-known'
   | 'waiting';
 
+/** How the list played relates to the saved deck (ADR-0025). */
+export type DeckBadge =
+  | { readonly kind: 'exact' }
+  | { readonly kind: 'synced' }
+  | { readonly kind: 'revision'; readonly added: number; readonly removed: number };
+
+/** One card of the player's main deck: copies left in the library, of the copies in the list. */
+export interface DeckRow {
+  readonly card: string;
+  readonly total: number;
+  readonly left: number;
+  /** Chance it is the next card drawn; only with exact odds (ADR-0016). */
+  readonly nextDraw?: number;
+}
+
 export interface OverlayViewModel {
   readonly status: OverlayStatus;
   readonly gameNumber?: number;
   readonly onThePlay?: boolean;
-  /** Name of the player's active deck (left column), when one is selected. */
-  readonly deckName?: string;
-  /** Own cards that left the library this game (opening hand + draws); only with exact odds. */
-  readonly cardsDrawn?: number;
+  /**
+   * The player's deck (left column): one row per card, in a stable order (most copies first, then
+   * by name), so rows never jump during play. Absent = no list known yet (see `ownCards`).
+   */
+  readonly deck?: {
+    /** Absent while the list the game client showed is being matched with the saved decks. */
+    readonly name?: string;
+    readonly badge?: DeckBadge;
+    /** Cards left in the library, when known. */
+    readonly librarySize?: number;
+    /** Cards in the main deck. */
+    readonly total: number;
+    readonly rows: readonly DeckRow[];
+  };
+  /** Without a deck list: the player's own cards drawn and played this game (copies). */
+  readonly ownCards?: ReadonlyArray<{ readonly name: string; readonly count: number }>;
   /** Detected match format (`FormatName`); absent or 'other' = not detected yet. */
   readonly format?: string;
-  readonly opponentCards: ReadonlyArray<{ readonly name: string; readonly count: number }>;
+  /** Opponent cards seen in public zones; `signature` = characteristic of the likely archetype. */
+  readonly opponentCards: ReadonlyArray<{
+    readonly name: string;
+    readonly count: number;
+    readonly signature?: boolean;
+  }>;
   readonly archetypes: ReadonlyArray<{
     readonly id: string;
     readonly name: string;
@@ -29,12 +61,6 @@ export interface OverlayViewModel {
   readonly archetypeOptions?: ReadonlyArray<{ readonly id: string; readonly name: string }>;
   /** The archetype the player set by hand for this match; it wins over the estimate. */
   readonly archetypeOverride?: { readonly id: string; readonly name: string };
-  readonly draws: ReadonlyArray<{
-    readonly card: string;
-    readonly copiesLeft: number;
-    readonly nextDraw: number;
-  }>;
-  readonly librarySize?: number;
   /** Set when there are no exact draw odds to show, with the reason. */
   readonly drawsUnavailable?: DrawsUnavailableReason;
   /** After a match: ask the player which archetype the opponent played (top estimates). */
@@ -59,11 +85,22 @@ export interface OverlayViewModel {
   };
   /** Between games of a match (the next game has not started yet). */
   readonly between?: boolean;
-  /** The player's own sideboard plan for the estimated matchup (from game 2 / between games). */
+  /**
+   * Between games of a match (game 2+): the player's sideboard plan for the matchup — their saved
+   * guide, and/or the swaps they usually make, learnt from their own recorded matches.
+   */
   readonly sideboard?: {
     readonly archetype: string;
-    readonly in: ReadonlyArray<{ readonly name: string; readonly count: number }>;
-    readonly out: ReadonlyArray<{ readonly name: string; readonly count: number }>;
-    readonly notes: string;
+    readonly guide?: {
+      readonly in: ReadonlyArray<{ readonly name: string; readonly count: number }>;
+      readonly out: ReadonlyArray<{ readonly name: string; readonly count: number }>;
+      readonly notes: string;
+    };
+    readonly learned?: {
+      /** Recorded matches the swaps were learnt from. */
+      readonly matches: number;
+      readonly in: ReadonlyArray<{ readonly name: string; readonly count: number }>;
+      readonly out: ReadonlyArray<{ readonly name: string; readonly count: number }>;
+    };
   };
 }

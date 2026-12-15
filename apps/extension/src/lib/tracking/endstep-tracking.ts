@@ -1,4 +1,4 @@
-import type { Match } from '@taplens/shared';
+import type { CardEntry, DeckBadge, Format, Match } from '@taplens/shared';
 import type { BridgeExternalDeck } from '@taplens/shared/endstep/bridge';
 import type { Decklist, LibraryView } from '@taplens/shared/endstep/own-library';
 import { EndstepMatchTracker, type GameSnapshot, type SpectatedGame } from '@taplens/shared/endstep/tracker';
@@ -16,6 +16,48 @@ export type GameStore = Store<GameSnapshot | null>;
 export type LibraryStore = Store<LibraryView>;
 /** The game being watched in spectator mode (null when playing): shown, never recorded. */
 export type SpectatorStore = Store<SpectatedGame | null>;
+
+/** The player's deck as the background resolved it: a saved deck, and the list in play. */
+export interface ResolvedDeck {
+  readonly deckId: string;
+  readonly name: string;
+  readonly format: Format;
+  readonly badge: DeckBadge;
+  readonly link: 'exact' | 'variant' | 'detected';
+  readonly revisionId?: string;
+  /** The deck's main list as saved (current revision applied). */
+  readonly mainboard: readonly CardEntry[];
+}
+
+/** The deck the player picked in the popup. */
+export interface ActiveDeck {
+  readonly id: string;
+  readonly name: string;
+  readonly format: Format;
+  readonly mainboard: readonly CardEntry[];
+}
+
+/**
+ * The player's deck for the overlay's left column (ADR-0025), by priority: the list the game client
+ * showed (registered for the match, or submitted when sideboarding), the deck picked in the popup,
+ * the saved deck the cards seen so far match. null = none yet: the overlay lists the cards seen.
+ */
+export interface OwnDeckState {
+  readonly source: 'client' | 'active' | 'recognized';
+  /** Saved deck (null while the client's list is being reconciled). */
+  readonly deckId: string | null;
+  readonly name: string | null;
+  readonly format?: Format;
+  readonly badge?: DeckBadge;
+  /** The main deck of the game in progress. */
+  readonly mainboard: readonly CardEntry[];
+}
+export type OwnDeckStore = Store<OwnDeckState | null>;
+
+/** A live recognition is asked again only once this many new card names were seen. */
+const RECOGNITION_STEP = 2;
+/** Fewest own non-basic copies seen before a saved deck is looked for (MIN_EVIDENCE). */
+const RECOGNITION_MIN = 5;
 
 /** A completed match waiting for the player to confirm the opponent archetype (Step 5). */
 export interface PendingConfirmation {
@@ -54,8 +96,22 @@ export interface EndstepTrackingDeps {
   /** Stores the confirmed opponent archetype of a saved match (background). */
   readonly setArchetype?: (matchId: string, opponentArchetypeId: string) => Promise<void>;
   readonly report: (level: 'info' | 'warn' | 'error', code: string, message: string) => void;
-  /** Main deck of the active deck (background), or null without one. */
-  readonly activeDeck?: () => Promise<ReadonlyArray<{ name: string; count: number }> | null>;
+  /** The deck picked in the popup (background), or null without one. */
+  readonly activeDeck?: () => Promise<ActiveDeck | null>;
+  /**
+   * The background reconciles the deck the client showed with the saved decks (saving it, a
+   * revision or a new deck) and answers which one it is (ADR-0025).
+   */
+  readonly captureDeck?: (input: {
+    format: Format;
+    mainboard: readonly CardEntry[];
+    sideboard: readonly CardEntry[];
+  }) => Promise<ResolvedDeck | null>;
+  /** The saved deck the player's own cards seen so far match (nothing saved), or null. */
+  readonly recognizeDeck?: (input: {
+    format: Format;
+    cards: readonly CardEntry[];
+  }) => Promise<ResolvedDeck | null>;
   /** Calls back when the player picks another active deck; returns an unsubscribe function. */
   readonly onActiveDeckChange?: (callback: () => void) => () => void;
   /** Stores the viewer's own saved decks read from the client (background, ADR-0022). */
@@ -66,6 +122,7 @@ export interface EndstepTrackingDeps {
 
 export interface EndstepTracking {
   readonly game: GameStore;
+  readonly deck: OwnDeckStore;
   readonly library: LibraryStore;
   readonly spectator: SpectatorStore;
   readonly confirmation: Store<PendingConfirmation | null>;
@@ -95,15 +152,127 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
   let pageSaysSpectator = false;
   const spectating = () => pageSaysSpectator || tracker.isSpectating;
   let spectatorReported = false;
-  let deck: Decklist | null = null;
+  const ownDeck = createStore<OwnDeckState | null>(null);
+  let active: ActiveDeck | null = null;
   let deckRequest = 0;
+  /** The client's list last sent for reconciliation, and the answer. */
+  let captureKey: string | null = null;
+  let captured: ResolvedDeck | null = null;
+  /** Live recognition from the cards seen (no client list, no popup deck). */
+  let recognized: ResolvedDeck | null = null;
+  let recognizedAt = 0;
+  let recognizing = false;
+
+  const asMap = (entries: readonly CardEntry[]): Decklist =>
+    new Map(entries.map(({ name, count }) => [name, count]));
+  /** The list for odds besides the client's own (the tracker prefers that one). */
+  const fallbackDeck = (): Decklist | null =>
+    active
+      ? asMap(active.mainboard)
+      : recognized?.badge.kind === 'exact' || recognized?.badge.kind === 'synced'
+        ? asMap(recognized.mainboard)
+        : null;
+
+  const deckState = (): OwnDeckState | null => {
+    if (spectating()) return null;
+    const client = tracker.currentMain;
+    if (client)
+      return {
+        source: 'client',
+        deckId: captured?.deckId ?? null,
+        name: captured?.name ?? null,
+        ...(captured ? { format: captured.format, badge: captured.badge } : {}),
+        mainboard: client,
+      };
+    if (active)
+      return {
+        source: 'active',
+        deckId: active.id,
+        name: active.name,
+        format: active.format,
+        mainboard: active.mainboard,
+      };
+    if (recognized)
+      return {
+        source: 'recognized',
+        deckId: recognized.deckId,
+        name: recognized.name,
+        format: recognized.format,
+        badge: recognized.badge,
+        mainboard: recognized.mainboard,
+      };
+    return null;
+  };
+
+  /** The client showed a (new) list: the background reconciles it with the saved decks. */
+  const captureClientDeck = () => {
+    const client = tracker.clientDeck;
+    if (!client || !deps.captureDeck || spectating()) {
+      if (!client) {
+        captureKey = null;
+        captured = null;
+      }
+      return;
+    }
+    const key = JSON.stringify([client.mainboard, client.sideboard]);
+    if (key === captureKey) return;
+    captureKey = key;
+    const format = tracker.game?.format ?? 'other';
+    deps
+      .captureDeck({ format, mainboard: client.mainboard, sideboard: client.sideboard })
+      .then((resolved) => {
+        if (disabled || captureKey !== key || !resolved) return;
+        captured = resolved;
+        tracker.linkDeck({
+          deckId: resolved.deckId,
+          link: resolved.link,
+          ...(resolved.revisionId ? { revisionId: resolved.revisionId } : {}),
+        });
+        ownDeck.set(deckState());
+      })
+      .catch(() =>
+        deps.report('warn', 'decks.capture-failed', 'deck shown by the client could not be saved'),
+      );
+  };
+
+  /** No list from the client nor the popup: look for the saved deck the cards seen so far match. */
+  const recognizeFromPlay = () => {
+    const current = tracker.game;
+    if (!deps.recognizeDeck || recognizing || active || tracker.clientDeck || !current || spectating())
+      return;
+    const cards = current.ownCards;
+    const copies = cards.reduce((n, e) => n + e.count, 0);
+    if (copies < RECOGNITION_MIN || cards.length < recognizedAt + RECOGNITION_STEP) return;
+    recognizedAt = cards.length;
+    recognizing = true;
+    deps
+      .recognizeDeck({ format: current.format ?? 'other', cards })
+      .then((resolved) => {
+        if (disabled || active || tracker.clientDeck) return;
+        if (resolved) recognized = resolved;
+        library.set(tracker.libraryView(fallbackDeck()));
+        ownDeck.set(deckState());
+      })
+      .catch(() => undefined) // no recognition: the overlay keeps listing the cards seen
+      .finally(() => {
+        recognizing = false;
+      });
+  };
 
   const publish = () => {
     const previousGame = game.store.current;
     const next = tracker.game;
     if (next?.phase === 'playing') confirmation.set(null); // a new match began: the question expired
+    if (!next) {
+      // Between matches: the next one brings its own deck.
+      recognized = null;
+      recognizedAt = 0;
+    }
     game.set(next);
-    library.set(tracker.libraryView(deck));
+    captureClientDeck();
+    recognizeFromPlay();
+    library.set(tracker.libraryView(fallbackDeck()));
+    ownDeck.set(deckState());
     spectator.set(tracker.spectated);
     if (spectating()) {
       confirmation.set(null);
@@ -126,10 +295,11 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
     deps
       .activeDeck()
       .catch(() => null)
-      .then((entries) => {
+      .then((picked) => {
         if (request !== deckRequest || disabled) return;
-        deck = entries ? new Map(entries.map(({ name, count }) => [name, count])) : null;
-        library.set(tracker.libraryView(deck));
+        active = picked && picked.mainboard.length > 0 ? picked : null;
+        library.set(tracker.libraryView(fallbackDeck()));
+        ownDeck.set(deckState());
       });
   };
 
@@ -198,12 +368,14 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
       game.set(null);
       confirmation.set(null);
       spectator.set(null);
+      ownDeck.set(null);
       library.set({ status: 'unavailable', reason: 'waiting' });
     },
   });
 
   return {
     game: game.store,
+    deck: ownDeck.store,
     library: library.store,
     spectator: spectator.store,
     confirmation: confirmation.store,
@@ -223,6 +395,7 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
       stopListening();
       stopWatchingDeck();
       game.clear();
+      ownDeck.clear();
       library.clear();
       spectator.clear();
       confirmation.clear();

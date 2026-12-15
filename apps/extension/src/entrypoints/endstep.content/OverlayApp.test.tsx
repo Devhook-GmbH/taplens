@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { LanguagePreference } from '../../lib/i18n';
 import { seedCatalogue } from '../../lib/metagame/seed';
-import type { GameStore, SpectatorStore } from '../../lib/tracking/endstep-tracking';
+import type { GameStore, OwnDeckStore, SpectatorStore } from '../../lib/tracking/endstep-tracking';
 import {
   type CataloguePort,
   type CollapsedPreference,
@@ -179,6 +179,7 @@ describe('<OverlayApp />', () => {
       gameNumber: 2,
       onThePlay: false,
       phase: 'playing',
+      ownCards: [],
       opponentCards: ['Goblin Guide', 'Lava Spike'],
     });
     expect(await screen.findByText('Goblin Guide')).toBeInTheDocument();
@@ -191,56 +192,64 @@ describe('<OverlayApp />', () => {
       gameNumber: 2,
       onThePlay: true,
       phase: 'between',
+      ownCards: [],
       opponentCards: ['Goblin Guide', 'Lava Spike', 'Rift Bolt'],
     });
-    const active = vi.fn(async (archetypeId: string) =>
-      archetypeId === 'modern-burn'
-        ? {
-            id: '00000000-0000-4000-8000-000000000001',
-            deckId: '00000000-0000-4000-8000-000000000002',
-            opponentArchetypeId: 'modern-burn',
-            plan: { in: [{ name: 'Kor Firewalker', count: 2 }], out: [{ name: 'Opt', count: 2 }] },
-            notes: '',
-            updatedAt: '2026-12-13T22:00:00.000Z',
-          }
-        : null,
-    );
+    const suggest = vi.fn(async ({ opponentArchetypeId }: { opponentArchetypeId: string }) => ({
+      guide:
+        opponentArchetypeId === 'modern-burn'
+          ? {
+              id: '00000000-0000-4000-8000-000000000001',
+              deckId: '00000000-0000-4000-8000-000000000002',
+              opponentArchetypeId: 'modern-burn',
+              plan: { in: [{ name: 'Kor Firewalker', count: 2 }], out: [{ name: 'Opt', count: 2 }] },
+              notes: '',
+              updatedAt: '2026-12-13T22:00:00.000Z',
+            }
+          : null,
+      learned: { matches: 2, in: [{ name: 'Timely Reinforcements', count: 1, matches: 2 }], out: [] },
+    }));
     render(
       <OverlayApp
         game={game.store}
         catalogue={catalogue}
-        guides={{ active }}
+        sideboard={{ suggest }}
         language={languagePort().port}
         languages={['en-US']}
         preference={preference()}
       />,
     );
-    expect(await screen.findByRole('region', { name: 'Sideboard plan vs Burn' })).toHaveTextContent(
-      '+2 Kor Firewalker',
-    );
-    expect(active).toHaveBeenCalledWith('modern-burn');
+    const plan = await screen.findByRole('region', { name: 'Sideboard plan vs Burn' });
+    expect(plan).toHaveTextContent('+2Kor Firewalker');
+    expect(plan).toHaveTextContent('Recorded matches: 2');
+    expect(plan).toHaveTextContent('+1Timely Reinforcements');
+    expect(suggest).toHaveBeenCalledWith({ deckId: null, opponentArchetypeId: 'modern-burn' });
   });
 
-  it('never looks up a guide in game 1 or for an unsure estimate, and survives a failing lookup', async () => {
-    const active = vi.fn(async () => null);
+  it('never looks up a plan in game 1 or for an unsure estimate, and survives a failing lookup', async () => {
+    const active = vi.fn(async (_: { deckId: string | null; opponentArchetypeId: string }) => ({
+      guide: null,
+      learned: null,
+    }));
     const game = gameStore({
       gameNumber: 1,
       onThePlay: true,
       phase: 'playing',
+      ownCards: [],
       opponentCards: ['Goblin Guide', 'Lava Spike'],
     });
     render(
       <OverlayApp
         game={game.store}
         catalogue={catalogue}
-        guides={{ active }}
+        sideboard={{ suggest: active }}
         language={languagePort().port}
         languages={['en-US']}
         preference={preference()}
       />,
     );
     await screen.findByText('Goblin Guide');
-    game.push({ gameNumber: 2, onThePlay: true, phase: 'between', opponentCards: ['Island'] });
+    game.push({ gameNumber: 2, onThePlay: true, phase: 'between', ownCards: [], opponentCards: ['Island'] });
     await screen.findByText(/Between games/);
     expect(active).not.toHaveBeenCalled();
     active.mockRejectedValueOnce(new Error('background restarting'));
@@ -248,6 +257,7 @@ describe('<OverlayApp />', () => {
       gameNumber: 2,
       onThePlay: true,
       phase: 'between',
+      ownCards: [],
       opponentCards: ['Goblin Guide', 'Lava Spike', 'Rift Bolt'],
     });
     await waitFor(() => expect(active).toHaveBeenCalled());
@@ -295,6 +305,7 @@ describe('<OverlayApp />', () => {
         gameNumber: 1,
         onThePlay: true,
         phase: 'playing',
+        ownCards: [],
         opponentCards: ['Goblin Guide'],
       });
       const { unmount } = render(
@@ -312,19 +323,39 @@ describe('<OverlayApp />', () => {
     }
   });
 
-  it('shows the active deck name and refreshes it when the player switches decks', async () => {
-    let name = 'Mono Red';
-    let changed: (() => void) | undefined;
-    const deck = {
-      active: vi.fn(async () => ({ name, size: 60 })),
-      onChange: (callback: () => void) => {
-        changed = callback;
+  it('shows the player’s deck one card per row, follows the deck store, and lists cards seen without one', async () => {
+    let push: ((value: OwnDeckStore['current']) => void) | undefined;
+    let current: OwnDeckStore['current'] = {
+      source: 'client',
+      deckId: '00000000-0000-4000-8000-000000000002',
+      name: 'Mono Red',
+      format: 'pauper',
+      badge: { kind: 'synced' },
+      mainboard: [
+        { name: 'Lightning Bolt', count: 4 },
+        { name: 'Mountain', count: 16 },
+      ],
+    };
+    const deck: OwnDeckStore = {
+      get current() {
+        return current;
+      },
+      subscribe(cb) {
+        push = cb;
+        cb(current);
         return () => undefined;
       },
     };
+    const game = gameStore({
+      gameNumber: 1,
+      onThePlay: true,
+      phase: 'playing',
+      ownCards: [{ name: 'Lightning Bolt', count: 1 }],
+      opponentCards: [],
+    });
     render(
       <OverlayApp
-        game={gameStore({ gameNumber: 1, onThePlay: true, phase: 'playing', opponentCards: [] }).store}
+        game={game.store}
         deck={deck}
         language={languagePort().port}
         languages={['en-US']}
@@ -332,13 +363,16 @@ describe('<OverlayApp />', () => {
       />,
     );
     const column = await screen.findByRole('region', { name: 'My deck' });
-    await waitFor(() => expect(column).toHaveTextContent('Mono Red'));
-    name = 'Izzet Control';
-    await act(async () => changed?.());
-    await waitFor(() => expect(column).toHaveTextContent('Izzet Control'));
-    deck.active.mockRejectedValueOnce(new Error('background restarting'));
-    await act(async () => changed?.());
-    await waitFor(() => expect(column).toHaveTextContent('No deck selected'));
+    expect(column).toHaveTextContent('Mono Red');
+    expect(column).toHaveTextContent('Synced');
+    expect(column).toHaveTextContent('19/20'); // library counter from the cards seen
+    expect(column).toHaveTextContent('3/4Lightning Bolt');
+    act(() => {
+      current = null;
+      push?.(null);
+    });
+    await waitFor(() => expect(column).toHaveTextContent('Drawn and played'));
+    expect(column).toHaveTextContent('1×Lightning Bolt');
   });
 
   it('restores the dragged position, ignores a corrupt value and persists moves', async () => {
@@ -391,10 +425,14 @@ describe('<OverlayApp />', () => {
       gameNumber: 2,
       onThePlay: true,
       phase: 'between',
+      ownCards: [],
       opponentCards: ['Island'],
       format: 'modern',
     });
-    const active = vi.fn(async () => null);
+    const active = vi.fn(async (_: { deckId: string | null; opponentArchetypeId: string }) => ({
+      guide: null,
+      learned: null,
+    }));
     let pendingValue: { matchId: string; opponentCards: string[] } | null = null;
     let notify: ((v: typeof pendingValue) => void) | undefined;
     const store = {
@@ -411,7 +449,7 @@ describe('<OverlayApp />', () => {
       <OverlayApp
         game={game.store}
         catalogue={catalogue}
-        guides={{ active }}
+        sideboard={{ suggest: active }}
         confirmation={{ store, confirm: vi.fn(), dismiss: vi.fn() }}
         language={languagePort().port}
         languages={['en-US']}
@@ -421,7 +459,9 @@ describe('<OverlayApp />', () => {
     const select = await screen.findByLabelText('Set the archetype');
     expect(active).not.toHaveBeenCalled(); // one Island: no confident estimate
     await user.selectOptions(select, 'Burn');
-    await waitFor(() => expect(active).toHaveBeenCalledWith('modern-burn'));
+    await waitFor(() =>
+      expect(active).toHaveBeenCalledWith({ deckId: null, opponentArchetypeId: 'modern-burn' }),
+    );
     expect(screen.getByRole('region', { name: 'Opponent' })).toHaveTextContent('Set by you');
 
     // Match over: the question offers the player's choice first.
@@ -434,7 +474,14 @@ describe('<OverlayApp />', () => {
     // Next match: the correction is gone.
     pendingValue = null;
     act(() => notify?.(null));
-    game.push({ gameNumber: 1, onThePlay: true, phase: 'playing', opponentCards: [], format: 'modern' });
+    game.push({
+      gameNumber: 1,
+      onThePlay: true,
+      phase: 'playing',
+      ownCards: [],
+      opponentCards: [],
+      format: 'modern',
+    });
     expect(((await screen.findByLabelText('Set the archetype')) as HTMLSelectElement).value).toBe('');
   });
   it('spectator mode wins over everything else: notice and public cards, no deck, odds or question', async () => {
@@ -450,13 +497,24 @@ describe('<OverlayApp />', () => {
         return () => undefined;
       },
     };
-    const deckActive = vi.fn(async () => ({ name: 'Mono Red', size: 60 }));
+    const deckStore: OwnDeckStore = {
+      current: {
+        source: 'active',
+        deckId: null,
+        name: 'Mono Red',
+        mainboard: [{ name: 'Mountain', count: 20 }],
+      },
+      subscribe: (cb) => {
+        cb(deckStore.current);
+        return () => undefined;
+      },
+    };
     render(
       <OverlayApp
         game={detector()}
         spectator={spectator}
         catalogue={catalogue}
-        deck={{ active: deckActive }}
+        deck={deckStore}
         language={languagePort().port}
         languages={['en-US']}
         preference={preference()}

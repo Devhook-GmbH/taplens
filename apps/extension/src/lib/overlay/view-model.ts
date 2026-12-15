@@ -1,12 +1,15 @@
 import {
   type ArchetypeEstimator,
+  cardKey,
   type EstimateOptions,
+  type LearnedPlan,
   libraryDrawOdds,
   type SideboardGuide,
 } from '@taplens/shared';
 import type { LibraryView } from '@taplens/shared/endstep/own-library';
 import type { GameSnapshot, SpectatedGame } from '@taplens/shared/endstep/tracker';
-import type { OverlayViewModel } from '@taplens/ui';
+import type { DeckRow, OverlayViewModel } from '@taplens/ui';
+import type { OwnDeckState } from '../tracking/endstep-tracking';
 
 const countCards = (names: readonly string[]) => {
   const counts = new Map<string, number>();
@@ -18,65 +21,134 @@ const countCards = (names: readonly string[]) => {
 export const estimateScope = (game: Pick<GameSnapshot, 'format'> | null): EstimateOptions =>
   game?.format && game.format !== 'other' ? { format: game.format } : {};
 
-/** What the overlay knows besides the game: active deck, the player's archetype correction. */
+/** What the overlay knows besides the game. */
 export interface OverlayExtras {
-  /** The active deck (name, main-deck size), or null without one. */
-  readonly deck?: { readonly name: string; readonly size: number } | null;
+  /** The player's deck (client list, popup pick or recognised), or null without one. */
+  readonly deck?: OwnDeckState | null;
+  /**
+   * Which archetypes may be estimated (live scope, ADR-0025): one established format, or the
+   * formats card legality still allows. Default: the tracker's format (estimateScope).
+   */
+  readonly scope?: EstimateOptions;
   /** The archetype the player set by hand for this match (wins over the estimate). */
   readonly override?: { readonly id: string; readonly name: string } | null;
   /** Archetypes offered to correct the estimate (the detected format's, or every format's). */
   readonly options?: ReadonlyArray<{ readonly id: string; readonly name: string }>;
+  /** Between games: the player's guide and learnt swaps for the matchup. */
+  readonly sideboard?: {
+    readonly archetype: string;
+    readonly guide: SideboardGuide | null;
+    readonly learned: LearnedPlan | null;
+  } | null;
 }
+
+/**
+ * One row per card of the main deck, in a stable order (most copies, then name): copies left and,
+ * with exact odds, the chance of being the next draw. Without exact odds, copies left = copies in
+ * the list minus the player's own copies seen outside the library this game.
+ */
+const deckRows = (
+  deck: OwnDeckState,
+  game: GameSnapshot,
+  library: LibraryView,
+): { rows: DeckRow[]; total: number; librarySize?: number } => {
+  const total = deck.mainboard.reduce((n, e) => n + e.count, 0);
+  const odds =
+    library.status === 'exact'
+      ? new Map(libraryDrawOdds(new Map(library.pool)).map((o) => [cardKey(o.card), o] as const))
+      : null;
+  const outside = new Map<string, number>();
+  for (const { name, count } of game.ownCards)
+    outside.set(cardKey(name), (outside.get(cardKey(name)) ?? 0) + count);
+  let seen = 0;
+  const rows = [...deck.mainboard]
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+    .map(({ name, count }): DeckRow => {
+      const key = cardKey(name);
+      const out = Math.min(count, outside.get(key) ?? 0);
+      seen += out;
+      if (odds) {
+        const o = odds.get(key);
+        return {
+          card: name,
+          total: count,
+          left: Math.min(count, o?.copiesLeft ?? 0),
+          nextDraw: o?.nextDraw ?? 0,
+        };
+      }
+      return { card: name, total: count, left: count - out };
+    });
+  const librarySize =
+    library.status === 'exact' ? library.librarySize : game.ownCards.length > 0 ? total - seen : undefined;
+  return { rows, total, ...(librarySize === undefined ? {} : { librarySize }) };
+};
 
 /** Pure mapping from domain state to what the overlay renders (presentation model). */
 export const toOverlayViewModel = (
   game: GameSnapshot | null,
   estimator: ArchetypeEstimator,
-  /** The viewer's library (ADR-0016): exact odds only, otherwise the reason there are none. */
+  /** The player's library (ADR-0016): exact odds only, otherwise the reason there are none. */
   library: LibraryView = { status: 'unavailable', reason: 'no-deck' },
-  /** The player's guide for the estimated matchup; shown from game 2 or between games only. */
-  guide?: { archetypeName: string; guide: SideboardGuide } | null,
   extras: OverlayExtras = {},
 ): OverlayViewModel => {
-  if (!game) return { status: 'idle', opponentCards: [], archetypes: [], draws: [] };
-  const { deck, override, options } = extras;
-  // Odds come from the cards that can be drawn next (`pool`): London-mulligan bottoms are in the
-  // library (its size) but not among the next draws.
-  const exact = library.status === 'exact';
+  if (!game) return { status: 'idle', opponentCards: [], archetypes: [] };
+  const { deck, override, options, sideboard } = extras;
+  const scope = extras.scope ?? estimateScope(game);
+  const estimates = estimator.estimate(game.opponentCards, 3, scope);
+  const [top] = estimates;
+  const signature = new Set((override ? [] : (top?.matchedCards ?? [])).map(cardKey));
+  const format = scope.format ?? (game.format && game.format !== 'other' ? game.format : undefined);
+  const between = game.phase === 'between' || game.gameNumber >= 2;
+  const plan =
+    sideboard && between && (sideboard.guide || sideboard.learned)
+      ? {
+          sideboard: {
+            archetype: sideboard.archetype,
+            ...(sideboard.guide
+              ? {
+                  guide: {
+                    in: sideboard.guide.plan.in,
+                    out: sideboard.guide.plan.out,
+                    notes: sideboard.guide.notes,
+                  },
+                }
+              : {}),
+            ...(sideboard.learned
+              ? {
+                  learned: {
+                    matches: sideboard.learned.matches,
+                    in: sideboard.learned.in.map(({ name, count }) => ({ name, count })),
+                    out: sideboard.learned.out.map(({ name, count }) => ({ name, count })),
+                  },
+                }
+              : {}),
+          },
+        }
+      : {};
+  const own = deck && deck.mainboard.length > 0 ? deckRows(deck, game, library) : null;
   return {
     status: 'in-game',
     gameNumber: game.gameNumber,
     onThePlay: game.onThePlay,
     ...(game.phase === 'between' ? { between: true } : {}),
-    ...(guide && (game.phase === 'between' || game.gameNumber >= 2)
+    ...plan,
+    ...(own && deck
       ? {
-          sideboard: {
-            archetype: guide.archetypeName,
-            in: guide.guide.plan.in,
-            out: guide.guide.plan.out,
-            notes: guide.guide.notes,
+          deck: {
+            ...(deck.name ? { name: deck.name } : {}),
+            ...(deck.badge ? { badge: deck.badge } : {}),
+            ...own,
           },
         }
-      : {}),
-    ...(deck ? { deckName: deck.name } : {}),
-    ...(game.format ? { format: game.format } : {}),
-    ...(exact ? { librarySize: library.librarySize } : { drawsUnavailable: library.reason }),
-    // Cards out of the library = opening hand + draws (mulligan bottoms are back in the library).
-    ...(exact && deck && deck.size >= library.librarySize
-      ? { cardsDrawn: deck.size - library.librarySize }
-      : {}),
+      : { ownCards: game.ownCards.map(({ name, count }) => ({ name, count })) }),
+    ...(format ? { format } : {}),
+    ...(library.status === 'exact' ? {} : { drawsUnavailable: library.reason }),
     ...(override ? { archetypeOverride: { id: override.id, name: override.name } } : {}),
     ...(options && options.length > 0 ? { archetypeOptions: options } : {}),
-    opponentCards: countCards(game.opponentCards),
-    archetypes: estimator
-      .estimate(game.opponentCards, 3, estimateScope(game))
-      .map(({ archetypeId, name, confidence }) => ({ id: archetypeId, name, confidence })),
-    // Every card that can still be drawn: the column scrolls, nothing is hidden.
-    draws: (exact ? libraryDrawOdds(new Map(library.pool)) : []).map(({ card, copiesLeft, nextDraw }) => ({
-      card,
-      copiesLeft,
-      nextDraw,
-    })),
+    opponentCards: countCards(game.opponentCards).map((c) =>
+      signature.has(cardKey(c.name)) ? { ...c, signature: true } : c,
+    ),
+    archetypes: estimates.map(({ archetypeId, name, confidence }) => ({ id: archetypeId, name, confidence })),
   };
 };
 
@@ -92,7 +164,7 @@ export const toSpectatorViewModel = (spectated: SpectatedGame): OverlayViewModel
     number: seat + 1,
     cards: countCards(bySeat.get(seat) ?? []),
   }));
-  const base = { opponentCards: [], archetypes: [], draws: [], spectator: { players } } as const;
+  const base = { opponentCards: [], archetypes: [], spectator: { players } } as const;
   if (spectated.phase === 'waiting') return { status: 'idle', ...base };
   return {
     status: 'in-game',

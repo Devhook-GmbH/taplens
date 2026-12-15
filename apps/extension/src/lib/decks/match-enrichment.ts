@@ -34,7 +34,8 @@ export interface Enriched {
  * What the background does with a finished match before storing it (ADR-0019), all local:
  *  1. format — kept when the client or the deck size gave it; otherwise inferred from card legality,
  *     with archetype evidence breaking ties;
- *  2. deck — the active deck if the player chose one (recording a revision when the cards seen show
+ *  2. deck — the deck the game client registered (already linked during the match, ADR-0025);
+ *     else the active deck if the player chose one (recording a revision when the cards seen show
  *     1–4 changed copies); otherwise recognised among saved decks, or catalogued as a new detected
  *     deck. The player can correct both from the dashboard.
  */
@@ -42,6 +43,13 @@ export const enrichCompletedMatch = (input: Match, deps: EnrichmentDeps): Enrich
   let match = input;
   const observed = observedMainDeck(match);
   const ownNames = observed.map((e) => e.name);
+
+  // The client's own deck: the match keeps it, and its format when the client named none.
+  const linked = match.deckId
+    ? [...deps.decks, ...(deps.activeDeck ? [deps.activeDeck] : [])].find((d) => d.id === match.deckId)
+    : undefined;
+  if (match.format === 'other' && linked && linked.format !== 'other')
+    match = { ...match, format: linked.format, formatSource: 'deck' };
 
   if (match.format === 'other') {
     const cards = [...ownNames, ...match.games.flatMap((g) => g.opponentCardsSeen)];
@@ -53,6 +61,7 @@ export const enrichCompletedMatch = (input: Match, deps: EnrichmentDeps): Enrich
     if (detection.source) match = { ...match, format: detection.format, formatSource: detection.source };
   }
 
+  if (match.deckId) return { match };
   const recognitionDeps = { now: deps.now, newId: deps.newId };
   if (deps.activeDeck) {
     const recognition = recognizeDeck(observed, [deps.activeDeck], match.format);
@@ -60,8 +69,6 @@ export const enrichCompletedMatch = (input: Match, deps: EnrichmentDeps): Enrich
       return applyRecognition(match, recognition, observed, { ...recognitionDeps, linkAs: 'manual' });
     return { match: { ...withActiveDeck(match, deps.activeDeck), deckLink: 'manual' } };
   }
-  if (match.deckId) return { match };
-
   const recognition = recognizeDeck(observed, deps.decks, match.format);
   const [own] =
     recognition.kind === 'unknown'

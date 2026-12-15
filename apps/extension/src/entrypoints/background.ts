@@ -23,6 +23,7 @@ import {
   idbSnapshotStore,
   PreMigrationSnapshotSchema,
 } from '../lib/db/migration-guard';
+import { captureClientDeck, recognizeLive, suggestSideboard } from '../lib/decks/client-deck-service';
 import { syncDeckLibrary } from '../lib/decks/deck-library-sync';
 import { importDeck } from '../lib/decks/deck-service';
 import { buildGuide } from '../lib/decks/guide-service';
@@ -137,7 +138,7 @@ export default defineBackground({
           catalogue,
           classifier,
           activeDeck,
-          decks: activeDeck ? [] : await decks.list(),
+          decks: await decks.list(),
           now: () => new Date(),
           newId: () => crypto.randomUUID(),
         });
@@ -252,20 +253,43 @@ export default defineBackground({
       await guides.remove(data);
       changed('guides', [data]);
     });
-    onMessage('deck:active-main', async () => {
+    onMessage('deck:active', async () => {
       const deckId = await activeDeckId.getValue().catch(() => '');
       const deck = deckId ? await decks.get(deckId) : undefined;
-      return deck ? currentList(deck).map(({ name, count }) => ({ name, count })) : null;
+      return deck
+        ? {
+            id: deck.id,
+            name: deck.name,
+            format: deck.format,
+            mainboard: currentList(deck).map(({ name, count }) => ({ name, count })),
+          }
+        : null;
     });
-    onMessage('deck:active-info', async () => {
-      const deckId = await activeDeckId.getValue().catch(() => '');
-      const deck = deckId ? await decks.get(deckId) : undefined;
-      return deck ? { name: deck.name, size: currentList(deck).reduce((n, e) => n + e.count, 0) } : null;
+    onMessage('deck:capture-match', async ({ data }) => {
+      const { catalogue, classifier } = await metagame.current();
+      const { result, savedId } = await captureClientDeck(data, {
+        catalogue,
+        classifier,
+        decks,
+        now: () => new Date(),
+        newId: () => crypto.randomUUID(),
+      });
+      if (savedId) {
+        changed('decks', [savedId]);
+        await logger.log('info', 'decks.captured', `badge=${result?.badge.kind ?? '-'}`);
+      }
+      return result;
     });
-    onMessage('guide:active', async ({ data }) => {
-      const deckId = await activeDeckId.getValue().catch(() => '');
-      return deckId ? ((await guides.find(deckId, data)) ?? null) : null;
-    });
+    onMessage('deck:match-live', ({ data }) => recognizeLive(data, { decks }));
+    onMessage('sideboard:suggest', async ({ data }) =>
+      suggestSideboard(data, {
+        decks,
+        guides,
+        matches,
+        classifier: (await metagame.current()).classifier,
+        activeDeckId: () => activeDeckId.getValue(),
+      }),
+    );
     onMessage('matches:list', () => matches.list());
     onMessage('match:set-archetype', async ({ data }) => {
       const match = await matches.get(data.id);

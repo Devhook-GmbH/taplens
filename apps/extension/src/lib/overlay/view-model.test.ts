@@ -1,114 +1,180 @@
 import { MetagameClassifier } from '@taplens/shared';
+import type { GameSnapshot } from '@taplens/shared/endstep/tracker';
 import { describe, expect, it } from 'vitest';
 import { seedCatalogue } from '../metagame/seed';
+import type { OwnDeckState } from '../tracking/endstep-tracking';
 import { estimateScope, toOverlayViewModel, toSpectatorViewModel } from './view-model';
 
 const estimator = new MetagameClassifier(seedCatalogue);
+const game = (over: Partial<GameSnapshot> = {}): GameSnapshot => ({
+  gameNumber: 1,
+  onThePlay: true,
+  phase: 'playing',
+  opponentCards: [],
+  ownCards: [],
+  ...over,
+});
+const deck = (over: Partial<OwnDeckState> = {}): OwnDeckState => ({
+  source: 'client',
+  deckId: '00000000-0000-4000-8000-000000000002',
+  name: 'Mono Blue',
+  badge: { kind: 'synced' },
+  mainboard: [
+    { name: 'Island', count: 6 },
+    { name: 'Counterspell', count: 4 },
+    { name: 'Brazen Borrower', count: 1 },
+  ],
+  ...over,
+});
+const guide = {
+  id: '00000000-0000-4000-8000-000000000001',
+  deckId: '00000000-0000-4000-8000-000000000002',
+  opponentArchetypeId: 'modern-burn',
+  plan: { in: [{ name: 'Kor Firewalker', count: 2 }], out: [{ name: 'Opt', count: 2 }] },
+  notes: 'Side out cantrips',
+  updatedAt: '2026-12-13T22:00:00.000Z',
+};
 
 describe('toOverlayViewModel', () => {
-  it('falls back to the idle overlay between games', () => {
+  it('falls back to the idle overlay between matches', () => {
     expect(toOverlayViewModel(null, estimator)).toEqual({
       status: 'idle',
       opponentCards: [],
       archetypes: [],
-      draws: [],
     });
   });
 
-  it('handles a game with no cards seen yet and no exact library (says why, shows no numbers)', () => {
-    const model = toOverlayViewModel(
-      { gameNumber: 1, onThePlay: true, phase: 'playing', opponentCards: [] },
-      estimator,
-    );
+  it('without a deck list: the cards drawn and played, the reason there are no odds, no numbers', () => {
+    const model = toOverlayViewModel(game({ ownCards: [{ name: 'Island', count: 2 }] }), estimator);
     expect(model).toMatchObject({
       status: 'in-game',
-      gameNumber: 1,
-      onThePlay: true,
       drawsUnavailable: 'no-deck',
+      ownCards: [{ name: 'Island', count: 2 }],
       archetypes: [],
-      draws: [],
     });
-    expect(model.librarySize).toBeUndefined();
-    const paused = toOverlayViewModel(
-      { gameNumber: 1, onThePlay: true, phase: 'playing', opponentCards: [] },
-      estimator,
-      { status: 'unavailable', reason: 'order-known' },
-    );
-    expect(paused.drawsUnavailable).toBe('order-known');
+    expect(model.deck).toBeUndefined();
   });
 
-  it('aggregates opponent cards, estimates archetypes and computes draw odds', () => {
+  it('one row per card with exact odds, in a stable order; empty rows stay, without odds', () => {
     const model = toOverlayViewModel(
-      {
-        gameNumber: 2,
-        onThePlay: false,
-        phase: 'playing',
-        opponentCards: ['Goblin Guide', 'Lava Spike', 'Goblin Guide'],
-      },
+      game({
+        ownCards: [
+          { name: 'Brazen Borrower', count: 1 },
+          { name: 'Island', count: 1 },
+        ],
+      }),
       estimator,
       {
         status: 'exact',
-        // 11 in the library, one of them a bottomed card that is not among the next draws.
-        librarySize: 11,
+        librarySize: 9,
         pool: [
           ['Counterspell', 4],
-          ['Island', 6],
+          ['island', 5],
         ],
       },
+      { deck: deck() },
     );
-    expect(model.status).toBe('in-game');
-    expect(model.gameNumber).toBe(2);
-    expect(model.opponentCards).toEqual([
-      { name: 'Goblin Guide', count: 2 },
-      { name: 'Lava Spike', count: 1 },
-    ]);
-    expect(model.archetypes[0]?.id).toBe('modern-burn');
-    expect(model.librarySize).toBe(11);
+    expect(model.deck).toEqual({
+      name: 'Mono Blue',
+      badge: { kind: 'synced' },
+      librarySize: 9,
+      total: 11,
+      rows: [
+        { card: 'Island', total: 6, left: 5, nextDraw: 5 / 9 },
+        { card: 'Counterspell', total: 4, left: 4, nextDraw: 4 / 9 },
+        { card: 'Brazen Borrower', total: 1, left: 0, nextDraw: 0 },
+      ],
+    });
     expect(model.drawsUnavailable).toBeUndefined();
-    expect(model.draws[0]).toEqual({ card: 'Island', copiesLeft: 6, nextDraw: 0.6 });
+    expect(model.ownCards).toBeUndefined();
   });
 
-  it('adds the sideboard plan from game 2 or between games only', () => {
-    const guide = {
-      archetypeName: 'Burn',
-      guide: {
-        id: '00000000-0000-4000-8000-000000000001',
-        deckId: '00000000-0000-4000-8000-000000000002',
-        opponentArchetypeId: 'modern-burn',
-        plan: { in: [{ name: 'Kor Firewalker', count: 2 }], out: [{ name: 'Opt', count: 2 }] },
-        notes: 'Side out cantrips',
-        updatedAt: '2026-12-13T22:00:00.000Z',
-      },
+  it('without exact odds: copies left from the cards seen, and why there are no odds', () => {
+    const model = toOverlayViewModel(
+      game({
+        gameNumber: 2,
+        ownCards: [
+          { name: 'Counterspell', count: 2 },
+          { name: 'Ponder', count: 1 },
+        ],
+      }),
+      estimator,
+      { status: 'unavailable', reason: 'not-game-one' },
+      { deck: deck({ name: null }) },
+    );
+    expect(model.deck).toMatchObject({ librarySize: 9, total: 11 });
+    expect(model.deck?.name).toBeUndefined();
+    expect(model.deck?.rows[1]).toEqual({ card: 'Counterspell', total: 4, left: 2 });
+    expect(model.drawsUnavailable).toBe('not-game-one');
+    expect(
+      toOverlayViewModel(game(), estimator, undefined, { deck: deck() }).deck?.librarySize,
+    ).toBeUndefined();
+  });
+
+  it('aggregates opponent cards, marks the likely archetype’s signature cards, estimates in scope', () => {
+    const model = toOverlayViewModel(
+      game({ opponentCards: ['Goblin Guide', 'Lava Spike', 'Goblin Guide', 'Mountain'] }),
+      estimator,
+      undefined,
+      { scope: { format: 'modern' } },
+    );
+    expect(model.archetypes[0]?.id).toBe('modern-burn');
+    expect(model.format).toBe('modern');
+    expect(model.opponentCards).toEqual([
+      { name: 'Goblin Guide', count: 2, signature: true },
+      { name: 'Lava Spike', count: 1, signature: true },
+      { name: 'Mountain', count: 1 },
+    ]);
+  });
+
+  it('adds the sideboard plan (guide and learnt swaps) from game 2 or between games only', () => {
+    const sideboard = {
+      archetype: 'Burn',
+      guide,
+      learned: { matches: 2, in: [{ name: 'Timely Reinforcements', count: 1, matches: 2 }], out: [] },
     };
-    const game1 = toOverlayViewModel(
-      { gameNumber: 1, onThePlay: true, phase: 'playing', opponentCards: ['Goblin Guide'] },
-      estimator,
-      undefined,
-      guide,
-    );
-    expect(game1.sideboard).toBeUndefined();
-    const between = toOverlayViewModel(
-      { gameNumber: 2, onThePlay: true, phase: 'between', opponentCards: ['Goblin Guide'] },
-      estimator,
-      undefined,
-      guide,
-    );
+    expect(toOverlayViewModel(game(), estimator, undefined, { sideboard }).sideboard).toBeUndefined();
+    const between = toOverlayViewModel(game({ gameNumber: 2, phase: 'between' }), estimator, undefined, {
+      sideboard,
+    });
     expect(between).toMatchObject({
       between: true,
       sideboard: {
         archetype: 'Burn',
-        in: [{ name: 'Kor Firewalker', count: 2 }],
-        notes: 'Side out cantrips',
+        guide: { in: [{ name: 'Kor Firewalker', count: 2 }], notes: 'Side out cantrips' },
+        learned: { matches: 2, in: [{ name: 'Timely Reinforcements', count: 1 }], out: [] },
       },
     });
-    const game2 = toOverlayViewModel(
-      { gameNumber: 2, onThePlay: false, phase: 'playing', opponentCards: [] },
+    const learntOnly = toOverlayViewModel(game({ gameNumber: 2 }), estimator, undefined, {
+      sideboard: { ...sideboard, guide: null },
+    });
+    expect(learntOnly.sideboard?.guide).toBeUndefined();
+    expect(learntOnly.between).toBeUndefined();
+    const nothing = toOverlayViewModel(game({ gameNumber: 2 }), estimator, undefined, {
+      sideboard: { archetype: 'Burn', guide: null, learned: null },
+    });
+    expect(nothing.sideboard).toBeUndefined();
+  });
+
+  it('the player’s correction wins: no signature marks, options offered only when there are some', () => {
+    const model = toOverlayViewModel(
+      game({ opponentCards: ['Island'], format: 'pauper' }),
       estimator,
       undefined,
-      guide,
+      {
+        override: { id: 'pauper-dimir-terror', name: 'Dimir Terror' },
+        options: [{ id: 'pauper-dimir-terror', name: 'Dimir Terror' }],
+      },
     );
-    expect(game2.sideboard?.archetype).toBe('Burn');
-    expect(game2.between).toBeUndefined();
+    expect(model).toMatchObject({
+      format: 'pauper',
+      archetypeOverride: { id: 'pauper-dimir-terror', name: 'Dimir Terror' },
+      archetypeOptions: [{ id: 'pauper-dimir-terror', name: 'Dimir Terror' }],
+    });
+    expect(model.opponentCards.some((c) => c.signature)).toBe(false);
+    expect(
+      toOverlayViewModel(game(), estimator, undefined, { options: [] }).archetypeOptions,
+    ).toBeUndefined();
   });
 });
 
@@ -121,52 +187,11 @@ describe('estimateScope', () => {
   });
 
   it('a detected format keeps other formats’ archetypes out of the overlay', () => {
-    const game = {
-      gameNumber: 1,
-      onThePlay: true,
-      phase: 'playing' as const,
-      opponentCards: ['Lightning Bolt'],
-    };
-    const anyFormat = toOverlayViewModel(game, estimator).archetypes.map((a) => a.id);
-    const pauper = toOverlayViewModel({ ...game, format: 'pauper' }, estimator).archetypes.map((a) => a.id);
+    const g = game({ opponentCards: ['Lightning Bolt'] });
+    const anyFormat = toOverlayViewModel(g, estimator).archetypes.map((a) => a.id);
+    const pauper = toOverlayViewModel({ ...g, format: 'pauper' }, estimator).archetypes.map((a) => a.id);
     expect(anyFormat.length).toBeGreaterThan(0);
     expect(pauper.every((id) => id.startsWith('pauper-'))).toBe(true);
-  });
-
-  it("adds the active deck, cards drawn, format, the player's correction and every remaining card", () => {
-    const pool: Array<readonly [string, number]> = Array.from({ length: 12 }, (_, i) => [`Card ${i}`, 1]);
-    const model = toOverlayViewModel(
-      { gameNumber: 1, onThePlay: false, phase: 'playing', opponentCards: ['Island'], format: 'pauper' },
-      estimator,
-      { status: 'exact', librarySize: 52, pool },
-      null,
-      {
-        deck: { name: 'Kuldotha Red', size: 60 },
-        override: { id: 'pauper-dimir-terror', name: 'Dimir Terror' },
-        options: [{ id: 'pauper-dimir-terror', name: 'Dimir Terror' }],
-      },
-    );
-    expect(model).toMatchObject({
-      deckName: 'Kuldotha Red',
-      cardsDrawn: 8,
-      format: 'pauper',
-      archetypeOverride: { id: 'pauper-dimir-terror', name: 'Dimir Terror' },
-      archetypeOptions: [{ id: 'pauper-dimir-terror', name: 'Dimir Terror' }],
-    });
-    expect(model.draws).toHaveLength(12); // no cap: the column scrolls
-  });
-
-  it('omits cards drawn without exact odds or with a deck smaller than the library', () => {
-    const game = { gameNumber: 2, onThePlay: true, phase: 'playing', opponentCards: [] } as const;
-    const deck = { name: 'Mono Red', size: 60 };
-    expect(toOverlayViewModel(game, estimator, undefined, null, { deck }).cardsDrawn).toBeUndefined();
-    expect(
-      toOverlayViewModel(game, estimator, { status: 'exact', librarySize: 70, pool: [] }, null, { deck })
-        .cardsDrawn,
-    ).toBeUndefined();
-    expect(
-      toOverlayViewModel(game, estimator, undefined, null, { options: [] }).archetypeOptions,
-    ).toBeUndefined();
   });
 });
 
@@ -182,7 +207,6 @@ describe('toSpectatorViewModel (spectator mode: never recorded, no odds)', () =>
       gameNumber: 2,
       opponentCards: [],
       archetypes: [],
-      draws: [],
       spectator: {
         players: [
           { number: 1, cards: [] },

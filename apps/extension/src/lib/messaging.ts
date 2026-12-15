@@ -18,9 +18,11 @@ import type {
   VerifyResult,
 } from './account/account-service';
 import type { BugReportResult } from './bug-report/bug-report-client';
+import type { SideboardSuggestion } from './decks/client-deck-service';
 import type { DeckImportInput, DeckImportResult } from './decks/deck-service';
 import type { GuideInput, GuideSaveResult } from './decks/guide-service';
 import type { TelemetryResult } from './telemetry/telemetry-client';
+import type { ActiveDeck, ResolvedDeck } from './tracking/endstep-tracking';
 
 export interface StatsSummary {
   readonly matches: number;
@@ -51,12 +53,17 @@ interface ProtocolMap {
   'guides:list'(deckId: string): SideboardGuide[];
   'guide:save'(input: GuideInput): GuideSaveResult;
   'guide:delete'(id: string): void;
-  /** Main deck of the active deck (overlay: exact draw odds, ADR-0016); null without one. */
-  'deck:active-main'(): Array<{ name: string; count: number }> | null;
-  /** Name and main-deck size of the active deck (overlay, left column); null without one. */
-  'deck:active-info'(): { name: string; size: number } | null;
-  /** The guide of the active deck against an archetype (overlay, between games). */
-  'guide:active'(opponentArchetypeId: string): SideboardGuide | null;
+  /** The deck picked in the popup, with its current list (overlay: left column, exact odds); null without one. */
+  'deck:active'(): ActiveDeck | null;
+  /**
+   * The main deck the game client showed (registered for the match, or read when sideboarding),
+   * reconciled with the saved decks and saved when it changed (ADR-0025); re-validated here.
+   */
+  'deck:capture-match'(input: unknown): ResolvedDeck | null;
+  /** The saved deck the player's own cards seen so far match; nothing saved. Re-validated here. */
+  'deck:match-live'(input: unknown): ResolvedDeck | null;
+  /** Between games: the player's guide and their learnt swaps for (deck, opponent archetype). */
+  'sideboard:suggest'(input: { deckId: string | null; opponentArchetypeId: string }): SideboardSuggestion;
   'matches:list'(): Match[];
   'match:delete'(id: string): void;
   /** The player confirmed the opponent archetype after a match (feeds charts and opt-in telemetry). */

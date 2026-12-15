@@ -126,4 +126,21 @@ describe('enrichCompletedMatch', () => {
     expect(thin.match.deckId).toBeUndefined();
     expect(thin.deck).toBeUndefined();
   });
+
+  it('keeps the deck the game client linked during the match, and takes its format', () => {
+    const linked = match({ deckId: burn.id, deckLink: 'variant' });
+    const out = enrichCompletedMatch(linked, { ...base, activeDeck: undefined, decks: [burn] });
+    expect(out.deck).toBeUndefined();
+    expect(out.match).toMatchObject({
+      deckId: burn.id,
+      deckLink: 'variant',
+      format: 'modern',
+      formatSource: 'deck',
+    });
+    // The popup deck never overrides it.
+    const other = { ...burn, id: id(2), name: 'Other' };
+    expect(
+      enrichCompletedMatch(linked, { ...base, activeDeck: other, decks: [burn, other] }).match.deckId,
+    ).toBe(burn.id);
+  });
 });

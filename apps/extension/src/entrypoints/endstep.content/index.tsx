@@ -39,8 +39,10 @@ export default defineContentScript({
       saveMatch: (match) => sendMessage('match:save', match),
       setArchetype: (id, opponentArchetypeId) =>
         sendMessage('match:set-archetype', { id, opponentArchetypeId }),
-      activeDeck: () => sendMessage('deck:active-main', undefined),
+      activeDeck: () => sendMessage('deck:active', undefined),
       onActiveDeckChange: (callback) => activeDeckId.watch(() => callback()),
+      captureDeck: (input) => sendMessage('deck:capture-match', input),
+      recognizeDeck: (input) => sendMessage('deck:match-live', input),
       syncDeckLibrary: (decks) => sendMessage('deck:sync-library', [...decks]),
       report,
     });
@@ -90,7 +92,7 @@ export default defineContentScript({
               game={tracking.game}
               library={tracking.library}
               spectator={tracking.spectator}
-              guides={{ active: (archetypeId) => sendMessage('guide:active', archetypeId) }}
+              sideboard={{ suggest: (input) => sendMessage('sideboard:suggest', input) }}
               catalogue={catalogue}
               confirmation={{
                 store: tracking.confirmation,
@@ -99,10 +101,7 @@ export default defineContentScript({
               }}
               preference={overlayCollapsed}
               position={overlayPosition}
-              deck={{
-                active: () => sendMessage('deck:active-info', undefined),
-                onChange: (callback) => activeDeckId.watch(() => callback()),
-              }}
+              deck={tracking.deck}
               language={localePreference}
               languages={languages}
               theme={themePreference}

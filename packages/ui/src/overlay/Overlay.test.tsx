@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { demoOverlayModel, idleOverlayModel } from './demo-model';
@@ -33,39 +33,100 @@ describe('<Overlay />', () => {
     expect(screen.getByRole('button', { name: 'Collapse TapLens' })).toHaveFocus();
   });
 
-  it('shows both columns at once: my deck with draw odds, the opponent with archetype and cards', () => {
-    render(
-      <Overlay model={{ ...demoOverlayModel, deckName: 'Izzet Control', cardsDrawn: 19 }} locale="it" />,
-    );
+  it('shows both columns at once, one card per row: my deck with draw odds, the opponent with archetype and cards', () => {
+    render(<Overlay model={demoOverlayModel} locale="it" />);
     const deck = screen.getByRole('region', { name: 'Mio mazzo' });
     const opponent = screen.getByRole('region', { name: 'Avversario' });
-    expect(deck).toHaveTextContent('Izzet Control');
-    expect(deck).toHaveTextContent('41 carte nel grimorio · 19 pescate');
-    expect(deck).toHaveTextContent('Counterspell');
-    expect(deck).toHaveTextContent('10%'); // 4 / 41
+    expect(deck).toHaveTextContent('Azorius Control');
+    expect(deck).toHaveTextContent('Sincronizzato');
+    expect(deck).toHaveTextContent('41/60'); // library counter
+    expect(within(deck).getByText('Carte rimaste nel grimorio: 41 su 60')).toBeInTheDocument();
+    const rows = within(deck).getAllByRole('listitem');
+    expect(rows.map((r) => r.textContent?.slice(0, r.textContent.indexOf(', ')))).toEqual([
+      '7/9Island',
+      '4/4Counterspell',
+      '3/4Consider',
+      '2/3Memory Deluge',
+      '1/2Brazen Borrower',
+      '0/1Jace',
+    ]);
+    expect(rows[5]).toHaveTextContent('0/1Jace, the Mind Sculptor');
+    expect(rows[1]).toHaveTextContent('10%'); // 4 / 41
+    expect(rows[1]).toHaveTextContent('4 su 4 rimaste');
+    expect(rows[5]).not.toHaveTextContent('%'); // none left: stays in place, without odds
     expect(opponent).toHaveTextContent('Izzet Prowess');
     expect(opponent).toHaveTextContent('72%');
-    expect(opponent).toHaveTextContent('Monastery Swiftspear');
-    expect(opponent).not.toHaveTextContent(/Formato|Pauper|Modern/); // no format chip until it is known
+    expect(opponent).toHaveTextContent('Modern');
+    const seen = within(opponent).getAllByRole('listitem');
+    expect(seen[0]).toHaveTextContent('2×Monastery Swiftspear');
+    expect(within(opponent).getAllByRole('img', { name: 'Carta tipica di Izzet Prowess' })).toHaveLength(3);
     // Both columns scroll on their own and are keyboard-focusable (axe scrollable-region-focusable).
     expect(deck).toHaveAttribute('tabindex', '0');
     expect(opponent).toHaveAttribute('tabindex', '0');
   });
 
-  it('names the detected format and says when no deck is selected', () => {
-    render(<Overlay model={{ ...demoOverlayModel, format: 'modern' }} />);
-    expect(screen.getByRole('region', { name: 'Opponent' })).toHaveTextContent('Modern');
-    expect(screen.getByRole('region', { name: 'My deck' })).toHaveTextContent('No deck selected');
+  it('shows no format pill until the format is known', () => {
+    const { format: _, ...unknown } = demoOverlayModel;
+    render(<Overlay model={unknown} />);
+    expect(screen.getByRole('region', { name: 'Opponent' })).not.toHaveTextContent(/Pauper|Modern/);
+  });
+
+  it('labels a revision and a list not saved yet', () => {
+    const deck = demoOverlayModel.deck as NonNullable<typeof demoOverlayModel.deck>;
+    const { rerender } = render(
+      <Overlay
+        model={{ ...demoOverlayModel, deck: { ...deck, badge: { kind: 'revision', added: 2, removed: 1 } } }}
+      />,
+    );
+    const column = () => screen.getByRole('region', { name: 'My deck' });
+    expect(column()).toHaveTextContent('Rev +2/−1');
+    expect(column()).toHaveTextContent('2 cards in and 1 out, compared with your saved deck');
+    const { name: _, badge: __, ...unnamed } = deck;
+    rerender(<Overlay model={{ ...demoOverlayModel, deck: unnamed }} />);
+    expect(column()).toHaveTextContent('Your deck on the game client');
+    rerender(<Overlay model={{ ...demoOverlayModel, deck: { ...deck, badge: { kind: 'exact' } } }} />);
+    expect(column()).toHaveTextContent('Exact');
+  });
+
+  it('without a deck list, lists the cards drawn and played, never stuck on a picker hint', () => {
+    const { deck: _, ...model } = demoOverlayModel;
+    const { rerender } = render(<Overlay model={{ ...model, drawsUnavailable: 'no-deck' }} />);
+    const column = () => screen.getByRole('region', { name: 'My deck' });
+    expect(within(column()).getByRole('status')).toHaveTextContent(
+      'TapLens reads your deck from the game client',
+    );
+    expect(column()).not.toHaveTextContent(/popup/i);
+    rerender(
+      <Overlay
+        model={{
+          ...model,
+          ownCards: [
+            { name: 'Ephemerate', count: 2 },
+            { name: 'Island', count: 1 },
+          ],
+        }}
+      />,
+    );
+    expect(column()).toHaveTextContent('Drawn and played');
+    expect(
+      within(column())
+        .getAllByRole('listitem')
+        .map((r) => r.textContent),
+    ).toEqual(['2×Ephemerate', '1×Island']);
   });
 
   it('explains in one line why exact draw odds are not shown, with no numbers', () => {
-    const model = { ...demoOverlayModel, draws: [], drawsUnavailable: 'not-game-one' as const };
-    const { rerender } = render(<Overlay model={model} />);
-    const deck = screen.getByRole('region', { name: 'My deck' });
-    expect(screen.getByRole('status')).toHaveTextContent('Exact odds are shown in game 1 only');
-    expect(deck.textContent).not.toMatch(/%/);
-    rerender(<Overlay model={{ ...model, drawsUnavailable: 'no-deck' }} locale="it" />);
-    expect(screen.getByRole('status')).toHaveTextContent('Scegli il mazzo che stai giocando');
+    const deck = demoOverlayModel.deck as NonNullable<typeof demoOverlayModel.deck>;
+    const model = {
+      ...demoOverlayModel,
+      deck: { ...deck, rows: deck.rows.map(({ nextDraw: _, ...row }) => row) },
+      drawsUnavailable: 'order-known' as const,
+    };
+    render(<Overlay model={model} />);
+    const column = screen.getByRole('region', { name: 'My deck' });
+    expect(within(column).getByRole('status')).toHaveTextContent('odds are paused');
+    expect(column.textContent).not.toMatch(/%/);
+    expect(column).toHaveTextContent('4/4Counterspell'); // the rows stay
   });
 
   it('renders the idle state without columns', () => {
@@ -259,21 +320,56 @@ describe('<Overlay /> sideboard plan (Step 4)', () => {
           between: true,
           opponentCards: [{ name: 'Thoughtcast', count: 1 }],
           archetypes: [{ id: 'pauper-affinity', name: 'Affinity', confidence: 0.8 }],
-          draws: [],
           sideboard: {
             archetype: 'Affinity',
-            in: [{ name: 'Gorilla Shaman', count: 2 }],
-            out: [{ name: 'Lava Spike', count: 2 }],
-            notes: 'Keep Pyroblast on the draw',
+            guide: {
+              in: [{ name: 'Gorilla Shaman', count: 2 }],
+              out: [{ name: 'Lava Spike', count: 2 }],
+              notes: 'Keep Pyroblast on the draw',
+            },
+            learned: {
+              matches: 3,
+              in: [{ name: 'Pyroblast', count: 3 }],
+              out: [{ name: 'Rift Bolt', count: 3 }],
+            },
           },
         }}
       />,
     );
     expect(screen.getByText(/Between games/)).toBeInTheDocument();
     const plan = screen.getByRole('region', { name: 'Sideboard plan vs Affinity' });
-    expect(plan).toHaveTextContent('+2 Gorilla Shaman');
-    expect(plan).toHaveTextContent('−2 Lava Spike');
+    expect(plan).toHaveTextContent('+2Gorilla Shaman');
+    expect(plan).toHaveTextContent('−2Lava Spike');
+    expect(plan.textContent?.indexOf('Out')).toBeLessThan(plan.textContent?.indexOf('In') ?? 0);
     expect(plan).toHaveTextContent('Keep Pyroblast on the draw');
+    expect(plan).toHaveTextContent('Your last swaps vs Affinity');
+    expect(plan).toHaveTextContent('Recorded matches: 3');
+    expect(plan).toHaveTextContent('+3Pyroblast');
+  });
+
+  it('without a guide, shows the swaps learnt from the player’s own matches, and folds away', async () => {
+    const user = userEvent.setup();
+    render(
+      <Overlay
+        placement="inline"
+        model={{
+          status: 'in-game',
+          gameNumber: 3,
+          between: true,
+          opponentCards: [],
+          archetypes: [],
+          sideboard: {
+            archetype: 'Kuldotha Red',
+            learned: { matches: 1, in: [], out: [{ name: 'Preordain', count: 2 }] },
+          },
+        }}
+      />,
+    );
+    const plan = screen.getByRole('region', { name: 'Your last swaps vs Kuldotha Red' });
+    expect(plan).toHaveTextContent('−2Preordain');
+    expect(plan).not.toHaveTextContent('In');
+    await user.click(screen.getByRole('button', { name: 'Your last swaps vs Kuldotha Red' }));
+    expect(screen.queryByRole('region', { name: 'Your last swaps vs Kuldotha Red' })).not.toBeInTheDocument();
   });
 
   it('shows no plan section without a guide (zero clutter)', () => {
@@ -286,7 +382,6 @@ describe('<Overlay /> sideboard plan (Step 4)', () => {
           onThePlay: true,
           opponentCards: [],
           archetypes: [],
-          draws: [],
         }}
       />,
     );
@@ -309,7 +404,6 @@ describe('<Overlay /> post-match archetype question (Step 5)', () => {
           status: 'idle',
           opponentCards: [],
           archetypes: [],
-          draws: [],
           confirm: {
             options: [
               { id: 'pauper-affinity', name: 'Affinity', confidence: 0.7 },
@@ -334,7 +428,6 @@ describe('<Overlay /> post-match archetype question (Step 5)', () => {
           gameNumber: 1,
           opponentCards: [],
           archetypes: [],
-          draws: [],
           spectator: {
             players: [
               { number: 1, cards: [{ name: 'Mountain', count: 2 }] },
@@ -345,7 +438,7 @@ describe('<Overlay /> post-match archetype question (Step 5)', () => {
       />,
     );
     expect(screen.getByRole('status')).toHaveTextContent('Spectator mode — match won’t be recorded');
-    expect(screen.getByRole('region', { name: 'Player 1' })).toHaveTextContent('Mountain×2');
+    expect(screen.getByRole('region', { name: 'Player 1' })).toHaveTextContent('2×Mountain');
     expect(screen.getByRole('region', { name: 'Player 2' })).toHaveTextContent('No cards seen yet');
     expect(screen.queryByRole('region', { name: 'My deck' })).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Opponent' })).not.toBeInTheDocument();
@@ -358,7 +451,6 @@ describe('<Overlay /> post-match archetype question (Step 5)', () => {
       status: 'idle',
       opponentCards: [],
       archetypes: [],
-      draws: [],
       spectator: { players: [] },
     } as const;
     const { rerender } = render(<Overlay model={model} />);

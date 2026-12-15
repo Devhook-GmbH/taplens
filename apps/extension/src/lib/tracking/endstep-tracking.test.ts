@@ -86,6 +86,7 @@ describe('endstep.cc tracking (bridge → detector → tracker → local history
       onThePlay: false,
       phase: 'playing',
       opponentCards: ['Opt'],
+      ownCards: [],
     });
     expect(seen.at(0)).toBeNull();
   });
@@ -284,7 +285,17 @@ describe('exact draw odds: library store (ADR-0016)', () => {
       detector,
       saveMatch: async () => undefined,
       report: vi.fn(),
-      activeDeck,
+      activeDeck: async () => {
+        const mainboard = await activeDeck();
+        return mainboard
+          ? {
+              id: '00000000-0000-4000-8000-0000000000dd',
+              name: 'Test deck',
+              format: 'modern' as const,
+              mainboard,
+            }
+          : null;
+      },
       onActiveDeckChange: (callback) => {
         deckChanged = callback;
         return unwatch;
@@ -521,6 +532,218 @@ describe('spectator mode (a watched match is shown, never recorded)', () => {
     next.querySelector('[data-testid="game-root"]')?.remove();
     await flush();
     expect(saveMatch).toHaveBeenCalledTimes(1);
+    tracking.dispose();
+  });
+});
+
+describe('the player’s own deck (ADR-0025): client list, popup deck, live recognition', () => {
+  const msg = (...messages: unknown[]) =>
+    fromTap({ source: BRIDGE_SOURCE, version: 1, kind: 'messages', messages });
+  const resolved = {
+    deckId: '00000000-0000-4000-8000-0000000000aa',
+    name: 'Azorius Ephemerate',
+    format: 'pauper' as const,
+    badge: { kind: 'revision' as const, added: 2, removed: 2 },
+    link: 'variant' as const,
+    revisionId: '00000000-0000-4000-8000-0000000000ab',
+    mainboard: [{ name: 'Ephemerate', count: 4 }],
+  };
+  const own = (cards: Array<[number, string]>) => ({
+    kind: 'own-cards',
+    seat: '0',
+    librarySize: 50,
+    handSize: cards.length,
+    complete: true,
+    cards: cards.map(([id, name]) => ({ id, name, zone: 'hand' })),
+  });
+  const build = (deps: Partial<Parameters<typeof createEndstepTracking>[0]> = {}) => {
+    const app = document.createElement('div');
+    document.body.append(app);
+    app.insertAdjacentHTML('beforeend', GAME_HTML);
+    const detector = new MatchDetector(document, undefined, { schedule: (cb) => queueMicrotask(cb) });
+    const saved: Match[] = [];
+    const report = vi.fn();
+    const tracking = createEndstepTracking({
+      win: window,
+      detector,
+      saveMatch: async (m) => {
+        saved.push(m);
+      },
+      report,
+      now: () => new Date('2026-12-15T12:00:00.000Z'),
+      newId: () => '00000000-0000-4000-8000-000000000042',
+      ...deps,
+    });
+    detector.start();
+    return { tracking, saved, report };
+  };
+
+  it('sends the client’s list to the background once, links the match and shows the deck', async () => {
+    const captureDeck = vi.fn(async () => resolved);
+    const { tracking, saved } = build({ captureDeck });
+    await flush();
+    msg(
+      { kind: 'match-format', format: 'pauper' },
+      {
+        kind: 'own-decklist',
+        mainboard: [
+          { name: 'Ephemerate', count: 4 },
+          { name: 'Island', count: 56 },
+        ],
+      },
+      {
+        kind: 'score',
+        gameNumber: 1,
+        gamesPerMatch: 1,
+        winsBySeat: [0, 0],
+        isMatchOver: false,
+        active: true,
+        turnNumber: 0,
+        activeSeat: '0',
+      },
+      { kind: 'game-started', firstSeat: '0' },
+    );
+    msg(own([[1, 'Ephemerate']]));
+    await flush();
+    expect(captureDeck).toHaveBeenCalledTimes(1);
+    expect(captureDeck).toHaveBeenCalledWith({
+      format: 'pauper',
+      mainboard: [
+        { name: 'Ephemerate', count: 4 },
+        { name: 'Island', count: 56 },
+      ],
+      sideboard: [],
+    });
+    expect(tracking.deck.current).toMatchObject({
+      source: 'client',
+      deckId: resolved.deckId,
+      name: 'Azorius Ephemerate',
+      badge: { kind: 'revision', added: 2, removed: 2 },
+    });
+    msg({ kind: 'game-outcome', winnerSeat: '0' });
+    await flush();
+    expect(saved[0]).toMatchObject({
+      deckId: resolved.deckId,
+      deckLink: 'variant',
+      deckRevisionId: resolved.revisionId,
+    });
+    tracking.dispose();
+  });
+
+  it('a failed capture is one diagnostic line; the list still drives the column, unnamed', async () => {
+    const { tracking, report } = build({
+      captureDeck: () => Promise.reject(new Error('background restarting')),
+    });
+    await flush();
+    msg(
+      { kind: 'own-decklist', mainboard: [{ name: 'Ephemerate', count: 4 }] },
+      { kind: 'game-started', firstSeat: '0' },
+    );
+    await flush();
+    expect(report).toHaveBeenCalledWith('warn', 'decks.capture-failed', expect.any(String));
+    expect(tracking.deck.current).toMatchObject({ source: 'client', deckId: null, name: null });
+    tracking.dispose();
+  });
+
+  it('the popup deck, then live recognition from the cards seen, when the client shows no list', async () => {
+    let picked: {
+      id: string;
+      name: string;
+      format: 'pauper';
+      mainboard: Array<{ name: string; count: number }>;
+    } | null = {
+      id: '00000000-0000-4000-8000-0000000000cc',
+      name: 'Picked',
+      format: 'pauper',
+      mainboard: [{ name: 'Island', count: 60 }],
+    };
+    let changed: () => void = () => undefined;
+    const recognizeDeck = vi.fn(async () => ({ ...resolved, badge: { kind: 'exact' as const } }));
+    const { tracking } = build({
+      activeDeck: async () => picked,
+      onActiveDeckChange: (cb) => {
+        changed = cb;
+        return () => undefined;
+      },
+      recognizeDeck,
+    });
+    await flush();
+    msg({ kind: 'game-started', firstSeat: '0' });
+    await flush();
+    expect(tracking.deck.current).toMatchObject({ source: 'active', name: 'Picked' });
+    picked = null;
+    changed();
+    await flush();
+    expect(tracking.deck.current).toBeNull();
+    msg(
+      own([
+        [1, 'Ephemerate'],
+        [2, 'Mulldrifter'],
+        [3, 'Augur of Bolas'],
+        [4, 'Archaeomancer'],
+      ]),
+    );
+    await flush();
+    expect(recognizeDeck).not.toHaveBeenCalled(); // too little evidence yet
+    msg(
+      own([
+        [1, 'Ephemerate'],
+        [2, 'Mulldrifter'],
+        [3, 'Augur of Bolas'],
+        [4, 'Archaeomancer'],
+        [5, 'Counterspell'],
+      ]),
+    );
+    await flush();
+    expect(recognizeDeck).toHaveBeenCalledTimes(1);
+    expect(tracking.deck.current).toMatchObject({ source: 'recognized', name: 'Azorius Ephemerate' });
+    msg(
+      own([
+        [1, 'Ephemerate'],
+        [2, 'Mulldrifter'],
+        [3, 'Augur of Bolas'],
+        [4, 'Archaeomancer'],
+        [5, 'Counterspell'],
+        [6, 'Preordain'],
+      ]),
+    );
+    await flush();
+    expect(recognizeDeck).toHaveBeenCalledTimes(1); // asked again only after more new names
+    tracking.dispose();
+  });
+
+  it('a failing live recognition leaves the cards-seen fallback', async () => {
+    const recognizeDeck = vi.fn(() => Promise.reject(new Error('gone')));
+    const { tracking } = build({ recognizeDeck });
+    await flush();
+    msg({ kind: 'game-started', firstSeat: '0' });
+    msg(
+      own([
+        [1, 'A'],
+        [2, 'B'],
+        [3, 'C'],
+        [4, 'D'],
+        [5, 'E'],
+      ]),
+    );
+    await flush();
+    expect(recognizeDeck).toHaveBeenCalled();
+    expect(tracking.deck.current).toBeNull();
+    expect(tracking.game.current?.ownCards).toHaveLength(5);
+    tracking.dispose();
+  });
+
+  it('never captures while spectating', async () => {
+    const captureDeck = vi.fn(async () => resolved);
+    const { tracking } = build({ captureDeck });
+    await flush();
+    msg(
+      { kind: 'spectator', reason: 'flag' },
+      { kind: 'own-decklist', mainboard: [{ name: 'Ephemerate', count: 4 }] },
+    );
+    await flush();
+    expect(captureDeck).not.toHaveBeenCalled();
+    expect(tracking.deck.current).toBeNull();
     tracking.dispose();
   });
 });

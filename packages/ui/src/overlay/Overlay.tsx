@@ -13,7 +13,7 @@ import {
 import { LensIcon } from '../icons/LensIcon';
 import { type OverlayLabels, overlayLabels } from './i18n';
 import type { Point } from './position';
-import type { DrawsUnavailableReason, OverlayViewModel } from './types';
+import type { DeckBadge, DrawsUnavailableReason, OverlayViewModel } from './types';
 import { useOverlayPosition } from './use-overlay-position';
 
 export interface OverlayProps {
@@ -277,7 +277,7 @@ export const Overlay = ({
           <div className="grid gap-2 px-3 pb-3 @lg:grid-cols-2">
             {model.spectator.players.map((player) => (
               <Column key={player.number} title={interpolate(labels.spectatorPlayer, { n: player.number })}>
-                <CardChips cards={player.cards} labels={labels} />
+                <CardRows cards={player.cards} labels={labels} tone="flare" />
               </Column>
             ))}
           </div>
@@ -320,30 +320,33 @@ export const Overlay = ({
           <p className="px-4 pb-5 text-sm leading-relaxed text-ink-300">{labels.idleHint}</p>
         )
       ) : (
-        <div className="grid gap-2 px-3 pb-3 @lg:grid-cols-2">
-          <Column title={labels.deckColumn}>
-            <DeckColumn model={model} labels={labels} percent={percent} />
-          </Column>
-          <Column
-            title={labels.opponentColumn}
-            aside={
-              // Only once known: an "unknown" label would be clutter during play.
-              model.format &&
-              model.format !== 'other' && (
-                <span className="rounded-full border border-ink-50/10 px-2 py-0.5 text-[0.6875rem] text-ink-200">
-                  {formatName(model.format)}
-                </span>
-              )
-            }
-          >
-            <OpponentColumn
-              model={model}
-              labels={labels}
-              percent={percent}
-              onOverride={onOverrideArchetype}
-            />
-          </Column>
-        </div>
+        <>
+          {model.sideboard && <SideboardPanel plan={model.sideboard} labels={labels} />}
+          <div className="grid gap-2 px-3 pb-3 @lg:grid-cols-2">
+            <Column title={labels.deckColumn} aside={<LibraryCount model={model} labels={labels} />}>
+              <DeckColumn model={model} labels={labels} percent={percent} />
+            </Column>
+            <Column
+              title={labels.opponentColumn}
+              aside={
+                // Only once known: an "unknown" label would be clutter during play.
+                model.format &&
+                model.format !== 'other' && (
+                  <span className="rounded-full border border-ink-50/10 px-2 py-0.5 text-[0.6875rem] text-ink-200">
+                    {formatName(model.format)}
+                  </span>
+                )
+              }
+            >
+              <OpponentColumn
+                model={model}
+                labels={labels}
+                percent={percent}
+                onOverride={onOverrideArchetype}
+              />
+            </Column>
+          </div>
+        </>
       )}
     </section>
   );
@@ -411,80 +414,170 @@ const DRAWS_UNAVAILABLE = {
   waiting: 'oddsWaiting',
 } as const satisfies Record<DrawsUnavailableReason, keyof OverlayLabels>;
 
-const DeckColumn = ({ model, labels, percent }: PanelProps) => (
-  <>
-    <p
-      className={cx(
-        'truncate',
-        model.deckName
-          ? 'font-display text-base font-semibold tracking-tight text-lens-300'
-          : 'text-sm text-ink-300',
-      )}
+/** One card per row: 26px, never wrapping, in a stable order (rows never jump during play). */
+const rowClass =
+  'relative grid h-6.5 items-center gap-2 overflow-hidden rounded-md px-1.5 text-[0.8125rem] leading-none';
+
+const BADGE = {
+  exact: ['badgeExact', 'badgeExactHint'],
+  synced: ['badgeSynced', 'badgeSyncedHint'],
+  revision: ['badgeRevision', 'badgeRevisionHint'],
+} as const satisfies Record<DeckBadge['kind'], readonly [keyof OverlayLabels, keyof OverlayLabels]>;
+
+const Badge = ({ badge, labels }: { badge: DeckBadge; labels: OverlayLabels }) => {
+  const [text, hint] = BADGE[badge.kind];
+  const values = badge.kind === 'revision' ? { added: badge.added, removed: badge.removed } : {};
+  return (
+    <span
+      title={interpolate(labels[hint], values)}
+      className="shrink-0 rounded-full border border-lens-400/30 px-1.5 py-0.5 font-mono text-[0.625rem] text-lens-300 tabular-nums"
     >
-      {model.deckName ?? labels.noActiveDeck}
-    </p>
-    {model.librarySize !== undefined && (
-      <p className="mt-0.5 text-[0.6875rem] text-ink-300 tabular-nums">
-        {interpolate(labels.library, { n: model.librarySize })}
-        {model.cardsDrawn !== undefined && ` · ${interpolate(labels.drawn, { n: model.cardsDrawn })}`}
-      </p>
-    )}
-    <div className="mt-3">
-      <SectionTitle>{labels.nextDraw}</SectionTitle>
-      {model.draws.length === 0 && model.drawsUnavailable && (
-        <p role="status" className="text-sm text-ink-300">
+      {interpolate(labels[text], values)}
+      <span className="sr-only">: {interpolate(labels[hint], values)}</span>
+    </span>
+  );
+};
+
+const DeckColumn = ({ model, labels, percent }: PanelProps) => {
+  const deck = model.deck;
+  if (!deck)
+    return (
+      <>
+        {model.ownCards && model.ownCards.length > 0 && (
+          <>
+            <SectionTitle>{labels.ownCardsTitle}</SectionTitle>
+            <CardRows cards={model.ownCards} labels={labels} tone="lens" />
+          </>
+        )}
+        <p role="status" className="mt-2 text-xs leading-relaxed text-ink-300">
+          {labels.oddsNoDeck}
+        </p>
+      </>
+    );
+  const best = Math.max(0, ...deck.rows.map((r) => r.nextDraw ?? 0));
+  return (
+    <>
+      <div className="mb-2 flex min-w-0 items-center gap-2">
+        <p className="min-w-0 flex-1 truncate font-display text-base font-semibold tracking-tight text-lens-300">
+          {deck.name ?? labels.unnamedDeck}
+        </p>
+        {deck.badge && <Badge badge={deck.badge} labels={labels} />}
+      </div>
+      {model.drawsUnavailable && model.drawsUnavailable !== 'no-deck' && (
+        <p role="status" className="mb-1.5 text-xs text-ink-300">
           {labels[DRAWS_UNAVAILABLE[model.drawsUnavailable]]}
         </p>
       )}
-      <ul className="space-y-0.5">
-        {model.draws.map((draw) => (
-          <li key={draw.card} className="relative overflow-hidden rounded-lg px-2 py-1">
-            <Bar value={Math.max(0.04, draw.nextDraw)} tone="lens" className="absolute inset-0 h-full" />
-            <span className="relative flex items-center justify-between gap-2 text-sm">
-              <span className="truncate text-ink-100">{draw.card}</span>
-              <span className="flex shrink-0 items-baseline gap-2">
-                <span className="text-[0.6875rem] text-ink-300">
-                  {interpolate(labels.copiesLeft, { n: draw.copiesLeft })}
-                </span>
-                <span className="w-9 text-right font-mono text-lens-300 tabular-nums">
-                  {percent.format(draw.nextDraw)}
+      <ul className="space-y-px">
+        {deck.rows.map((row) => {
+          const gone = row.left === 0;
+          const odds = row.nextDraw !== undefined && !gone;
+          return (
+            <li
+              key={row.card}
+              className={cx(rowClass, 'grid-cols-[2.25rem_minmax(0,1fr)_2.5rem]', gone && 'text-ink-400')}
+            >
+              {odds && best > 0 && (
+                <Bar
+                  value={Math.max(0.04, (row.nextDraw ?? 0) / best)}
+                  tone="lens"
+                  className="absolute inset-0 h-full"
+                />
+              )}
+              <span
+                aria-hidden="true"
+                className={cx(
+                  'relative font-mono text-[0.6875rem] tabular-nums',
+                  gone ? 'text-ink-400' : 'text-lens-300',
+                )}
+              >
+                {row.left}/{row.total}
+              </span>
+              <span className={cx('relative truncate', !gone && 'text-ink-100')}>
+                {row.card}
+                <span className="sr-only">
+                  {`, ${interpolate(labels.rowLeft, { left: row.left, total: row.total })}`}
+                  {odds &&
+                    `, ${interpolate(labels.rowNextDraw, { chance: percent.format(row.nextDraw ?? 0) })}`}
                 </span>
               </span>
-            </span>
-          </li>
-        ))}
+              <span
+                aria-hidden="true"
+                className="relative text-right font-mono text-xs text-lens-300 tabular-nums"
+              >
+                {odds ? percent.format(row.nextDraw ?? 0) : ''}
+              </span>
+            </li>
+          );
+        })}
       </ul>
-    </div>
-  </>
-);
+    </>
+  );
+};
 
-const PlanList = ({
+/** Library counter for the deck column header: cards left of the deck size. */
+const LibraryCount = ({ model, labels }: { model: OverlayViewModel; labels: OverlayLabels }) =>
+  model.deck?.librarySize === undefined ? null : (
+    <span className="font-mono text-[0.6875rem] text-ink-200 tabular-nums">
+      <span aria-hidden="true">
+        {model.deck.librarySize}/{model.deck.total}
+      </span>
+      <span className="sr-only">
+        {interpolate(labels.libraryCount, { left: model.deck.librarySize, total: model.deck.total })}
+      </span>
+    </span>
+  );
+
+const PlanRows = ({
   title,
   cards,
   sign,
 }: {
   title: string;
   cards: ReadonlyArray<{ name: string; count: number }>;
-  sign: string;
+  sign: '+' | '−';
+}) =>
+  cards.length === 0 ? null : (
+    <div className="min-w-0">
+      <p className="mb-0.5 text-[0.6875rem] font-medium tracking-wide text-ink-300 uppercase">{title}</p>
+      <ul className="space-y-px">
+        {cards.map((card) => (
+          <li key={card.name} className={cx(rowClass, 'grid-cols-[2rem_minmax(0,1fr)] px-0')}>
+            <span
+              className={cx(
+                'font-mono text-xs tabular-nums',
+                sign === '+' ? 'text-lens-300' : 'text-flare-300',
+              )}
+            >
+              {sign}
+              {card.count}
+            </span>
+            <span className="truncate text-ink-100">{card.name}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+
+/** OUT then IN, side by side: what to take out of the main deck, what to bring in. */
+const Plan = ({
+  plan,
+  labels,
+}: {
+  plan: {
+    in: ReadonlyArray<{ name: string; count: number }>;
+    out: ReadonlyArray<{ name: string; count: number }>;
+  };
+  labels: OverlayLabels;
 }) => (
-  <div>
-    <p className="text-[0.6875rem] font-medium tracking-wide text-ink-300 uppercase">{title}</p>
-    <ul className="mt-1 space-y-0.5 text-xs text-ink-100">
-      {cards.map((card) => (
-        <li key={card.name}>
-          <span className="font-mono tabular-nums text-lens-300">
-            {sign}
-            {card.count}
-          </span>{' '}
-          {card.name}
-        </li>
-      ))}
-    </ul>
+  <div className="grid grid-cols-2 gap-3">
+    <PlanRows title={labels.sideOut} cards={plan.out} sign="−" />
+    <PlanRows title={labels.sideIn} cards={plan.in} sign="+" />
   </div>
 );
 
 /** Between games (game 2+): the player's plan, open by default, folds away with one click. */
-const SideboardDrawer = ({
+const SideboardPanel = ({
   plan,
   labels,
 }: {
@@ -493,10 +586,12 @@ const SideboardDrawer = ({
 }) => {
   const [open, setOpen] = useState(true);
   const id = useId();
-  const title = interpolate(labels.sideboardPlan, { archetype: plan.archetype });
+  const title = interpolate(plan.guide ? labels.sideboardPlan : labels.learnedTitle, {
+    archetype: plan.archetype,
+  });
   return (
-    <div className="mb-3 rounded-xl border border-lens-400/20 bg-lens-400/6">
-      <h3>
+    <div className="mx-3 mb-2 rounded-xl border border-lens-400/20 bg-lens-400/6">
+      <h2>
         <button
           type="button"
           aria-expanded={open}
@@ -522,14 +617,30 @@ const SideboardDrawer = ({
             />
           </svg>
         </button>
-      </h3>
+      </h2>
       {open && (
-        <section id={id} aria-label={title} className="px-3 pb-3">
-          <div className="grid grid-cols-2 gap-3">
-            <PlanList title={labels.sideIn} cards={plan.in} sign="+" />
-            <PlanList title={labels.sideOut} cards={plan.out} sign="−" />
-          </div>
-          {plan.notes && <p className="mt-2 text-xs leading-relaxed text-ink-200">{plan.notes}</p>}
+        <section id={id} aria-label={title} className="space-y-3 px-3 pb-3">
+          {plan.guide && (
+            <div>
+              <Plan plan={plan.guide} labels={labels} />
+              {plan.guide.notes && (
+                <p className="mt-2 text-xs leading-relaxed text-ink-200">{plan.guide.notes}</p>
+              )}
+            </div>
+          )}
+          {plan.learned && (
+            <div className={cx(plan.guide && 'border-t border-ink-50/8 pt-2')}>
+              <p className="mb-1 flex flex-wrap items-baseline justify-between gap-x-2 text-xs text-ink-300">
+                {plan.guide && (
+                  <span className="font-semibold text-lens-300">
+                    {interpolate(labels.learnedTitle, { archetype: plan.archetype })}
+                  </span>
+                )}
+                <span>{interpolate(labels.learnedFrom, { n: plan.learned.matches })}</span>
+              </p>
+              <Plan plan={plan.learned} labels={labels} />
+            </div>
+          )}
         </section>
       )}
     </div>
@@ -546,43 +657,37 @@ const OpponentColumn = ({
   const override = model.archetypeOverride;
   const options = model.archetypeOptions ?? [];
   const selectId = useId();
+  const likely = override?.name ?? top?.name;
   return (
     <>
-      {model.sideboard && <SideboardDrawer plan={model.sideboard} labels={labels} />}
       {(override || top) && (
-        <div>
-          <SectionTitle>{labels.likelyArchetype}</SectionTitle>
-          <div className="rounded-xl border border-flare-400/20 bg-flare-400/6 p-2.5">
-            <div className="flex items-baseline justify-between gap-2">
-              <span className="truncate font-display text-lg font-semibold tracking-tight text-flare-300">
-                {override ? override.name : top?.name}
-              </span>
-              <span className="shrink-0 font-mono text-sm text-flare-300 tabular-nums">
-                {override ? labels.setByYou : top && percent.format(top.confidence)}
-              </span>
-            </div>
-            {!override && top && <Bar value={top.confidence} tone="flare" className="mt-2 h-1" />}
-            {override
-              ? model.archetypes.length > 0 && (
-                  <p className="mt-1.5 text-xs text-ink-300">
-                    {interpolate(labels.estimates, {
-                      list: model.archetypes
-                        .map((a) => `${a.name} ${percent.format(a.confidence)}`)
-                        .join(' · '),
-                    })}
-                  </p>
-                )
-              : rest.length > 0 && (
-                  <p className="mt-2 text-xs text-ink-300">
-                    {rest.map((a) => `${a.name} ${percent.format(a.confidence)}`).join(' · ')}
-                  </p>
-                )}
+        <div className="rounded-lg border border-flare-400/20 bg-flare-400/6 px-2.5 py-2">
+          <p className="sr-only">{labels.likelyArchetype}</p>
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="truncate font-display text-base font-semibold tracking-tight text-flare-300">
+              {likely}
+            </span>
+            <span className="shrink-0 font-mono text-xs text-flare-300 tabular-nums">
+              {override ? labels.setByYou : top && percent.format(top.confidence)}
+            </span>
           </div>
+          {!override && top && <Bar value={top.confidence} tone="flare" className="mt-1.5 h-1" />}
+          {(override ? model.archetypes : rest).length > 0 && (
+            <p className="mt-1 truncate text-[0.6875rem] text-ink-300">
+              {(override
+                ? (list: string) => interpolate(labels.estimates, { list })
+                : (list: string) => list)(
+                (override ? model.archetypes : rest)
+                  .map((a) => `${a.name} ${percent.format(a.confidence)}`)
+                  .join(' · '),
+              )}
+            </p>
+          )}
         </div>
       )}
       {onOverride && options.length > 0 && (
-        <div className="mt-2 flex items-center gap-2">
-          <label htmlFor={selectId} className="shrink-0 text-xs text-ink-300">
+        <div className="mt-1.5 flex items-center gap-2">
+          <label htmlFor={selectId} className="sr-only">
             {labels.overrideLabel}
           </label>
           <select
@@ -590,7 +695,7 @@ const OpponentColumn = ({
             value={override?.id ?? ''}
             onChange={(event) => onOverride(event.target.value || null)}
             className={cx(
-              'min-h-8 min-w-0 flex-1 cursor-pointer truncate rounded-lg border border-ink-50/10 bg-ink-800 px-2 text-xs text-ink-50 pointer-coarse:min-h-11',
+              'h-7 min-w-0 flex-1 cursor-pointer truncate rounded-md border border-ink-50/10 bg-ink-800 px-1.5 text-xs text-ink-50 pointer-coarse:min-h-11',
               ring,
             )}
           >
@@ -603,27 +708,54 @@ const OpponentColumn = ({
           </select>
         </div>
       )}
-      <div className="mt-3">
+      <div className="mt-2.5">
         <SectionTitle>{labels.cardsSeen}</SectionTitle>
-        <CardChips cards={model.opponentCards} labels={labels} />
+        <CardRows cards={model.opponentCards} labels={labels} tone="flare" archetype={likely} />
       </div>
     </>
   );
 };
 
-/** Cards seen in public zones, as chips (copies counted). */
-const CardChips = ({ cards, labels }: { cards: OverlayViewModel['opponentCards']; labels: OverlayLabels }) =>
+/** Cards seen, one per row: copies, name, and a mark on the likely archetype's signature cards. */
+const CardRows = ({
+  cards,
+  labels,
+  tone,
+  archetype,
+}: {
+  cards: ReadonlyArray<{ name: string; count: number; signature?: boolean }>;
+  labels: OverlayLabels;
+  tone: 'flare' | 'lens';
+  archetype?: string | undefined;
+}) =>
   cards.length === 0 ? (
     <p className="text-sm text-ink-300">{labels.noCardsYet}</p>
   ) : (
-    <ul className="flex flex-wrap gap-1.5">
+    <ul className="space-y-px">
       {cards.map((card) => (
-        <li
-          key={card.name}
-          className="rounded-md border border-ink-50/6 bg-ink-800 px-2 py-1 text-xs text-ink-100"
-        >
-          {card.name}
-          {card.count > 1 && <span className="ml-1 font-mono text-flare-300">×{card.count}</span>}
+        <li key={card.name} className={cx(rowClass, 'grid-cols-[1.75rem_minmax(0,1fr)_0.75rem]')}>
+          <span
+            className={cx(
+              'font-mono text-[0.6875rem] tabular-nums',
+              tone === 'flare' ? 'text-flare-300' : 'text-lens-300',
+            )}
+          >
+            {card.count}×
+          </span>
+          <span className="truncate text-ink-100">{card.name}</span>
+          {card.signature && archetype ? (
+            <svg
+              viewBox="0 0 12 12"
+              className="size-2.5 text-flare-400"
+              role="img"
+              aria-label={interpolate(labels.signatureCard, { archetype })}
+            >
+              <title>{interpolate(labels.signatureCard, { archetype })}</title>
+              <path d="M6 1 11 6 6 11 1 6Z" fill="currentColor" />
+            </svg>
+          ) : (
+            <span />
+          )}
         </li>
       ))}
     </ul>

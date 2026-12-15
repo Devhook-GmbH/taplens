@@ -9,4 +9,10 @@ export {
   type Point as OverlayPosition,
   parsePosition as parseOverlayPosition,
 } from './overlay/position';
-export type { DrawsUnavailableReason, OverlayStatus, OverlayViewModel } from './overlay/types';
+export type {
+  DeckBadge,
+  DeckRow,
+  DrawsUnavailableReason,
+  OverlayStatus,
+  OverlayViewModel,
+} from './overlay/types';
