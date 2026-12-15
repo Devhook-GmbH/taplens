@@ -6,7 +6,7 @@
 | Preferenze (overlay, consenso statistiche, lingua) | `chrome.storage.local`  | No                                                            |
 | Lingua scelta sul sito              | `localStorage` del browser | No (strettamente necessaria, nessun cookie)                  |
 | Carte proprie viste, mazzi rilevati e revisioni (ADR-0019) | IndexedDB (estensione) | No (solo con sync esplicito dell'account facoltativo); mai nella telemetria |
-| Lista del proprio mazzo, formato e cambi di sideboard letti dal client di gioco (ADR-0025) | IndexedDB (estensione) | No (solo con sync esplicito dell'account facoltativo); mai nella telemetria; dell'avversario solo le carte pubbliche |
+| Lista del proprio mazzo, formato e cambi di sideboard letti dal client di gioco (ADR-0025) | IndexedDB (estensione) | No (solo con sync esplicito dell'account facoltativo); mai nella telemetria; dell'avversario solo le carte pubbliche e quelle che il client gli mostra rivelate (ADR-0028) |
 | Catalogo archetipi (dati pubblici)  | asset dell'estensione + `chrome.storage.local` | Nessun dato esce: `GET` al nostro sito al massimo 1 volta al giorno, fuori dai match, senza cookie, identificativi né referrer (ETag) |
 | Tutti i propri mazzi salvati su endstep.cc, cartelle comprese (ADR-0026) | IndexedDB (estensione) + indice `decks.endstep-index.v1` | No: letti dalla pagina con i soli cookie del browser (mai header o token), nuovi o cambiati soltanto; restano sul dispositivo |
 | Metagame pubblico di endstep.cc (ADR-0026) | `chrome.storage.local` (`metagame.endstep.v1`) | Nessun dato esce: `GET` all'API pubblica di endstep.cc dal background, senza cookie né referrer, max 1 volta l'ora, entro i limiti di frequenza del client |

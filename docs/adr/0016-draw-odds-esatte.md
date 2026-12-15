@@ -1,6 +1,6 @@
 # ADR-0016 — Draw odds esatte dalle proprie carte
 
-**Stato:** accettata · 2026-12-14 (implementata: `packages/shared/src/endstep/own-library.ts`,
+**Stato:** accettata · 2026-12-14, punto 2 modificato da ADR-0028 (odds approssimate) (implementata: `packages/shared/src/endstep/own-library.ts`,
 `protocol.ts`, `apps/extension/src/lib/tracking`)
 
 **Contesto.** Le probabilità di pescata (ipergeometrica, `domain/probability.ts`) erano spente: non
