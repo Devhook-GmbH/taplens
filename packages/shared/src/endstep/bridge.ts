@@ -17,6 +17,7 @@ export { BRIDGE_SOURCE, BRIDGE_VERSION };
 const Seat = z.string().check(z.regex(/^[0-7]$/));
 const Count = z.int().check(z.minimum(0), z.maximum(99));
 const CardId = z.int().check(z.minimum(0), z.maximum(1_000_000));
+const CardName = z.string().check(z.trim(), z.minLength(1), z.maxLength(200));
 
 export const PublicGameMessageSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('game-started'), firstSeat: Seat }),
@@ -61,6 +62,27 @@ export const PublicGameMessageSchema = z.discriminatedUnion('kind', [
       .check(z.maxLength(MAX_OWN_CARDS)),
   }),
   z.strictObject({
+    kind: z.literal('own-decklist'),
+    mainboard: z
+      .array(z.strictObject({ name: CardName, count: z.int().check(z.minimum(1), z.maximum(MAX_OWN_CARDS)) }))
+      .check(z.minLength(1), z.maxLength(MAX_OWN_CARDS)),
+  }),
+  z
+    .strictObject({
+      kind: z.literal('sideboarding'),
+      options: z.array(CardName).check(z.minLength(1), z.maxLength(MAX_OWN_CARDS)),
+      mainCount: z.int().check(z.minimum(1), z.maximum(MAX_OWN_CARDS)),
+    })
+    .check(z.refine((m) => m.mainCount <= m.options.length, { message: 'mainCount beyond the options' })),
+  z.strictObject({
+    kind: z.literal('sideboard-submitted'),
+    kept: z.nullable(
+      z
+        .array(z.int().check(z.minimum(0), z.maximum(MAX_OWN_CARDS - 1)))
+        .check(z.minLength(1), z.maxLength(MAX_OWN_CARDS)),
+    ),
+  }),
+  z.strictObject({
     kind: z.literal('library-touched'),
     seat: Seat,
     reason: z.enum(['to-library', 'revealed']),
@@ -82,8 +104,8 @@ export const BridgeEnvelopeSchema = z.discriminatedUnion('kind', [
     kind: z.literal('unsupported-protocol'),
   }),
   /**
-   * The viewer's saved decks, when the client loads them. Posted only by the deck-library capture,
-   * which stays off until the client's deck traffic is mapped (ADR-0022): nothing posts it today.
+   * The viewer's saved decks, when the client loads one (ADR-0022, ADR-0025): posted by the fetch tap
+   * after the deck-library projection.
    */
   z.strictObject({
     source: z.literal(BRIDGE_SOURCE),

@@ -1,0 +1,245 @@
+import { describe, expect, it } from 'vitest';
+import { BRIDGE_SOURCE, BridgeEnvelopeSchema } from '../endstep/bridge.ts';
+import { API_CONTRACT } from '../endstep/contract.ts';
+import { projectDeckLibrary } from '../endstep/deck-library-projection.ts';
+import { projectMatchDetails } from '../endstep/match-details-projection.ts';
+import { type PublicGameMessage, projectFrame, projectOutgoingFrame } from '../endstep/protocol.ts';
+
+const messages = (frame: unknown): PublicGameMessage[] => {
+  const p = projectFrame(JSON.stringify(frame));
+  return p.kind === 'messages' ? [...p.messages] : [];
+};
+const envelope = (list: readonly PublicGameMessage[]) => ({
+  source: BRIDGE_SOURCE,
+  version: 1,
+  kind: 'messages',
+  messages: list,
+});
+
+const MAIN = ['Thoughtcast', 'Thoughtcast', 'Galvanic Blast', 'Galvanic Blast', 'Myr Enforcer', 'Island'];
+const SIDE = ['Pyroblast', 'Pyroblast', 'Duress'];
+const prompt = (extra: Record<string, unknown> = {}) => ({
+  type: 'CHOOSE_CARDS',
+  contextType: 'sideboard',
+  cardOptions: [...MAIN, ...SIDE].map((name, i) => ({ id: 100 + i, name, oracleText: 'secret' })),
+  min: MAIN.length,
+  max: MAIN.length,
+  sideboardState: { mainCount: MAIN.length, mode: 'SIDEBOARD', self: 'EDITING', opponent: 'EDITING' },
+  ...extra,
+});
+
+describe('match format from the client (Premodern and every format, ADR-0025)', () => {
+  it('reads formatId from a match status frame, which carries no protocol version', () => {
+    expect(
+      messages({ type: 'MATCH_STATUS', payload: { matchId: 'm', status: 'active', formatId: 'Premodern' } }),
+    ).toEqual([{ kind: 'match-format', format: 'premodern' }]);
+  });
+
+  it('ignores the game kind ("constructed") and never disables tracking on a status frame', () => {
+    const p = projectFrame(JSON.stringify({ type: 'MATCH_STATUS', payload: { format: 'constructed' } }));
+    expect(p).toEqual({ kind: 'ignored' });
+  });
+
+  it('prefers formatId over format in a full state', () => {
+    const [format] = messages({
+      type: 'GAME_STATE',
+      protocolVersion: 1,
+      payload: { format: 'constructed', formatId: 'Pauper', players: [] },
+    });
+    expect(format).toEqual({ kind: 'match-format', format: 'pauper' });
+  });
+});
+
+describe('sideboarding prompt (the viewer’s own deck between games)', () => {
+  it('projects names in prompt order and the main-deck count from a full state', () => {
+    const projected = messages({
+      type: 'GAME_STATE',
+      protocolVersion: 1,
+      payload: { pendingAction: prompt() },
+    });
+    expect(projected).toEqual([
+      { kind: 'sideboarding', options: [...MAIN, ...SIDE], mainCount: MAIN.length },
+    ]);
+    expect(BridgeEnvelopeSchema.safeParse(envelope(projected)).success).toBe(true);
+    expect(JSON.stringify(projected)).not.toContain('secret');
+  });
+
+  it('reads the prompt from a delta, and parses no other delta', () => {
+    expect(
+      messages({ type: 'GAME_DELTA', protocolVersion: 1, payload: { baseSeq: 3, pendingAction: prompt() } }),
+    ).toHaveLength(1);
+    expect(
+      projectFrame(
+        JSON.stringify({ type: 'GAME_DELTA', protocolVersion: 1, payload: { patch: { players: [] } } }),
+      ),
+    ).toEqual({ kind: 'ignored' });
+  });
+
+  it('falls back to `min` without a main-deck count', () => {
+    const [m] = messages({
+      type: 'GAME_STATE',
+      protocolVersion: 1,
+      payload: { pendingAction: prompt({ sideboardState: { mode: 'SIDEBOARD' } }) },
+    });
+    expect(m).toMatchObject({ kind: 'sideboarding', mainCount: MAIN.length });
+  });
+
+  it('ignores a submitted prompt, a commander swap, hidden options and other prompts', () => {
+    const state = (pendingAction: unknown) => ({
+      type: 'GAME_STATE',
+      protocolVersion: 1,
+      payload: { pendingAction },
+    });
+    const none = (pendingAction: unknown) =>
+      expect(messages(state(pendingAction)).filter((m) => m.kind === 'sideboarding')).toEqual([]);
+    none(prompt({ sideboardState: { mainCount: 6, self: 'SUBMITTED' } }));
+    none(prompt({ sideboardState: { mainCount: 6, mode: 'COMMANDER_SWAP' } }));
+    none(prompt({ cardOptions: [{ id: 1, name: 'Hidden card' }] }));
+    none(prompt({ cardOptions: [{ id: 1, name: 'Island', faceDown: true }] }));
+    none(prompt({ contextType: 'discard' }));
+    none({ type: 'PRIORITY' });
+  });
+
+  it('is not read while spectating', () => {
+    const hidden = { id: 1, name: 'Hidden card', faceDown: true };
+    const projected = messages({
+      type: 'GAME_STATE',
+      protocolVersion: 1,
+      payload: {
+        isSpectator: true,
+        players: [
+          { id: '0', handSize: 1, hand: [hidden] },
+          { id: '1', handSize: 1, hand: [hidden] },
+        ],
+        pendingAction: prompt(),
+      },
+    });
+    expect(projected.map((m) => m.kind)).toEqual(['spectator']);
+  });
+
+  it('rejects at the bridge a main-deck count beyond the options', () => {
+    const forged = { kind: 'sideboarding', options: ['Island'], mainCount: 2 };
+    expect(BridgeEnvelopeSchema.safeParse(envelope([forged as PublicGameMessage])).success).toBe(false);
+  });
+});
+
+describe('projectOutgoingFrame (the viewer’s own sideboarding answer only)', () => {
+  const action = (payload: Record<string, unknown>) =>
+    JSON.stringify({ type: 'GAME_ACTION', payload: { matchId: 'secret-match', actionId: 'a1', ...payload } });
+
+  it('reads the kept positions of a submit and a decline', () => {
+    expect(projectOutgoingFrame(action({ type: 'SIDEBOARD_SUBMIT', orderedCards: [0, 1, 4, 6] }))).toEqual({
+      kind: 'sideboard-submitted',
+      kept: [0, 1, 4, 6],
+    });
+    expect(projectOutgoingFrame(action({ type: 'DECLINE' }))).toEqual({
+      kind: 'sideboard-submitted',
+      kept: null,
+    });
+  });
+
+  it('ignores every other action and anything malformed', () => {
+    for (const frame of [
+      action({ type: 'PASS_PRIORITY' }),
+      action({ type: 'CAST_SPELL', cardId: 4, note: 'DECLINE' }),
+      action({ type: 'SIDEBOARD_SUBMIT', orderedCards: [0, 0] }),
+      action({ type: 'SIDEBOARD_SUBMIT', orderedCards: [-1] }),
+      action({ type: 'SIDEBOARD_SUBMIT', orderedCards: ['0'] }),
+      action({ type: 'SIDEBOARD_SUBMIT' }),
+      JSON.stringify({ type: 'CHAT', payload: { type: 'DECLINE' } }),
+      '{"type":"GAME_ACTION","payload":{"type":"DECLINE"', // truncated
+      `{"type":"GAME_ACTION","payload":{"type":"DECLINE","pad":"${'x'.repeat(20_001)}"}}`,
+      new ArrayBuffer(8),
+    ])
+      expect(projectOutgoingFrame(frame)).toBeNull();
+  });
+});
+
+describe('projectMatchDetails (match details response, allow-list)', () => {
+  const details = {
+    id: '00000000-0000-4000-8000-000000000001',
+    lobbyId: 'lobby-1',
+    format: 'constructed',
+    formatId: 'Premodern',
+    ranked: true,
+    gamesPerMatch: 3,
+    participants: [
+      { username: 'me', userId: 'u1' },
+      { username: 'them', userId: 'u2' },
+    ],
+    stateFingerprint: 'covers-the-opponent-hidden-hand',
+    myDeck: ['Swords to Plowshares', 'Swords to Plowshares', 'Plains', 'Swords to Plowshares'],
+  };
+
+  it('keeps only the format and the viewer’s own main deck as copies', () => {
+    const projected = projectMatchDetails(details);
+    expect(projected).toEqual([
+      { kind: 'match-format', format: 'premodern' },
+      {
+        kind: 'own-decklist',
+        mainboard: [
+          { name: 'Swords to Plowshares', count: 3 },
+          { name: 'Plains', count: 1 },
+        ],
+      },
+    ]);
+    const text = JSON.stringify(projected);
+    for (const secret of ['them', 'u1', 'lobby-1', 'covers-the-opponent', '00000000'])
+      expect(text).not.toContain(secret);
+    expect(BridgeEnvelopeSchema.safeParse(envelope(projected)).success).toBe(true);
+  });
+
+  it('yields nothing usable from unexpected shapes, and never throws', () => {
+    expect(projectMatchDetails(null)).toEqual([]);
+    expect(projectMatchDetails({ formatId: 'casual', myDeck: [1, 2] })).toEqual([]);
+    expect(projectMatchDetails({ myDeck: [] })).toEqual([]);
+    expect(projectMatchDetails({ myDeck: Array(251).fill('Island') })).toEqual([]);
+    const hostile = Object.defineProperty({}, 'formatId', {
+      get() {
+        throw new Error('boom');
+      },
+    });
+    expect(projectMatchDetails(hostile)).toEqual([]);
+  });
+
+  it('matches only the client’s own match and deck routes', () => {
+    expect(API_CONTRACT.matchDetailsPath.test('/api/matches/00000000-0000-4000-8000-000000000001')).toBe(
+      true,
+    );
+    expect(API_CONTRACT.matchDetailsPath.test('/api/matches/00000000-0000-4000-8000-000000000001/deck')).toBe(
+      false,
+    );
+    expect(API_CONTRACT.deckPath.test('/api/decks')).toBe(false);
+    expect(API_CONTRACT.deckPath.test('/api/decks/00000000-0000-4000-8000-000000000001')).toBe(true);
+  });
+});
+
+describe('projectDeckLibrary on the client’s single-deck response', () => {
+  it('reads formatId (not the game kind) and { name, quantity } lists', () => {
+    const [deck] = projectDeckLibrary([
+      {
+        id: '00000000-0000-4000-8000-0000000000aa',
+        name: 'Azorius Flicker',
+        format: 'constructed',
+        formatId: 'Pauper',
+        owner: { email: 'someone@example.com' },
+        cards: [
+          { name: 'Ephemerate', quantity: 4 },
+          { name: 'Mulldrifter', quantity: 3 },
+        ],
+        sideboard: ['Prismatic Strands', 'Prismatic Strands'],
+      },
+    ]);
+    expect(deck).toEqual({
+      id: '00000000-0000-4000-8000-0000000000aa',
+      name: 'Azorius Flicker',
+      format: 'pauper',
+      folder: null,
+      mainboard: [
+        { name: 'Ephemerate', count: 4 },
+        { name: 'Mulldrifter', count: 3 },
+      ],
+      sideboard: [{ name: 'Prismatic Strands', count: 2 }],
+    });
+  });
+});

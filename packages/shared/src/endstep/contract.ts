@@ -7,7 +7,7 @@
  *
  * Trademark note: "Endstep" may appear only in compatibility statements, never in product naming.
  */
-export const CONTRACT_VERSION = '2026.12.15';
+export const CONTRACT_VERSION = '2026.12.15.1';
 
 export const ENDSTEP_ORIGIN = 'https://endstep.cc';
 
@@ -84,7 +84,34 @@ export const PROTOCOL_CONTRACT = {
    * so a label is used when the client sends one, and only ever as one of our format names
    * (normalizeFormatName). Without it, the format is inferred from deck size and card legality.
    */
-  formatKeys: ['format', 'gameFormat', 'formatName'],
+  formatKeys: ['formatId', 'format', 'gameFormat', 'formatName'],
+  /**
+   * A match-level status frame (`{ type: 'MATCH_STATUS', payload: { matchId, status, format } }`),
+   * sent without `protocolVersion`: only `formatKeys` are ever read from it. Its `format` is often the
+   * game kind ("constructed"), which normalizeFormatName rejects; `formatId` ("Pauper") is the format.
+   */
+  statusType: 'MATCH_STATUS',
+  /**
+   * The viewer's own sideboarding prompt between two games of a match (ADR-0025), as the
+   * `pendingAction` of a full state or of a delta: `CHOOSE_CARDS` with `contextType: 'sideboard'`;
+   * `cardOptions` lists the viewer's main deck of the game just played (`sideboardState.mainCount`
+   * cards, else `min`) then their sideboard. The commander swap mode is not sideboarding. Only card
+   * names are read; a prompt the viewer already submitted is ignored (its order is not reliable).
+   */
+  sideboardPrompt: {
+    type: 'CHOOSE_CARDS',
+    contextType: 'sideboard',
+    excludedMode: 'COMMANDER_SWAP',
+    submittedState: 'SUBMITTED',
+    deltaType: 'GAME_DELTA',
+  },
+  /**
+   * The viewer's OWN answer to the sideboarding prompt (ADR-0025): the only outgoing frames ever
+   * looked at, on the game socket only. `SIDEBOARD_SUBMIT.orderedCards` = positions of the prompt's
+   * options kept in the main deck; `DECLINE` = the main deck stays as it was. Only those positions
+   * are read; the frame is sent untouched, before anything is read.
+   */
+  outgoing: { frameType: 'GAME_ACTION', submit: 'SIDEBOARD_SUBMIT', decline: 'DECLINE' },
   /**
    * Spectator mode (the viewer is not one of the players). Not present in the 2026-12-13 captures
    * (played matches): kept as an allow-list so an explicit flag wins when the client sends one —
@@ -100,4 +127,23 @@ export const PROTOCOL_CONTRACT = {
   spectatorRoles: ['spectator', 'spectating', 'observer'],
   spectatorScopeKeys: ['room', 'match', 'game', 'table'],
   viewerKeys: ['viewer', 'you', 'self', 'me'],
+} as const;
+
+/**
+ * The client's own REST API, read-only, same origin only (ADR-0025, ADR-0022). Only GET responses of
+ * these paths are read, after the page asked for them (no request of our own), and each goes through
+ * a strict allow-list projection in the page before the bridge:
+ *  - match details: `formatKeys` (the format) and `ownDeckKey` (the viewer's own registered main deck,
+ *    one card name per copy). Never participants, ratings, ids or the server's state fingerprint
+ *    (it covers the opponent's hidden hand);
+ *  - one saved deck of the viewer: id, title, format, folder, card names and copies
+ *    (deck-library-projection.ts).
+ * Request headers and bodies are never read. Shapes mapped from an open-source tracker of the same
+ * client (2026-12), not from our own capture yet: the canary and a live session must confirm them.
+ */
+export const API_CONTRACT = {
+  matchDetailsPath: /^\/api\/matches\/[0-9a-f-]{36}$/,
+  deckPath: /^\/api\/decks\/[0-9a-f-]{36}$/,
+  formatKeys: ['formatId', 'format'],
+  ownDeckKey: 'myDeck',
 } as const;

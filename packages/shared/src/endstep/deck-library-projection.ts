@@ -8,10 +8,10 @@ import type { FormatName } from '../schemas/formats.ts';
  * only: deck id, title, format, folder, card names and counts. Whatever is not listed here — tokens,
  * user ids, owners, e-mails, sharing links, timestamps, URLs, unknown fields — never leaves the page.
  *
- * The client's deck traffic is NOT mapped yet: nothing calls this today (the capture stays off). It
- * tolerates the common shapes of a deck-list API so the capture can be switched on once a real
- * recording confirms one of them; the bridge and the background re-validate with
- * BridgeExternalDeckSchema anyway. Never throws; anything it does not recognise is skipped.
+ * Called by the fetch tap on the client's single-deck response (ADR-0025: `{ id, name, formatId,
+ * cards: [{ name, quantity }], sideboard }`, mapped from an open-source tracker of the same client).
+ * It tolerates the other common shapes of a deck API too; the bridge and the background re-validate
+ * with BridgeExternalDeckSchema anyway. Never throws; anything it does not recognise is skipped.
  */
 
 /** Size limits of the deck-library message: single source for this projection and the Zod schema. */
@@ -48,7 +48,8 @@ const LIST_KEYS = ['decks', 'data', 'items', 'results'] as const;
 const FOLDER_LIST_KEYS = ['folders'] as const;
 const ID_KEYS = ['id', 'deckId', 'uuid'] as const;
 const NAME_KEYS = ['name', 'title'] as const;
-const FORMAT_KEYS = ['format', 'formatName', 'legality'] as const;
+/** `formatId` first: on the game client `format` is the game kind ("constructed"), not the format. */
+const FORMAT_KEYS = ['formatId', 'format', 'formatName', 'legality'] as const;
 const FOLDER_KEYS = ['folder', 'folderName', 'category', 'tag', 'tags'] as const;
 const MAIN_KEYS = ['mainboard', 'mainBoard', 'main', 'maindeck', 'cards'] as const;
 const SIDE_KEYS = ['sideboard', 'sideBoard', 'side'] as const;
@@ -105,6 +106,11 @@ interface RawEntry {
 }
 
 const entryOf = (v: unknown, fallback: Board): RawEntry | null => {
+  // A plain card name: one copy (lists with one name per copy are merged below).
+  if (typeof v === 'string') {
+    const name = text(v, DECK_LIBRARY_LIMITS.card);
+    return name === null ? null : { name, count: 1, board: fallback };
+  }
   if (!isDict(v)) return null;
   const card = isDict(v.card) ? v.card : v;
   const name = text(first(card, CARD_NAME_KEYS), DECK_LIBRARY_LIMITS.card);
@@ -148,7 +154,8 @@ const projectDeck = (v: unknown, inheritedFolder: string | null): ProjectedDeck 
   if (!isDict(v)) return null;
   const id = deckId(v);
   const name = text(first(v, NAME_KEYS), DECK_LIBRARY_LIMITS.name, true);
-  const format = normalizeFormatName(label(first(v, FORMAT_KEYS), 40));
+  const format =
+    FORMAT_KEYS.map((key) => normalizeFormatName(label(v[key], 40))).find((f) => f !== null) ?? null;
   if (id === null || name === null || format === null) return null;
   const entries = [...entriesOf(first(v, MAIN_KEYS), 'main'), ...entriesOf(first(v, SIDE_KEYS), 'side')];
   const mainboard = board(entries, 'main', DECK_LIBRARY_LIMITS.mainEntries);

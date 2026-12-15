@@ -76,6 +76,28 @@ export type PublicGameMessage =
       readonly cards: readonly OwnCard[];
     }
   /**
+   * The viewer's OWN main deck registered for this match, as the client's match details list it
+   * (ADR-0025). Never the opponent's: the client only ever sends the viewer their own list.
+   */
+  | {
+      readonly kind: 'own-decklist';
+      readonly mainboard: readonly { readonly name: string; readonly count: number }[];
+    }
+  /**
+   * The viewer's own sideboarding prompt between two games (ADR-0025): `options` in prompt order,
+   * the first `mainCount` being the main deck of the game just played, the rest the sideboard.
+   */
+  | {
+      readonly kind: 'sideboarding';
+      readonly options: readonly string[];
+      readonly mainCount: number;
+    }
+  /**
+   * The viewer answered their sideboarding prompt: positions of the options kept in the main deck,
+   * or null when they kept it as it was (decline). Read from the viewer's own outgoing action.
+   */
+  | { readonly kind: 'sideboard-submitted'; readonly kept: readonly number[] | null }
+  /**
    * Something put a card into a player's library or revealed cards (the order of that library may
    * no longer be random). Never carries a card name.
    */
@@ -97,6 +119,13 @@ export type FrameProjection =
 
 const IGNORED: FrameProjection = { kind: 'ignored' };
 const GAME_TYPE = /"type"\s*:\s*"GAME_(?:EVENT|STATE|OVER)"/;
+const STATUS_TYPE = /"type"\s*:\s*"MATCH_STATUS"/;
+/** A delta is parsed only when it may carry the sideboarding prompt (deltas are frequent). */
+const SIDEBOARD_DELTA = /"type"\s*:\s*"GAME_DELTA"/;
+const SIDEBOARD_MARK = /"contextType"\s*:\s*"sideboard"/;
+const SIDEBOARD_ANSWER = /"type"\s*:\s*"(?:SIDEBOARD_SUBMIT|DECLINE)"/;
+/** Longest outgoing frame looked at (a sideboard answer is a few hundred bytes). */
+const MAX_OUTGOING = 20_000;
 const SEAT = /^[0-7]$/;
 const MAX_NAME = 200;
 /** Bounds of the own-cards message (a 250-card deck at most, see DeckSchema). */
@@ -330,35 +359,98 @@ const projectSpectator = (p: Dict): PublicGameMessage | null => {
   return allHidden ? { kind: 'spectator', reason: 'hidden-hands' } : null;
 };
 
+const intIn = (v: unknown, min: number, max: number): number | null =>
+  typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max ? v : null;
+
+/**
+ * The viewer's own sideboarding prompt (ADR-0025): card names only, in prompt order. A prompt
+ * already submitted, a commander swap, or any option without a plain name yields nothing.
+ */
+export const projectSideboarding = (pa: unknown): PublicGameMessage | null => {
+  const contract = PROTOCOL_CONTRACT.sideboardPrompt;
+  if (!isDict(pa) || pa.type !== contract.type || pa.contextType !== contract.contextType) return null;
+  if (!Array.isArray(pa.cardOptions) || pa.cardOptions.length === 0 || pa.cardOptions.length > MAX_OWN_CARDS)
+    return null;
+  const state = isDict(pa.sideboardState) ? pa.sideboardState : {};
+  if (state.mode === contract.excludedMode || state.self === contract.submittedState) return null;
+  const options: string[] = [];
+  for (const option of pa.cardOptions) {
+    const name = isDict(option) && option.faceDown !== true ? publicCard(option.name) : null;
+    if (name === null) return null;
+    options.push(name);
+  }
+  const mainCount = intIn(state.mainCount, 1, options.length) ?? intIn(pa.min, 1, options.length);
+  return mainCount === null ? null : { kind: 'sideboarding', options, mainCount };
+};
+
 const projectState = (p: Dict): PublicGameMessage[] => {
   const spectator = projectSpectator(p);
   const score = projectScore(p);
   const format = projectFormat(p);
+  const sideboarding = spectator ? null : projectSideboarding(p.pendingAction);
   // Spectator first: the tracker must know before it reads anything else of this state.
   return [
     ...(spectator ? [spectator] : []),
     ...(score ? [score] : []),
     ...(format ? [format] : []),
     ...(spectator ? [] : projectOwnCards(p)),
+    ...(sideboarding ? [sideboarding] : []),
   ];
 };
+
+const one = (message: PublicGameMessage | null): FrameProjection =>
+  message ? { kind: 'messages', messages: [message] } : IGNORED;
 
 /** Projects one incoming frame of the game socket. Never throws. */
 export const projectFrame = (data: unknown): FrameProjection => {
   let frame: unknown = data;
   if (typeof data === 'string') {
-    // Cheap pre-filter (key-order independent): skip parsing pings, deltas and anything not ours.
-    if (!GAME_TYPE.test(data)) return IGNORED;
+    // Cheap pre-filter (key-order independent): skip parsing pings, plain deltas and anything not ours.
+    const wanted =
+      GAME_TYPE.test(data) ||
+      STATUS_TYPE.test(data) ||
+      (SIDEBOARD_DELTA.test(data) && SIDEBOARD_MARK.test(data));
+    if (!wanted) return IGNORED;
     try {
       frame = JSON.parse(data);
     } catch {
       return IGNORED;
     }
   }
-  if (!isDict(frame) || !(PROTOCOL_CONTRACT.messageTypes as readonly unknown[]).includes(frame.type))
-    return IGNORED;
+  if (!isDict(frame)) return IGNORED;
+  // A match status carries no protocol version: only its format is ever read.
+  if (frame.type === PROTOCOL_CONTRACT.statusType)
+    return isDict(frame.payload) ? one(projectFormat(frame.payload)) : IGNORED;
+  const delta = frame.type === PROTOCOL_CONTRACT.sideboardPrompt.deltaType;
+  if (!delta && !(PROTOCOL_CONTRACT.messageTypes as readonly unknown[]).includes(frame.type)) return IGNORED;
   if (frame.protocolVersion !== PROTOCOL_CONTRACT.supportedVersion) return { kind: 'unsupported-protocol' };
   if (!isDict(frame.payload)) return IGNORED;
+  // A delta: only the sideboarding prompt it may carry, nothing else of it.
+  if (delta) return one(projectSideboarding(frame.payload.pendingAction));
   const messages = frame.type === 'GAME_EVENT' ? projectEvent(frame.payload) : projectState(frame.payload);
   return messages.length > 0 ? { kind: 'messages', messages } : IGNORED;
+};
+
+/**
+ * Projects one OUTGOING frame of the game socket (ADR-0025): only the viewer's answer to the
+ * sideboarding prompt, as option positions; every other action yields null without being parsed.
+ * A `DECLINE` is only meaningful while a sideboarding prompt is open: the tracker checks that.
+ * Never throws.
+ */
+export const projectOutgoingFrame = (data: unknown): PublicGameMessage | null => {
+  try {
+    if (typeof data !== 'string' || data.length > MAX_OUTGOING || !SIDEBOARD_ANSWER.test(data)) return null;
+    const frame: unknown = JSON.parse(data);
+    const contract = PROTOCOL_CONTRACT.outgoing;
+    if (!isDict(frame) || frame.type !== contract.frameType || !isDict(frame.payload)) return null;
+    const action = frame.payload;
+    if (action.type === contract.decline) return { kind: 'sideboard-submitted', kept: null };
+    if (action.type !== contract.submit || !Array.isArray(action.orderedCards)) return null;
+    if (action.orderedCards.length === 0 || action.orderedCards.length > MAX_OWN_CARDS) return null;
+    const kept = action.orderedCards.map((v) => intIn(v, 0, MAX_OWN_CARDS - 1));
+    if (kept.includes(null) || new Set(kept).size !== kept.length) return null;
+    return { kind: 'sideboard-submitted', kept: kept as number[] };
+  } catch {
+    return null;
+  }
 };
