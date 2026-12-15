@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { BRIDGE_SOURCE, BridgeEnvelopeSchema } from '../endstep/bridge.ts';
 import fixture from '../endstep/fixtures/game-stream-bo3.json' with { type: 'json' };
 import oddsFixture from '../endstep/fixtures/game-stream-draw-odds.json' with { type: 'json' };
-import { isGameSocketUrl, type PublicGameMessage, projectFrame } from '../endstep/protocol.ts';
+import {
+  isGameSocketUrl,
+  type NonCardObjects,
+  type PublicGameMessage,
+  projectFrame,
+} from '../endstep/protocol.ts';
 
 const project = (frame: unknown) => projectFrame(JSON.stringify(frame));
 const messages = (frame: unknown): PublicGameMessage[] => {
@@ -365,5 +370,158 @@ describe('deck-library bridge message (ADR-0022, privacy contract)', () => {
       envelope(Array.from({ length: 201 }, (_, i) => ({ ...deck, id: `es-${i}` }))),
     ])
       expect(BridgeEnvelopeSchema.safeParse(bad).success).toBe(false);
+  });
+});
+
+describe('non-card objects: tokens, copies, emblems are never a player’s cards', () => {
+  const event = (payload: object) => ({ type: 'GAME_EVENT', protocolVersion: 1, payload });
+  const state = (opponent: object, stack: object[] = []) => ({
+    type: 'GAME_STATE',
+    protocolVersion: 1,
+    payload: { players: [{ id: '0' }, { id: '1', ...opponent }], stack },
+  });
+  /** One socket: every frame shares the same memory, as in the tap. */
+  const socket = () => {
+    const memory: NonCardObjects = new Set();
+    return (...frames: object[]) =>
+      frames.flatMap((f) => {
+        const p = projectFrame(JSON.stringify(f), memory);
+        return p.kind === 'messages' ? p.messages.filter((m) => m.kind === 'card-public') : [];
+      });
+  };
+  const moved = (cardId: number, cardName: string, fromZone: string, toZone: string) =>
+    event({ type: 'CARD_ZONE_CHANGE', cardName, cardId, fromZone, toZone, zoneOwnerIndex: '1' });
+
+  it('reports Thraben Inspector and Battlefield Forge, never the Clue it made (regression)', () => {
+    const project = socket();
+    const out = project(
+      event({ type: 'LAND_PLAYED', cardName: 'Battlefield Forge', cardId: 20, playerIndex: '1' }),
+      event({ type: 'SPELL_CAST', cardName: 'Thraben Inspector', cardId: 21, playerIndex: '1' }),
+      moved(21, 'Thraben Inspector', 'Stack', 'Battlefield'),
+      event({ type: 'TOKEN_CREATED', cardName: 'Clue Token', cardId: 30, playerIndex: '1' }),
+      state({
+        battlefield: [
+          { id: 21, name: 'Thraben Inspector', ownerId: '1', types: ['Creature'] },
+          { id: 30, name: 'Clue', ownerId: '1', isToken: true, types: ['Artifact'], subtypes: ['Clue'] },
+        ],
+      }),
+      // The Clue is sacrificed: its trip to the graveyard names it like any card.
+      moved(30, 'Clue', 'Battlefield', 'Graveyard'),
+    );
+    expect(out.map((m) => m.card)).toEqual(['Battlefield Forge', 'Thraben Inspector', 'Thraben Inspector']);
+  });
+
+  it('knows a token by the id a full state flagged, even when its name is a real card’s', () => {
+    const project = socket();
+    project(
+      state({
+        battlefield: [
+          { id: 40, name: 'Thraben Inspector', ownerId: '1', isToken: true, isCopyOfRealCard: true },
+        ],
+        commandZone: [{ id: 41, name: 'Chandra', ownerId: '1', types: ['Emblem'] }],
+      }),
+      state({}, [{ id: 42, name: 'Lightning Bolt', ownerId: '1', isCopyOfRealCard: true }]),
+    );
+    expect(project(moved(40, 'Thraben Inspector', 'Battlefield', 'Exile'))).toEqual([]);
+    expect(project(moved(41, 'Chandra', 'Command', 'Exile'))).toEqual([]);
+    expect(project(moved(42, 'Lightning Bolt', 'Stack', 'Graveyard'))).toEqual([]);
+    // The real card with the same name is still reported.
+    expect(project(moved(21, 'Thraben Inspector', 'Battlefield', 'Graveyard'))).toHaveLength(1);
+  });
+
+  it('drops tokens no full state described yet: by their flags, types or token name', () => {
+    const project = socket();
+    const goblin = { type: 'CARD_ZONE_CHANGE', cardName: 'Goblin', cardId: 50, toZone: 'Battlefield' };
+    expect(
+      project(
+        // Created and sacrificed before any full state: only its name tells.
+        moved(51, 'Treasure Token', 'Battlefield', 'Graveyard'),
+        moved(52, 'food token', 'Battlefield', 'Exile'),
+        event({ ...goblin, zoneOwnerIndex: '1', fromZone: 'Hand', isToken: true }),
+        event({
+          type: 'SPELL_CAST',
+          cardName: 'Lightning Bolt',
+          cardId: 53,
+          playerIndex: '1',
+          isCopyOfRealCard: true,
+        }),
+        event({ type: 'SPELL_CAST', cardName: 'Blood Token', playerIndex: '1' }),
+        event({ ...goblin, zoneOwnerIndex: '1', fromZone: 'Hand', types: ['Dungeon'] }),
+      ),
+    ).toEqual([]);
+  });
+
+  it('never lists a revealed token name, keeps the revealed cards', () => {
+    const out = socket()(
+      event({
+        type: 'CARD_REVEALED',
+        playerIndex: '1',
+        cardNames: ['Clue Token', 'Counterspell'],
+        cardIds: [1, 2],
+      }),
+    );
+    expect(out).toEqual([{ kind: 'card-public', seat: '1', card: 'Counterspell', revealed: true }]);
+  });
+
+  it('forgets the previous game’s tokens when a new game starts (ids are per game)', () => {
+    const project = socket();
+    project(state({ battlefield: [{ id: 60, name: 'Clue', ownerId: '1', isToken: true }] }));
+    expect(project(moved(60, 'Shock', 'Hand', 'Stack'))).toEqual([]);
+    project(event({ type: 'GAME_STARTED', playerIndex: '0' }));
+    expect(project(moved(60, 'Shock', 'Hand', 'Stack'))).toEqual([
+      { kind: 'card-public', seat: '1', card: 'Shock' },
+    ]);
+  });
+
+  it('remembers TOKEN_CREATED ids however sent, and ignores malformed ones', () => {
+    const project = socket();
+    project(
+      event({ type: 'TOKEN_CREATED', cardIds: [70, 71, 'x', -1] }),
+      event({ type: 'TOKEN_CREATED', cardId: 'nope' }),
+    );
+    expect(project(moved(70, 'Soldier', 'Battlefield', 'Graveyard'))).toEqual([]);
+    expect(project(moved(71, 'Soldier', 'Battlefield', 'Graveyard'))).toEqual([]);
+    expect(project(moved(72, 'Shock', 'Hand', 'Stack'))).toHaveLength(1);
+  });
+
+  it('keeps a bounded memory: a full one starts over, the next full state re-teaches it', () => {
+    const memory: NonCardObjects = new Set();
+    const created = (cardIds: number[]) =>
+      projectFrame(JSON.stringify(event({ type: 'TOKEN_CREATED', cardIds })), memory);
+    for (let id = 0; id < 2000; id += 20) created(Array.from({ length: 20 }, (_, i) => id + i));
+    expect(memory.size).toBe(2000);
+    created([5000]);
+    expect([...memory]).toEqual([5000]);
+  });
+
+  it('never counts the viewer’s own tokens, emblems or token-named objects as deck cards', () => {
+    const [own] = messages({
+      type: 'GAME_STATE',
+      protocolVersion: 1,
+      payload: {
+        players: [
+          {
+            id: '0',
+            librarySize: 40,
+            handSize: 1,
+            hand: [{ id: 1, name: 'Thraben Inspector', ownerId: '0' }],
+            battlefield: [
+              { id: 2, name: 'Battlefield Forge', ownerId: '0', types: ['Land'] },
+              { id: 3, name: 'Clue Token', ownerId: '0' },
+              { id: 4, name: 'Clue', ownerId: '0', types: ['Artifact', 'Token'] },
+            ],
+            commandZone: [{ id: 5, name: 'Emblem', ownerId: '0', types: ['emblem'] }],
+          },
+        ],
+      },
+    });
+    expect(own).toMatchObject({
+      kind: 'own-cards',
+      complete: true,
+      cards: [
+        { id: 1, name: 'Thraben Inspector', zone: 'hand' },
+        { id: 2, name: 'Battlefield Forge', zone: 'battlefield' },
+      ],
+    });
   });
 });

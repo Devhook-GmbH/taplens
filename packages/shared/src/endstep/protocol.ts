@@ -13,6 +13,10 @@ import { PROTOCOL_CONTRACT } from './contract.ts';
  * hidden placeholders. A hand is projected only when the server sent it in full (every card named,
  * none face down), i.e. only the viewer's own; an opponent's hand never produces anything.
  *
+ * Non-card objects: tokens, token copies, emblems and other objects the game creates are never a
+ * player's cards (see `isNonCardObject`). Events carry no token flag, so each socket keeps a
+ * `NonCardObjects` memory of the ids the full states flagged, and drops events about them.
+ *
  * Spectator mode: when the viewer is not one of the players (explicit flag in a full state, or every
  * player's hand sent only as hidden placeholders), a `spectator` message tells the tracker that no
  * seat is the viewer's: the match is then shown but never recorded.
@@ -166,6 +170,53 @@ const cardIds = (v: unknown): number[] =>
 const isPublicZone = (v: unknown): boolean =>
   typeof v === 'string' && (PROTOCOL_CONTRACT.publicZones as readonly string[]).includes(v);
 
+/**
+ * Game objects that are not cards of a deck: tokens, token copies of real cards, emblems, dungeons.
+ * Read from the stream's own metadata, as the client itself does (bundle checked 2026-12-15): a
+ * full-state object flagged `isToken` or `isCopyOfRealCard` (a token copy carries a real card's
+ * name, so its flag is the only evidence), or whose `types` include a non-deck type. Events carry no
+ * such flag: they are matched by `cardId` against the objects of earlier full states and of
+ * `TOKEN_CREATED` events. Last resort, for a token created and gone before any full state: the
+ * engine names tokens "<name> Token" ("Clue Token"), which no real card name matches.
+ */
+const NON_CARD_TYPE = /^\s*(?:token|emblem|dungeon)\s*$/i;
+const TOKEN_NAME = /\sToken\s*$/i;
+/** Most non-card ids remembered for one game; a full memory starts over (states re-teach it). */
+const MAX_NON_CARDS = 2000;
+const isTokenName = (v: unknown): boolean => typeof v === 'string' && TOKEN_NAME.test(v);
+const isNonCardObject = (o: Dict, name: unknown): boolean =>
+  o.isToken === true ||
+  o.isCopyOfRealCard === true ||
+  (Array.isArray(o.types) && o.types.some((t) => typeof t === 'string' && NON_CARD_TYPE.test(t))) ||
+  isTokenName(name);
+
+/**
+ * The current game's non-card objects (tokens, copies…) by per-game instance id, learnt from full
+ * states and token-creation events: one per game socket, forgotten when a new game starts.
+ */
+export type NonCardObjects = Set<number>;
+
+const remember = (memory: NonCardObjects, id: number | null): void => {
+  if (id === null) return;
+  if (memory.size >= MAX_NON_CARDS) memory.clear();
+  memory.add(id);
+};
+
+/** A card of a deck: neither flagged nor remembered as a token, copy or other created object. */
+const isDeckCard = (e: Dict, memory: NonCardObjects): boolean =>
+  !isNonCardObject(e, e.cardName) && !cardIds(e.cardId).some((id) => memory.has(id));
+
+const NON_CARD_ZONES = ['battlefield', 'graveyard', 'exile', 'commandZone'] as const;
+
+/** Remembers every object of a full state flagged as a non-card one. */
+const learnNonCards = (p: Dict, memory: NonCardObjects): void => {
+  const players = Array.isArray(p.players) ? p.players.filter(isDict) : [];
+  const objects: unknown[] = Array.isArray(p.stack) ? [...p.stack] : [];
+  for (const player of players)
+    for (const key of NON_CARD_ZONES) if (Array.isArray(player[key])) objects.push(...player[key]);
+  for (const o of objects) if (isDict(o) && isNonCardObject(o, o.name)) remember(memory, cardId(o.id));
+};
+
 /** Is this socket URL the game stream (and nothing else: auth, lobby and profile sockets are not)? */
 export const isGameSocketUrl = (url: string | URL): boolean => {
   try {
@@ -180,9 +231,14 @@ export const isGameSocketUrl = (url: string | URL): boolean => {
   }
 };
 
-const projectEvent = (e: Dict): PublicGameMessage[] => {
+const projectEvent = (e: Dict, memory: NonCardObjects): PublicGameMessage[] => {
   switch (e.type) {
+    case 'TOKEN_CREATED':
+      for (const id of cardIds(e.cardIds ?? e.cardId)) remember(memory, id);
+      return [];
     case 'GAME_STARTED': {
+      // Instance ids are per game: the previous game's tokens say nothing about this one.
+      memory.clear();
       const firstSeat = seat(e.playerIndex);
       return firstSeat ? [{ kind: 'game-started', firstSeat }] : [];
     }
@@ -202,7 +258,7 @@ const projectEvent = (e: Dict): PublicGameMessage[] => {
     case 'LAND_PLAYED': {
       const s = seat(e.playerIndex);
       const card = publicCard(e.cardName);
-      return s && card ? [{ kind: 'card-public', seat: s, card }] : [];
+      return s && card && isDeckCard(e, memory) ? [{ kind: 'card-public', seat: s, card }] : [];
     }
     case 'CARD_ZONE_CHANGE': {
       const s = seat(e.zoneOwnerIndex);
@@ -218,7 +274,9 @@ const projectEvent = (e: Dict): PublicGameMessage[] => {
           },
         ];
       const card = publicCard(e.cardName);
-      return card && isPublicZone(e.toZone) ? [{ kind: 'card-public', seat: s, card }] : [];
+      return card && isPublicZone(e.toZone) && isDeckCard(e, memory)
+        ? [{ kind: 'card-public', seat: s, card }]
+        : [];
     }
     case 'CARD_REVEALED':
     case 'CARD_REVEALED_TO_HAND': {
@@ -245,7 +303,7 @@ const projectEvent = (e: Dict): PublicGameMessage[] => {
       return [
         ...touched,
         ...[...new Set(names)]
-          .filter((card): card is string => card !== null)
+          .filter((card): card is string => card !== null && !isTokenName(card))
           .slice(0, MAX_REVEALED)
           .map((card): PublicGameMessage => ({ kind: 'card-public', seat: owner, card, revealed: true })),
       ];
@@ -283,7 +341,7 @@ const projectOwnCards = (p: Dict): PublicGameMessage[] => {
     let complete = true;
     const cards: OwnCard[] = [];
     const add = (c: unknown, zone: OwnZone) => {
-      if (!isDict(c) || c.ownerId !== s || c.isToken === true || c.isCopyOfRealCard === true) return;
+      if (!isDict(c) || c.ownerId !== s || isNonCardObject(c, c.name)) return;
       const id = cardId(c.id);
       const name = c.faceDown === true ? null : publicCard(c.name);
       if (id === null || name === null) complete = false;
@@ -410,7 +468,8 @@ export const projectSideboarding = (pa: unknown): PublicGameMessage | null => {
   return mainCount === null ? null : { kind: 'sideboarding', options, mainCount };
 };
 
-const projectState = (p: Dict): PublicGameMessage[] => {
+const projectState = (p: Dict, memory: NonCardObjects): PublicGameMessage[] => {
+  learnNonCards(p, memory);
   const spectator = projectSpectator(p);
   const score = projectScore(p);
   const format = projectFormat(p);
@@ -428,8 +487,11 @@ const projectState = (p: Dict): PublicGameMessage[] => {
 const one = (message: PublicGameMessage | null): FrameProjection =>
   message ? { kind: 'messages', messages: [message] } : IGNORED;
 
-/** Projects one incoming frame of the game socket. Never throws. */
-export const projectFrame = (data: unknown): FrameProjection => {
+/**
+ * Projects one incoming frame of the game socket. Never throws. `memory` = the socket's non-card
+ * objects, kept across its frames (a fresh one only knows what this frame says).
+ */
+export const projectFrame = (data: unknown, memory: NonCardObjects = new Set()): FrameProjection => {
   let frame: unknown = data;
   if (typeof data === 'string') {
     // Cheap pre-filter (key-order independent): skip parsing pings, plain deltas and anything not ours.
@@ -454,7 +516,8 @@ export const projectFrame = (data: unknown): FrameProjection => {
   if (!isDict(frame.payload)) return IGNORED;
   // A delta: only the sideboarding prompt it may carry, nothing else of it.
   if (delta) return one(projectSideboarding(frame.payload.pendingAction));
-  const messages = frame.type === 'GAME_EVENT' ? projectEvent(frame.payload) : projectState(frame.payload);
+  const messages =
+    frame.type === 'GAME_EVENT' ? projectEvent(frame.payload, memory) : projectState(frame.payload, memory);
   return messages.length > 0 ? { kind: 'messages', messages } : IGNORED;
 };
 

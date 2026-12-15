@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SessionEvent } from '../domain/match-session.ts';
 import fixture from '../endstep/fixtures/game-stream-bo3.json' with { type: 'json' };
-import { type PublicGameMessage, projectFrame } from '../endstep/protocol.ts';
+import { type NonCardObjects, type PublicGameMessage, projectFrame } from '../endstep/protocol.ts';
 import { EndstepMatchTracker } from '../endstep/tracker.ts';
 import { MatchSchema } from '../schemas/match.ts';
 
@@ -154,6 +154,50 @@ describe('EndstepMatchTracker on the recorded Bo3 (viewer seat 0, conceded 0–2
     const [done] = events;
     if (done?.type !== 'match-completed') throw new Error('expected a completed match');
     expect(done.match.games[0]?.opponentCardsSeen).toHaveLength(3);
+  });
+
+  it('keeps tokens out of the opponent’s cards seen and of the saved match (regression)', () => {
+    const { t, events } = tracker();
+    t.setViewerSeat('0');
+    const memory: NonCardObjects = new Set();
+    const feed = (type: string, payload: object) => {
+      const p = projectFrame(JSON.stringify({ type, protocolVersion: 1, payload }), memory);
+      if (p.kind === 'messages') for (const m of p.messages) t.handle(m);
+    };
+    const move = (cardId: number, cardName: string, fromZone: string, toZone: string) =>
+      feed('GAME_EVENT', {
+        type: 'CARD_ZONE_CHANGE',
+        cardName,
+        cardId,
+        fromZone,
+        toZone,
+        zoneOwnerIndex: '1',
+      });
+    feed('GAME_STATE', {
+      status: 'ACTIVE',
+      turnNumber: '0',
+      matchScore: { gameNumber: 1, gamesPerMatch: 1, winsBySeat: [0, 0], isMatchOver: false },
+    });
+    feed('GAME_EVENT', { type: 'GAME_STARTED', playerIndex: '0' });
+    feed('GAME_EVENT', { type: 'LAND_PLAYED', cardName: 'Battlefield Forge', cardId: 20, playerIndex: '1' });
+    feed('GAME_EVENT', { type: 'SPELL_CAST', cardName: 'Thraben Inspector', cardId: 21, playerIndex: '1' });
+    move(21, 'Thraben Inspector', 'Stack', 'Battlefield');
+    feed('GAME_EVENT', { type: 'TOKEN_CREATED', cardId: 30, playerIndex: '1' });
+    feed('GAME_STATE', {
+      status: 'ACTIVE',
+      turnNumber: '2',
+      players: [
+        { id: '0' },
+        { id: '1', battlefield: [{ id: 30, name: 'Clue', ownerId: '1', isToken: true }] },
+      ],
+    });
+    move(30, 'Clue', 'Battlefield', 'Graveyard');
+    move(31, 'Clue Token', 'Battlefield', 'Graveyard');
+    expect(t.game?.opponentCards).toEqual(['Battlefield Forge', 'Thraben Inspector']);
+    feed('GAME_EVENT', { type: 'GAME_OUTCOME', playerIndex: '0' });
+    const [done] = events;
+    if (done?.type !== 'match-completed') throw new Error(`expected a completed match, got ${done?.type}`);
+    expect(done.match.games[0]?.opponentCardsSeen).toEqual(['Battlefield Forge', 'Thraben Inspector']);
   });
 
   it('a Bo1 completes after one game; leaving mid-match saves what was decided', () => {

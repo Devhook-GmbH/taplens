@@ -60,6 +60,43 @@ describe('installWebSocketTap (MAIN world, passive)', () => {
     expect(posted).toEqual([]);
   });
 
+  it('never posts a token as a card: the socket remembers what its full states flagged (regression)', () => {
+    const { open, posted } = setup();
+    const game = open('wss://c1.endstep.cc/play/forge-b-m-1/ws');
+    const event = (payload: object) => JSON.stringify({ type: 'GAME_EVENT', protocolVersion: 1, payload });
+    game.deliver(event({ type: 'LAND_PLAYED', cardName: 'Battlefield Forge', cardId: 20, playerIndex: '1' }));
+    game.deliver(event({ type: 'SPELL_CAST', cardName: 'Thraben Inspector', cardId: 21, playerIndex: '1' }));
+    game.deliver(
+      JSON.stringify({
+        type: 'GAME_STATE',
+        protocolVersion: 1,
+        payload: {
+          players: [
+            { id: '0' },
+            { id: '1', battlefield: [{ id: 30, name: 'Clue', ownerId: '1', isToken: true }] },
+          ],
+        },
+      }),
+    );
+    for (const cardName of ['Clue', 'Clue Token'])
+      game.deliver(
+        event({
+          type: 'CARD_ZONE_CHANGE',
+          cardName,
+          cardId: 30,
+          fromZone: 'Battlefield',
+          toZone: 'Graveyard',
+          zoneOwnerIndex: '1',
+        }),
+      );
+    const cards = posted.flatMap(({ message }) =>
+      ((message as { messages?: { kind: string; card?: string }[] }).messages ?? [])
+        .filter((m) => m.kind === 'card-public')
+        .map((m) => m.card),
+    );
+    expect(cards).toEqual(['Battlefield Forge', 'Thraben Inspector']);
+  });
+
   it('posts only allow-listed public facts from the game socket, to the page’s own origin', () => {
     const { open, posted } = setup();
     const game = open('wss://c1.endstep.cc/play/forge-b-m-1/ws');

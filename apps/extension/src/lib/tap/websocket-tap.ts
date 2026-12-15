@@ -2,6 +2,7 @@ import {
   BRIDGE_SOURCE,
   BRIDGE_VERSION,
   isGameSocketUrl,
+  type NonCardObjects,
   projectFrame,
   projectOutgoingFrame,
 } from '@taplens/shared/endstep/protocol';
@@ -22,7 +23,8 @@ export interface TapWindow {
  * - Only sockets matching the game-stream contract get one extra `message` listener; auth, lobby
  *   and profile sockets are never listened to.
  * - Each frame goes through the strict allow-list projection BEFORE the bridge: only public game
- *   facts are posted, to this page's own origin.
+ *   facts are posted, to this page's own origin. Each socket remembers its game's tokens and other
+ *   non-card objects (ids only, inside the page), so they are never reported as cards.
  * - Outgoing (ADR-0025): on the game socket only, after the native `send` has sent the frame
  *   untouched, the viewer's own answer to the sideboarding prompt is read (option positions only);
  *   every other outgoing frame is dropped by a cheap pattern test, unparsed.
@@ -42,13 +44,14 @@ export const installWebSocketTap = (win: TapWindow): void => {
   };
 
   const listen = (socket: WebSocket) => {
+    const nonCards: NonCardObjects = new Set();
     const onMessage = (event: MessageEvent) => {
       if (disabled) {
         socket.removeEventListener('message', onMessage);
         return;
       }
       try {
-        const projection = projectFrame(event.data);
+        const projection = projectFrame(event.data, nonCards);
         if (projection.kind === 'messages') post({ kind: 'messages', messages: projection.messages });
         else if (projection.kind === 'unsupported-protocol') {
           disabled = true;
