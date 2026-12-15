@@ -11,6 +11,9 @@ import type { GameSnapshot, SpectatedGame } from '@taplens/shared/endstep/tracke
 import type { DeckRow, OverlayViewModel } from '@taplens/ui';
 import type { OwnDeckState } from '../tracking/endstep-tracking';
 
+/** Estimates below this are not shown (except the top one). */
+const MIN_SHOWN_CONFIDENCE = 0.01;
+
 const countCards = (names: readonly string[]) => {
   const counts = new Map<string, number>();
   for (const name of names) counts.set(name, (counts.get(name) ?? 0) + 1);
@@ -94,7 +97,10 @@ export const toOverlayViewModel = (
   if (!game) return { status: 'idle', opponentCards: [], archetypes: [] };
   const { deck, override, options, sideboard } = extras;
   const scope = extras.scope ?? estimateScope(game);
-  const estimates = estimator.estimate(game.opponentCards, 3, scope);
+  // Runners-up under 1 % say nothing (zero clutter); the top estimate always stays.
+  const estimates = estimator
+    .estimate(game.opponentCards, 3, scope)
+    .filter((e, i) => i === 0 || e.confidence >= MIN_SHOWN_CONFIDENCE);
   const [top] = estimates;
   const signature = new Set((override ? [] : (top?.matchedCards ?? [])).map(cardKey));
   const format = scope.format ?? (game.format && game.format !== 'other' ? game.format : undefined);

@@ -217,7 +217,7 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
     const key = JSON.stringify([client.mainboard, client.sideboard]);
     if (key === captureKey) return;
     captureKey = key;
-    const format = tracker.game?.format ?? 'other';
+    const format = tracker.format ?? 'other';
     deps
       .captureDeck({ format, mainboard: client.mainboard, sideboard: client.sideboard })
       .then((resolved) => {

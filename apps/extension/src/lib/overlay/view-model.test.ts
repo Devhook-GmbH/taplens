@@ -119,6 +119,7 @@ describe('toOverlayViewModel', () => {
       { scope: { format: 'modern' } },
     );
     expect(model.archetypes[0]?.id).toBe('modern-burn');
+    expect(model.archetypes.slice(1).every((a) => a.confidence >= 0.01)).toBe(true); // no 0 % noise
     expect(model.format).toBe('modern');
     expect(model.opponentCards).toEqual([
       { name: 'Goblin Guide', count: 2, signature: true },
