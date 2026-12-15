@@ -122,3 +122,14 @@ describe('inline hashes shared by the <meta> and the header CSP', () => {
     );
   });
 });
+
+describe('directive matching', () => {
+  it('matches directive names case-insensitively and never by prefix', () => {
+    expect(withFormAction("default-src 'self'; FORM-ACTION 'none'", 'https://x.test')).toBe(
+      "default-src 'self'; form-action 'self' https://x.test",
+    );
+    expect(
+      withInlineHashes("Default-Src 'self'; script-src-elem 'self'", { script: ["'sha256-a'"], style: [] }),
+    ).toBe("Default-Src 'self'; script-src 'self' 'sha256-a'; style-src 'self'; script-src-elem 'self'");
+  });
+});

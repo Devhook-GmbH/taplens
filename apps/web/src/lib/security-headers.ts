@@ -25,6 +25,14 @@ export const siteCsp = (headersFile: string): string => {
   return csp;
 };
 
+/**
+ * Whether a CSP directive (`name value…`) is the named one. Compares the name token: directive names
+ * are case-insensitive, and no regex is built from a variable (ReDoS-safe, Semgrep
+ * detect-non-literal-regexp).
+ */
+const isDirective = (directive: string, name: string): boolean =>
+  directive.split(/\s+/, 1)[0]?.toLowerCase() === name.toLowerCase();
+
 /** Replaces a directive (or adds one) with `'self'` + the given origin. */
 const withSelfAnd = (csp: string, name: string, origin: string): string => {
   const directives = csp
@@ -32,7 +40,7 @@ const withSelfAnd = (csp: string, name: string, origin: string): string => {
     .map((d) => d.trim())
     .filter(Boolean);
   const next = `${name} 'self' ${origin}`;
-  const index = directives.findIndex((d) => new RegExp(`^${name}(\\s|$)`, 'i').test(d));
+  const index = directives.findIndex((d) => isDirective(d, name));
   if (index === -1) directives.push(next);
   else directives[index] = next;
   return directives.join('; ');
@@ -109,13 +117,13 @@ export const withInlineHashes = (csp: string, hashes: InlineHashes): string => {
     .map((d) => d.trim())
     .filter(Boolean);
   // Missing directives go right after default-src, so the policy reads from general to specific.
-  let insertAt = directives.findIndex((d) => /^default-src(\s|$)/i.test(d)) + 1;
+  let insertAt = directives.findIndex((d) => isDirective(d, 'default-src')) + 1;
   for (const [name, values] of [
     ['script-src', hashes.script],
     ['style-src', hashes.style],
   ] as const) {
     const next = [name, "'self'", ...values].join(' ');
-    const index = directives.findIndex((d) => new RegExp(`^${name}(\\s|$)`, 'i').test(d));
+    const index = directives.findIndex((d) => isDirective(d, name));
     if (index === -1) {
       directives = [...directives.slice(0, insertAt), next, ...directives.slice(insertAt)];
       insertAt += 1;
