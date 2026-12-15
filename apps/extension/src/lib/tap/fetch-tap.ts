@@ -1,5 +1,9 @@
 import { API_CONTRACT } from '@taplens/shared/endstep';
-import { projectDeckLibrary } from '@taplens/shared/endstep/deck-library-projection';
+import {
+  projectDeckIndex,
+  projectDeckLibrary,
+  projectFolders,
+} from '@taplens/shared/endstep/deck-library-projection';
 import { projectMatchDetails } from '@taplens/shared/endstep/match-details-projection';
 import { BRIDGE_SOURCE, BRIDGE_VERSION } from '@taplens/shared/endstep/protocol';
 
@@ -7,10 +11,16 @@ import { BRIDGE_SOURCE, BRIDGE_VERSION } from '@taplens/shared/endstep/protocol'
 export interface FetchTapWindow {
   fetch: typeof fetch;
   postMessage(message: unknown, targetOrigin: string): void;
+  addEventListener?(type: 'message', listener: (event: MessageEvent) => void): void;
   readonly location: { readonly origin: string; readonly href: string };
 }
 
-type Route = 'match' | 'deck';
+type Route = 'match' | 'deck' | 'deck-list' | 'folders';
+
+/** Most saved decks read after one request of the isolated script (MAX_DECK_READS). */
+const MAX_READS = 60;
+/** Pause between two reads: one request at a time, a few a second at most. */
+const READ_GAP_MS = 250;
 
 /** GET on one of the client's own routes, same origin only (API_CONTRACT); null otherwise. */
 const routeOf = (
@@ -25,25 +35,41 @@ const routeOf = (
   if (url.origin !== win.location.origin) return null;
   if (API_CONTRACT.matchDetailsPath.test(url.pathname)) return 'match';
   if (API_CONTRACT.deckPath.test(url.pathname)) return 'deck';
+  if (API_CONTRACT.deckListPath.test(url.pathname)) return 'deck-list';
+  if (API_CONTRACT.foldersPath.test(url.pathname)) return 'folders';
   return null;
 };
 
+type Dict = Record<string, unknown>;
+const isDict = (v: unknown): v is Dict => typeof v === 'object' && v !== null && !Array.isArray(v);
+
 /**
- * Passive, read-only tap on the game client's own API responses (ADR-0025), installed in the page's
- * MAIN world at document_start, next to the WebSocket tap.
+ * Read-only tap on the game client's own API (ADR-0025, ADR-0026), installed in the page's MAIN
+ * world at document_start, next to the WebSocket tap.
  *
- * - The page's request goes out first, exactly as it asked (same arguments, same `this`); the tap
- *   never sends a request of its own and never reads request headers or bodies.
- * - Only GET responses of two same-origin routes are read: the match details (format + the viewer's
- *   own registered main deck) and one of the viewer's saved decks. A clone is read, so the page
- *   still gets an untouched body.
+ * - Passive: the page's request goes out first, exactly as it asked (same arguments, same `this`);
+ *   request headers and bodies are never read. Only GET responses of same-origin routes are read,
+ *   from a clone: match details (format + the viewer's own registered main deck), one saved deck,
+ *   the deck list (no cards) and the folder names.
+ * - Its only requests of its own (ADR-0026): when the isolated script asks for them, the viewer's
+ *   own saved decks that are new or changed since the last visit, GET, same origin, one at a time,
+ *   at most MAX_READS per request, with the browser's cookies only — no header of the page, no
+ *   token is ever read, copied or added. The first refusal (401/403), rate limit (429) or server
+ *   error stops every read until the page is loaded again.
  * - Each response goes through a strict allow-list projection BEFORE the bridge; nothing else of it
- *   (participants, ratings, ids, the server's state fingerprint, tokens) ever leaves the page.
- * - Never throws into the page, never writes to the console, never delays the response.
+ *   (participants, ratings, owners, the server's state fingerprint, tokens) ever leaves the page.
+ * - Never throws into the page, never writes to the console, never delays the page's responses.
  */
-export const installFetchTap = (win: FetchTapWindow): void => {
+export const installFetchTap = (
+  win: FetchTapWindow,
+  wait: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+): void => {
   const native = win.fetch;
   if (typeof native !== 'function') return;
+  let folders = new Map<string, string>();
+  let lastList: unknown = null;
+  let stopped = false;
+  let reading = false;
 
   const post = (payload: object) => {
     try {
@@ -51,6 +77,21 @@ export const installFetchTap = (win: FetchTapWindow): void => {
     } catch {
       // A closed or navigating window: nothing to do.
     }
+  };
+
+  /** A saved deck's response, with its folder path when only the folder's id is in it. */
+  const postDeck = (json: unknown) => {
+    const withFolder =
+      isDict(json) && typeof json.folderId === 'string' && folders.has(json.folderId)
+        ? { ...json, folder: folders.get(json.folderId) }
+        : json;
+    const decks = projectDeckLibrary([withFolder]);
+    if (decks.length > 0) post({ kind: 'deck-library', decks });
+  };
+
+  const postIndex = () => {
+    const decks = projectDeckIndex(lastList, folders);
+    if (decks.length > 0) post({ kind: 'deck-index', decks });
   };
 
   const read = (route: Route, response: Response) => {
@@ -62,13 +103,61 @@ export const installFetchTap = (win: FetchTapWindow): void => {
         if (route === 'match') {
           const messages = projectMatchDetails(json);
           if (messages.length > 0) post({ kind: 'messages', messages });
+        } else if (route === 'deck') postDeck(json);
+        else if (route === 'deck-list') {
+          lastList = json;
+          postIndex();
         } else {
-          const decks = projectDeckLibrary([json]);
-          if (decks.length > 0) post({ kind: 'deck-library', decks });
+          folders = projectFolders(json);
+          if (lastList !== null) postIndex(); // folder names arrived after the list
         }
       })
       .catch(() => undefined); // not JSON, aborted, body already used: nothing to read
   };
+
+  /** Reads the requested saved decks one by one (see above); stops for good at the first refusal. */
+  const readDecks = async (ids: readonly string[]) => {
+    if (reading || stopped) return;
+    reading = true;
+    try {
+      for (const id of ids.slice(0, MAX_READS)) {
+        if (stopped) break;
+        const response = await Reflect.apply(native, win, [
+          API_CONTRACT.deckUrl(id),
+          { method: 'GET', credentials: 'same-origin', headers: { Accept: 'application/json' } },
+        ]).catch(() => null);
+        if (!response?.ok) {
+          stopped = true; // signed out, refused, rate-limited or down: the client is left alone
+          break;
+        }
+        postDeck(await response.json().catch(() => null));
+        await wait(READ_GAP_MS);
+      }
+    } finally {
+      reading = false;
+    }
+  };
+
+  win.addEventListener?.('message', (event: MessageEvent) => {
+    try {
+      const data: unknown = event.data;
+      if (
+        event.source !== (win as unknown) ||
+        !isDict(data) ||
+        data.source !== BRIDGE_SOURCE ||
+        data.version !== BRIDGE_VERSION ||
+        data.kind !== 'read-decks' ||
+        !Array.isArray(data.ids)
+      )
+        return;
+      const ids = data.ids.filter(
+        (id): id is string => typeof id === 'string' && API_CONTRACT.deckId.test(id),
+      );
+      if (ids.length > 0) void readDecks(ids);
+    } catch {
+      // Not ours.
+    }
+  });
 
   win.fetch = function tappedFetch(this: unknown, input: RequestInfo | URL, init?: RequestInit) {
     // biome-ignore lint/complexity/noArguments: forward exactly what the page passed.

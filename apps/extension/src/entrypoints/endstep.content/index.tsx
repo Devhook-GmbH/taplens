@@ -24,6 +24,15 @@ const report = (level: 'info' | 'warn' | 'error', code: string, message: string)
   // The background may be restarting or the extension reloaded: diagnostics are best-effort.
   void sendMessage('diagnostics:log', { level, code, message }).catch(() => undefined);
 
+/**
+ * What failed, enough to find it (error, message, component), never the page: the message is cut,
+ * and the logger redacts it again before anything is stored (ADR-0026, Premodern report).
+ */
+const renderFailure = (error: Error, componentStack?: string | null) => {
+  const component = /at (\w+)/.exec(componentStack ?? '')?.[1] ?? '?';
+  return `${error.name}: ${String(error.message).slice(0, 160)} (in ${component})`;
+};
+
 export default defineContentScript({
   matches: [...ENDSTEP_MATCH_PATTERNS],
   // document_start: the bridge must listen before the MAIN-world tap posts its first game message
@@ -44,6 +53,7 @@ export default defineContentScript({
       captureDeck: (input) => sendMessage('deck:capture-match', input),
       recognizeDeck: (input) => sendMessage('deck:match-live', input),
       syncDeckLibrary: (decks) => sendMessage('deck:sync-library', [...decks]),
+      indexDecks: (decks) => sendMessage('deck:index', [...decks]),
       report,
     });
     detector.subscribe((state) => {
@@ -86,7 +96,9 @@ export default defineContentScript({
         root.render(
           <OverlayErrorBoundary
             label={overlayLabels[initialLocale].unavailable}
-            onError={(error) => report('error', 'overlay.render-failed', error.name)}
+            onError={(error, info) =>
+              report('error', 'overlay.render-failed', renderFailure(error, info.componentStack))
+            }
           >
             <OverlayApp
               game={tracking.game}
@@ -105,6 +117,13 @@ export default defineContentScript({
               language={localePreference}
               languages={languages}
               theme={themePreference}
+              onError={(step, error) =>
+                report(
+                  'error',
+                  `overlay.${step}-failed`,
+                  error instanceof Error ? renderFailure(error, null) : 'non-error thrown',
+                )
+              }
             />
           </OverlayErrorBoundary>,
         );

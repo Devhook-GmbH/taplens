@@ -364,4 +364,176 @@ test.describe('own deck from the game client, Pauper classification, learnt side
     await expect(myDeck).toContainText('TapLens reads your deck from the game client');
     expect(await axe(game)).toEqual([]);
   });
+
+  test('Premodern with the client’s deck: one row per card, a UW opponent, never the inert icon', async ({
+    context,
+  }) => {
+    let socket: WebSocketRoute | undefined;
+    await context.routeWebSocket(/wss:\/\/c1\.endstep\.cc\/play\/.*\/ws/, (ws) => {
+      socket = ws;
+    });
+    const goblins: Array<[string, number]> = [
+      ['Goblin Lackey', 4],
+      ['Goblin Matron', 3],
+      ['Goblin Ringleader', 2],
+      ['Goblin Warchief', 4],
+      ['Siege-Gang Commander', 2],
+      ['Goblin Piledriver', 4],
+      ['Mogg War Marshal', 4],
+      ['Gempalm Incinerator', 3],
+      ['Goblin Sharpshooter', 1],
+      ['Skirk Prospector', 2],
+      ['Goblin Recruiter', 1],
+      ['Pyrokinesis', 2],
+      ['Price of Progress', 2],
+      ['Rishadan Port', 4],
+      ['Wooded Foothills', 4],
+      ['Mountain', 18],
+    ];
+    const { page: game, errors } = await openGame(context, {
+      id: MATCH_ID,
+      format: 'constructed',
+      formatId: 'Premodern',
+      myDeck: expand(goblins),
+    });
+    await expect.poll(() => socket !== undefined).toBe(true);
+    const ws = socket as WebSocketRoute;
+    await send(ws, [
+      { type: 'MATCH_STATUS', payload: { matchId: MATCH_ID, status: 'active', formatId: 'Premodern' } },
+      ...gameStart(1, [0, 0]),
+      ...['Tundra', 'Brainstorm', 'Swords to Plowshares', 'Counterspell', 'Exalted Angel'].map((cardName) =>
+        event({ type: 'SPELL_CAST', playerIndex: '1', cardName }),
+      ),
+    ]);
+    const overlay = game.getByRole('region', { name: 'TapLens' });
+    const myDeck = overlay.getByRole('region', { name: 'My deck' });
+    await expect(myDeck.getByRole('listitem')).toHaveCount(goblins.length, { timeout: 10_000 });
+    await expect(overlay.getByRole('region', { name: 'Opponent' })).toContainText('Premodern');
+    await expect(overlay.getByRole('region', { name: 'Opponent' }).getByRole('listitem')).toHaveCount(5);
+    await send(ws, [
+      event({ type: 'GAME_OUTCOME', playerIndex: '1' }),
+      state(2, [0, 1], {
+        pendingAction: {
+          type: 'CHOOSE_CARDS',
+          contextType: 'sideboard',
+          cardOptions: expand(goblins).map((name, i) => ({ id: 2000 + i, name })),
+          min: 60,
+          max: 60,
+          sideboardState: { mainCount: 60, mode: 'SIDEBOARD', self: 'EDITING', opponent: 'EDITING' },
+        },
+      }),
+    ]);
+    await expect(overlay).toContainText('Between games');
+    await expect(game.getByRole('status', { name: /temporarily unavailable/ })).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe('every saved deck, every format, from the deck list (ADR-0026)', () => {
+  const PREMODERN = '00000000-0000-4000-8000-00000000d001';
+  const DUEL = '00000000-0000-4000-8000-00000000d002';
+  const HIGHLANDER = '00000000-0000-4000-8000-00000000d003';
+  const details: Record<string, unknown> = {
+    [PREMODERN]: {
+      id: PREMODERN,
+      name: 'Goblins',
+      format: 'constructed',
+      formatId: 'Premodern',
+      folderId: 'f2',
+      cards: [
+        { name: 'Goblin Lackey', quantity: 4 },
+        { name: 'Mountain', quantity: 56 },
+      ],
+      sideboard: [{ name: 'Pyroblast', quantity: 4 }],
+    },
+    [DUEL]: {
+      id: DUEL,
+      name: 'Atraxa',
+      format: 'commander',
+      formatId: 'duel-commander',
+      commanders: [{ name: 'Atraxa, Grand Unifier', quantity: 1 }],
+      cards: [{ name: 'Sol Ring', quantity: 1 }],
+      sideboard: [],
+    },
+    [HIGHLANDER]: {
+      id: HIGHLANDER,
+      name: 'Doomsday',
+      format: 'constructed',
+      formatId: 'canadian-highlander',
+      cards: [{ name: 'Doomsday', quantity: 1 }],
+      sideboard: [],
+    },
+  };
+
+  test('the client lists them, TapLens reads the new ones with cookies only, then never again', async ({
+    context,
+    extensionId,
+  }) => {
+    const reads: Array<{ id: string; authorization: string | undefined }> = [];
+    await context.route(`${ENDSTEP_ORIGIN}/api/decks/*`, (route) => {
+      const id = new URL(route.request().url()).pathname.split('/').pop() ?? '';
+      reads.push({ id, authorization: route.request().headers().authorization });
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(details[id]),
+      });
+    });
+    await context.route(`${ENDSTEP_ORIGIN}/api/decks`, (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(
+          Object.values(details).map((d) => {
+            const { cards: _c, sideboard: _s, commanders: _k, ...meta } = d as Record<string, unknown>;
+            return { ...meta, cardCount: 60 };
+          }),
+        ),
+      }),
+    );
+    await context.route(`${ENDSTEP_ORIGIN}/api/folders`, (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([
+          { id: 'f1', name: 'Paper', parentId: null },
+          { id: 'f2', name: 'Premodern', parentId: 'f1' },
+        ]),
+      }),
+    );
+    const decksPage = `<!doctype html><html><head><title>Decks</title></head><body><div id="root"></div>
+<script>
+  // The client's own requests carry its bearer; TapLens's reads must not.
+  const auth = { headers: { Authorization: 'Bearer page-secret' } };
+  fetch('/api/folders', auth).then(() => fetch('/api/decks', auth));
+</script></body></html>`;
+    await context.route(`${ENDSTEP_ORIGIN}/decks`, (route) =>
+      route.fulfill({ status: 200, contentType: 'text/html', body: decksPage }),
+    );
+
+    const page = await context.newPage();
+    await page.goto(`${ENDSTEP_ORIGIN}/decks`);
+    const popup = await context.newPage();
+    await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+    type Saved = { name: string; format: string; folder?: string; mainboard: Array<{ name: string }> };
+    await expect
+      .poll(async () => (await rpc<Saved[]>(popup, 'deck:list')).length, { timeout: 10_000 })
+      .toBe(3);
+    const saved = await rpc<Saved[]>(popup, 'deck:list');
+    expect(saved.map((d) => [d.name, d.format, d.folder ?? null]).sort()).toEqual([
+      ['Atraxa', 'commander', null],
+      ['Doomsday', 'other', null],
+      ['Goblins', 'premodern', 'Paper / Premodern'],
+    ]);
+    expect(saved.find((d) => d.name === 'Atraxa')?.mainboard.map((c) => c.name)).toContain(
+      'Atraxa, Grand Unifier',
+    );
+    expect(reads.map((r) => r.id).sort()).toEqual([PREMODERN, DUEL, HIGHLANDER].sort());
+    expect(reads.every((r) => r.authorization === undefined)).toBe(true);
+
+    // Next visit: nothing changed on the client, nothing is read again.
+    await page.reload();
+    await page.waitForTimeout(1500);
+    expect(reads).toHaveLength(3);
+  });
 });

@@ -1,0 +1,208 @@
+import { type MetagameCatalogue, MetagameCatalogueSchema } from '@taplens/shared';
+import seed from '@taplens/shared/metagame/seed-catalogue.json' with { type: 'json' };
+import { describe, expect, it, vi } from 'vitest';
+import {
+  EndstepMetagameSync,
+  type LiveCache,
+  MAX_AGE_MS,
+  MAX_REQUESTS,
+  RUN_INTERVAL_MS,
+} from './endstep-metagame-sync';
+
+const catalogue: MetagameCatalogue = MetagameCatalogueSchema.parse(seed);
+const T0 = Date.UTC(2026, 11, 15, 12);
+
+const formatsBody = (premodern = 76) => ({
+  formats: [
+    { formatId: 'Premodern', derivationVersion: premodern, registrations: 166125 },
+    { formatId: 'Pauper', derivationVersion: 68, registrations: 577670 },
+    { formatId: 'Modern', derivationVersion: 75, registrations: 158261 },
+  ],
+});
+const ARCH: Record<string, Array<[string, string[]]>> = {
+  Premodern: [
+    ['uw-control-1', ['Swords to Plowshares', 'Counterspell', 'Exalted Angel', 'Brainstorm']],
+    ['goblins-2', ['Goblin Lackey', 'Goblin Matron', 'Goblin Ringleader']],
+    ['elves-3', ['Llanowar Elves', 'Priest of Titania', 'Quirion Ranger']],
+  ],
+  Pauper: [
+    ['dimir-control-4', ['Counterspell', 'Snuff Out', 'Cast Down']],
+    ['affinity-5', ['Myr Enforcer', 'Thoughtcast', 'Frogmite']],
+    ['red-madness-6', ['Fireblast', 'Kitchen Imp', 'Voldaren Epicure']],
+  ],
+};
+const title = (slug: string) =>
+  slug
+    .replace(/-\d+$/, '')
+    .split('-')
+    .map((w) => (w.length <= 2 ? w.toUpperCase() : w[0]?.toUpperCase() + w.slice(1)))
+    .join(' ');
+
+/** A fake of the client's public API: routes by URL, counts requests, optional overrides. */
+const api = (
+  options: {
+    premodern?: number;
+    remaining?: (n: number) => number;
+    status?: (url: string) => number;
+    throwOn?: (url: string) => boolean;
+  } = {},
+) => {
+  const urls: string[] = [];
+  const inits: RequestInit[] = [];
+  const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    urls.push(url);
+    if (init) inits.push(init);
+    if (options.throwOn?.(url)) throw new TypeError('Failed to fetch');
+    const status = options.status?.(url) ?? 200;
+    const headers = { 'x-ratelimit-remaining': String(options.remaining?.(urls.length) ?? 290) };
+    let body: unknown = {};
+    const m = /metagame\/v1\/([^/]+)\/decks(?:\/([^/?]+)\/cards)?/.exec(url);
+    if (url.endsWith('/formats')) body = formatsBody(options.premodern);
+    else if (m?.[2]) {
+      const [, cards = []] = ARCH[decodeURIComponent(m[1] ?? '')]?.find(([slug]) => slug === m[2]) ?? [];
+      body = { cards: { items: cards.map((name) => ({ name, playRate: { rate: 0.9 } })) } };
+    } else if (m) {
+      body = {
+        decks: {
+          items: (ARCH[decodeURIComponent(m[1] ?? '')] ?? []).map(([slug], i) => ({
+            slug,
+            name: title(slug),
+            share: { rate: 0.3 - i / 1000 },
+          })),
+        },
+      };
+    }
+    return new Response(JSON.stringify(body), { status, headers });
+  });
+  return { fetch: fetch as unknown as typeof globalThis.fetch, urls, inits };
+};
+
+const memory = (initial: unknown = null) => {
+  let value = initial;
+  return {
+    getValue: vi.fn(async () => value),
+    setValue: vi.fn(async (v: LiveCache) => {
+      value = v;
+    }),
+    get value() {
+      return value as LiveCache | null;
+    },
+  };
+};
+
+describe('EndstepMetagameSync', () => {
+  it('reads every format, the player’s first, without cookies, and puts the live lists in place', async () => {
+    const storage = memory();
+    const { fetch, urls, inits } = api();
+    const sync = new EndstepMetagameSync({
+      storage,
+      fetch,
+      now: () => T0,
+      priority: async () => ['premodern'],
+    });
+    expect(await sync.refresh()).toEqual({ status: 'done', updated: ['premodern', 'pauper'], pending: 0 });
+    expect(urls[1]).toContain('/Premodern/decks?'); // the player's format before the most played one
+    expect(urls).toHaveLength(1 + 2 * (1 + 3) + 1); // Modern: no archetypes in this fake
+    expect(inits.every((i) => i.credentials === 'omit' && i.referrerPolicy === 'no-referrer')).toBe(true);
+
+    const merged = await sync.apply(catalogue);
+    expect(merged.formats.premodern?.map((a) => a.name)).toEqual(['UW Control', 'Goblins', 'Elves']);
+    expect(merged.formats.pauper?.[0]?.id).toBe('pauper-dimir-control');
+    expect(merged.formats.modern).toEqual(catalogue.formats.modern);
+    expect(await sync.apply(catalogue)).toBe(merged); // memoised while nothing changes
+  });
+
+  it('runs at most once an hour and re-reads only changed or old formats', async () => {
+    const storage = memory();
+    const first = api();
+    let now = T0;
+    const sync = new EndstepMetagameSync({ storage, fetch: first.fetch, now: () => now });
+    await sync.refresh();
+    expect(await sync.refresh()).toEqual({ status: 'skipped' });
+
+    now = T0 + RUN_INTERVAL_MS;
+    const second = api({ premodern: 77 }); // Premodern was rebuilt on the client
+    const again = new EndstepMetagameSync({ storage, fetch: second.fetch, now: () => now });
+    expect(await again.refresh()).toEqual({ status: 'done', updated: ['premodern'], pending: 0 });
+
+    now = T0 + MAX_AGE_MS + 1;
+    const third = api({ premodern: 77 });
+    const later = new EndstepMetagameSync({ storage, fetch: third.fetch, now: () => now });
+    expect(await later.refresh({ force: true })).toMatchObject({ updated: ['pauper'] }); // a week old
+  });
+
+  it('stops politely when the client’s rate-limit window runs low, and goes on next time', async () => {
+    const storage = memory();
+    const { fetch, urls } = api({ remaining: (n) => (n >= 4 ? 100 : 290) });
+    const sync = new EndstepMetagameSync({ storage, fetch, now: () => T0 });
+    expect(await sync.refresh()).toEqual({ status: 'failed', reason: 'rate-limited' });
+    expect(urls.length).toBeLessThanOrEqual(6);
+    expect(storage.value?.formats).toEqual({}); // nothing half-written
+    expect(storage.value?.checkedAt).toBe(T0);
+  });
+
+  it('keeps the last good copy on a 429, a server error, a network error or garbage', async () => {
+    const storage = memory();
+    await new EndstepMetagameSync({ storage, fetch: api().fetch, now: () => T0 }).refresh();
+    const good = storage.value?.formats;
+    for (const fake of [
+      api({ premodern: 99, status: (u) => (u.includes('/decks') ? 429 : 200) }),
+      api({ premodern: 99, status: (u) => (u.includes('/decks') ? 500 : 200) }),
+      api({ premodern: 99, throwOn: (u) => u.includes('/decks') }),
+      api({ status: (u) => (u.endsWith('/formats') ? 200 : 200), premodern: 99, remaining: () => 290 }),
+    ]) {
+      const sync = new EndstepMetagameSync({
+        storage,
+        fetch: fake.fetch,
+        now: () => T0 + 2 * RUN_INTERVAL_MS,
+      });
+      const result = await sync.refresh({ force: true });
+      expect(['failed', 'done']).toContain(result.status);
+      expect(storage.value?.formats.pauper).toEqual(good?.pauper);
+    }
+    const broken = new EndstepMetagameSync({
+      storage,
+      fetch: (async () => new Response('not json')) as unknown as typeof fetch,
+      now: () => T0 + 3 * RUN_INTERVAL_MS,
+    });
+    expect(await broken.refresh()).toEqual({ status: 'failed', reason: 'invalid' });
+    expect(storage.value?.formats.premodern?.archetypes.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('skips archetypes the client withholds (4xx) and a format left with too few', async () => {
+    const storage = memory();
+    const { fetch } = api({ status: (u) => (u.includes('/Pauper/decks/') ? 404 : 200) });
+    const sync = new EndstepMetagameSync({ storage, fetch, now: () => T0 });
+    expect(await sync.refresh()).toEqual({ status: 'done', updated: ['premodern'], pending: 0 });
+    expect((await sync.apply(catalogue)).formats.pauper).toEqual(catalogue.formats.pauper);
+  });
+
+  it('leaves the rest for the next run when the request budget is spent', async () => {
+    const many = Array.from({ length: 40 }, (_, i) => [`a${i}-${i}`, ['X', 'Y', 'Z']] as [string, string[]]);
+    ARCH.Premodern = many;
+    ARCH.Pauper = many;
+    ARCH.Modern = many;
+    const storage = memory();
+    const { fetch, urls } = api();
+    const sync = new EndstepMetagameSync({ storage, fetch, now: () => T0 });
+    const result = await sync.refresh();
+    expect(urls.length).toBeLessThanOrEqual(MAX_REQUESTS);
+    expect(result).toEqual({ status: 'done', updated: ['pauper', 'premodern'], pending: 1 });
+  });
+
+  it('ignores a corrupt cache and never throws from a failing storage', async () => {
+    const storage = memory({ checkedAt: 'x', formats: 3 });
+    storage.setValue.mockRejectedValue(new Error('QuotaExceededError'));
+    const sync = new EndstepMetagameSync({ storage, fetch: api().fetch, now: () => T0 });
+    expect(await sync.apply(catalogue)).toBe(catalogue);
+    expect((await sync.refresh()).status).toBe('done');
+    const priorityFails = new EndstepMetagameSync({
+      storage: memory(),
+      fetch: api().fetch,
+      now: () => T0,
+      priority: () => Promise.reject(new Error('db closed')),
+    });
+    expect((await priorityFails.refresh()).status).toBe('done');
+  });
+});

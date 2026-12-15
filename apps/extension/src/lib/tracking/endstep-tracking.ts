@@ -1,5 +1,11 @@
 import type { CardEntry, DeckBadge, Format, Match } from '@taplens/shared';
-import type { BridgeExternalDeck } from '@taplens/shared/endstep/bridge';
+import {
+  BRIDGE_SOURCE,
+  BRIDGE_VERSION,
+  type BridgeDeckIndexEntry,
+  type BridgeExternalDeck,
+  READ_DECKS_KIND,
+} from '@taplens/shared/endstep/bridge';
 import type { Decklist, LibraryView } from '@taplens/shared/endstep/own-library';
 import { EndstepMatchTracker, type GameSnapshot, type SpectatedGame } from '@taplens/shared/endstep/tracker';
 import type { DetectorState, MatchDetector } from '../detection/match-detector';
@@ -116,6 +122,11 @@ export interface EndstepTrackingDeps {
   readonly onActiveDeckChange?: (callback: () => void) => () => void;
   /** Stores the viewer's own saved decks read from the client (background, ADR-0022). */
   readonly syncDeckLibrary?: (decks: readonly BridgeExternalDeck[]) => Promise<unknown>;
+  /**
+   * The viewer's deck list (no cards, ADR-0026): the background answers which saved decks are new
+   * or changed, and the tap reads only those in full.
+   */
+  readonly indexDecks?: (decks: readonly BridgeDeckIndexEntry[]) => Promise<readonly string[]>;
   readonly now?: () => Date;
   readonly newId?: () => string;
 }
@@ -356,6 +367,22 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
       deps
         .syncDeckLibrary(decks)
         .catch(() => deps.report('warn', 'decks.sync-failed', 'saved decks could not be synced'));
+    },
+    onDeckIndex(decks) {
+      if (!deps.indexDecks || decks.length === 0 || spectating()) return;
+      deps
+        .indexDecks(decks)
+        .then((ids) => {
+          if (ids.length === 0) return;
+          const request = {
+            source: BRIDGE_SOURCE,
+            version: BRIDGE_VERSION,
+            kind: READ_DECKS_KIND,
+            ids: [...ids],
+          };
+          deps.win.postMessage(request, deps.win.location.origin);
+        })
+        .catch(() => deps.report('warn', 'decks.index-failed', 'saved deck list could not be read'));
     },
     onUnsupportedProtocol() {
       if (disabled) return;

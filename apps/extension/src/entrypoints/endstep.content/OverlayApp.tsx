@@ -8,7 +8,7 @@ import {
 } from '@taplens/shared';
 import { formatDisplayName } from '@taplens/shared/formats';
 import { Overlay, type OverlayPosition, parseOverlayPosition } from '@taplens/ui';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { SideboardSuggestion } from '../../lib/decks/client-deck-service';
 import { type LanguagePreference, useLocale } from '../../lib/i18n';
 import { toOverlayViewModel, toSpectatorViewModel } from '../../lib/overlay/view-model';
@@ -24,6 +24,7 @@ import type {
 
 /** Until the catalogue arrives (one local message at page load), nothing is estimated. */
 const NO_ESTIMATES: ArchetypeEstimator = { estimate: () => [] };
+const IDLE = { status: 'idle', opponentCards: [], archetypes: [] } as const;
 
 /** Port for the metagame catalogue (background message in production: no network call). */
 export interface CataloguePort {
@@ -51,6 +52,19 @@ const archetypesOf = (catalogue: MetagameCatalogue, scope: EstimateOptions = {})
       ? (list ?? []).map(({ id, name }) => ({ id, name, format: f }))
       : [],
   );
+};
+
+/**
+ * Runs one domain step of the overlay; if it throws (an odd game state, unexpected data), the overlay
+ * keeps going without that step instead of falling back to the inert icon, and the error is reported.
+ */
+const safely = <T,>(run: () => T, fallback: T, report?: (error: unknown) => void): T => {
+  try {
+    return run();
+  } catch (error) {
+    report?.(error);
+    return fallback;
+  }
 };
 
 /** A plan is looked up only for a confident estimate (avoids flashing the wrong plan). */
@@ -83,6 +97,7 @@ export const OverlayApp = ({
   language,
   languages,
   theme: themePort,
+  onError,
 }: {
   /** The game in progress, from the endstep.cc adapter (null between games). */
   game: GameStore;
@@ -111,7 +126,22 @@ export const OverlayApp = ({
   languages: readonly string[];
   /** Shared colour theme: switching it in the dashboard repaints the overlay live; default dark. */
   theme?: ThemePort;
+  /** A domain step failed and was skipped (diagnostic log in production). Must not throw. */
+  onError?: (step: string, error: unknown) => void;
 }) => {
+  // Stable across renders (the latest reporter is read at call time): memoised steps depend on it.
+  const reporter = useRef(onError);
+  reporter.current = onError;
+  const fail = useCallback(
+    (step: string) => (error: unknown) => {
+      try {
+        reporter.current?.(step, error);
+      } catch {
+        // Reporting is best-effort.
+      }
+    },
+    [],
+  );
   const { locale } = useLocale(language, languages);
   const { theme } = useThemePreference(themePort);
   const [current, setCurrent] = useState(game.current);
@@ -189,19 +219,27 @@ export const OverlayApp = ({
     const fallback: EstimateOptions =
       current.format && current.format !== 'other' ? { format: current.format } : {};
     if (!loadedCatalogue) return fallback;
-    return liveScope(
-      {
-        matchFormat: current.format ?? null,
-        deckFormat: (deckState?.format ?? null) as FormatName | null,
-        cards: [...current.opponentCards, ...current.ownCards.map((c) => c.name)],
-      },
-      loadedCatalogue.legality,
-      classifier,
-    ).options;
-  }, [current, loadedCatalogue, classifier, deckState?.format]);
+    return safely(
+      () =>
+        liveScope(
+          {
+            matchFormat: current.format ?? null,
+            deckFormat: (deckState?.format ?? null) as FormatName | null,
+            cards: [...current.opponentCards, ...current.ownCards.map((c) => c.name)],
+          },
+          loadedCatalogue.legality,
+          classifier,
+        ).options,
+      fallback,
+      fail('scope'),
+    );
+  }, [current, loadedCatalogue, classifier, deckState?.format, fail]);
   const top = useMemo(
-    () => (current ? estimator.estimate(current.opponentCards, 1, scope)[0] : undefined),
-    [current, estimator, scope],
+    () =>
+      current
+        ? safely(() => estimator.estimate(current.opponentCards, 1, scope)[0], undefined, fail('estimate'))
+        : undefined,
+    [current, estimator, scope, fail],
   );
   const single = scope.format;
   const scopeKey = JSON.stringify(scope);
@@ -249,18 +287,24 @@ export const OverlayApp = ({
   useEffect(() => confirmation?.store.subscribe(setPending), [confirmation]);
 
   const model = useMemo(() => {
-    if (spectated) return toSpectatorViewModel(spectated);
-    const base = toOverlayViewModel(current, estimator, libraryView, {
-      deck: deckState,
-      scope,
-      override: chosen,
-      options,
-      sideboard: plan,
-    });
+    if (spectated) return safely(() => toSpectatorViewModel(spectated), IDLE, fail('spectator'));
+    const base = safely(
+      () =>
+        toOverlayViewModel(current, estimator, libraryView, {
+          deck: deckState,
+          scope,
+          override: chosen,
+          options,
+          sideboard: plan,
+        }),
+      // Without the extras (estimates, odds, plan): the game itself is still shown.
+      safely(() => toOverlayViewModel(current, NO_ESTIMATES), IDLE),
+      fail('view-model'),
+    );
     if (current || !pending) return base;
-    const estimates = estimator
-      .estimate(pending.opponentCards, 3)
-      .map(({ archetypeId, name, confidence }) => ({ id: archetypeId, name, confidence }));
+    const estimates = safely(() => estimator.estimate(pending.opponentCards, 3), [], fail('confirm')).map(
+      ({ archetypeId, name, confidence }) => ({ id: archetypeId, name, confidence }),
+    );
     // What the player set during the match comes first: one tap confirms it.
     const choices = chosen
       ? [
@@ -269,7 +313,7 @@ export const OverlayApp = ({
         ].slice(0, 3)
       : estimates;
     return choices.length > 0 ? { ...base, confirm: { options: choices } } : base;
-  }, [spectated, current, estimator, plan, libraryView, pending, deckState, scope, chosen, options]);
+  }, [spectated, current, estimator, plan, libraryView, pending, deckState, scope, chosen, options, fail]);
 
   // Avoid a flash of the expanded panel before the persisted preference is read.
   if (collapsed === undefined || stored === undefined) return null;

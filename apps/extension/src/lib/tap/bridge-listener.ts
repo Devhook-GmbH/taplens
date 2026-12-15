@@ -1,4 +1,9 @@
-import { BRIDGE_SOURCE, BridgeEnvelopeSchema, type BridgeExternalDeck } from '@taplens/shared/endstep/bridge';
+import {
+  BRIDGE_SOURCE,
+  type BridgeDeckIndexEntry,
+  BridgeEnvelopeSchema,
+  type BridgeExternalDeck,
+} from '@taplens/shared/endstep/bridge';
 import type { PublicGameMessage } from '@taplens/shared/endstep/protocol';
 
 export interface TapHandlers {
@@ -6,6 +11,8 @@ export interface TapHandlers {
   onUnsupportedProtocol(): void;
   /** The viewer's own saved decks (ADR-0022); absent = ignored. */
   onDeckLibrary?(decks: readonly BridgeExternalDeck[]): void;
+  /** The viewer's deck list without cards (ADR-0026); absent = ignored. */
+  onDeckIndex?(decks: readonly BridgeDeckIndexEntry[]): void;
 }
 
 /**
@@ -23,6 +30,7 @@ export const listenToTap = (win: Window, handlers: TapHandlers): (() => void) =>
     if (!parsed.success) return;
     if (parsed.data.kind === 'messages') handlers.onMessages(parsed.data.messages);
     else if (parsed.data.kind === 'deck-library') handlers.onDeckLibrary?.(parsed.data.decks);
+    else if (parsed.data.kind === 'deck-index') handlers.onDeckIndex?.(parsed.data.decks);
     else handlers.onUnsupportedProtocol();
   };
   win.addEventListener('message', onMessage);

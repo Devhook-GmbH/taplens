@@ -22,6 +22,11 @@ export const test = base.extend<{ context: BrowserContext; extensionId: string }
     await context.route(`${ENDSTEP_ORIGIN}/**`, (route) =>
       route.fulfill({ status: 200, contentType: 'text/html', body: fixtureHtml }),
     );
+    // The background's public-metagame reads (ADR-0026) never reach the real site either: the service
+    // worker's requests go through these routes too. A test that wants data routes it itself.
+    await context.route(`${ENDSTEP_ORIGIN}/api/metagame/**`, (route) =>
+      route.fulfill({ status: 503, contentType: 'application/json', body: '{}' }),
+    );
     await use(context);
     await context.close();
   },

@@ -129,3 +129,116 @@ describe('installFetchTap (MAIN world, passive)', () => {
     expect(win.fetch).toBeUndefined();
   });
 });
+
+describe('installFetchTap: deck list and the reads it asks for (ADR-0026)', () => {
+  const A = '00000000-0000-4000-8000-0000000000a1';
+  const B = '00000000-0000-4000-8000-0000000000b2';
+  const list = [
+    { id: A, name: 'Goblins', format: 'constructed', formatId: 'Premodern', cardCount: 75, folderId: 'f2' },
+    { id: B, name: 'Highlander', formatId: 'canadian-highlander', cardCount: 100 },
+    { id: 'not-a-uuid', name: 'Odd', formatId: 'Modern' },
+  ];
+  const folders = [
+    { id: 'f1', name: 'Paper', parentId: null },
+    { id: 'f2', name: 'Premodern', parentId: 'f1' },
+  ];
+  const deckBody = (id: string) => ({
+    id,
+    name: id === A ? 'Goblins' : 'Highlander',
+    formatId: id === A ? 'Premodern' : 'canadian-highlander',
+    folderId: id === A ? 'f2' : null,
+    cards: [{ name: 'Goblin Lackey', quantity: 4 }],
+    sideboard: [],
+    ownerEmail: 'me@example.com',
+  });
+
+  /** A page with its own routes, and the message channel back from the isolated script. */
+  const page = (status: (url: string) => number = () => 200) => {
+    const posted: unknown[] = [];
+    const calls: Array<{ url: string; init: RequestInit | undefined }> = [];
+    let listener: ((event: MessageEvent) => void) | undefined;
+    const win: FetchTapWindow = {
+      fetch: (async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        calls.push({ url, init });
+        const body = url.endsWith('/api/decks')
+          ? list
+          : url.endsWith('/api/folders')
+            ? folders
+            : deckBody(url.split('/').pop() ?? '');
+        return new Response(JSON.stringify(body), { status: status(url) });
+      }) as typeof fetch,
+      postMessage: (message) => posted.push(message),
+      addEventListener: (_type, l) => {
+        listener = l;
+      },
+      location: { origin: 'https://endstep.cc', href: 'https://endstep.cc/decks' },
+    };
+    installFetchTap(win, async () => undefined);
+    const ask = (data: unknown, source: unknown = win) => listener?.({ source, data } as MessageEvent);
+    return { win, posted, calls, ask };
+  };
+
+  it('posts the deck list without cards, with folder paths, UUID ids only', async () => {
+    const { win, posted } = page();
+    await win.fetch('/api/decks');
+    await settle();
+    await win.fetch('/api/folders');
+    await settle();
+    const last = BridgeEnvelopeSchema.parse(posted.at(-1));
+    expect(last).toEqual({
+      source: 'taplens:endstep-tap',
+      version: 1,
+      kind: 'deck-index',
+      decks: [
+        { id: A, name: 'Goblins', format: 'premodern', folder: 'Paper / Premodern', cardCount: 75 },
+        { id: B, name: 'Highlander', format: 'other', folder: null, cardCount: 100 },
+      ],
+    });
+  });
+
+  it('reads the decks it is asked for, same origin, cookies only, no header of the page', async () => {
+    const { win, posted, calls, ask } = page();
+    await win.fetch('/api/folders');
+    await settle();
+    ask({ source: 'taplens:endstep-tap', version: 1, kind: 'read-decks', ids: [A, B, '../x'] });
+    await vi.waitFor(() => expect(posted).toHaveLength(2));
+    const reads = calls.slice(1);
+    expect(reads.map((c) => c.url)).toEqual([`/api/decks/${A}`, `/api/decks/${B}`]);
+    for (const { init } of reads) {
+      expect(init).toEqual({
+        method: 'GET',
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json' },
+      });
+    }
+    const [first, second] = posted.map((m) => BridgeEnvelopeSchema.parse(m));
+    expect(first).toMatchObject({
+      kind: 'deck-library',
+      decks: [{ name: 'Goblins', folder: 'Paper / Premodern' }],
+    });
+    expect(second).toMatchObject({ kind: 'deck-library', decks: [{ name: 'Highlander', format: 'other' }] });
+    expect(JSON.stringify(posted)).not.toContain('me@example.com');
+  });
+
+  it('stops every read at the first refusal (signed out), and ignores requests that are not ours', async () => {
+    const { posted, calls, ask } = page((url) => (url.endsWith(A) ? 401 : 200));
+    ask({ source: 'taplens:endstep-tap', version: 1, kind: 'read-decks', ids: [A, B] });
+    await settle();
+    await settle();
+    expect(calls.map((c) => c.url)).toEqual([`/api/decks/${A}`]);
+    ask({ source: 'taplens:endstep-tap', version: 1, kind: 'read-decks', ids: [B] });
+    await settle();
+    expect(calls).toHaveLength(1); // stopped until the page is loaded again
+    expect(posted).toEqual([]);
+
+    const other = page();
+    other.ask({ source: 'taplens:endstep-tap', version: 1, kind: 'read-decks', ids: [A] }, {}); // another window
+    other.ask({ source: 'someone-else', version: 1, kind: 'read-decks', ids: [A] });
+    other.ask({ source: 'taplens:endstep-tap', version: 2, kind: 'read-decks', ids: [A] });
+    other.ask({ source: 'taplens:endstep-tap', version: 1, kind: 'read-decks', ids: 'all' });
+    other.ask(null);
+    await settle();
+    expect(other.calls).toEqual([]);
+  });
+});

@@ -3,7 +3,10 @@ import {
   CardEntrySchema,
   createBackup,
   currentList,
+  type FormatName,
   FormatSchema,
+  type MetagameCatalogue,
+  MetagameClassifier,
   parseBackup,
   telemetryEventsFor,
 } from '@taplens/shared';
@@ -24,6 +27,7 @@ import {
   PreMigrationSnapshotSchema,
 } from '../lib/db/migration-guard';
 import { captureClientDeck, recognizeLive, suggestSideboard } from '../lib/decks/client-deck-service';
+import { decksToRead, markDecksRead } from '../lib/decks/deck-index';
 import { syncDeckLibrary } from '../lib/decks/deck-library-sync';
 import { importDeck } from '../lib/decks/deck-service';
 import { buildGuide } from '../lib/decks/guide-service';
@@ -33,9 +37,12 @@ import { ACCOUNT_SYNC, env } from '../lib/env';
 import { StorageFullError } from '../lib/errors';
 import { onMessage } from '../lib/messaging';
 import { CatalogueSync, loadBundledCatalogue } from '../lib/metagame/catalogue-sync';
+import { EndstepMetagameSync } from '../lib/metagame/endstep-metagame-sync';
 import { isFirefox } from '../lib/platform';
 import {
   activeDeckId,
+  endstepDeckIndex,
+  liveMetagameCache,
   metagameCache,
   overlayCollapsed,
   preMigrationSnapshot,
@@ -112,9 +119,24 @@ export default defineBackground({
         return bundled;
       },
     });
+    // The game client's own public metagame (ADR-0026) on top of it: the player's formats first.
+    const liveMetagame = new EndstepMetagameSync({
+      storage: liveMetagameCache,
+      priority: async () => [...new Set((await decks.list()).map((d): FormatName => d.format))],
+    });
+    let liveInUse: { catalogue: MetagameCatalogue; classifier: MetagameClassifier } | null = null;
+    /** The catalogue every consumer uses: published/bundled, with the client's live formats in place. */
+    const catalogueInUse = async () => {
+      const base = await metagame.current();
+      const catalogue = await liveMetagame.apply(base.catalogue);
+      if (catalogue === base.catalogue) return base;
+      if (liveInUse?.catalogue !== catalogue)
+        liveInUse = { catalogue, classifier: new MetagameClassifier(catalogue) };
+      return liveInUse;
+    };
     // Fire and forget, so it must never leave an unhandled rejection in the service worker (shown
     // as an error in chrome://extensions): a failed check is a diagnostic entry, not an error.
-    const refreshCatalogue = () =>
+    const refreshCatalogue = () => {
       void metagame
         .refresh()
         .then(async (result) => {
@@ -128,12 +150,26 @@ export default defineBackground({
             await logger.log('info', 'metagame.updated', `catalogue ${result.version}`);
         })
         .catch(() => undefined);
+      void liveMetagame
+        .refresh()
+        .then(async (result) => {
+          if (result.status === 'failed')
+            await logger.log('warn', 'metagame.live-failed', `reason=${result.reason}`);
+          else if (result.status === 'done' && result.updated.length > 0)
+            await logger.log(
+              'info',
+              'metagame.live-updated',
+              `formats=${result.updated.join(',')} pending=${result.pending}`,
+            );
+        })
+        .catch(() => undefined);
+    };
 
     onMessage('match:save', async ({ data }) => {
       try {
         const deckId = await activeDeckId.getValue().catch(() => '');
         const activeDeck = deckId ? await decks.get(deckId) : undefined;
-        const { catalogue, classifier } = await metagame.current();
+        const { catalogue, classifier } = await catalogueInUse();
         const enriched = enrichCompletedMatch(data, {
           catalogue,
           classifier,
@@ -159,7 +195,7 @@ export default defineBackground({
     onMessage('metagame:catalogue', async ({ sender }) => {
       // Extension pages (popup, dashboard) may trigger the daily check; the in-game page never does.
       if (!sender.tab) refreshCatalogue();
-      return (await metagame.current()).catalogue;
+      return (await catalogueInUse()).catalogue;
     });
     onMessage('match:set-format', async ({ data }) => {
       const match = await matches.get(data.id);
@@ -183,6 +219,7 @@ export default defineBackground({
       await decks.save({ ...deck, name: name.slice(0, 120), updatedAt: new Date().toISOString() });
       changed('decks', [deck.id]);
     });
+    onMessage('deck:index', ({ data }) => decksToRead(data, { storage: endstepDeckIndex, now: Date.now }));
     onMessage('deck:sync-library', async ({ data }) => {
       const { result, savedIds } = await syncDeckLibrary(data, {
         decks,
@@ -190,6 +227,15 @@ export default defineBackground({
         newId: () => crypto.randomUUID(),
       });
       if (savedIds.length > 0) changed('decks', savedIds);
+      if (result.ok)
+        await markDecksRead(
+          (Array.isArray(data) ? data : []).flatMap((d: unknown) =>
+            typeof d === 'object' && d !== null && typeof (d as { id?: unknown }).id === 'string'
+              ? [(d as { id: string }).id]
+              : [],
+          ),
+          { storage: endstepDeckIndex, now: Date.now },
+        );
       if (result.ok && result.created + result.revised + result.updated > 0)
         await logger.log(
           'info',
@@ -266,7 +312,7 @@ export default defineBackground({
         : null;
     });
     onMessage('deck:capture-match', async ({ data }) => {
-      const { catalogue, classifier } = await metagame.current();
+      const { catalogue, classifier } = await catalogueInUse();
       const { result, savedId } = await captureClientDeck(data, {
         catalogue,
         classifier,
@@ -286,7 +332,7 @@ export default defineBackground({
         decks,
         guides,
         matches,
-        classifier: (await metagame.current()).classifier,
+        classifier: (await catalogueInUse()).classifier,
         activeDeckId: () => activeDeckId.getValue(),
       }),
     );

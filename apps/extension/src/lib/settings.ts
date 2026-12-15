@@ -43,6 +43,20 @@ export const activeDeckId = storage.defineItem<string>('local:deck.active.v1', {
 export const metagameCache = storage.defineItem<unknown>('local:metagame.catalogue.v1', { fallback: null });
 
 /**
+ * What TapLens last read of each of the player's saved decks on the game client (ADR-0026): name,
+ * format, card count and when, so only new or changed decks are read again. Validated on read.
+ */
+export const endstepDeckIndex = storage.defineItem<unknown>('local:decks.endstep-index.v1', {
+  fallback: null,
+});
+
+/**
+ * The game client's public metagame per format (ADR-0026), last good copy, validated on read
+ * (endstep-metagame-sync.ts); a corrupt value means "no live data": the catalogue above is used.
+ */
+export const liveMetagameCache = storage.defineItem<unknown>('local:metagame.endstep.v1', { fallback: null });
+
+/**
  * Optional account (ADR-0017): the Supabase session (tokens stay in this extension's local storage,
  * never in sync storage) and the sync bookkeeping. Both are validated on read (account-service.ts).
  */

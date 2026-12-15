@@ -87,8 +87,11 @@ export default defineConfig({
       short_name: 'TapLens',
       description: '__MSG_extDescription__',
       default_locale: DEFAULT_LOCALE,
-      // Least privilege: content-script matches grant page access; nothing else is requested.
+      // Least privilege: one API permission and one host. The host is the content scripts' own origin
+      // (no new install warning): the background reads the client's public metagame there (ADR-0026),
+      // which does not answer cross-origin requests from an extension page without it.
       permissions: ['storage'],
+      host_permissions: [...ENDSTEP_MATCH_PATTERNS],
       // 128: 96×96 artwork + 16 px transparent padding (Chrome Web Store); 64/96 for Firefox (AMO).
       icons: {
         16: 'icon/16.png',

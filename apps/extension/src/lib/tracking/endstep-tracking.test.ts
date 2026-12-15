@@ -393,6 +393,60 @@ describe('saved decks from the game client (ADR-0022)', () => {
   });
 });
 
+describe('deck list from the game client (ADR-0026)', () => {
+  const entry = {
+    id: '00000000-0000-4000-8000-0000000000a1',
+    name: 'Goblins',
+    format: 'premodern',
+    folder: null,
+    cardCount: 75,
+  };
+
+  it('asks the background which decks to read, then asks the tap to read them', async () => {
+    const indexDecks = vi.fn(async () => [entry.id]);
+    const posted = vi.spyOn(window, 'postMessage');
+    const tracking = createEndstepTracking({
+      win: window,
+      detector: new MatchDetector(document, undefined, { schedule: (cb) => queueMicrotask(cb) }),
+      saveMatch: async () => undefined,
+      indexDecks,
+      report: vi.fn(),
+    });
+    fromTap({ source: BRIDGE_SOURCE, version: 1, kind: 'deck-index', decks: [entry] });
+    fromTap({ source: BRIDGE_SOURCE, version: 1, kind: 'deck-index', decks: [{ ...entry, id: 'x' }] });
+    await flush();
+    expect(indexDecks).toHaveBeenCalledExactlyOnceWith([entry]);
+    expect(posted).toHaveBeenCalledWith(
+      { source: BRIDGE_SOURCE, version: 1, kind: 'read-decks', ids: [entry.id] },
+      window.location.origin,
+    );
+    posted.mockRestore();
+    tracking.dispose();
+  });
+
+  it('nothing to read: nothing asked; a failure is one diagnostic line', async () => {
+    const posted = vi.spyOn(window, 'postMessage');
+    const report = vi.fn();
+    let answer: () => Promise<string[]> = async () => [];
+    const tracking = createEndstepTracking({
+      win: window,
+      detector: new MatchDetector(document, undefined, { schedule: (cb) => queueMicrotask(cb) }),
+      saveMatch: async () => undefined,
+      indexDecks: () => answer(),
+      report,
+    });
+    fromTap({ source: BRIDGE_SOURCE, version: 1, kind: 'deck-index', decks: [entry] });
+    await flush();
+    expect(posted).not.toHaveBeenCalled();
+    answer = () => Promise.reject(new Error('background restarting'));
+    fromTap({ source: BRIDGE_SOURCE, version: 1, kind: 'deck-index', decks: [entry] });
+    await flush();
+    expect(report).toHaveBeenCalledWith('warn', 'decks.index-failed', expect.any(String));
+    posted.mockRestore();
+    tracking.dispose();
+  });
+});
+
 describe('spectator mode (a watched match is shown, never recorded)', () => {
   type Frame = { type: string; payload?: Record<string, unknown> };
   /** The recorded Bo3 as a spectator receives it: both hands only as hidden placeholders. */

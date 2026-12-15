@@ -59,6 +59,31 @@ const gameStore = (initial: GameStore['current'] = null) => {
 const detector = () => gameStore().store;
 
 describe('<OverlayApp />', () => {
+  it('an odd game state skips the failing step and is reported, never the inert icon', async () => {
+    const onError = vi.fn();
+    const broken = {
+      gameNumber: 1,
+      onThePlay: true,
+      phase: 'playing',
+      opponentCards: ['Counterspell'],
+      format: 'premodern',
+      ownCards: null, // not what the tracker sends: every step that reads it throws
+    } as unknown as GameStore['current'];
+    render(
+      <OverlayApp
+        game={gameStore(broken).store}
+        catalogue={catalogue}
+        language={languagePort().port}
+        languages={['en-US']}
+        preference={preference()}
+        onError={onError}
+      />,
+    );
+    expect(await screen.findByText('Waiting for a match')).toBeInTheDocument();
+    await waitFor(() => expect(onError).toHaveBeenCalledWith('scope', expect.any(TypeError)));
+    expect(onError).toHaveBeenCalledWith('view-model', expect.any(TypeError));
+  });
+
   it('restores the persisted collapsed state', async () => {
     render(
       <OverlayApp

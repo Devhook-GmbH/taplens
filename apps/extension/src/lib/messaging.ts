@@ -75,6 +75,8 @@ interface ProtocolMap {
   'deck:rename'(input: { id: string; name: string }): void;
   /** The viewer's own saved decks read from the game client (ADR-0022); re-validated here. */
   'deck:sync-library'(decks: unknown[]): DeckLibrarySyncResult;
+  /** The viewer's deck list (no cards, ADR-0026); answers the ids to read in full. Re-validated here. */
+  'deck:index'(decks: unknown[]): string[];
   /** The player entered the copies a revision took out (play only shows what came in). */
   'deck:revision-set-removed'(input: { deckId: string; revisionId: string; removed: CardEntry[] }): void;
   /** The metagame catalogue in use (bundled seed or newer published copy). No network call. */
