@@ -33,9 +33,11 @@ Code owners: crea il team **`taplens-maintainers`** nell'organizzazione `Devhook
 Verifica con `gh api repos/<owner>/<repo>/codeowners/errors`.
 
 Protezione di `main` (ruleset **`main — trunk protection`**, attivo): niente cancellazione, niente
-force push, storia lineare. Lo status check obbligatorio **`CI passed`** e la PR obbligatoria si
-aggiungono allo stesso ruleset quando tutto il lavoro passa da PR: con push diretti su `main` un check
-obbligatorio rifiuterebbe ogni push (il commit non ha ancora check verdi).
+force push, storia lineare e status check obbligatorio **`CI passed`** (app GitHub Actions, id
+15368). Bypass consentito solo al ruolo *Repository admin* (`always`): i push diretti su `main` degli
+admin restano possibili (GitHub li registra come bypass, il commit non ha ancora check verdi), mentre
+ogni PR — release-please, Dependabot — si unisce solo con la CI verde. La PR obbligatoria si aggiunge
+allo stesso ruleset quando tutto il lavoro passa da PR.
 
 Impostazioni di sicurezza del repository (Settings → Code security, attive): alert e security update
 di Dependabot, secret scanning con push protection, validity checks e pattern non-provider; in
