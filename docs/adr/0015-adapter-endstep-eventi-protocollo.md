@@ -1,6 +1,8 @@
 # ADR-0015 — Adapter endstep.cc: eventi del protocollo + attributi semantici
 
-**Stato:** accettata · 2026-12-13 (implementata: `apps/extension/src/lib/tap`, `lib/tracking`, `packages/shared/src/endstep`)
+**Stato:** accettata · 2026-12-13 (implementata: `apps/extension/src/lib/tap`, `lib/tracking`, `packages/shared/src/endstep`).
+Estesa da ADR-0025 (2026-12-15): risposte `GET` del client per formato e mazzo proprio, e in uscita
+la sola risposta del giocatore al prompt di sideboard.
 
 **Contesto.** Ispezione di una partita di pratica contro il bot (sessione guest, Bo3) su endstep.cc,
 sola lettura. Fixture anonimizzate: `packages/shared/src/endstep/fixtures/game-stream-bo3.json`

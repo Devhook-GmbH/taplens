@@ -3,7 +3,8 @@
 **Stato:** proposta · 2026-12-14, aggiornata 2026-12-15 (implementati dominio, archiviazione,
 interfaccia e proiezione: `packages/shared/src/domain/deck-sync.ts`,
 `packages/shared/src/endstep/bridge.ts`, `endstep/deck-library-projection.ts`,
-`apps/extension/src/lib/decks/deck-library-sync.ts`, `DecksPanel.tsx`; **manca la cattura**)
+`apps/extension/src/lib/decks/deck-library-sync.ts`, `DecksPanel.tsx`; cattura accesa il
+2026-12-15 dal tap `fetch` di ADR-0025 sulla risposta del singolo mazzo, `GET /api/decks/{uuid}`)
 
 **Contesto.** Incollare una lista è l'unico modo per avere un mazzo completo (probabilità di pescata
 esatte dalla prima partita). Il giocatore ha già i suoi mazzi salvati su endstep.cc, organizzati per
