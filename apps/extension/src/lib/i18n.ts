@@ -1,5 +1,6 @@
 import { isLocalePreference, type Locale, type LocalePreference, resolveLocale } from '@taplens/shared/i18n';
 import { useCallback, useEffect, useState } from 'react';
+import { watchSafely } from './safe-watch';
 
 /** Port for the persisted language preference (chrome.storage in production, fakes in tests). */
 export interface LanguagePreference {
@@ -36,11 +37,7 @@ export const useLocale = (port: LanguagePreference, languages: readonly string[]
       .getValue()
       .then((value) => setPreferenceState(parsePreference(value)))
       .catch(() => setPreferenceState('auto'));
-    try {
-      return port.watch((value) => setPreferenceState(parsePreference(value)));
-    } catch {
-      return undefined;
-    }
+    return watchSafely(port, (value) => setPreferenceState(parsePreference(value)));
   }, [port]);
 
   const setPreference = useCallback(

@@ -171,4 +171,37 @@ test.describe('TapLens extension — unhappy paths', () => {
     await page.reload();
     await expect(page.getByText(/No matches yet/)).toBeVisible();
   });
+
+  test('an extension update under an open game tab retires the overlay quietly (no crash, no retry)', async ({
+    context,
+  }) => {
+    const page = await context.newPage();
+    const failures: string[] = [];
+    page.on('pageerror', (error) => failures.push(error.message));
+    page.on('console', (message) => {
+      if (message.type() === 'error') failures.push(message.text());
+    });
+    await page.goto(`${ENDSTEP_ORIGIN}/`);
+    await expect(page.getByRole('region', { name: 'TapLens' })).toBeVisible();
+
+    // What an auto-update, a reload in chrome://extensions or disabling does: the runtime dies, and
+    // Chrome leaves this tab's content script running against it (orphaned).
+    let [worker] = context.serviceWorkers();
+    worker ??= await context.waitForEvent('serviceworker');
+    await worker
+      .evaluate(() =>
+        (globalThis as unknown as { chrome: { runtime: { reload(): void } } }).chrome.runtime.reload(),
+      )
+      .catch(() => undefined); // the worker dies while answering
+
+    // Interacting with the orphan must not throw either (storage writes into a dead context).
+    await page
+      .getByRole('button', { name: 'Collapse TapLens' })
+      .click({ timeout: 1_000 })
+      .catch(() => undefined); // already retired: nothing to click
+    await expect(page.locator('taplens-overlay')).toHaveCount(0, { timeout: 10_000 });
+    await expect(page.getByRole('heading', { name: 'Lobby fixture' })).toBeVisible(); // page untouched
+    await page.waitForTimeout(4_000); // longer than the error boundary's retry delay
+    expect(failures.filter((text) => /context invalidated|TapLens/i.test(text))).toEqual([]);
+  });
 });

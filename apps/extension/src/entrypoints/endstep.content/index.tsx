@@ -8,8 +8,10 @@ import { browser } from 'wxt/browser';
 import { createShadowRootUi } from 'wxt/utils/content-script-ui/shadow-root';
 import { defineContentScript } from 'wxt/utils/define-content-script';
 import { MatchDetector } from '../../lib/detection/match-detector';
+import { guardOrphan, isExtensionContextGone, isOrphanFailure } from '../../lib/extension-context';
 import { browserLanguages, parsePreference } from '../../lib/i18n';
 import { sendMessage } from '../../lib/messaging';
+import { watchSafely } from '../../lib/safe-watch';
 import {
   activeDeckId,
   localePreference,
@@ -20,9 +22,12 @@ import {
 import { createEndstepTracking } from '../../lib/tracking/endstep-tracking';
 import { OverlayApp } from './OverlayApp';
 
-const report = (level: 'info' | 'warn' | 'error', code: string, message: string) =>
-  // The background may be restarting or the extension reloaded: diagnostics are best-effort.
+const report = (level: 'info' | 'warn' | 'error', code: string, message: string) => {
+  // Orphaned (extension updated/reloaded under the page): the log is unreachable and the failure
+  // expected, so nothing is sent. Otherwise the background may be restarting: best-effort.
+  if (isExtensionContextGone()) return;
   void sendMessage('diagnostics:log', { level, code, message }).catch(() => undefined);
+};
 
 /**
  * What failed, enough to find it (error, message, component), never the page: the message is cut,
@@ -41,6 +46,9 @@ export default defineContentScript({
   cssInjectionMode: 'ui',
 
   async main(ctx) {
+    // Updated, reloaded or disabled under the open page: retire quietly (overlay removed, tracking
+    // and detector stopped) instead of crashing and retrying against a dead runtime.
+    const orphan = guardOrphan(ctx);
     const detector = new MatchDetector(document);
     const tracking = createEndstepTracking({
       win: window,
@@ -49,7 +57,7 @@ export default defineContentScript({
       setArchetype: (id, opponentArchetypeId) =>
         sendMessage('match:set-archetype', { id, opponentArchetypeId }),
       activeDeck: () => sendMessage('deck:active', undefined),
-      onActiveDeckChange: (callback) => activeDeckId.watch(() => callback()),
+      onActiveDeckChange: (callback) => watchSafely(activeDeckId, () => callback()),
       captureDeck: (input) => sendMessage('deck:capture-match', input),
       recognizeDeck: (input) => sendMessage('deck:match-live', input),
       syncDeckLibrary: (decks) => sendMessage('deck:sync-library', [...decks]),
@@ -96,8 +104,11 @@ export default defineContentScript({
         root.render(
           <OverlayErrorBoundary
             label={overlayLabels[initialLocale].unavailable}
+            isUnrecoverable={isOrphanFailure}
             onError={(error, info) =>
-              report('error', 'overlay.render-failed', renderFailure(error, info.componentStack))
+              isOrphanFailure(error)
+                ? orphan.retire()
+                : report('error', 'overlay.render-failed', renderFailure(error, info.componentStack))
             }
           >
             <OverlayApp
@@ -118,11 +129,13 @@ export default defineContentScript({
               languages={languages}
               theme={themePreference}
               onError={(step, error) =>
-                report(
-                  'error',
-                  `overlay.${step}-failed`,
-                  error instanceof Error ? renderFailure(error, null) : 'non-error thrown',
-                )
+                isOrphanFailure(error)
+                  ? orphan.retire()
+                  : report(
+                      'error',
+                      `overlay.${step}-failed`,
+                      error instanceof Error ? renderFailure(error, null) : 'non-error thrown',
+                    )
               }
             />
           </OverlayErrorBoundary>,
@@ -136,6 +149,8 @@ export default defineContentScript({
       },
     });
 
+    // Orphaned while starting (the awaits above): the cleanups already ran, nothing to mount into.
+    if (ctx.isInvalid) return;
     ui.mount();
   },
 });

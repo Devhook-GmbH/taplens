@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { watchSafely } from './safe-watch';
 
 /** Colour themes (packages/ui adaptive-theme.css). "dark" is the default palette of tokens.css. */
 export const THEMES = ['dark', 'light', 'endstep', 'system'] as const;
@@ -29,11 +30,7 @@ export const useThemePreference = (port?: ThemePort) => {
       .then(() => port.getValue())
       .then((value) => setThemeState(parseTheme(value)))
       .catch(() => undefined); // unreadable: keep the default
-    try {
-      return port.watch((value) => setThemeState(parseTheme(value)));
-    } catch {
-      return undefined;
-    }
+    return watchSafely(port, (value) => setThemeState(parseTheme(value)));
   }, [port]);
 
   const setTheme = useCallback(

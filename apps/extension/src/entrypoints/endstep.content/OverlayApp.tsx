@@ -12,6 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { SideboardSuggestion } from '../../lib/decks/client-deck-service';
 import { type LanguagePreference, useLocale } from '../../lib/i18n';
 import { toOverlayViewModel, toSpectatorViewModel } from '../../lib/overlay/view-model';
+import { watchSafely } from '../../lib/safe-watch';
 import { type ThemePort, useThemePreference } from '../../lib/theme';
 import type {
   GameStore,
@@ -181,11 +182,7 @@ export const OverlayApp = ({
       .then(() => position.getValue())
       .then((value) => setStored(parseOverlayPosition(value)))
       .catch(() => setStored(null));
-    try {
-      return position.watch((value) => setStored(parseOverlayPosition(value)));
-    } catch {
-      return undefined;
-    }
+    return watchSafely(position, (value) => setStored(parseOverlayPosition(value)));
   }, [position]);
 
   const [deckState, setDeckState] = useState(deck?.current ?? null);
@@ -205,11 +202,7 @@ export const OverlayApp = ({
       .getValue()
       .then(setCollapsed)
       .catch(() => setCollapsed(false));
-    try {
-      return preference.watch((value) => setCollapsed(value));
-    } catch {
-      return undefined;
-    }
+    return watchSafely(preference, (value) => setCollapsed(value));
   }, [preference]);
 
   const wantsPlan = current !== null && (current.phase === 'between' || current.gameNumber >= 2);

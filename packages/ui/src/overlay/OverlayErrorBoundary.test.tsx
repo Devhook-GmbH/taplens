@@ -68,6 +68,47 @@ describe('<OverlayErrorBoundary />', () => {
     vi.useRealTimers();
   });
 
+  it('never retries an unrecoverable failure, but still reports it', () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const onError = vi.fn();
+    const isUnrecoverable = vi.fn(() => true);
+    flaky.fail = true;
+    const { unmount } = render(
+      <OverlayErrorBoundary retryMs={10} onError={onError} isUnrecoverable={isUnrecoverable}>
+        <Flaky />
+      </OverlayErrorBoundary>,
+    );
+    flaky.fail = false; // a retry would now succeed: it must not happen
+    act(() => vi.advanceTimersByTime(1000));
+    expect(screen.getByRole('status')).toBeInTheDocument();
+    expect(screen.queryByText('back')).not.toBeInTheDocument();
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(isUnrecoverable).toHaveBeenCalledWith(expect.objectContaining({ message: 'odd state' }));
+    unmount();
+    vi.useRealTimers();
+  });
+
+  it('retries as usual when the classifier itself throws', () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    flaky.fail = true;
+    render(
+      <OverlayErrorBoundary
+        retryMs={10}
+        isUnrecoverable={() => {
+          throw new Error('classifier down');
+        }}
+      >
+        <Flaky />
+      </OverlayErrorBoundary>,
+    );
+    flaky.fail = false;
+    act(() => vi.advanceTimersByTime(10));
+    expect(screen.getByText('back')).toBeInTheDocument();
+    vi.useRealTimers();
+  });
+
   it('keeps the fallback when the overlay keeps failing', () => {
     vi.useFakeTimers();
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
