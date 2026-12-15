@@ -13,6 +13,7 @@ import {
 import { LensIcon } from '../icons/LensIcon';
 import { type OverlayLabels, overlayLabels } from './i18n';
 import type { Point } from './position';
+import { useScrollAffordance } from './scroll-affordance';
 import type { DeckBadge, DrawsUnavailableReason, OverlayViewModel } from './types';
 import { useOverlayPosition } from './use-overlay-position';
 
@@ -177,8 +178,10 @@ export const Overlay = ({
         placed,
         '@container animate-lens-in overflow-hidden rounded-lens border border-ink-50/8 bg-ink-900/92 font-sans text-ink-100 shadow-float backdrop-blur-xl',
         inGame ? 'w-[36rem]' : 'w-80',
-        // Fixed: never wider than the viewport. Inline (landing demo): never wider than its box.
-        draggable ? 'max-w-[calc(100vw-1rem)]' : 'max-w-full',
+        // Fixed: never wider than the viewport, and grows with its content up to 16 px from the top
+        // and bottom edges; only the body below the header scrolls past that. Inline (landing demo):
+        // never wider than its box, and always its natural height (no nested scrollbar on the page).
+        draggable ? 'flex max-h-[calc(100vh-2rem)] max-w-[calc(100vw-1rem)] flex-col' : 'max-w-full',
       )}
     >
       {/* biome-ignore lint/a11y/noStaticElementInteractions: the header is a pointer drag surface; keyboard users move it with the focusable lens handle (arrow keys). */}
@@ -189,7 +192,7 @@ export const Overlay = ({
             reset();
         }}
         className={cx(
-          'flex items-center gap-2 px-3 pt-3 pb-2.5',
+          'flex shrink-0 items-center gap-2 px-3 pt-3 pb-2.5',
           draggable && 'touch-none select-none',
           draggable && (dragging ? 'cursor-grabbing' : 'cursor-grab'),
         )}
@@ -262,92 +265,94 @@ export const Overlay = ({
         </button>
       </header>
       {moveHint}
-      {model.spectator && (
-        <p
-          role="status"
-          className="mx-3 mb-2.5 flex w-fit items-center gap-2 rounded-full border border-ink-50/10 bg-ink-800 px-3 py-1 text-xs text-ink-200"
-        >
-          <EyeIcon className="size-3.5 shrink-0 text-ink-300" />
-          {labels.spectatorNotice}
-        </p>
-      )}
+      <ScrollBody scroll={draggable} label={labels.region}>
+        {model.spectator && (
+          <p
+            role="status"
+            className="mx-3 mb-2.5 flex w-fit items-center gap-2 rounded-full border border-ink-50/10 bg-ink-800 px-3 py-1 text-xs text-ink-200"
+          >
+            <EyeIcon className="size-3.5 shrink-0 text-ink-300" />
+            {labels.spectatorNotice}
+          </p>
+        )}
 
-      {model.spectator ? (
-        inGame && (
-          <div className="grid gap-2 px-3 pb-3 @lg:grid-cols-2">
-            {model.spectator.players.map((player) => (
-              <Column key={player.number} title={interpolate(labels.spectatorPlayer, { n: player.number })}>
-                <CardRows cards={player.cards} labels={labels} tone="flare" />
-              </Column>
-            ))}
-          </div>
-        )
-      ) : !inGame ? (
-        model.confirm && model.confirm.options.length > 0 ? (
-          <section aria-label={labels.confirmTitle} className="space-y-2 px-4 pb-4">
-            <p className="text-sm font-semibold text-ink-50">{labels.confirmTitle}</p>
-            <p className="text-xs text-ink-300">{labels.confirmHint}</p>
-            <div className="flex flex-col gap-1.5">
-              {model.confirm.options.map((option) => (
+        {model.spectator ? (
+          inGame && (
+            <div className="grid gap-2 px-3 pb-3 @lg:grid-cols-2">
+              {model.spectator.players.map((player) => (
+                <Column key={player.number} title={interpolate(labels.spectatorPlayer, { n: player.number })}>
+                  <CardRows cards={player.cards} labels={labels} tone="flare" />
+                </Column>
+              ))}
+            </div>
+          )
+        ) : !inGame ? (
+          model.confirm && model.confirm.options.length > 0 ? (
+            <section aria-label={labels.confirmTitle} className="space-y-2 px-4 pb-4">
+              <p className="text-sm font-semibold text-ink-50">{labels.confirmTitle}</p>
+              <p className="text-xs text-ink-300">{labels.confirmHint}</p>
+              <div className="flex flex-col gap-1.5">
+                {model.confirm.options.map((option) => (
+                  <button
+                    key={option.id}
+                    type="button"
+                    onClick={() => onConfirmArchetype?.(option.id)}
+                    className={cx(
+                      'flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-xl border border-ink-50/8 bg-ink-800 px-3 text-left text-sm text-ink-100 transition hover:border-flare-400/40',
+                      ring,
+                    )}
+                  >
+                    <span>{option.name}</span>
+                    <span className="font-mono text-xs text-ink-300 tabular-nums">
+                      {option.confidence === undefined ? labels.setByYou : percent.format(option.confidence)}
+                    </span>
+                  </button>
+                ))}
                 <button
-                  key={option.id}
                   type="button"
-                  onClick={() => onConfirmArchetype?.(option.id)}
+                  onClick={() => onDismissConfirm?.()}
                   className={cx(
-                    'flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-xl border border-ink-50/8 bg-ink-800 px-3 text-left text-sm text-ink-100 transition hover:border-flare-400/40',
+                    'min-h-11 cursor-pointer rounded-xl px-3 text-sm text-ink-300 hover:bg-ink-50/5',
                     ring,
                   )}
                 >
-                  <span>{option.name}</span>
-                  <span className="font-mono text-xs text-ink-300 tabular-nums">
-                    {option.confidence === undefined ? labels.setByYou : percent.format(option.confidence)}
-                  </span>
+                  {labels.confirmSkip}
                 </button>
-              ))}
-              <button
-                type="button"
-                onClick={() => onDismissConfirm?.()}
-                className={cx(
-                  'min-h-11 cursor-pointer rounded-xl px-3 text-sm text-ink-300 hover:bg-ink-50/5',
-                  ring,
-                )}
-              >
-                {labels.confirmSkip}
-              </button>
-            </div>
-          </section>
+              </div>
+            </section>
+          ) : (
+            <p className="px-4 pb-5 text-sm leading-relaxed text-ink-300">{labels.idleHint}</p>
+          )
         ) : (
-          <p className="px-4 pb-5 text-sm leading-relaxed text-ink-300">{labels.idleHint}</p>
-        )
-      ) : (
-        <>
-          {model.sideboard && <SideboardPanel plan={model.sideboard} labels={labels} />}
-          <div className="grid gap-2 px-3 pb-3 @lg:grid-cols-2">
-            <Column title={labels.deckColumn} aside={<LibraryCount model={model} labels={labels} />}>
-              <DeckColumn model={model} labels={labels} percent={percent} />
-            </Column>
-            <Column
-              title={labels.opponentColumn}
-              aside={
-                // Only once known: an "unknown" label would be clutter during play.
-                model.format &&
-                model.format !== 'other' && (
-                  <span className="rounded-full border border-ink-50/10 px-2 py-0.5 text-[0.6875rem] text-ink-200">
-                    {formatName(model.format)}
-                  </span>
-                )
-              }
-            >
-              <OpponentColumn
-                model={model}
-                labels={labels}
-                percent={percent}
-                onOverride={onOverrideArchetype}
-              />
-            </Column>
-          </div>
-        </>
-      )}
+          <>
+            {model.sideboard && <SideboardPanel plan={model.sideboard} labels={labels} />}
+            <div className="grid gap-2 px-3 pb-3 @lg:grid-cols-2">
+              <Column title={labels.deckColumn} aside={<LibraryCount model={model} labels={labels} />}>
+                <DeckColumn model={model} labels={labels} percent={percent} />
+              </Column>
+              <Column
+                title={labels.opponentColumn}
+                aside={
+                  // Only once known: an "unknown" label would be clutter during play.
+                  model.format &&
+                  model.format !== 'other' && (
+                    <span className="rounded-full border border-ink-50/10 px-2 py-0.5 text-[0.6875rem] text-ink-200">
+                      {formatName(model.format)}
+                    </span>
+                  )
+                }
+              >
+                <OpponentColumn
+                  model={model}
+                  labels={labels}
+                  percent={percent}
+                  onOverride={onOverrideArchetype}
+                />
+              </Column>
+            </div>
+          </>
+        )}
+      </ScrollBody>
     </section>
   );
 };
@@ -358,16 +363,40 @@ interface PanelProps {
   readonly percent: Intl.NumberFormat;
 }
 
-/** One scrollable column; focusable so keyboard users can scroll it (axe scrollable-region-focusable). */
+/**
+ * The panel body under the header. With `scroll` (in-game, fixed) it is the panel's only scroll
+ * region: it grows with its content (a 60-card deck shows no scrollbar) and scrolls only past the
+ * panel's height cap, with a 4 px stealth scrollbar and a bottom fade while content remains below.
+ * Focusable only while it actually scrolls (WCAG 2.1.1, axe scrollable-region-focusable).
+ */
+/** Only while it scrolls: a named, focusable group so keyboard and screen-reader users can scroll it. */
+const focusableRegion = (label: string) => ({ role: 'group', 'aria-label': label, tabIndex: 0 }) as const;
+
+const ScrollBody = ({ scroll, label, children }: { scroll: boolean; label: string; children: ReactNode }) => {
+  const scroller = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  const { scrollable, moreBelow } = useScrollAffordance(scroller, content, scroll);
+  if (!scroll) return <div>{children}</div>;
+  return (
+    <div
+      ref={scroller}
+      {...(scrollable ? focusableRegion(label) : {})}
+      data-more-below={moreBelow || undefined}
+      className={cx(
+        'scrollbar-stealth min-h-0 overflow-y-auto overscroll-contain focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-lens-400',
+        moreBelow && '[mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)]',
+      )}
+    >
+      <div ref={content}>{children}</div>
+    </div>
+  );
+};
+
+/** One column of the panel: natural height, the panel body scrolls (never a nested scrollbar). */
 const Column = ({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) => {
   const id = useId();
   return (
-    <section
-      aria-labelledby={id}
-      // biome-ignore lint/a11y/noNoninteractiveTabindex: WCAG 2.1.1: a scrollable region must be keyboard-scrollable (axe scrollable-region-focusable).
-      tabIndex={0}
-      className="max-h-[min(22vh,11rem)] min-w-0 overflow-y-auto rounded-xl bg-ink-850/80 p-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-lens-400 @lg:max-h-[min(58vh,26rem)]"
-    >
+    <section aria-labelledby={id} className="min-w-0 rounded-xl bg-ink-850/80 p-3">
       <div className="mb-2 flex items-center justify-between gap-2">
         <h2 id={id} className="text-[0.6875rem] font-semibold tracking-[0.12em] text-ink-300 uppercase">
           {title}

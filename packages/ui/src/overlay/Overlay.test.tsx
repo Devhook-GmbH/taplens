@@ -25,7 +25,8 @@ describe('<Overlay />', () => {
   it('collapses with Escape and keeps keyboard focus on the replacing control', async () => {
     const user = userEvent.setup();
     render(<Overlay model={demoOverlayModel} />);
-    await user.click(screen.getByRole('region', { name: 'Opponent' }));
+    await user.tab(); // focus inside the panel (its first control)
+    expect(panel()).toContainElement(document.activeElement as HTMLElement);
     await user.keyboard('{Escape}');
     const expand = screen.getByRole('button', { name: 'Open TapLens' });
     expect(expand).toHaveFocus();
@@ -60,9 +61,60 @@ describe('<Overlay />', () => {
     const seen = within(opponent).getAllByRole('listitem');
     expect(seen[0]).toHaveTextContent('2×Monastery Swiftspear');
     expect(within(opponent).getAllByRole('img', { name: 'Carta tipica di Izzet Prowess' })).toHaveLength(3);
-    // Both columns scroll on their own and are keyboard-focusable (axe scrollable-region-focusable).
-    expect(deck).toHaveAttribute('tabindex', '0');
-    expect(opponent).toHaveAttribute('tabindex', '0');
+    // Columns take their natural height: no nested scroll region, no extra tab stop.
+    expect(deck).not.toHaveAttribute('tabindex');
+    expect(opponent).not.toHaveAttribute('tabindex');
+  });
+
+  describe('height: grows with its content, scrolls only past the cap', () => {
+    const metrics = (scrollHeight: number, clientHeight: number) => {
+      let top = 0;
+      const spies = [
+        vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(() => scrollHeight),
+        vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(() => clientHeight),
+        vi.spyOn(HTMLElement.prototype, 'scrollTop', 'get').mockImplementation(() => top),
+      ];
+      return {
+        scrollTo: (value: number) => {
+          top = value;
+        },
+        restore: () => {
+          for (const spy of spies) spy.mockRestore();
+        },
+      };
+    };
+    const body = () => screen.queryByRole('group', { name: 'TapLens' });
+
+    it('fits: no scroll region, no tab stop, no fade', () => {
+      const m = metrics(600, 600);
+      render(<Overlay model={demoOverlayModel} />);
+      expect(body()).not.toBeInTheDocument();
+      expect(panel().querySelector('[data-more-below]')).toBeNull();
+      m.restore();
+    });
+
+    it('past the cap: one focusable scroll region with a bottom fade until the end is reached', () => {
+      const m = metrics(900, 400);
+      render(<Overlay model={demoOverlayModel} />);
+      const region = body();
+      expect(region).toHaveAttribute('tabindex', '0');
+      expect(region).toHaveAttribute('data-more-below', 'true');
+      expect(within(region as HTMLElement).getByRole('region', { name: 'My deck' })).toBeInTheDocument();
+
+      m.scrollTo(500);
+      fireEvent.scroll(region as HTMLElement);
+      expect(body()).toHaveAttribute('tabindex', '0');
+      expect(body()).not.toHaveAttribute('data-more-below');
+      m.restore();
+    });
+
+    it('inline (landing demo): always its natural height, never a scroll region', () => {
+      const m = metrics(900, 400);
+      render(<Overlay model={demoOverlayModel} placement="inline" />);
+      expect(body()).not.toBeInTheDocument();
+      expect(panel().querySelector('[data-more-below]')).toBeNull();
+      m.restore();
+    });
   });
 
   it('shows no format pill until the format is known', () => {

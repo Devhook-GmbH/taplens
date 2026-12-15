@@ -78,16 +78,17 @@ test.describe('keyboard navigation', () => {
     await expect(summary).toBeFocused();
   });
 
-  test('the overlay demo is operable by keyboard: columns scroll by keyboard, Esc collapses, Enter reopens', async ({
+  test('the overlay demo is operable by keyboard: natural height (no scroll regions to tab through), Esc collapses, Enter reopens', async ({
     page,
   }) => {
     await page.goto('/');
     await hydrateIslands(page);
-    const deck = page.getByRole('region', { name: 'My deck' });
-    await deck.focus();
-    await expect(deck).toBeFocused();
-    await page.keyboard.press('Tab');
-    await expect(page.getByRole('region', { name: 'Opponent' })).toBeFocused();
+    const demo = page.getByRole('region', { name: 'TapLens' });
+    // Every section at its natural height: the columns are not scroll regions, so not tab stops.
+    await expect(demo.getByRole('region', { name: 'My deck' })).not.toHaveAttribute('tabindex');
+    await expect(demo.getByRole('region', { name: 'Opponent' })).not.toHaveAttribute('tabindex');
+    await expect(demo.getByRole('group')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Collapse TapLens' }).focus(); // focus inside the panel
     await page.keyboard.press('Escape');
     const open = page.getByRole('button', { name: 'Open TapLens' });
     await expect(open).toBeFocused();

@@ -537,3 +537,85 @@ test.describe('every saved deck, every format, from the deck list (ADR-0026)', (
     expect(reads).toHaveLength(3);
   });
 });
+
+test.describe('overlay height: no nested scrollbars', () => {
+  /** A typical 60-card list: 24 different cards, the most rows a constructed deck usually has. */
+  const deck: Array<[string, number]> = [
+    ['Swords to Plowshares', 4],
+    ['Brainstorm', 4],
+    ['Counterspell', 4],
+    ['Force Spike', 2],
+    ['Mana Leak', 2],
+    ['Impulse', 2],
+    ['Fact or Fiction', 3],
+    ['Exalted Angel', 3],
+    ['Meddling Mage', 2],
+    ['Nevinyrral’s Disk', 1],
+    ['Wrath of God', 2],
+    ['Disenchant', 1],
+    ['Absorb', 2],
+    ['Accumulated Knowledge', 2],
+    ['Morphling', 1],
+    ['Decree of Justice', 1],
+    ['Tundra', 4],
+    ['Flooded Strand', 4],
+    ['Adarkar Wastes', 2],
+    ['Coastal Tower', 2],
+    ['Mishra’s Factory', 2],
+    ['Faerie Conclave', 1],
+    ['Plains', 4],
+    ['Island', 5],
+  ];
+
+  test('grows with a 60-card deck without scrolling; a short window gets one capped, focusable scroll region', async ({
+    context,
+  }) => {
+    expect(deck.reduce((n, [, c]) => n + c, 0)).toBe(60);
+    let socket: WebSocketRoute | undefined;
+    await context.routeWebSocket(/wss:\/\/c1\.endstep\.cc\/play\/.*\/ws/, (ws) => {
+      socket = ws;
+    });
+    const { page: game, errors } = await openGame(context, {
+      id: MATCH_ID,
+      format: 'constructed',
+      formatId: 'Premodern',
+      myDeck: expand(deck),
+    });
+    await game.setViewportSize({ width: 1440, height: 900 });
+    await expect.poll(() => socket !== undefined).toBe(true);
+    await send(socket as WebSocketRoute, [
+      { type: 'MATCH_STATUS', payload: { matchId: MATCH_ID, status: 'active', formatId: 'Premodern' } },
+      ...gameStart(1, [0, 0]),
+    ]);
+    const overlay = game.getByRole('region', { name: 'TapLens' });
+    await expect(overlay.getByRole('region', { name: 'My deck' }).getByRole('listitem')).toHaveCount(
+      deck.length,
+      {
+        timeout: 10_000,
+      },
+    );
+
+    // Desktop: the whole list at its natural height, no scroll region, no fade, inside the viewport.
+    const scroller = overlay.getByRole('group', { name: 'TapLens' });
+    await expect(scroller).toHaveCount(0);
+    await expect(overlay.locator('[data-more-below]')).toHaveCount(0);
+    const tall = await overlay.boundingBox();
+    expect(tall && tall.y >= 0 && tall.y + tall.height <= 900).toBe(true);
+
+    // Short window: the panel stops 16 px from the edges and only its body scrolls, with a fade.
+    await game.setViewportSize({ width: 1280, height: 560 });
+    await expect(scroller).toHaveAttribute('tabindex', '0');
+    await expect(scroller).toHaveAttribute('data-more-below', 'true');
+    const capped = await overlay.boundingBox();
+    expect(capped && capped.y >= 8 && capped.y + capped.height <= 560 - 8).toBe(true);
+    expect(capped?.height).toBeLessThanOrEqual(560 - 32 + 1);
+    await expect(overlay.getByRole('button', { name: 'Collapse TapLens' })).toBeInViewport();
+
+    // Keyboard: focus the region, End reaches the last card and the fade goes away.
+    await scroller.focus();
+    await game.keyboard.press('End');
+    await expect(scroller).not.toHaveAttribute('data-more-below');
+    expect(await axe(game)).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+});
