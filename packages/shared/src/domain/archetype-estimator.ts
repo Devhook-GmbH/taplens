@@ -11,6 +11,11 @@ export interface ArchetypeEstimate {
 export interface EstimateOptions {
   /** Restrict the candidates to one format (unknown or 'other' ⇒ every format). */
   readonly format?: FormatName;
+  /**
+   * Without a format: restrict the candidates to these formats (the ones card legality still allows,
+   * format-detection.ts). Ignored when `format` is set; empty ⇒ every format.
+   */
+  readonly formats?: readonly FormatName[];
 }
 
 /**

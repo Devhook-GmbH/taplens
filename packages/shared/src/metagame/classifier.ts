@@ -6,6 +6,7 @@ import type {
 import type { FormatName } from '../schemas/formats.ts';
 import { cardKey, isBasicLand } from './card-key.ts';
 import type { CatalogueArchetype, MetagameCatalogue } from './catalogue.ts';
+import { isLegalIn, LEGALITY_BITS, type LegalityFormat } from './legality.ts';
 
 /**
  * Weighted Bayesian archetype classifier (ADR-0019): multinomial naive Bayes whose per-archetype card
@@ -17,7 +18,10 @@ import type { CatalogueArchetype, MetagameCatalogue } from './catalogue.ts';
  *   log P(a|S) ∝ log π(a) + Σ_{c ∈ S ∩ V} log θ(c | a)     π = metagame share (uniform if absent)
  *
  * Only distinct cards seen count (presence, not copies); cards outside every signature carry no
- * evidence. Posteriors are normalised over every archetype of the scope plus the unknown class, so a
+ * evidence. Hard evidence first: an archetype of a format in which a card seen is not legal (catalogue
+ * legality table) is impossible and never scored. Without a known format, the candidates are the
+ * formats card legality still allows (`options.formats`), never every format at once when it can be
+ * avoided. Posteriors are normalised over every archetype of the scope plus the unknown class, so a
  * single shared staple yields a modest confidence and contradictory evidence pulls everything down.
  * Indexes are built once per catalogue; one estimate is O(cards seen + postings): microseconds.
  * Dependency-free (no Zod): it runs in the in-game bundle.
@@ -92,20 +96,54 @@ export interface ClassifiedEstimate extends ArchetypeEstimate {
   readonly format: FormatName;
 }
 
-export class MetagameClassifier implements ArchetypeEstimator {
-  private readonly scopes = new Map<FormatName | 'all', ScopeIndex>();
+const isLegalityFormat = (format: FormatName): format is LegalityFormat => format in LEGALITY_BITS;
 
-  constructor(catalogue: Pick<MetagameCatalogue, 'formats'>) {
+export class MetagameClassifier implements ArchetypeEstimator {
+  private readonly scopes = new Map<string, ScopeIndex>();
+  private readonly byFormat = new Map<FormatName, Array<readonly [FormatName, CatalogueArchetype]>>();
+  private readonly legality: ReadonlyMap<string, number>;
+
+  constructor(catalogue: Pick<MetagameCatalogue, 'formats'> & Partial<Pick<MetagameCatalogue, 'legality'>>) {
     const all: Array<readonly [FormatName, CatalogueArchetype]> = [];
     for (const [format, list] of Object.entries(catalogue.formats) as Array<
       [FormatName, CatalogueArchetype[] | undefined]
     >) {
       if (!list || list.length === 0) continue;
       const entries = list.map((a) => [format, a] as const);
+      this.byFormat.set(format, entries);
       this.scopes.set(format, buildScope(entries));
       all.push(...entries);
     }
     if (all.length > 0) this.scopes.set('all', buildScope(all));
+    this.legality = new Map(
+      Object.entries(catalogue.legality ?? {}).map(([name, mask]) => [cardKey(name), mask]),
+    );
+  }
+
+  /** The scope of several formats (built once, cached); unknown formats are skipped. */
+  private scopeOf(options: EstimateOptions): ScopeIndex | undefined {
+    if (options.format !== undefined) return this.scopes.get(options.format) ?? this.scopes.get('all');
+    const formats = [...new Set(options.formats ?? [])].filter((f) => this.byFormat.has(f)).sort();
+    if (formats.length === 0) return this.scopes.get('all');
+    const key = formats.join(',');
+    let scope = this.scopes.get(key);
+    if (!scope) {
+      scope = buildScope(formats.flatMap((f) => this.byFormat.get(f) ?? []));
+      this.scopes.set(key, scope);
+    }
+    return scope;
+  }
+
+  /** Formats in which one of the cards seen is not legal (unknown cards prove nothing). */
+  private impossibleFormats(seenCards: readonly string[]): Set<FormatName> {
+    const impossible = new Set<FormatName>();
+    for (const card of seenCards) {
+      const mask = this.legality.get(cardKey(card));
+      if (mask === undefined) continue;
+      for (const format of this.byFormat.keys())
+        if (isLegalityFormat(format) && !isLegalIn(mask, format)) impossible.add(format);
+    }
+    return impossible;
   }
 
   /** Formats the catalogue covers. */
@@ -119,9 +157,9 @@ export class MetagameClassifier implements ArchetypeEstimator {
    * card among the cards seen are returned.
    */
   estimate(seenCards: readonly string[], limit = 3, options: EstimateOptions = {}): ClassifiedEstimate[] {
-    const scope =
-      (options.format !== undefined ? this.scopes.get(options.format) : undefined) ?? this.scopes.get('all');
+    const scope = this.scopeOf(options);
     if (!scope || seenCards.length === 0) return [];
+    const impossible = this.impossibleFormats(seenCards);
 
     const names = new Map<string, string>();
     for (const card of seenCards) {
@@ -131,7 +169,9 @@ export class MetagameClassifier implements ArchetypeEstimator {
     if (names.size === 0) return [];
 
     const evidence = names.size;
-    const scores = scope.archetypes.map((a) => a.logPrior + evidence * a.logDefault);
+    const scores = scope.archetypes.map((a) =>
+      impossible.has(a.format) ? Number.NEGATIVE_INFINITY : a.logPrior + evidence * a.logDefault,
+    );
     const matched: string[][] = scope.archetypes.map(() => []);
     for (const [key, display] of names) {
       for (const [position, delta] of scope.postings.get(key) ?? []) {
@@ -146,7 +186,7 @@ export class MetagameClassifier implements ArchetypeEstimator {
     const results: ClassifiedEstimate[] = [];
     scope.archetypes.forEach((a, position) => {
       const cards = matched[position] ?? [];
-      if (cards.length === 0) return;
+      if (cards.length === 0 || impossible.has(a.format)) return;
       results.push({
         archetypeId: a.id,
         name: a.name,

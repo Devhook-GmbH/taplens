@@ -5,11 +5,14 @@ import { isLegalIn, type LegalityFormat } from './legality.ts';
 /**
  * Format of a match, deterministic and explainable (ADR-0019), in this order:
  *  1. the game client says it (protocol payload, normalised below);
- *  2. the deck size says it (≥ 98 cards: Commander, or Brawl when archetype evidence says so;
+ *  2. the deck the player plays says it (the client's own deck, or the saved deck it matched);
+ *  3. the deck size says it (≥ 98 cards: Commander, or Brawl when archetype evidence says so;
  *     ≤ 45: limited);
- *  3. card legality: the narrowest constructed format in which every card seen is legal, using the
- *     catalogue's legality table (unknown cards are ignored); archetype evidence breaks ties;
- *  4. otherwise 'other'. The player can always correct it (dashboard).
+ *  4. card legality: the formats in which every card seen is legal, using the catalogue's legality
+ *     table (unknown cards are ignored); archetype evidence breaks ties; then, when at least
+ *     PAUPER_MIN_COMMONS known cards are all Pauper-legal (printed at common), Pauper: an eternal
+ *     deck showing nothing but commons is a Pauper deck. Otherwise the narrowest candidate;
+ *  5. otherwise 'other'. The player can always correct it (dashboard).
  * Dependency-free (no Zod): it also runs in the in-game bundle.
  */
 export type FormatSource = 'protocol' | 'deck-size' | 'legality' | 'archetype' | 'deck' | 'user';
@@ -80,9 +83,14 @@ export const FORMAT_PRECEDENCE: readonly LegalityFormat[] = [
   'penny',
 ];
 
+/** Known cards, all Pauper-legal, from which Pauper wins over the wider formats they are legal in. */
+export const PAUPER_MIN_COMMONS = 4;
+
 export interface FormatEvidence {
   /** Raw format label from the protocol, if the client sent one. */
   readonly protocolFormat?: string | null;
+  /** Format of the deck the player plays (client deck or matched saved deck); 'other' = unknown. */
+  readonly deckFormat?: FormatName | null;
   readonly deckSize?: number | null;
   /** Card names seen in the match (own and opponent's). */
   readonly cards: readonly string[];
@@ -106,15 +114,19 @@ const cachedIndex = (legality: Readonly<Record<string, number>>) => {
   return index;
 };
 
+const knownMasks = (cards: readonly string[], legality: Readonly<Record<string, number>>): number[] => {
+  const index = cachedIndex(legality);
+  return [...new Set(cards.filter((c) => !isBasicLand(c)).map(cardKey))]
+    .map((key) => index.get(key))
+    .filter((mask): mask is number => mask !== undefined);
+};
+
 /** Formats in which every known card is legal, narrowest first (empty: no known card). */
 export const legalCandidates = (
   cards: readonly string[],
   legality: Readonly<Record<string, number>>,
 ): FormatName[] => {
-  const index = cachedIndex(legality);
-  const masks = [...new Set(cards.filter((c) => !isBasicLand(c)).map(cardKey))]
-    .map((key) => index.get(key))
-    .filter((mask): mask is number => mask !== undefined);
+  const masks = knownMasks(cards, legality);
   if (masks.length === 0) return [];
   return FORMAT_PRECEDENCE.filter((format) => masks.every((mask) => isLegalIn(mask, format)));
 };
@@ -125,6 +137,8 @@ const SINGLETON_FAMILY: readonly FormatName[] = ['commander', 'brawl'];
 export const detectFormat = (evidence: FormatEvidence): FormatDetection => {
   const fromProtocol = normalizeFormatName(evidence.protocolFormat);
   if (fromProtocol) return { format: fromProtocol, source: 'protocol', candidates: [fromProtocol] };
+  const fromDeck = evidence.deckFormat;
+  if (fromDeck && fromDeck !== 'other') return { format: fromDeck, source: 'deck', candidates: [fromDeck] };
   const fromSize = formatFromDeckSize(evidence.deckSize);
   if (fromSize === 'commander') {
     const guess = evidence.archetypeFormat?.(SINGLETON_FAMILY) ?? null;
@@ -139,5 +153,10 @@ export const detectFormat = (evidence: FormatEvidence): FormatDetection => {
     const guess = evidence.archetypeFormat(candidates);
     if (guess && candidates.includes(guess)) return { format: guess, source: 'archetype', candidates };
   }
+  if (
+    candidates.includes('pauper') &&
+    knownMasks(evidence.cards, evidence.legality).length >= PAUPER_MIN_COMMONS
+  )
+    return { format: 'pauper', source: 'legality', candidates };
   return { format: narrowest, source: 'legality', candidates };
 };
