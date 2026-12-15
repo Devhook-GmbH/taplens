@@ -105,7 +105,7 @@ describe('toOverlayViewModel', () => {
       },
       { deck: deck() },
     );
-    expect(model.drawsApproximate).toBe(true);
+    expect(model.orderPartlyKnown).toBe(true);
     expect(model.drawsUnavailable).toBeUndefined();
     expect(model.deck?.librarySize).toBe(10);
     expect(model.deck?.rows).toEqual([

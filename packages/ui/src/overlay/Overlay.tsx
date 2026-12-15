@@ -484,7 +484,7 @@ const DeckColumn = ({ model, labels, percent }: PanelProps) => {
   const reason = model.drawsUnavailable;
   const notice = reason
     ? reason !== 'no-deck' && labels[DRAWS_UNAVAILABLE[reason]]
-    : model.drawsApproximate && labels.oddsApproximate;
+    : model.orderPartlyKnown && labels.oddsApproximate;
   return (
     <>
       <div className="mb-2 flex min-w-0 items-center gap-2">
@@ -535,7 +535,7 @@ const DeckColumn = ({ model, labels, percent }: PanelProps) => {
                 aria-hidden="true"
                 className="relative text-right font-mono text-xs text-lens-300 tabular-nums"
               >
-                {odds ? (model.drawsApproximate ? '~' : '') + percent.format(row.nextDraw ?? 0) : ''}
+                {odds ? (model.orderPartlyKnown ? '~' : '') + percent.format(row.nextDraw ?? 0) : ''}
               </span>
             </li>
           );

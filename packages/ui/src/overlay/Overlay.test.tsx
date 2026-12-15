@@ -147,7 +147,7 @@ describe('<Overlay />', () => {
   });
 
   it('keeps every draw chance when the library order is partly known, marked as approximate', () => {
-    render(<Overlay model={{ ...demoOverlayModel, drawsApproximate: true }} />);
+    render(<Overlay model={{ ...demoOverlayModel, orderPartlyKnown: true }} />);
     const column = screen.getByRole('region', { name: 'My deck' });
     expect(within(column).getByRole('status')).toHaveTextContent('odds are approximate (~)');
     const rows = within(column).getAllByRole('listitem');

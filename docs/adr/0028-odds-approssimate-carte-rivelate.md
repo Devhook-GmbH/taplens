@@ -1,6 +1,6 @@
 # ADR-0028 — Odds approssimate con ordine del grimorio in parte noto, carte rivelate dell'avversario
 
-**Stato:** accettata · 2026-12-15 (modifica il punto 2 di ADR-0016)
+**Stato:** accettata · 2026-12-15 (modifica i punti 1 e 2 di ADR-0016)
 
 **Contesto.** In partite Pauper dal vivo sono emersi tre problemi:
 1. dopo uno scry, un surveil, una carta messa in fondo o una rivelazione, l'overlay toglieva le draw odds
@@ -16,12 +16,15 @@ rivelato le carte, cioè il loro proprietario. `ownerEcho` è un booleano: la co
 al proprietario. Il client usa anche `CARD_REVEALED_TO_HAND`, con la stessa forma.
 
 **Decisione.**
-- **Odds approssimate, mai nascoste.** Dopo quegli eventi la *composizione* del grimorio resta esatta
-  (lista − carte proprie viste fuori, per id − carte in fondo identificate); solo l'*ordine* è in parte
-  noto. `OwnLibraryTracker.view` restituisce allora `approximate` con lo stesso pool. L'overlay mostra
-  `~X%` su ogni riga e una sola riga di stato («odds approssimate (~)»). `unavailable` resta per i casi
-  in cui la composizione non è dimostrabile: niente mazzo, lista diversa, game agganciato tardi, attesa.
-  Il motivo `order-known` è stato rimosso.
+- **Odds sempre visibili, semplici.** La probabilità di una carta è sempre copie rimaste / carte nel
+  grimorio (lista − carte proprie viste fuori, per id). Le posizioni non si tracciano più: le azioni
+  manuali del simulatore rendono fragile ogni ricostruzione. Questo vale anche per le carte in fondo
+  dopo il London mulligan, prima riconosciute confrontando le mani. Quando l'ordine è in parte noto, la
+  vista è `approximate` per il resto del game (`orderPartlyKnown` nell'overlay). Succede con una carta
+  rimessa nel grimorio dopo aver tenuto la mano (mulligan, scry, Brainstorm…) o con una carta propria
+  rivelata e non ancora vista uscirne. Ogni riga mostra `~X%` e c'è una sola riga di stato («odds
+  approssimate (~)»). `unavailable` resta per i casi in cui il grimorio non è dimostrabile: niente
+  mazzo, lista diversa, game agganciato tardi, attesa. Il motivo `order-known` è stato rimosso.
 - **Carte rivelate.** La proiezione nel mondo MAIN legge i nomi di `CARD_REVEALED` e `CARD_REVEALED_TO_HAND`
   per il seat `playerIndex`, al massimo 15 per evento (una busta del bridge porta al massimo 20 messaggi).
   Non li legge mai quando `ownerEcho` è vero. Le carte passano come `card-public` con `revealed: true`.

@@ -67,7 +67,7 @@ export interface OverlayViewModel {
   /** Set when there are no draw odds to show, with the reason. */
   readonly drawsUnavailable?: DrawsUnavailableReason;
   /** The library's order is partly known (scry, bottom, reveal): odds shown as approximate (~). */
-  readonly drawsApproximate?: boolean;
+  readonly orderPartlyKnown?: boolean;
   /** After a match: ask the player which archetype the opponent played (top estimates). */
   readonly confirm?: {
     readonly options: ReadonlyArray<{

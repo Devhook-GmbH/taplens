@@ -57,28 +57,28 @@ describe('own library on the recorded game (mulligan to 6, two turns)', () => {
     expect(all).not.toContain('Hidden card');
   });
 
-  it('reconstructs the library exactly, the bottomed Lava Spike excluded from the next draws', () => {
+  it('reconstructs the library, approximate after the mulligan bottom (positions not tracked)', () => {
     const view = replay(messages).libraryView(deck);
-    if (view.status !== 'exact') throw new Error(`expected exact odds, got ${view.status}`);
+    if (view.status !== 'approximate') throw new Error(`expected approximate odds, got ${view.status}`);
     // 60 − hand (Chain Lightning, Lightning Bolt, Monastery Swiftspear, 2 Mountain) − battlefield
-    // (Mountain, Goblin Guide) = 53 in the library, one of them the bottomed Lava Spike.
+    // (Mountain, Goblin Guide) = 53 in the library, the bottomed Lava Spike among them.
     expect(view.librarySize).toBe(53);
     const pool = new Map(view.pool);
-    expect([...pool.values()].reduce((a, b) => a + b, 0)).toBe(52);
-    expect(pool.get('Lava Spike')).toBe(3);
+    expect([...pool.values()].reduce((a, b) => a + b, 0)).toBe(53);
+    expect(pool.get('Lava Spike')).toBe(4);
     expect(pool.get('Mountain')).toBe(17);
     expect(pool.get('Goblin Guide')).toBe(3);
     expect(pool.get('Lightning Bolt')).toBe(3);
     expect(pool.get('Shock')).toBe(4);
   });
 
-  it('keeps the last exact library while a spell is being paid for (card in no zone)', () => {
+  it('keeps the last consistent library while a spell is being paid for (card in no zone)', () => {
     const payIndex = fixture.frames.findIndex(
       (f) => f.type === 'GAME_STATE' && f.payload.pendingAction?.type === 'PAY_MANA',
     );
     expect(payIndex).toBeGreaterThan(0);
     const view = replay(stream(fixture.frames.slice(0, payIndex + 1))).libraryView(deck);
-    expect(view.status).toBe('exact');
+    expect(view.status).toBe('approximate'); // the game had a mulligan bottom: never 'waiting'
   });
 
   it('refuses a deck that is not the one being played', () => {
@@ -182,17 +182,17 @@ describe('OwnLibraryTracker rules', () => {
     expect(t.view(toy).status).toBe('exact');
   });
 
-  it('turns approximate when the put-back cards cannot be identified', () => {
+  it('turns approximate on any put-back after keeping, whatever left the hand', () => {
     const t = new OwnLibraryTracker();
     t.enterGame(1, 0);
     t.observe(opening);
     t.handKept();
     t.touched({ kind: 'library-touched', seat: '0', reason: 'to-library', fromZone: 'Hand', cardIds: [] });
     expect(t.view(toy).status).toBe('approximate'); // still in flight
-    t.observe(opening); // nothing left the hand yet: keep waiting
+    t.observe(opening); // nothing left the hand yet
     expect(t.view(toy).status).toBe('approximate');
-    t.observe(own([[1, 'Mountain', 'hand']], 9)); // two left, one announced
-    // Which card is at the bottom is unknown: both stay in the pool, odds approximate.
+    t.observe(own([[1, 'Mountain', 'hand']], 9)); // two left, one announced (a manual move)
+    // Plain copies left / cards in library, no guess about the bottom.
     expect(t.view(toy)).toEqual({
       status: 'approximate',
       librarySize: 9,
@@ -232,7 +232,7 @@ describe('OwnLibraryTracker rules', () => {
     expect(new OwnLibraryTracker().view(new Map())).toEqual({ status: 'unavailable', reason: 'no-deck' });
   });
 
-  it('accounts for bottomed cards drawn back and an exhausted random part', () => {
+  it('a London mulligan bottom: copies left / cards in library, ~ until the game ends', () => {
     const t = new OwnLibraryTracker();
     t.enterGame(1, 0);
     t.observe(opening);
@@ -247,17 +247,26 @@ describe('OwnLibraryTracker rules', () => {
         8,
       ),
     ); // Shock #2 bottomed
-    const afterMulligan = t.view(toy);
-    expect(afterMulligan.status === 'exact' && new Map(afterMulligan.pool).get('Shock')).toBe(3);
+    expect(t.view(toy)).toEqual({
+      status: 'approximate',
+      librarySize: 8,
+      pool: [
+        ['Mountain', 4],
+        ['Shock', 4], // the bottomed one counts like any other copy
+      ],
+    });
     t.turnBegan();
-    // Everything but the bottomed Shock was drawn: the only card left is known.
+    // Everything but the bottomed Shock was drawn.
     const all = [4, 5, 6, 7, 8, 9, 10].map(
       (id, i) => [id, i < 4 ? 'Mountain' : 'Shock', 'graveyard'] as const,
     );
     t.observe(own([[1, 'Mountain', 'hand'], [3, 'Mountain', 'hand'], ...all], 1));
     expect(t.view(toy)).toEqual({ status: 'approximate', librarySize: 1, pool: [['Shock', 1]] });
     t.observe(own([[1, 'Mountain', 'hand'], [3, 'Mountain', 'hand'], [2, 'Shock', 'hand'], ...all], 0));
-    expect(t.view(toy)).toEqual({ status: 'exact', librarySize: 0, pool: [] });
+    expect(t.view(toy)).toEqual({ status: 'approximate', librarySize: 0, pool: [] });
+    t.enterGame(2, 0); // a new game starts random again
+    t.observe(opening);
+    expect(t.view(toy, { sideboarded: true }).status).toBe('exact');
   });
 
   it('flags more copies than the deck holds', () => {

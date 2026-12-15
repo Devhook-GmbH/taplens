@@ -313,15 +313,16 @@ describe('exact draw odds: library store (ADR-0016)', () => {
     }
   };
 
-  it('publishes the exact library for the active deck, and follows deck changes', async () => {
+  it('publishes the library odds for the active deck, and follows deck changes', async () => {
     let deck: Array<{ name: string; count: number }> | null = odds.deck;
     const { tracking, changeDeck, unwatch } = setupWithDeck(async () => deck);
     await flush();
     replayOdds();
     await flush();
     const view = tracking.library.current;
-    expect(view.status).toBe('exact');
-    if (view.status === 'exact') expect(view.librarySize).toBe(53);
+    // The recorded game has a London mulligan bottom: odds stay, marked approximate (ADR-0028).
+    expect(view.status).toBe('approximate');
+    if (view.status === 'approximate') expect(view.librarySize).toBe(53);
     deck = null;
     changeDeck();
     await flush();

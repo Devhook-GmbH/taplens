@@ -156,7 +156,7 @@ export const toOverlayViewModel = (
     ...(library.status === 'unavailable'
       ? { drawsUnavailable: library.reason }
       : library.status === 'approximate'
-        ? { drawsApproximate: true }
+        ? { orderPartlyKnown: true }
         : {}),
     ...(override ? { archetypeOverride: { id: override.id, name: override.name } } : {}),
     ...(options && options.length > 0 ? { archetypeOptions: options } : {}),
