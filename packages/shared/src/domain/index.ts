@@ -1,6 +1,7 @@
 export * from './admin.ts';
 export * from './archetype-estimator.ts';
 export * from './bug-report.ts';
+export * from './client-deck.ts';
 export * from './deck-lists.ts';
 export * from './deck-recognition.ts';
 export * from './deck-sync.ts';
@@ -10,5 +11,6 @@ export * from './history.ts';
 export * from './match-session.ts';
 export * from './probability.ts';
 export * from './sanitize.ts';
+export * from './sideboard-learning.ts';
 export * from './stats.ts';
 export * from './telemetry-events.ts';
