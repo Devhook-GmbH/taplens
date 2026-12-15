@@ -39,8 +39,11 @@ const won = (winnerSeat: string): PublicGameMessage => ({ kind: 'game-outcome', 
 const started: PublicGameMessage = { kind: 'game-started', firstSeat: '0' };
 
 describe('the viewer’s deck as the client shows it (ADR-0025)', () => {
-  it('takes the registered main deck from the match details', () => {
+  it('takes the registered main deck and the format from the match details', () => {
     const { t, play, score } = setup();
+    expect(t.format).toBeNull();
+    play({ kind: 'match-format', format: 'pauper' });
+    expect(t.format).toBe('pauper'); // before any game
     play({ kind: 'own-decklist', mainboard: [{ name: 'Thoughtcast', count: 4 }] }, score(1, [0, 0]));
     expect(t.clientDeck).toEqual({
       mainboard: [{ name: 'Thoughtcast', count: 4 }],
@@ -53,7 +56,9 @@ describe('the viewer’s deck as the client shows it (ADR-0025)', () => {
   it('learns the whole deck from game 1’s sideboarding prompt, and records the real swaps', () => {
     const { t, events, play, score } = setup();
     play(score(1, [0, 0]), started, won('0'), score(1, [1, 0]));
-    play({ kind: 'sideboarding', options: [...MAIN, ...SIDE], mainCount: MAIN.length });
+    play({ kind: 'sideboarding', options: [...MAIN, ...SIDE], mainCount: MAIN.length }, score(2, [1, 0]));
+    // Between games, until the answer: game 1's list is shown.
+    expect(t.currentMain).toHaveLength(4);
     expect(t.clientDeck).toEqual({
       mainboard: [
         { name: 'Thoughtcast', count: 2 },
@@ -83,6 +88,7 @@ describe('the viewer’s deck as the client shows it (ADR-0025)', () => {
       out: [{ name: 'Galvanic Blast', count: 2 }],
     });
     expect(t.clientDeck).toBeNull(); // the next match brings its own deck
+    expect(t.format).toBeNull();
   });
 
   it('a decline keeps the main deck; a later prompt tells a game whose answer was missed', () => {
@@ -115,7 +121,8 @@ describe('the viewer’s deck as the client shows it (ADR-0025)', () => {
     play({ kind: 'sideboard-submitted', kept: null }); // DECLINE of something else
     play({ kind: 'sideboarding', options: ['Island', 'Duress'], mainCount: 1 });
     play({ kind: 'sideboard-submitted', kept: [0, 9] }, score(2, [1, 0]));
-    expect(t.currentMain).toBeNull();
+    expect(t.currentMain).toEqual([{ name: 'Island', count: 1 }]); // game 1's, shown
+    expect(t.libraryView(null)).toEqual({ status: 'unavailable', reason: 'no-deck' }); // no list for game 2
   });
 
   it('forgets the client deck in spectator mode', () => {

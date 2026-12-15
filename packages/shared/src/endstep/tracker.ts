@@ -124,6 +124,8 @@ export class EndstepMatchTracker {
   /** The sideboarding prompt waiting for the viewer's answer. */
   private prompt: { options: readonly string[]; mainCount: number; nextGame: number } | null = null;
   private winsSoFar = 0;
+  /** The format the client named for this match, as soon as it does (before any game starts). */
+  private clientFormat: FormatName | null = null;
 
   constructor(
     deps: MatchSessionDeps,
@@ -204,6 +206,7 @@ export class EndstepMatchTracker {
         }
         return;
       case 'match-format':
+        this.clientFormat = message.format;
         this.session.observe({ type: 'format', format: message.format, source: 'protocol' });
         return;
       case 'library-touched':
@@ -259,10 +262,23 @@ export class EndstepMatchTracker {
     return client ? this.library.view(client, { sideboarded: this.gameNumber > 1 }) : this.library.view(deck);
   }
 
-  /** The main deck the client showed for the game in progress (null = not shown). */
+  /**
+   * The main deck to show for the game in progress: the one the client showed for it, else the
+   * latest one before it (between games, until the sideboarding answer arrives). Draw odds use only
+   * the list of this very game (libraryView). null = the client showed none.
+   */
   get currentMain(): readonly CardEntry[] | null {
-    const main = this.spectating ? undefined : this.mains.get(this.gameNumber);
+    if (this.spectating) return null;
+    const known = [...this.mains.keys()].filter((n) => n <= this.gameNumber).sort((a, b) => b - a)[0];
+    const main = known === undefined ? undefined : this.mains.get(known);
     return main ? entries(main) : null;
+  }
+
+  /** The match format as far as known: the client's label (even before a game starts), else the match's. */
+  get format(): FormatName | null {
+    if (this.spectating) return null;
+    const current = this.session.current?.format;
+    return this.clientFormat ?? (current && current !== 'other' ? current : null);
   }
 
   /** The viewer's own deck for this match as the client showed it (null until it does). */
@@ -364,6 +380,7 @@ export class EndstepMatchTracker {
     this.clientSource = null;
     this.prompt = null;
     this.winsSoFar = 0;
+    this.clientFormat = null;
   }
 
   /**
