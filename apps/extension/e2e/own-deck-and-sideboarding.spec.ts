@@ -1,0 +1,367 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import AxeBuilder from '@axe-core/playwright';
+import type { BrowserContext, Page, WebSocketRoute } from '@playwright/test';
+import { ENDSTEP_ORIGIN } from '@taplens/shared/endstep';
+import { expect, test } from './fixtures';
+
+/**
+ * ADR-0025 end to end, on the real build and a local stand-in of the game client (nothing reaches
+ * endstep.cc): the match details give the format and the player's own deck, the game socket replays a
+ * Pauper Bo3 against Azorius Ephemerate, the page itself answers the sideboarding prompt.
+ */
+const here = path.dirname(fileURLToPath(import.meta.url));
+const gameHtml = readFileSync(path.join(here, '../src/lib/detection/fixtures/endstep-game.html'), 'utf8');
+const MATCH_ID = '00000000-0000-4000-8000-0000000000e1';
+
+const MAIN: Array<[string, number]> = [
+  ['Lightning Bolt', 4],
+  ['Chain Lightning', 4],
+  ['Fireblast', 4],
+  ['Rift Bolt', 4],
+  ['Lava Dart', 4],
+  ['Skewer the Critics', 4],
+  ['Firebolt', 4],
+  ['Galvanic Blast', 4],
+  ['Mountain', 28],
+];
+const SIDE: Array<[string, number]> = [
+  ['Pyroblast', 4],
+  ['Red Elemental Blast', 3],
+  ['Smash to Smithereens', 4],
+  ['Electrickery', 4],
+];
+const expand = (list: Array<[string, number]>) => list.flatMap(([name, n]) => Array<string>(n).fill(name));
+const OPTIONS = [...expand(MAIN), ...expand(SIDE)];
+/** −2 Lava Dart, +2 Pyroblast: every main position but the first two Lava Darts, plus two Pyroblasts. */
+const KEPT = [
+  ...OPTIONS.slice(0, 60)
+    .map((name, i) => [name, i] as const)
+    .filter(
+      ([name], i, all) =>
+        name !== 'Lava Dart' || all.slice(0, i).filter(([n]) => n === 'Lava Dart').length >= 2,
+    )
+    .map(([, i]) => i),
+  60,
+  61,
+];
+const OPPONENT = [
+  ['LAND_PLAYED', 'Snow-Covered Island'],
+  ['SPELL_CAST', 'Preordain'],
+  ['LAND_PLAYED', 'Perilous Landscape'],
+  ['SPELL_CAST', 'Augur of Bolas'],
+  ['SPELL_CAST', 'Plunder the Trollshaws'],
+  ['LAND_PLAYED', 'Snow-Covered Plains'],
+  ['LAND_PLAYED', 'Glacial Floodplain'],
+  ['SPELL_CAST', 'Mulldrifter'],
+  ['SPELL_CAST', 'Ephemerate'],
+] as const;
+
+const HAND = [
+  'Lightning Bolt',
+  'Chain Lightning',
+  'Mountain',
+  'Mountain',
+  'Mountain',
+  'Rift Bolt',
+  'Lava Dart',
+];
+const hidden = Array.from({ length: 7 }, (_, i) => ({ id: 900 + i, name: 'Hidden card', faceDown: true }));
+const state = (gameNumber: number, wins: [number, number], extra: Record<string, unknown> = {}) => ({
+  type: 'GAME_STATE',
+  protocolVersion: 1,
+  payload: {
+    status: 'ACTIVE',
+    turnNumber: '0',
+    activePlayerId: '0',
+    matchScore: {
+      gameNumber,
+      gamesPlayed: wins[0] + wins[1],
+      gamesPerMatch: 3,
+      winsBySeat: wins,
+      isMatchOver: false,
+    },
+    players: [
+      {
+        id: '0',
+        librarySize: 53,
+        handSize: 7,
+        hand: HAND.map((name, i) => ({ id: gameNumber * 100 + i, name, ownerId: '0' })),
+        battlefield: [],
+        graveyard: [],
+        exile: [],
+      },
+      { id: '1', librarySize: 53, handSize: 7, hand: hidden, battlefield: [], graveyard: [], exile: [] },
+    ],
+    stack: [],
+    ...extra,
+  },
+});
+const event = (payload: Record<string, unknown>) => ({ type: 'GAME_EVENT', protocolVersion: 1, payload });
+const gameStart = (gameNumber: number, wins: [number, number]) => [
+  state(gameNumber, wins),
+  event({ type: 'GAME_STARTED', playerIndex: '0' }),
+  event({ type: 'HAND_KEPT', playerIndex: '0' }),
+  event({ type: 'TURN_BEGAN', playerIndex: '0', turnNumber: 1 }),
+];
+
+const gamePage = `<!doctype html><html><head><title>Game</title></head><body><div id="root">${gameHtml}</div>
+<script>
+  fetch('/api/matches/${MATCH_ID}').then((r) => r.json()).then(() => { window.__details = true; });
+  window.__game = new WebSocket('wss://c1.endstep.cc/play/forge-b-m-1/ws');
+</script></body></html>`;
+
+/** Calls the real background through the @webext-core/messaging wire format. */
+const rpc = <T>(page: Page, type: string, data?: unknown) =>
+  page
+    .evaluate(
+      ([t, d]) =>
+        new Promise<{ res?: T }>((resolve) =>
+          (
+            globalThis as unknown as {
+              chrome: { runtime: { sendMessage: (m: unknown, cb: (r: { res?: T }) => void) => void } };
+            }
+          ).chrome.runtime.sendMessage({ id: 1, type: t, data: d, timestamp: Date.now() }, resolve),
+        ),
+      [type, data] as const,
+    )
+    .then((r) => r.res as T);
+
+const setTheme = (page: Page, theme: string) =>
+  page.evaluate(
+    (value) =>
+      (
+        globalThis as unknown as { chrome: { storage: { local: { set: (v: object) => Promise<void> } } } }
+      ).chrome.storage.local.set({ 'dashboard.theme.v1': value }),
+    theme,
+  );
+
+const axe = async (page: Page) =>
+  (
+    await new AxeBuilder({ page })
+      .include('taplens-overlay')
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze()
+  ).violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
+
+const openGame = async (context: BrowserContext, details: unknown) => {
+  const page = await context.newPage();
+  const errors: string[] = [];
+  page.on('pageerror', (err) => errors.push(err.message));
+  await page.route(`${ENDSTEP_ORIGIN}/api/matches/**`, (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(details) }),
+  );
+  await page.route(`${ENDSTEP_ORIGIN}/game/**`, (route) =>
+    route.fulfill({ status: 200, contentType: 'text/html', body: gamePage }),
+  );
+  await page.goto(`${ENDSTEP_ORIGIN}/game/${MATCH_ID}`);
+  return { page, errors };
+};
+
+const send = async (ws: WebSocketRoute, frames: unknown[]) => {
+  for (const frame of frames) {
+    ws.send(JSON.stringify(frame));
+    await new Promise((r) => setTimeout(r, 5));
+  }
+};
+
+test.describe('own deck from the game client, Pauper classification, learnt sideboarding (ADR-0025)', () => {
+  test('captures the deck, ranks Azorius Ephemerate, suggests the usual swaps and records the real ones', async ({
+    context,
+    extensionId,
+  }) => {
+    test.setTimeout(120_000);
+    let socket: WebSocketRoute | undefined;
+    const submitted: string[] = [];
+    await context.routeWebSocket(/wss:\/\/c1\.endstep\.cc\/play\/.*\/ws/, (ws) => {
+      socket = ws;
+      ws.onMessage((message) => {
+        submitted.push(String(message));
+      });
+    });
+    const { page: game, errors } = await openGame(context, {
+      id: MATCH_ID,
+      format: 'constructed',
+      formatId: 'Pauper',
+      participants: [{ username: 'me' }, { username: 'opponent' }],
+      myDeck: expand(MAIN),
+    });
+    await expect.poll(() => socket !== undefined).toBe(true);
+    const ws = socket as WebSocketRoute;
+
+    // Game 1: the player's own deck, one card per row, with exact odds and the library counter.
+    await send(ws, gameStart(1, [0, 0]));
+    const overlay = game.getByRole('region', { name: 'TapLens' });
+    const myDeck = overlay.getByRole('region', { name: 'My deck' });
+    await expect(myDeck).toContainText('Synced', { timeout: 10_000 });
+    await expect(myDeck).toContainText('53/60');
+    await expect(myDeck).not.toContainText(/No deck selected|popup/i);
+    await expect(myDeck.getByRole('listitem')).toHaveCount(MAIN.length);
+    await expect(myDeck.getByRole('listitem').first()).toContainText('25/28Mountain');
+    await expect(myDeck.getByRole('listitem').filter({ hasText: 'Fireblast' })).toContainText('4/4');
+    await expect(myDeck.getByRole('listitem').filter({ hasText: 'Fireblast' })).toContainText('8%'); // 4 / 53
+
+    // The opponent's nine cards: Pauper, Azorius Ephemerate first, nothing from another format.
+    await send(
+      ws,
+      OPPONENT.map(([type, cardName]) => event({ type, playerIndex: '1', cardName })),
+    );
+    const opponent = overlay.getByRole('region', { name: 'Opponent' });
+    await expect(opponent).toContainText('Pauper');
+    await expect(opponent).toContainText('Azorius Ephemerate');
+    await expect(opponent).toContainText('Jeskai Ephemerate 19%');
+    await expect(opponent).not.toContainText(/Goryo|Dimir Terror \d/); // no Modern leak, no 0 % noise
+    // The override offers Pauper archetypes only (one format: no format suffix).
+    await expect(opponent.getByRole('combobox')).not.toContainText(/·|Goryo/);
+    await expect(opponent.getByRole('listitem')).toHaveCount(OPPONENT.length);
+    await expect(
+      opponent.getByRole('img', { name: 'Signature card of Azorius Ephemerate' }).first(),
+    ).toBeVisible();
+
+    // Two earlier matches with this deck against the archetype, sideboarded the same way.
+    const popup = await context.newPage();
+    await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+    const decks = await rpc<Array<{ id: string; name: string; origin?: string; format: string }>>(
+      popup,
+      'deck:list',
+    );
+    const captured = decks.find((d) => d.origin === 'synced');
+    expect(captured).toMatchObject({ format: 'pauper' });
+    for (const day of [10, 12])
+      await rpc(popup, 'match:save', {
+        id: `00000000-0000-4000-8000-0000000000${day}`,
+        startedAt: `2026-12-${day}T20:00:00.000Z`,
+        endedAt: `2026-12-${day}T20:30:00.000Z`,
+        format: 'pauper',
+        deckId: captured?.id,
+        deckLink: 'exact',
+        opponentArchetypeId: 'pauper-azorius-ephemerate',
+        result: 'win',
+        games: [
+          { number: 1, onThePlay: true, result: 'loss', opponentCardsSeen: ['Ephemerate'] },
+          {
+            number: 2,
+            onThePlay: false,
+            result: 'win',
+            opponentCardsSeen: [],
+            sideboardPlan: { in: [{ name: 'Pyroblast', count: 2 }], out: [{ name: 'Lava Dart', count: 2 }] },
+          },
+        ],
+      });
+
+    // Between games: the prompt shows the deck and its sideboard; the overlay suggests the usual swaps.
+    await send(ws, [
+      event({ type: 'GAME_OUTCOME', playerIndex: '0' }),
+      state(2, [1, 0], {
+        pendingAction: {
+          type: 'CHOOSE_CARDS',
+          contextType: 'sideboard',
+          cardOptions: OPTIONS.map((name, i) => ({ id: 1000 + i, name })),
+          min: 60,
+          max: 60,
+          sideboardState: { mainCount: 60, mode: 'SIDEBOARD', self: 'EDITING', opponent: 'EDITING' },
+        },
+      }),
+    ]);
+    const plan = overlay.getByRole('region', { name: 'Your last swaps vs Azorius Ephemerate' });
+    await expect(plan).toBeVisible({ timeout: 10_000 });
+    await expect(plan).toContainText('Recorded matches: 2');
+    await expect(plan).toContainText('−2Lava Dart');
+    await expect(plan).toContainText('+2Pyroblast');
+    await expect(overlay).toContainText('Between games');
+
+    // Zero axe violations in every theme, rows and plan on screen.
+    for (const theme of ['dark', 'light', 'endstep']) {
+      await setTheme(popup, theme);
+      await expect(game.locator('taplens-overlay')).toBeAttached();
+      await expect
+        .poll(() =>
+          game.evaluate(() =>
+            document
+              .querySelector('taplens-overlay')
+              ?.shadowRoot?.querySelector('[data-theme]')
+              ?.getAttribute('data-theme'),
+          ),
+        )
+        .toBe(theme);
+      expect(await axe(game), theme).toEqual([]);
+    }
+    await setTheme(popup, 'dark');
+
+    // The player answers the prompt in the page; game 2 runs on the sided list, with exact odds.
+    await game.evaluate(
+      (kept) =>
+        (window as unknown as { __game: WebSocket }).__game.send(
+          JSON.stringify({
+            type: 'GAME_ACTION',
+            payload: { matchId: 'm', type: 'SIDEBOARD_SUBMIT', orderedCards: kept },
+          }),
+        ),
+      KEPT,
+    );
+    await expect.poll(() => submitted.length).toBe(1); // the page's frame reached the server untouched
+    expect(JSON.parse(submitted[0] ?? '{}')).toMatchObject({ payload: { type: 'SIDEBOARD_SUBMIT' } });
+    await send(ws, gameStart(2, [1, 0]));
+    await expect(myDeck.getByRole('listitem').filter({ hasText: 'Pyroblast' })).toContainText('2/2', {
+      timeout: 10_000,
+    });
+    await expect(myDeck.getByRole('listitem').filter({ hasText: 'Lava Dart' })).toContainText('1/2'); // one in hand
+    await expect(myDeck).toContainText('%');
+    await expect(myDeck).not.toContainText('Exact odds are shown in game 1 only');
+
+    // Won 2–0: the match is saved with the deck and the real sideboarding.
+    await send(ws, [event({ type: 'GAME_OUTCOME', playerIndex: '0' })]);
+    await expect
+      .poll(async () => (await rpc<Array<{ id: string }>>(popup, 'matches:list')).length, { timeout: 10_000 })
+      .toBe(3);
+    const matches = await rpc<
+      Array<{ id: string; deckId?: string; format: string; games: Array<{ sideboardPlan?: unknown }> }>
+    >(popup, 'matches:list');
+    const live = matches.find((m) => !m.id.endsWith('10') && !m.id.endsWith('12'));
+    expect(live).toMatchObject({ deckId: captured?.id, format: 'pauper' });
+    expect(live?.games[1]?.sideboardPlan).toEqual({
+      in: [{ name: 'Pyroblast', count: 2 }],
+      out: [{ name: 'Lava Dart', count: 2 }],
+    });
+    const deck = (await rpc<Array<{ id: string; sideboard: unknown[] }>>(popup, 'deck:list')).find(
+      (d) => d.id === captured?.id,
+    );
+    expect(deck?.sideboard).toHaveLength(SIDE.length); // learnt from the prompt
+    expect(errors).toEqual([]);
+  });
+
+  test('Premodern from the match status; without a deck list, the cards drawn and played', async ({
+    context,
+  }) => {
+    let socket: WebSocketRoute | undefined;
+    await context.routeWebSocket(/wss:\/\/c1\.endstep\.cc\/play\/.*\/ws/, (ws) => {
+      socket = ws;
+    });
+    const { page: game } = await openGame(context, {
+      id: MATCH_ID,
+      format: 'constructed',
+      formatId: 'casual',
+    });
+    await expect.poll(() => socket !== undefined).toBe(true);
+    const ws = socket as WebSocketRoute;
+    await send(ws, [
+      {
+        type: 'MATCH_STATUS',
+        payload: { matchId: MATCH_ID, status: 'active', format: 'constructed', formatId: 'Premodern' },
+      },
+      ...gameStart(1, [0, 0]),
+      event({ type: 'SPELL_CAST', playerIndex: '1', cardName: 'Goblin Lackey' }),
+    ]);
+    const overlay = game.getByRole('region', { name: 'TapLens' });
+    const myDeck = overlay.getByRole('region', { name: 'My deck' });
+    await expect(overlay.getByRole('region', { name: 'Opponent' })).toContainText('Premodern', {
+      timeout: 10_000,
+    });
+    await expect(overlay.getByRole('region', { name: 'Opponent' })).toContainText('Goblins');
+    await expect(myDeck).toContainText('Drawn and played');
+    await expect(myDeck.getByRole('listitem').filter({ hasText: 'Mountain' })).toContainText('3×');
+    await expect(myDeck).toContainText('TapLens reads your deck from the game client');
+    expect(await axe(game)).toEqual([]);
+  });
+});

@@ -268,8 +268,8 @@ test.describe('match tracking on the game client (ADR-0015)', () => {
     await game.goto(`${ENDSTEP_ORIGIN}/game/00000000-0000-4000-8000-000000000004`);
     const plan = game.getByRole('region', { name: 'Sideboard plan vs Burn' });
     await expect(plan).toBeVisible({ timeout: 10_000 });
-    await expect(plan).toContainText('+2 Kor Firewalker');
-    await expect(plan).toContainText('−2 Lava Spike');
+    await expect(plan).toContainText('+2Kor Firewalker');
+    await expect(plan).toContainText('−2Lava Spike');
     // The in-game overlay: two columns, the plan drawer folds, the archetype can be set by hand.
     const overlay = game.getByRole('region', { name: 'TapLens' });
     await expect(overlay.getByRole('region', { name: 'My deck' })).toContainText('Mono Red');
