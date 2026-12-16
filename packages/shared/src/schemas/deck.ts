@@ -54,6 +54,12 @@ export const DeckSchema = z.strictObject({
    * the saved list. Draw odds and new matches use this list (currentList).
    */
   currentRevisionId: z.optional(z.uuid()),
+  /**
+   * The local deck that continued this one when the client's deck changed too much for a revision
+   * (ADR-0030): both keep `external`, so they stay one deck for sideboard memory; only the newest
+   * (not superseded) one follows the client.
+   */
+  supersededBy: z.optional(z.uuid()),
 });
 export type Deck = z.infer<typeof DeckSchema>;
 

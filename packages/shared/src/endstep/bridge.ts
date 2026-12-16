@@ -131,6 +131,13 @@ export const BridgeEnvelopeSchema = z.discriminatedUnion('kind', [
     kind: z.literal('deck-library'),
     decks: z.array(BridgeExternalDeckSchema).check(z.maxLength(MAX_LIBRARY_DECKS)),
   }),
+  /** The viewer's own deck selected to play (seat, queue, quick-play): its client id (ADR-0030). */
+  z.strictObject({
+    source: z.literal(BRIDGE_SOURCE),
+    version: z.literal(BRIDGE_VERSION),
+    kind: z.literal('deck-selected'),
+    id: z.string().check(z.regex(/^[0-9a-f-]{36}$/)),
+  }),
   /** The viewer's deck list without cards (ADR-0026): which saved decks exist on the client. */
   z.strictObject({
     source: z.literal(BRIDGE_SOURCE),

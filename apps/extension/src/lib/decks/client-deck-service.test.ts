@@ -130,8 +130,9 @@ describe('recognizeLive', () => {
 });
 
 describe('suggestSideboard', () => {
-  const plan = { in: [{ name: 'Prismatic Strands', count: 2 }], out: [{ name: 'Preordain', count: 2 }] };
-  const other = { in: [{ name: 'Pyroblast', count: 2 }], out: [{ name: 'Ponder', count: 2 }] };
+  // Out: cards of the deck's main deck (EPHEMERATE); the memory fits the deck as it is now.
+  const plan = { in: [{ name: 'Prismatic Strands', count: 2 }], out: [{ name: 'Mulldrifter', count: 2 }] };
+  const other = { in: [{ name: 'Pyroblast', count: 2 }], out: [{ name: 'Augur of Bolas', count: 2 }] };
   const match = (i: number, over: Partial<Match> = {}, sided = plan): Match => ({
     id: id(100 + i),
     startedAt: `2026-12-0${i}T10:00:00.000Z`,
@@ -191,7 +192,10 @@ describe('suggestSideboard', () => {
       format: 'pauper' as const,
       archetypeId: 'pauper-azorius-ephemerate',
       mainboard: EPHEMERATE,
-      sideboard: [{ name: 'Hydroblast', count: 3 }],
+      sideboard: [
+        { name: 'Hydroblast', count: 3 },
+        { name: 'Pyroblast', count: 2 },
+      ],
       createdAt: TS,
       updatedAt: TS,
     };
@@ -214,7 +218,7 @@ describe('suggestSideboard', () => {
     expect(suggestion.learned).toEqual({
       matches: 2,
       in: [{ name: 'Prismatic Strands', count: 2, matches: 2 }],
-      out: [{ name: 'Preordain', count: 2, matches: 2 }],
+      out: [{ name: 'Mulldrifter', count: 2, matches: 2 }],
     });
     // The other tuning has its own memory, learnt from its own match only.
     expect(
@@ -264,5 +268,110 @@ describe('suggestSideboard', () => {
       guide: null,
       learned: null,
     });
+  });
+
+  it('keeps the memory of one client deck across edits, fitted to its lists now (ADR-0030)', async () => {
+    const ES = 'aaaaaaaa-0000-4000-8000-000000000001';
+    const flicker = (deckId: number, over: Partial<Deck>): Deck => ({
+      id: id(deckId),
+      name: 'Flicker',
+      format: 'pauper',
+      mainboard: EPHEMERATE,
+      sideboard: [{ name: 'Prismatic Strands', count: 3 }],
+      createdAt: TS,
+      updatedAt: TS,
+      origin: 'synced',
+      external: { source: 'endstep', id: ES },
+      ...over,
+    });
+    // The client deck was rebuilt: its old local deck is superseded by id(21), which no longer plays
+    // Mulldrifter. A guide written for the old local deck still applies.
+    const rebuilt = EPHEMERATE.map((e) => (e.name === 'Mulldrifter' ? { name: 'Preordain', count: 4 } : e));
+    const guide = {
+      id: id(7),
+      deckId: id(20),
+      opponentArchetypeId: 'pauper-kuldotha-red',
+      plan,
+      notes: '',
+      updatedAt: TS,
+    };
+    const find = vi.fn(async (deckId: string) => (deckId === id(20) ? guide : undefined));
+    const deps = base({
+      decks: repo([flicker(20, { supersededBy: id(21) }), flicker(21, { mainboard: rebuilt })]),
+      guides: { find },
+      matches: {
+        list: vi.fn(async () => [match(1, { deckId: id(20), opponentArchetypeId: 'pauper-kuldotha-red' })]),
+      },
+    });
+    const suggestion = await suggestSideboard(
+      { deckId: id(21), opponentArchetypeId: 'pauper-kuldotha-red' },
+      deps,
+    );
+    expect(find.mock.calls.map(([deckId]) => deckId)).toEqual([id(21), id(20)]);
+    expect(suggestion.guide).toEqual(guide);
+    expect(suggestion.learned).toEqual({
+      matches: 1,
+      in: [{ name: 'Prismatic Strands', count: 2, matches: 1 }],
+      out: [], // Mulldrifter was edited out of the deck
+    });
+  });
+});
+
+describe('captureClientDeck with the deck selected on the client (ADR-0030)', () => {
+  const ES = 'aaaaaaaa-0000-4000-8000-000000000001';
+  const linked: Deck = {
+    id: id(30),
+    name: 'Flicker',
+    format: 'pauper',
+    mainboard: EPHEMERATE,
+    sideboard: [],
+    createdAt: TS,
+    updatedAt: TS,
+    origin: 'synced',
+    external: { source: 'endstep', id: ES },
+  };
+
+  it('keeps an 8-card edit on the same deck, and saves a superseded deck with its successor', async () => {
+    const edited = [
+      ...EPHEMERATE.filter((e) => e.name !== 'Mulldrifter' && e.name !== 'Archaeomancer'),
+      { name: 'Preordain', count: 4 },
+      { name: 'Brainstorm', count: 4 },
+    ];
+    const decks = repo([{ ...linked }]);
+    const same = await captureClientDeck(
+      { format: 'pauper', mainboard: edited, sideboard: [], externalId: ES },
+      deps(decks),
+    );
+    expect(same.result).toMatchObject({
+      deckId: id(30),
+      link: 'variant',
+      badge: { kind: 'revision', added: 8, removed: 8 },
+    });
+    expect(same.supersededId).toBeUndefined();
+
+    const rebuilt = Array.from({ length: 31 }, (_, i) => ({ name: `Card ${i}`, count: 2 }));
+    const fresh = repo([{ ...linked }]);
+    const next = await captureClientDeck(
+      { format: 'pauper', mainboard: rebuilt, sideboard: [], externalId: ES },
+      deps(fresh),
+    );
+    expect(next.supersededId).toBe(id(30));
+    expect(next.savedId).toBe(next.result?.deckId);
+    expect(fresh.save.mock.calls.map(([d]) => [d.id, d.supersededBy, d.external?.id])).toEqual([
+      [id(30), next.result?.deckId, ES],
+      [next.result?.deckId, undefined, ES],
+    ]);
+  });
+
+  it('rejects a client deck id of the wrong shape', async () => {
+    const decks = repo([{ ...linked }]);
+    for (const externalId of ['not-an-id', 42, '']) {
+      const { result } = await captureClientDeck(
+        { format: 'pauper', mainboard: EPHEMERATE, sideboard: [], externalId },
+        deps(decks),
+      );
+      expect(result).toBeNull();
+    }
+    expect(decks.save).not.toHaveBeenCalled();
   });
 });

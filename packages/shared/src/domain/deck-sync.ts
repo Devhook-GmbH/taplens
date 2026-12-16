@@ -12,8 +12,9 @@ import { revisionList } from './deck-lists.ts';
  *   becomes the current one, so win rates per revision show what the change did. Going back to the
  *   base list or to an earlier revision just points at it again: no duplicate revisions.
  * - A change too large to be a revision (more than MAX_REVISION_ENTRIES cards in or out, or no room
- *   left for revisions) starts a new synced deck; the old one keeps its matches and history and is
- *   no longer linked.
+ *   left for revisions) continues in a new synced deck; the old one keeps its matches and history,
+ *   and its link, marked `supersededBy` the new one: it is the same client deck (ADR-0030), so its
+ *   sideboard memory carries over, but only the new one follows the client from now on.
  * - Name, format, folder and sideboard follow the client.
  * - A deck missing from the client is never deleted here: its matches and guides stay.
  */
@@ -81,9 +82,12 @@ const sameList = (a: readonly CardEntry[], b: readonly CardEntry[]) => {
 
 const copy = (entries: readonly CardEntry[]) => entries.map(({ name, count }) => ({ name, count }));
 
-const linkedDeck = (decks: readonly Deck[], externalId: string): Deck | undefined =>
+/** The local deck that follows the client's deck `externalId` now (never a superseded one). */
+export const linkedDeck = (decks: readonly Deck[], externalId: string): Deck | undefined =>
   decks
-    .filter((d) => d.external?.source === 'endstep' && d.external.id === externalId)
+    .filter(
+      (d) => d.external?.source === 'endstep' && d.external.id === externalId && d.supersededBy === undefined,
+    )
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id))[0];
 
 const withoutCurrent = (deck: Deck): Deck => {
@@ -153,9 +157,10 @@ export const syncExternalDecks = (
           next.revisions = [...revisions, revision];
           next.currentRevisionId = revision.id;
         } else {
-          // Re-base: the old deck keeps its history, unlinked; the new list starts a new deck.
-          const { external: _, ...unlinked } = deck;
-          saves.push({ ...unlinked, updatedAt: at }, create(source));
+          // Re-base: the new list continues in a new local deck; the old one keeps its history and
+          // its link (same client deck), superseded.
+          const successor = create(source);
+          saves.push({ ...deck, supersededBy: successor.id, updatedAt: at }, successor);
           created++;
           continue;
         }

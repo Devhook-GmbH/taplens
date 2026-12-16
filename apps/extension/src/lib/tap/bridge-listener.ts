@@ -13,6 +13,8 @@ export interface TapHandlers {
   onDeckLibrary?(decks: readonly BridgeExternalDeck[]): void;
   /** The viewer's deck list without cards (ADR-0026); absent = ignored. */
   onDeckIndex?(decks: readonly BridgeDeckIndexEntry[]): void;
+  /** The client id of the deck the viewer selected to play (ADR-0030); absent = ignored. */
+  onDeckSelected?(id: string): void;
 }
 
 /**
@@ -31,6 +33,7 @@ export const listenToTap = (win: Window, handlers: TapHandlers): (() => void) =>
     if (parsed.data.kind === 'messages') handlers.onMessages(parsed.data.messages);
     else if (parsed.data.kind === 'deck-library') handlers.onDeckLibrary?.(parsed.data.decks);
     else if (parsed.data.kind === 'deck-index') handlers.onDeckIndex?.(parsed.data.decks);
+    else if (parsed.data.kind === 'deck-selected') handlers.onDeckSelected?.(parsed.data.id);
     else handlers.onUnsupportedProtocol();
   };
   win.addEventListener('message', onMessage);

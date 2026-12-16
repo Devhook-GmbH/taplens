@@ -242,3 +242,45 @@ describe('installFetchTap: deck list and the reads it asks for (ADR-0026)', () =
     expect(other.calls).toEqual([]);
   });
 });
+
+describe('installFetchTap: the deck selected to play (ADR-0030)', () => {
+  const PICKED = '00000000-0000-4000-8000-0000000000bb';
+  const SEAT = 'https://endstep.cc/api/lobbies/00000000-0000-4000-8000-000000000003/seat';
+
+  it('posts only the id of the deck in a seat, queue or quick-play request; the page’s request is untouched', async () => {
+    const { win, posted, calls } = setup({ ok: true });
+    const init = { method: 'POST', body: JSON.stringify({ deckId: PICKED, password: 'lobby-secret', x: 1 }) };
+    await win.fetch(SEAT, init);
+    await win.fetch('/api/queue', { method: 'put', body: JSON.stringify({ deckId: PICKED }) });
+    await settle();
+    expect(calls[0]).toEqual({ input: SEAT, init, self: win });
+    const envelopes = posted.map((p) => BridgeEnvelopeSchema.parse(p.message));
+    expect(envelopes).toEqual([
+      { source: 'taplens:endstep-tap', version: 1, kind: 'deck-selected', id: PICKED },
+      { source: 'taplens:endstep-tap', version: 1, kind: 'deck-selected', id: PICKED },
+    ]);
+    expect(JSON.stringify(posted)).not.toMatch(/lobby-secret/);
+  });
+
+  it('ignores GET, other origins, deck management, oversized, invalid or non-JSON bodies', async () => {
+    const body = JSON.stringify({ deckId: PICKED });
+    for (const [input, init] of [
+      [SEAT, { body }], // GET
+      ['https://evil.example/api/queue', { method: 'POST', body }],
+      [`https://endstep.cc/api/decks/${PICKED}`, { method: 'PUT', body }],
+      ['https://endstep.cc/api/decks', { method: 'POST', body }],
+      ['https://endstep.cc/api/folders/x', { method: 'PATCH', body }],
+      [SEAT, { method: 'POST', body: JSON.stringify({ deckId: PICKED, pad: 'x'.repeat(5000) }) }],
+      [SEAT, { method: 'POST', body: JSON.stringify({ deckId: 'not-a-deck-id' }) }],
+      [SEAT, { method: 'POST', body: JSON.stringify({ nested: { deckId: PICKED } }) }],
+      [SEAT, { method: 'POST', body: JSON.stringify([{ deckId: PICKED }]) }],
+      [SEAT, { method: 'POST', body: '{"deckId": broken' }],
+      [SEAT, { method: 'POST', body: new URLSearchParams({ deckId: PICKED }) }],
+    ] as const) {
+      const { win, posted } = setup({ ok: true });
+      await expect(win.fetch(input, init as RequestInit)).resolves.toBeInstanceOf(Response);
+      await settle();
+      expect(posted, `${String(input)} ${JSON.stringify(init).slice(0, 60)}`).toEqual([]);
+    }
+  });
+});

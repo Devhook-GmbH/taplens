@@ -5,7 +5,7 @@ import { BRIDGE_SOURCE } from '@taplens/shared/endstep/bridge';
 import { projectFrame } from '@taplens/shared/endstep/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MatchDetector } from '../detection/match-detector';
-import { createEndstepTracking } from './endstep-tracking';
+import { createEndstepTracking, SELECTED_DECK_TTL_MS } from './endstep-tracking';
 
 const fixture = JSON.parse(
   readFileSync(resolve('../../packages/shared/src/endstep/fixtures/game-stream-bo3.json'), 'utf8'),
@@ -862,6 +862,40 @@ describe('the player’s own deck (ADR-0025): client list, popup deck, live reco
     await flush();
     expect(captureDeck).not.toHaveBeenCalled();
     expect(tracking.deck.current).toBeNull();
+    tracking.dispose();
+  });
+
+  it('plays the client list with the deck the player selected, while recent (ADR-0030)', async () => {
+    const PICKED = '00000000-0000-4000-8000-0000000000bb';
+    let clock = Date.parse('2026-12-15T12:00:00.000Z');
+    const captureDeck = vi.fn(async () => resolved);
+    const { tracking } = build({ captureDeck, now: () => new Date(clock) });
+    await flush();
+    fromTap({ source: BRIDGE_SOURCE, version: 1, kind: 'deck-selected', id: 'not-an-id' }); // dropped
+    fromTap({ source: BRIDGE_SOURCE, version: 1, kind: 'deck-selected', id: PICKED });
+    clock += 30 * 60_000; // queued for half an hour
+    msg(
+      { kind: 'own-decklist', mainboard: [{ name: 'Ephemerate', count: 4 }] },
+      { kind: 'game-started', firstSeat: '0' },
+    );
+    await flush();
+    expect(captureDeck).toHaveBeenLastCalledWith({
+      format: 'other',
+      mainboard: [{ name: 'Ephemerate', count: 4 }],
+      sideboard: [],
+      externalId: PICKED,
+    });
+
+    // The next match long after the pick: the list alone decides.
+    clock += SELECTED_DECK_TTL_MS;
+    msg({ kind: 'own-decklist', mainboard: [{ name: 'Ephemerate', count: 3 }] });
+    await flush();
+    expect(captureDeck).toHaveBeenCalledTimes(2);
+    expect(captureDeck).toHaveBeenLastCalledWith({
+      format: 'other',
+      mainboard: [{ name: 'Ephemerate', count: 3 }],
+      sideboard: [],
+    });
     tracking.dispose();
   });
 });

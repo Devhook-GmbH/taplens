@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { reconcileClientDeck } from '../domain/client-deck.ts';
-import { cardsFingerprint, deckFingerprint, sameDeckIds } from '../domain/deck-fingerprint.ts';
+import { cardsFingerprint, deckFingerprint } from '../domain/deck-fingerprint.ts';
+import { sameDeckIds } from '../domain/deck-identity.ts';
 import { learnSideboardPlan } from '../domain/sideboard-learning.ts';
 import type { Deck } from '../schemas/deck.ts';
 import { type Match, MatchSchema, type SideboardPlan } from '../schemas/match.ts';
@@ -257,7 +258,7 @@ describe('learnSideboardPlan (the player’s sideboard memory for one matchup)',
   });
 });
 
-describe('deck fingerprint (a deck’s identity by its cards)', () => {
+describe('deck fingerprint (the identity of a deck the client never named)', () => {
   const side = [{ name: 'Pyroblast', count: 2 }];
 
   it('ignores names, order, spelling and split entries; tells format, copies and sideboard apart', () => {

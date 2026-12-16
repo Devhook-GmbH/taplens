@@ -17,6 +17,7 @@ import {
   type SideboardGuide,
   sameDeckIds,
 } from '@taplens/shared';
+import { API_CONTRACT } from '@taplens/shared/endstep';
 import * as z from 'zod/mini';
 import type { DeckRepository } from '../db/deck-repository';
 import type { DexieGuideRepository } from '../db/guide-repository';
@@ -37,6 +38,7 @@ const CaptureSchema = z.strictObject({
   format: FormatSchema,
   mainboard: z.array(CardEntrySchema).check(z.minLength(1), z.maxLength(250)),
   sideboard: z.array(CardEntrySchema).check(z.maxLength(250)),
+  externalId: z.optional(z.string().check(z.regex(API_CONTRACT.deckId))),
 });
 const LiveSchema = z.strictObject({
   format: FormatSchema,
@@ -69,15 +71,16 @@ const resolved = (
 
 /**
  * The complete main deck the client showed: its format (the client's, else detected from the deck's
- * own cards), reconciled with the saved decks, saved when it changed.
+ * own cards), reconciled with the saved decks, saved when it changed. With the client's id of the
+ * deck selected to play, that deck decides (ADR-0030); its superseded local deck is saved too.
  */
 export const captureClientDeck = async (
   raw: unknown,
   deps: MetagameDeps & { decks: Pick<DeckRepository, 'list' | 'save'>; now: () => Date; newId: () => string },
-): Promise<{ result: ResolvedDeck | null; savedId?: string }> => {
+): Promise<{ result: ResolvedDeck | null; savedId?: string; supersededId?: string }> => {
   const parsed = CaptureSchema.safeParse(raw);
   if (!parsed.success) return { result: null };
-  const { mainboard, sideboard } = parsed.data;
+  const { mainboard, sideboard, externalId } = parsed.data;
   const names = mainboard.map((e) => e.name);
   let format = parsed.data.format;
   if (format === 'other') {
@@ -92,17 +95,19 @@ export const captureClientDeck = async (
   const [own] = deps.classifier.estimate(names, 1, format === 'other' ? {} : { format });
   const resolution = reconcileClientDeck(
     await deps.decks.list(),
-    { format, mainboard, sideboard: sideboard.slice(0, 30) },
+    { format, mainboard, sideboard: sideboard.slice(0, 30), ...(externalId ? { externalId } : {}) },
     {
       now: deps.now,
       newId: deps.newId,
       ...(own && own.confidence >= OWN_ARCHETYPE_CONFIDENCE ? { name: own.name } : {}),
     },
   );
+  if (resolution.superseded) await deps.decks.save(resolution.superseded);
   if (resolution.save) await deps.decks.save(resolution.deck);
   return {
     result: resolved(resolution.deck, resolution.badge, resolution.link, resolution.revisionId),
     ...(resolution.save ? { savedId: resolution.deck.id } : {}),
+    ...(resolution.superseded ? { supersededId: resolution.superseded.id } : {}),
   };
 };
 
@@ -155,10 +160,12 @@ export interface SideboardSuggestion {
 
 /**
  * Between games: the player's guide for (deck, opponent archetype), and their sideboard memory for
- * the strict matchup (deck, format, opponent archetype), ADR-0030. "This deck" is the deck and its
- * saved copies with the same fingerprint, never other decks of its archetype. The format is the
- * archetype's own (catalogue), else the deck's. A past match counts under the archetype the player
- * set, else a confident estimate from its public opponent cards.
+ * the strict matchup (deck, format, opponent archetype), ADR-0030. "This deck" is the same deck on
+ * the game client however much it was edited (for a deck the client never named: its saved copies
+ * with the same cards), never other decks of its archetype; the guide is the deck's own, else the
+ * newest of the same deck. The format is the archetype's own (catalogue), else the deck's. A past
+ * match counts under the archetype the player set, else a confident estimate from its public
+ * opponent cards. The memory fits the deck's lists now (a card edited out is not suggested).
  */
 export const suggestSideboard = async (
   raw: unknown,
@@ -185,9 +192,16 @@ export const suggestSideboard = async (
     const [top] = deps.classifier.estimate(cards, 1, m.format === 'other' ? {} : { format: m.format });
     return top && top.confidence >= PAST_ARCHETYPE_CONFIDENCE ? top.archetypeId : undefined;
   };
-  const guide = (await deps.guides.find(deckId, opponentArchetypeId)) ?? null;
+  const deckIds = sameDeckIds(decks, deckId);
+  let guide: SideboardGuide | null = null;
+  for (const id of deckIds) {
+    guide = (await deps.guides.find(id, opponentArchetypeId)) ?? null;
+    if (guide) break;
+  }
+  const deck = decks.find((d) => d.id === deckId);
   const learned = learnSideboardPlan(await deps.matches.list(), {
-    deckIds: sameDeckIds(decks, deckId),
+    deckIds,
+    ...(deck ? { deck: { mainboard: currentList(deck), sideboard: deck.sideboard } } : {}),
     format,
     archetypeId: opponentArchetypeId,
     archetypeOf,

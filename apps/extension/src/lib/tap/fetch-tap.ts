@@ -44,11 +44,35 @@ type Dict = Record<string, unknown>;
 const isDict = (v: unknown): v is Dict => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /**
+ * The viewer's own deck selected to play (ADR-0030): a same-origin request other than GET (seat,
+ * queue, quick-play) whose small JSON body names it, outside deck and folder management. Only the
+ * id is taken, checked against the id shape; the body is never kept or sent anywhere. null otherwise.
+ */
+const selectedDeck = (
+  input: RequestInfo | URL,
+  init: RequestInit | undefined,
+  win: FetchTapWindow,
+): string | null => {
+  const body = init?.body;
+  const key = API_CONTRACT.selectedDeckKey;
+  if (typeof body !== 'string' || body.length > API_CONTRACT.selectionMaxBody || !body.includes(`"${key}"`))
+    return null;
+  if ((init?.method ?? 'GET').toUpperCase() === 'GET') return null;
+  const request = typeof Request !== 'undefined' && input instanceof Request ? input : null;
+  const url = new URL(request ? request.url : String(input), win.location.href);
+  if (url.origin !== win.location.origin || API_CONTRACT.deckManagementPath.test(url.pathname)) return null;
+  const json: unknown = JSON.parse(body);
+  const id = isDict(json) ? json[key] : null;
+  return typeof id === 'string' && API_CONTRACT.deckId.test(id) ? id : null;
+};
+
+/**
  * Read-only tap on the game client's own API (ADR-0025, ADR-0026), installed in the page's MAIN
  * world at document_start, next to the WebSocket tap.
  *
  * - Passive: the page's request goes out first, exactly as it asked (same arguments, same `this`);
- *   request headers and bodies are never read. Only GET responses of same-origin routes are read,
+ *   request headers are never read, and of a body only the id of the deck the viewer selects to
+ *   play (`selectedDeck`, ADR-0030). Only GET responses of same-origin routes are read,
  *   from a clone: match details (format + the viewer's own registered main deck), one saved deck,
  *   the deck list (no cards) and the folder names.
  * - Its only requests of its own (ADR-0026): when the isolated script asks for them, the viewer's
@@ -165,8 +189,12 @@ export const installFetchTap = (
     try {
       const route = routeOf(input, init, win);
       if (route) pending.then((response) => read(route, response)).catch(() => undefined);
+      else {
+        const id = selectedDeck(input, init, win);
+        if (id) post({ kind: 'deck-selected', id });
+      }
     } catch {
-      // Unusual arguments (a URL we cannot parse): leave the request alone.
+      // Unusual arguments (a URL or body we cannot parse): leave the request alone.
     }
     return pending;
   } as typeof fetch;

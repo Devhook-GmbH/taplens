@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { sameDeckIds } from '../domain/deck-identity.ts';
 import { currentList } from '../domain/deck-lists.ts';
 import { type ExternalDeck, listDiff, MAX_REVISION_ENTRIES, syncExternalDecks } from '../domain/deck-sync.ts';
 import { type Deck, DeckSchema, MAX_DECK_REVISIONS } from '../schemas/deck.ts';
@@ -131,7 +132,7 @@ describe('syncExternalDecks', () => {
     expect(result.saves[0]?.revisions).toBeUndefined();
   });
 
-  it('starts a new deck when the change is too large for a revision, keeping the old history', () => {
+  it('continues in a new deck when the change is too large for a revision, keeping the old history and link', () => {
     const { deck, d } = firstSync();
     const rebuilt = {
       ...prowess,
@@ -144,10 +145,19 @@ describe('syncExternalDecks', () => {
     expect(result).toMatchObject({ created: 1, revised: 0 });
     const [old, fresh] = result.saves;
     expect(old?.id).toBe(deck.id);
-    expect(old?.external).toBeUndefined();
+    // Same client deck (ADR-0030): the old one keeps the link, superseded by the new one.
+    expect(old?.external).toEqual({ source: 'endstep', id: 'es-deck-1' });
+    expect(old?.supersededBy).toBe(fresh?.id);
     expect(old?.mainboard).toEqual(deck.mainboard);
     expect(fresh?.external).toEqual({ source: 'endstep', id: 'es-deck-1' });
+    expect(fresh?.supersededBy).toBeUndefined();
     expect(fresh?.mainboard).toEqual(rebuilt.mainboard);
+    expect(sameDeckIds(result.saves, deck.id)).toEqual(new Set([deck.id, fresh?.id]));
+
+    // The next sync follows the successor only, even when the superseded deck was updated later.
+    const later = { ...(old as Deck), updatedAt: '2030-01-01T00:00:00.000Z' };
+    const next = syncExternalDecks([later, fresh as Deck], [{ ...rebuilt, name: 'Prowess v3' }], d);
+    expect(next.saves.map((s) => [s.id, s.name])).toEqual([[fresh?.id, 'Prowess v3']]);
   });
 
   it('starts a new deck when no revision slot is left', () => {
@@ -163,7 +173,12 @@ describe('syncExternalDecks', () => {
     };
     const result = syncExternalDecks([full], [{ ...prowess, mainboard: [{ name: 'Opt', count: 4 }] }], d);
     expect(result.created).toBe(1);
-    expect(result.saves.map((s) => s.external)).toEqual([undefined, { source: 'endstep', id: 'es-deck-1' }]);
+    const [old, fresh] = result.saves;
+    expect(old?.supersededBy).toBe(fresh?.id);
+    expect(result.saves.map((s) => s.external)).toEqual([
+      { source: 'endstep', id: 'es-deck-1' },
+      { source: 'endstep', id: 'es-deck-1' },
+    ]);
   });
 
   it('links to the most recent deck for a client id, ignores duplicates and never deletes', () => {

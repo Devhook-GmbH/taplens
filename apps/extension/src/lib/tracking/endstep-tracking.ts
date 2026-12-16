@@ -60,6 +60,12 @@ export interface OwnDeckState {
 }
 export type OwnDeckStore = Store<OwnDeckState | null>;
 
+/**
+ * A deck selected to play longer ago than this is not assumed to be this match's (ADR-0030): the
+ * client's deck id then does not decide which saved deck the match is played with.
+ */
+export const SELECTED_DECK_TTL_MS = 6 * 3600_000;
+
 /** A live recognition is asked again only once this many new card names were seen. */
 const RECOGNITION_STEP = 2;
 /** Fewest own non-basic copies seen before a saved deck is looked for (MIN_EVIDENCE). */
@@ -112,6 +118,8 @@ export interface EndstepTrackingDeps {
     format: Format;
     mainboard: readonly CardEntry[];
     sideboard: readonly CardEntry[];
+    /** The client's id of the deck the player selected to play, when recent (ADR-0030). */
+    externalId?: string;
   }) => Promise<ResolvedDeck | null>;
   /** The saved deck the player's own cards seen so far match (nothing saved), or null. */
   readonly recognizeDeck?: (input: {
@@ -177,6 +185,9 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
   /** The client's list last sent for reconciliation, and the answer. */
   let captureKey: string | null = null;
   let captured: ResolvedDeck | null = null;
+  /** The client's id of the deck the player last selected to play, and when (ADR-0030). */
+  let selected: { id: string; at: number } | null = null;
+  const now = () => (deps.now ?? (() => new Date()))().getTime();
   /** Live recognition from the cards seen (no client list, no popup deck). */
   let recognized: ResolvedDeck | null = null;
   let recognizedAt = 0;
@@ -233,12 +244,19 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
       }
       return;
     }
-    const key = JSON.stringify([client.mainboard, client.sideboard]);
+    const age = selected ? now() - selected.at : Number.POSITIVE_INFINITY;
+    const externalId = selected && age >= 0 && age <= SELECTED_DECK_TTL_MS ? selected.id : undefined;
+    const key = JSON.stringify([client.mainboard, client.sideboard, externalId ?? null]);
     if (key === captureKey) return;
     captureKey = key;
     const format = tracker.format ?? 'other';
     deps
-      .captureDeck({ format, mainboard: client.mainboard, sideboard: client.sideboard })
+      .captureDeck({
+        format,
+        mainboard: client.mainboard,
+        sideboard: client.sideboard,
+        ...(externalId ? { externalId } : {}),
+      })
       .then((resolved) => {
         if (disabled || captureKey !== key || !resolved) return;
         captured = resolved;
@@ -377,6 +395,11 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
       deps
         .syncDeckLibrary(decks)
         .catch(() => deps.report('warn', 'decks.sync-failed', 'saved decks could not be synced'));
+    },
+    onDeckSelected(id) {
+      // Picked in the lobby, before the match: the next list the client shows is played with it.
+      if (disabled || spectating()) return;
+      selected = { id, at: now() };
     },
     onDeckIndex(decks) {
       if (!deps.indexDecks || decks.length === 0 || spectating()) return;

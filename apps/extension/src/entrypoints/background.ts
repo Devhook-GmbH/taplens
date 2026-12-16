@@ -322,7 +322,7 @@ export default defineBackground({
     });
     onMessage('deck:capture-match', async ({ data }) => {
       const { catalogue, classifier } = await catalogueInUse();
-      const { result, savedId } = await captureClientDeck(data, {
+      const { result, savedId, supersededId } = await captureClientDeck(data, {
         catalogue,
         classifier,
         decks,
@@ -330,7 +330,7 @@ export default defineBackground({
         newId: () => crypto.randomUUID(),
       });
       if (savedId) {
-        changed('decks', [savedId]);
+        changed('decks', supersededId ? [savedId, supersededId] : [savedId]);
         await logger.log('info', 'decks.captured', `badge=${result?.badge.kind ?? '-'}`);
       }
       return result;

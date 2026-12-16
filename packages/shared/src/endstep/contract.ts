@@ -7,7 +7,7 @@
  *
  * Trademark note: "Endstep" may appear only in compatibility statements, never in product naming.
  */
-export const CONTRACT_VERSION = '2026.12.16.1';
+export const CONTRACT_VERSION = '2026.12.16.2';
 
 export const ENDSTEP_ORIGIN = 'https://endstep.cc';
 
@@ -150,8 +150,12 @@ export const PROTOCOL_CONTRACT = {
  *    (it covers the opponent's hidden hand);
  *  - one saved deck of the viewer: id, title, format, folder, card names and copies
  *    (deck-library-projection.ts).
- * Request headers and bodies are never read. Shapes mapped from an open-source tracker of the same
- * client (2026-12), not from our own capture yet: the canary and a live session must confirm them.
+ * Request headers are never read. Of a request body, only one thing, in the page (ADR-0030): the
+ * `selectedDeckKey` id of the viewer's own deck when they take a seat, queue or quick-play (a
+ * same-origin JSON body of at most `selectionMaxBody` characters, never on the deck and folder
+ * management routes); the body is not otherwise read or kept. Shapes mapped from an open-source
+ * tracker of the same client (2026-12), not from our own capture yet: the canary and a live session
+ * must confirm them.
  */
 export const API_CONTRACT = {
   matchDetailsPath: /^\/api\/matches\/[0-9a-f-]{36}$/,
@@ -166,6 +170,11 @@ export const API_CONTRACT = {
   /** Full list of one saved deck, read by the tap itself: GET, same origin, cookies only (ADR-0026). */
   deckUrl: (id: string) => `/api/decks/${id}`,
   deckId: /^[0-9a-f-]{36}$/,
+  /** The deck the viewer plays with, in their seat / queue / quick-play request (ADR-0030). */
+  selectedDeckKey: 'deckId',
+  selectionMaxBody: 4096,
+  /** Deck and folder management: a deck id in their bodies is not a deck selected to play. */
+  deckManagementPath: /^\/api\/(?:decks|folders)(?:\/|$)/,
   formatKeys: ['formatId', 'format'],
   ownDeckKey: 'myDeck',
 } as const;

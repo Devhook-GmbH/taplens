@@ -4,10 +4,11 @@ import type { Deck } from '../schemas/deck.ts';
 import { currentList } from './deck-lists.ts';
 
 /**
- * A deck's identity by its cards alone (ADR-0030): its format, main deck and sideboard, each card
- * under its spelling-independent key (`cardKey`) with its total copies, in a fixed order. Names, ids
- * and dates play no part: a renamed deck, a duplicate import or a copy read again from the client
- * share one fingerprint; two lists one copy apart, or with different sideboards, do not.
+ * A list's fingerprint by its cards alone: its format, main deck and sideboard, each card under its
+ * spelling-independent key (`cardKey`) with its total copies, in a fixed order. Names, ids and dates
+ * play no part: a renamed deck or a duplicate import share one fingerprint; two lists one copy
+ * apart, or with different sideboards, do not. A deck's identity is not its fingerprint when the
+ * game client names it (deck-identity.ts, ADR-0030): edits keep the client's deck the same deck.
  */
 type Counts = ReadonlyArray<readonly [string, number]>;
 
@@ -36,14 +37,3 @@ export const deckFingerprint = (deck: DeckCards): string =>
 /** A saved deck's fingerprint as it is played now: its current list (base or revision). */
 export const savedDeckFingerprint = (deck: Deck): string =>
   deckFingerprint({ format: deck.format, mainboard: currentList(deck), sideboard: deck.sideboard });
-
-/**
- * The ids that are "this deck" for matchup memory: the deck itself and every saved copy of it (same
- * fingerprint). Never other decks of the same archetype. Unknown id ⇒ just that id.
- */
-export const sameDeckIds = (decks: readonly Deck[], deckId: string): ReadonlySet<string> => {
-  const deck = decks.find((d) => d.id === deckId);
-  if (!deck) return new Set([deckId]);
-  const print = savedDeckFingerprint(deck);
-  return new Set([deckId, ...decks.filter((d) => savedDeckFingerprint(d) === print).map((d) => d.id)]);
-};
