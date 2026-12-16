@@ -6,7 +6,7 @@
                        │        │ typed messaging                                              │
                        │        ▼                                                              │
                        │ background SW (composition root) ─▶ Dexie/IndexedDB (storico locale)  │
-                       │ popup: statistiche, consenso telemetria, "Segnala bug"                 │
+                       │ popup + dashboard: partite, mazzi, sideboard, impostazioni, bug report │
                        └────────┬───────────────────────────────────────────────────────────────┘
                                 │ solo: telemetria anonima (opt-in) · bug report (su richiesta) · account facoltativo: auth + sync
                                 ▼

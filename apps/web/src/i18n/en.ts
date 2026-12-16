@@ -7,13 +7,13 @@ export const en = {
   meta: {
     title: 'TapLens — Free Magic match tracker, compatible with endstep.cc',
     description:
-      'Free extension for Chrome, Edge and Brave, compatible with endstep.cc: a Magic: The Gathering match tracker with an in-game overlay. Opponent cards, archetype estimate and draw odds are rolling out release by release.',
+      'Free extension for Chrome, Edge and Brave, compatible with endstep.cc: a Magic: The Gathering match tracker with an in-game overlay. Opponent cards, archetype estimate, draw odds and sideboard memory are rolling out release by release.',
     ogAlt: 'TapLens overlay with opponent archetype and draw probabilities',
   },
   /** Same copy once the Firefox add-on is live on AMO (lib/availability.ts › FIREFOX_ADDON). */
   firefox: {
     description:
-      'Free extension for Chrome, Edge, Brave and Firefox, compatible with endstep.cc: a Magic: The Gathering match tracker with an in-game overlay. Opponent cards, archetype estimate and draw odds are rolling out release by release.',
+      'Free extension for Chrome, Edge, Brave and Firefox, compatible with endstep.cc: a Magic: The Gathering match tracker with an in-game overlay. Opponent cards, archetype estimate, draw odds and sideboard memory are rolling out release by release.',
     trust: 'Chrome · Edge · Brave · Firefox',
     faqBrowsers:
       'Chrome, Microsoft Edge, Brave and other Chromium-based browsers that support Manifest V3 extensions, plus Firefox 140 or later.',
@@ -31,11 +31,12 @@ export const en = {
     eyebrow: 'Browser extension · Free',
     compat: 'Compatible with',
     title: ['Play the game.', 'TapLens keeps the notes.'],
-    lede: 'Opponent cards, likely archetype and draw odds in an overlay that shrinks to an icon when you don’t need it. Rolling out release by release, free for everyone.',
+    lede: 'Draw odds, the opponent’s cards and likely archetype, and how you sided last time in this matchup — in an overlay that shrinks to an icon when you don’t need it. Rolling out release by release, free for everyone.',
     cta: 'Add to Chrome — it’s free',
     secondary: 'See features',
     trust: ['No account needed', 'Data stays on your device', 'Chrome · Edge · Brave'],
-    demoCaption: 'Live demo with sample data: collapse the overlay with its button or Esc.',
+    demoCaption:
+      'Live demo with sample data (UW Control vs Mono-Red, game 2): collapse the overlay with its button or Esc.',
   },
   features: {
     title: 'Everything you need. Nothing you don’t.',
@@ -50,29 +51,33 @@ export const en = {
       {
         kicker: 'Real time',
         title: 'In-game overlay',
-        body: 'Opponent cards seen, archetype estimate and draw odds. Collapses to an icon.',
+        body: 'Draw odds for your deck, the opponent’s cards with copies and hand reveals, the likely archetype. Collapses to an icon; try the warm Tabletop theme.',
       },
       {
-        kicker: 'One tap',
-        title: 'Archetype check',
-        body: 'Confirm the opponent’s archetype in a second after the match, for stats you can trust.',
+        kicker: 'Between games',
+        title: 'Sideboard memory',
+        body: 'Learnt from how you really side in each matchup (deck, format, opponent’s archetype) and shown between games, next to your own guide and notes.',
       },
       {
-        kicker: 'Unlimited',
-        title: 'Local history',
-        body: 'Every match stays on your device — no limits, no mandatory cloud.',
+        kicker: 'Decks',
+        title: 'Every deck at a glance',
+        body: 'Win rate, matchup breakdown and decklist for each deck, over an unlimited history kept on your device.',
       },
       {
         kicker: 'Stats',
         title: 'Win rates that matter',
-        body: 'Overall, per deck, per opposing archetype and on the play vs on the draw.',
+        body: 'Overall, per opposing archetype and on the play vs on the draw. Confirm the archetype in one tap after the match.',
       },
-      { kicker: 'Tournament', title: 'PDF export', body: 'Decklist and sideboard guide, ready to print.' },
+      {
+        kicker: 'Tournament',
+        title: 'PDF export',
+        body: 'Two pages, ready to print: your decklist, then your sideboard guides. Made on your device.',
+      },
     ],
   },
   privacy: {
     title: 'Privacy by design, not by slogan.',
-    body: 'Your matches live in your browser. Anonymous sideboard stats are off until you turn them on, and contain only cards, archetypes and results — never usernames, never IP addresses.',
+    body: 'Your matches, decks, sideboard guides and notes live in your browser. Anonymous sideboard stats are off until you turn them on, and contain only cards, archetypes and results — never usernames, never IP addresses.',
     points: [
       'No tracking cookies',
       'Diagnostic snapshots without personal data',
@@ -94,7 +99,7 @@ export const en = {
         'Unlimited on-device history',
         'Win rate overall, per deck, play/draw',
         'PDF decklist and sideboard guide',
-        'Reminder before games 2 and 3: how you sided last time',
+        'Sideboard memory per matchup, shown between games',
         'Optional free account with cloud sync',
         'Bug reports with anonymous diagnostics',
       ],
@@ -126,11 +131,11 @@ export const en = {
       },
       {
         q: 'Where is my data stored?',
-        a: 'In your browser (IndexedDB), on your device. An optional free account to sync across devices is planned: it will stay off unless you turn it on.',
+        a: 'In your browser (IndexedDB), on your device: matches, decks, sideboard guides and notes. The PDF is generated there too. An optional free account to sync across devices is planned: it will stay off unless you turn it on.',
       },
       {
         q: 'What data does TapLens collect?',
-        a: 'Nothing, unless you choose to. If you turn on anonymous sideboard statistics in the extension, it sends only cards, archetypes, game number, play/draw and result: no usernames, no IP addresses, no identifiers. You can turn them off at any time.',
+        a: 'Nothing, unless you choose to. If you turn on anonymous sideboard statistics in the extension, it sends only the cards sided in and out, archetypes, format, game number, play/draw, result and week: no usernames, no IP addresses, no identifiers. You can turn them off at any time.',
       },
       {
         q: 'How do I report a problem?',
@@ -223,7 +228,7 @@ export const en = {
         {
           heading: '2. General principle: your data stays on your device',
           paragraphs: [
-            'The TapLens extension stores match history, decks and statistics only in your browser (IndexedDB and `chrome.storage`). This data is never sent to our servers.',
+            'The TapLens extension stores match history, decks (decklists), sideboard guides and notes, the sideboard swaps it remembers for each matchup, statistics and preferences only in your browser (IndexedDB and `chrome.storage`), including the deck and the sideboard swaps it reads from the game client during your matches. This data is never sent to our servers. The PDF export (decklist and sideboard guides) is generated on your device.',
           ],
           items: [],
         },
@@ -231,7 +236,7 @@ export const en = {
           heading: '3. Data processed, purposes and legal bases',
           paragraphs: [],
           items: [
-            '**Anonymous sideboard statistics** (off by default: sent only if you turn them on in the extension): cards sided in/out, archetypes, game number, play/draw, result and ISO week. They contain no username, IP address, device or session identifier and are used only to compute the community’s aggregated suggestions; the IP address needed to transport the request is not recorded. Legal basis: your consent (Art. 6(1)(a) GDPR and Art. 122 of the Italian Privacy Code, which implements Art. 5(3) of the ePrivacy Directive), which you can withdraw at any time with the same switch, without affecting earlier sending. In Firefox they are also sent only if you grant the browser’s data-collection permission.',
+            '**Anonymous sideboard statistics** (off by default: sent only if you turn them on in the extension): cards sided in/out, archetypes (yours and your opponent’s), format, game number, play/draw, result and ISO week. They contain no username, IP address, device or session identifier and are used only to compute the community’s aggregated suggestions; the IP address needed to transport the request is not recorded. Legal basis: your consent (Art. 6(1)(a) GDPR and Art. 122 of the Italian Privacy Code, which implements Art. 5(3) of the ePrivacy Directive), which you can withdraw at any time with the same switch, without affecting earlier sending. In Firefox they are also sent only if you grant the browser’s data-collection permission.',
             '**Bug reports** (only on your initiative): extension version, browser type and version, diagnostic events scrubbed of e-mails, URLs with parameters, IPs and tokens, and the description you write. You can review the snapshot before sending it. Legal basis: your support request (Art. 6(1)(b) GDPR).',
             '**Update e-mails**: e-mail address, only with your consent, given by confirming the link in the e-mail we send you after you sign up (double opt-in), which you can withdraw at any time through the link in every e-mail (Art. 6(1)(a)). As proof of consent and to limit abuse we keep a pseudonymous record: a keyed hash of the address (never the address itself) with the dates of the confirmation e-mails and of your confirmation.',
             '**Website**: the site is static and uses no profiling cookies or analytics tools. The hosting provider may process technical security logs (IP address, user agent) for the strictly necessary time (Art. 6(1)(f), legitimate interest in the security of the service).',
@@ -286,7 +291,7 @@ export const en = {
     /** Optional account + sync (ADR-0017): published only with PUBLIC_ACCOUNT_SYNC (lib/legal.ts). */
     privacyAccount: {
       localFirstNote:
-        'Exception, only if you choose it: with the optional free account, the data you sync (matches, decks and sideboard guides) is also kept on our servers so you can use it on your other devices (section 10).',
+        'Exception, only if you choose it: with the optional free account, the data you sync (matches, decks and sideboard guides with their notes) is also kept on our servers so you can use it on your other devices (section 10).',
       section: {
         heading: '10. Optional free account and cloud sync',
         paragraphs: [

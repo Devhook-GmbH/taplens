@@ -2,7 +2,8 @@
 
 | Dato                                | Dove vive                 | Esce dal dispositivo?                                         |
 | ----------------------------------- | ------------------------- | ------------------------------------------------------------- |
-| Storico partite, mazzi, statistiche | IndexedDB (estensione)    | No (solo con sync esplicito dell'account facoltativo)        |
+| Storico partite, mazzi (liste), statistiche, guide di sideboard con note, memoria di sideboard per matchup (ADR-0030) | IndexedDB (estensione)    | No (solo con sync esplicito dell'account facoltativo)        |
+| Export PDF (lista + guide di sideboard, ADR-0036) | generato sul dispositivo, scaricato dall'utente | No: nessun upload, writer PDF interno caricato su richiesta |
 | Preferenze (overlay, consenso statistiche, lingua) | `chrome.storage.local`  | No                                                            |
 | Lingua scelta sul sito              | `localStorage` del browser | No (strettamente necessaria, nessun cookie)                  |
 | Carte proprie viste, mazzi rilevati e revisioni (ADR-0019) | IndexedDB (estensione) | No (solo con sync esplicito dell'account facoltativo); mai nella telemetria |

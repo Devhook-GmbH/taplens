@@ -41,7 +41,7 @@ test.describe('landing page', () => {
     await expect(panel).toBeVisible();
     // Two columns at once: my deck with draw odds, the opponent with the archetype estimate.
     await expect(panel.getByRole('region', { name: 'My deck' })).toContainText('Counterspell');
-    await expect(panel.getByRole('region', { name: 'Opponent' })).toContainText('Izzet Prowess');
+    await expect(panel.getByRole('region', { name: 'Opponent' })).toContainText('Mono-Red Aggro');
     // The demo is inline: never draggable, so no move handle.
     await expect(panel.getByRole('button', { name: 'Move TapLens' })).toHaveCount(0);
   });

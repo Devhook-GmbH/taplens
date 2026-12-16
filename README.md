@@ -27,7 +27,7 @@ Prerequisiti: Node ≥ 22.12, pnpm 10, [gitleaks](https://github.com/gitleaks/gi
 | Percorso                        | Contenuto                                                                                                                                                             |
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `apps/extension`                | Estensione WXT + React + Tailwind v4 + Dexie (overlay in-game, popup, background)                                                                                     |
-| `apps/web`                      | Landing Astro statica (IT/EN), pagine legali, SEO (JSON-LD, sitemap) e GEO (`/llms.txt`)                                                                              |
+| `apps/web`                      | Landing Astro statica (EN/IT/DE/ES/FR), pagine legali, SEO (JSON-LD, sitemap) e GEO (`/llms.txt`)                                                                     |
 | `packages/shared`               | Schemi Zod, logica di dominio, contratti di configurazione, contratto endstep                                                                                         |
 | `packages/ui`                   | Overlay React condiviso e design token                                                                                                                                |
 | `tools/release`, `tools/canary` | Email di changelog (Resend) e canary SRE giornaliero                                                                                                                  |

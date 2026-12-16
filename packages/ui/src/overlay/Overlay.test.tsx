@@ -40,33 +40,34 @@ describe('<Overlay />', () => {
     const opponent = screen.getByRole('region', { name: 'Avversario' });
     expect(deck).toHaveTextContent('Azorius Control');
     expect(deck).toHaveTextContent('Sincronizzato');
-    expect(deck).toHaveTextContent('41/60'); // library counter
-    expect(within(deck).getByText('Carte rimaste nel grimorio: 41 su 60')).toBeInTheDocument();
+    expect(deck).toHaveTextContent('47/60'); // library counter
+    expect(within(deck).getByText('Carte rimaste nel grimorio: 47 su 60')).toBeInTheDocument();
     const rows = within(deck).getAllByRole('listitem');
     expect(rows.map((r) => r.textContent?.slice(0, r.textContent.indexOf(', ')))).toEqual([
-      '7/9Island',
-      '4/4Counterspell',
-      '3/4Consider',
-      '2/3Memory Deluge',
-      '1/2Brazen Borrower',
-      '0/1Jace',
+      '3/4Counterspell',
+      '2/4Hallowed Fountain',
+      '2/3Prismatic Ending',
+      '2/3Solitude',
+      '1/2Supreme Verdict',
+      '0/1Teferi',
     ]);
-    expect(rows[5]).toHaveTextContent('0/1Jace, the Mind Sculptor');
-    expect(rows[1]).toHaveTextContent('10%'); // 4 / 41
-    expect(rows[1]).toHaveTextContent('4 su 4 rimaste');
+    expect(rows[5]).toHaveTextContent('0/1Teferi, Time Raveler');
+    expect(rows[0]).toHaveTextContent('6%'); // 3 / 47
+    expect(rows[0]).toHaveTextContent('3 su 4 rimaste');
     expect(rows[5]).not.toHaveTextContent('%'); // none left: stays in place, without odds
-    expect(opponent).toHaveTextContent('Izzet Prowess');
-    expect(opponent).toHaveTextContent('72%');
+    expect(opponent).toHaveTextContent('Mono-Red Aggro');
+    expect(opponent).toHaveTextContent('84%');
     expect(opponent).toHaveTextContent('Modern');
     const seen = within(opponent).getAllByRole('listitem');
-    expect(seen[0]).toHaveTextContent('2×Monastery Swiftspear');
+    expect(seen[0]).toHaveTextContent('3×Lightning Bolt');
+    expect(seen[1]).toHaveTextContent('2×Monastery Swiftspear');
     const marks = within(opponent).getAllByRole('img', {
-      name: 'Carta tipica di Izzet Prowess, l’archetipo probabile',
+      name: 'Carta tipica di Mono-Red Aggro, l’archetipo probabile',
     });
-    expect(marks).toHaveLength(3);
+    expect(marks).toHaveLength(4);
     // The ◆ explains itself: a native tooltip on the mark, and one caption under the list.
-    expect(marks[0]).toHaveAttribute('title', 'Carta tipica di Izzet Prowess, l’archetipo probabile');
-    expect(within(opponent).getByText('Carta tipica di Izzet Prowess, l’archetipo probabile')).toBeVisible();
+    expect(marks[0]).toHaveAttribute('title', 'Carta tipica di Mono-Red Aggro, l’archetipo probabile');
+    expect(within(opponent).getByText('Carta tipica di Mono-Red Aggro, l’archetipo probabile')).toBeVisible();
     // Columns take their natural height: no nested scroll region, no extra tab stop.
     expect(deck).not.toHaveAttribute('tabindex');
     expect(opponent).not.toHaveAttribute('tabindex');
@@ -149,7 +150,7 @@ describe('<Overlay />', () => {
     const column = screen.getByRole('region', { name: 'My deck' });
     expect(within(column).getByRole('status')).toHaveTextContent('doesn’t match');
     expect(column.textContent).not.toMatch(/%/);
-    expect(column).toHaveTextContent('4/4Counterspell'); // the rows stay
+    expect(column).toHaveTextContent('3/4Counterspell'); // the rows stay
   });
 
   it('keeps every draw chance when the library order is partly known, marked as approximate', () => {
@@ -257,7 +258,7 @@ describe('<Overlay /> archetype override', () => {
     );
     const opponent = screen.getByRole('region', { name: 'Opponent' });
     expect(opponent).toHaveTextContent('BurnSet by you');
-    expect(opponent).toHaveTextContent('TapLens estimate: Izzet Prowess 72%');
+    expect(opponent).toHaveTextContent('TapLens estimate: Mono-Red Aggro 84%');
     expect(opponent.querySelector('progress')).toBeNull();
     await user.selectOptions(screen.getByLabelText('Set the archetype'), 'TapLens estimate');
     expect(onOverride).toHaveBeenLastCalledWith(null);

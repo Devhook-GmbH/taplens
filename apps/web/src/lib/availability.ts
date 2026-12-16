@@ -17,19 +17,30 @@ type Each<T extends readonly unknown[]> = { readonly [K in keyof T]: Availabilit
  */
 const EXTENSION_0_3_0: Availability = 'soon';
 
-/** Feature grid, in order: detection, overlay, archetype check, history, win rates, PDF export. */
+/**
+ * The release after 0.3.0: sideboard memory per matchup shown between games (ADR-0030/0032),
+ * opponent copies and hand reveals (ADR-0028/0032/0034), warm Tabletop palette (ADR-0023), Decks
+ * page, 2-page PDF (ADR-0036). Release switch: flip to 'live' once that version is approved on the
+ * stores (after EXTENSION_0_3_0), so the copy describing these features is never claimed early.
+ */
+const EXTENSION_NEXT: Availability = 'soon';
+
+/**
+ * Feature grid, in order: detection, overlay (copies, reveals, Tabletop), sideboard memory, Decks
+ * page, win rates + archetype check, 2-page PDF export.
+ */
 export const FEATURE_AVAILABILITY: Each<typeof en.features.items> = [
   EXTENSION_0_3_0,
+  EXTENSION_NEXT,
+  EXTENSION_NEXT,
+  EXTENSION_NEXT,
   EXTENSION_0_3_0,
-  EXTENSION_0_3_0,
-  EXTENSION_0_3_0,
-  EXTENSION_0_3_0,
-  EXTENSION_0_3_0,
+  EXTENSION_NEXT,
 ];
 
 /**
- * Free plan list, in order: detection, overlay, history, win rates, PDF, game 2/3 reminder,
- * optional account + sync, bug reports.
+ * Free plan list, in order: detection, overlay, history, win rates, PDF, sideboard memory between
+ * games, optional account + sync, bug reports.
  */
 export const FREE_PLAN_AVAILABILITY: Each<typeof en.pricing.free.items> = [
   EXTENSION_0_3_0,
@@ -37,7 +48,7 @@ export const FREE_PLAN_AVAILABILITY: Each<typeof en.pricing.free.items> = [
   EXTENSION_0_3_0,
   EXTENSION_0_3_0,
   EXTENSION_0_3_0,
-  'soon', // "how you sided last time" before games 2/3: roadmap step 7, not in 0.3.0
+  EXTENSION_NEXT, // sideboard memory per matchup between games: not in 0.3.0
   'soon', // optional account + cloud sync: behind a flag until it ships (ADR-0013)
   'live',
 ];

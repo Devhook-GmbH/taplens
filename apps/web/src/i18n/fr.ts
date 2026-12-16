@@ -4,13 +4,13 @@ export const fr: Dictionary = {
   meta: {
     title: 'TapLens — Tracker gratuit de parties Magic, compatible avec endstep.cc',
     description:
-      'Extension gratuite pour Chrome, Edge et Brave, compatible avec endstep.cc : un tracker de parties de Magic: The Gathering avec overlay en jeu. Cartes adverses, estimation de l’archétype et probabilités de pioche arrivent version après version.',
+      'Extension gratuite pour Chrome, Edge et Brave, compatible avec endstep.cc : un tracker de parties de Magic: The Gathering avec overlay en jeu. Cartes adverses, estimation de l’archétype, probabilités de pioche et mémoire de sideboard arrivent version après version.',
     ogAlt: 'Overlay TapLens avec l’archétype adverse et les probabilités de pioche',
   },
   /** Same copy once the Firefox add-on is live on AMO (lib/availability.ts › FIREFOX_ADDON). */
   firefox: {
     description:
-      'Extension gratuite pour Chrome, Edge, Brave et Firefox, compatible avec endstep.cc : un tracker de parties de Magic: The Gathering avec overlay en jeu. Cartes adverses, estimation de l’archétype et probabilités de pioche arrivent version après version.',
+      'Extension gratuite pour Chrome, Edge, Brave et Firefox, compatible avec endstep.cc : un tracker de parties de Magic: The Gathering avec overlay en jeu. Cartes adverses, estimation de l’archétype, probabilités de pioche et mémoire de sideboard arrivent version après version.',
     trust: 'Chrome · Edge · Brave · Firefox',
     faqBrowsers:
       'Chrome, Microsoft Edge, Brave et les autres navigateurs basés sur Chromium compatibles avec les extensions Manifest V3, ainsi que Firefox 140 ou ultérieur.',
@@ -28,11 +28,12 @@ export const fr: Dictionary = {
     eyebrow: 'Extension de navigateur · Gratuite',
     compat: 'Compatible avec',
     title: ['Jouez la partie.', 'TapLens prend les notes.'],
-    lede: 'Cartes adverses, archétype probable et probabilités de pioche dans un overlay qui se réduit à une icône quand vous n’en avez pas besoin. Version après version, gratuit pour tous.',
+    lede: 'Probabilités de pioche, cartes et archétype probable de l’adversaire, et votre dernier sideboard dans ce matchup — dans un overlay qui se réduit à une icône quand vous n’en avez pas besoin. Version après version, gratuit pour tous.',
     cta: 'Ajouter à Chrome — c’est gratuit',
     secondary: 'Voir les fonctionnalités',
     trust: ['Aucun compte requis', 'Vos données restent sur votre appareil', 'Chrome · Edge · Brave'],
-    demoCaption: 'Démo interactive avec des données d’exemple : réduisez l’overlay avec son bouton ou Échap.',
+    demoCaption:
+      'Démo interactive avec des données d’exemple (UW Control contre Mono-Red, manche 2) : réduisez l’overlay avec son bouton ou Échap.',
   },
   features: {
     title: 'Tout ce qu’il vous faut. Rien de superflu.',
@@ -47,33 +48,33 @@ export const fr: Dictionary = {
       {
         kicker: 'En temps réel',
         title: 'Overlay en jeu',
-        body: 'Cartes adverses vues, estimation de l’archétype et probabilités de pioche. Se réduit à une icône.',
+        body: 'Probabilités de pioche de votre deck, cartes adverses avec leurs copies et les cartes révélées de la main, archétype probable. Se réduit à une icône ; essayez le chaleureux thème Tabletop.',
       },
       {
-        kicker: 'En un clic',
-        title: 'Validation de l’archétype',
-        body: 'Confirmez l’archétype adverse en une seconde après le match, pour des statistiques fiables.',
+        kicker: 'Entre les manches',
+        title: 'Mémoire de sideboard',
+        body: 'Apprise de vos vrais changements de sideboard dans chaque matchup (deck, format, archétype adverse) et affichée entre les manches, à côté de votre guide et de vos notes.',
       },
       {
-        kicker: 'Illimité',
-        title: 'Historique local',
-        body: 'Chaque match reste sur votre appareil — sans limite, sans cloud obligatoire.',
+        kicker: 'Decks',
+        title: 'Chaque deck en un coup d’œil',
+        body: 'Taux de victoire, détail par matchup et decklist de chaque deck, sur un historique illimité qui reste sur votre appareil.',
       },
       {
         kicker: 'Statistiques',
         title: 'Des taux de victoire qui comptent',
-        body: 'Global, par deck, par archétype adverse, en commençant ou en piochant.',
+        body: 'Global, par archétype adverse, en commençant ou en piochant. Confirmez l’archétype en un clic après le match.',
       },
       {
         kicker: 'Tournoi',
         title: 'Export PDF',
-        body: 'Decklist et guide de sideboard, prêts à imprimer.',
+        body: 'Deux pages prêtes à imprimer : votre decklist, puis vos guides de sideboard. Généré sur votre appareil.',
       },
     ],
   },
   privacy: {
     title: 'Confidentialité dès la conception. Pas qu’un slogan.',
-    body: 'Vos parties restent dans votre navigateur. Les statistiques de sideboard anonymes sont désactivées tant que vous ne les activez pas et ne contiennent que cartes, archétypes et résultats — jamais de noms d’utilisateur, jamais d’adresses IP.',
+    body: 'Vos parties, decks, guides de sideboard et notes restent dans votre navigateur. Les statistiques de sideboard anonymes sont désactivées tant que vous ne les activez pas et ne contiennent que cartes, archétypes et résultats — jamais de noms d’utilisateur, jamais d’adresses IP.',
     points: [
       'Aucun cookie de traçage',
       'Instantanés de diagnostic sans données personnelles',
@@ -95,7 +96,7 @@ export const fr: Dictionary = {
         'Historique illimité sur l’appareil',
         'Taux de victoire global, par deck, en commençant ou en piochant',
         'Decklist PDF et guide de sideboard',
-        'Rappel avant les manches 2 et 3 : comment vous avez modifié votre sideboard la dernière fois',
+        'Mémoire de sideboard par matchup, affichée entre les manches',
         'Compte gratuit facultatif avec synchronisation cloud',
         'Signalement de bugs avec diagnostic anonyme',
       ],
@@ -127,11 +128,11 @@ export const fr: Dictionary = {
       },
       {
         q: 'Où mes données sont-elles stockées ?',
-        a: 'Dans votre navigateur (IndexedDB), sur votre appareil. Un compte gratuit et facultatif pour synchroniser vos appareils est prévu : il restera désactivé tant que vous ne l’activez pas.',
+        a: 'Dans votre navigateur (IndexedDB), sur votre appareil : parties, decks, guides de sideboard et notes. Le PDF y est aussi généré. Un compte gratuit et facultatif pour synchroniser vos appareils est prévu : il restera désactivé tant que vous ne l’activez pas.',
       },
       {
         q: 'Quelles données TapLens collecte-t-il ?',
-        a: 'Rien, sauf si vous le choisissez. Si vous activez les statistiques de sideboard anonymes dans l’extension, elle n’envoie que les cartes, les archétypes, le numéro de manche, commencer/piocher et le résultat : aucun nom d’utilisateur, aucune adresse IP, aucun identifiant. Vous pouvez les désactiver à tout moment.',
+        a: 'Rien, sauf si vous le choisissez. Si vous activez les statistiques de sideboard anonymes dans l’extension, elle n’envoie que les cartes entrées et sorties, les archétypes, le format, le numéro de manche, commencer/piocher, le résultat et la semaine : aucun nom d’utilisateur, aucune adresse IP, aucun identifiant. Vous pouvez les désactiver à tout moment.',
       },
       {
         q: 'Comment signaler un problème ?',
@@ -226,7 +227,7 @@ export const fr: Dictionary = {
         {
           heading: '2. Principe général : vos données restent sur votre appareil',
           paragraphs: [
-            'L’extension TapLens enregistre l’historique des parties, les decks et les statistiques uniquement dans votre navigateur (IndexedDB et `chrome.storage`). Ces données ne sont jamais envoyées à nos serveurs.',
+            'L’extension TapLens enregistre l’historique des parties, les decks (decklists), les guides de sideboard et leurs notes, les changements de sideboard qu’elle mémorise pour chaque matchup, les statistiques et les préférences uniquement dans votre navigateur (IndexedDB et `chrome.storage`), y compris le deck et les changements de sideboard qu’elle lit dans le client de jeu pendant vos parties. Ces données ne sont jamais envoyées à nos serveurs. L’export PDF (decklist et guides de sideboard) est généré sur votre appareil.',
           ],
           items: [],
         },
@@ -234,7 +235,7 @@ export const fr: Dictionary = {
           heading: '3. Données traitées, finalités et bases juridiques',
           paragraphs: [],
           items: [
-            '**Statistiques de sideboard anonymes** (désactivées par défaut : envoyées uniquement si vous les activez dans l’extension) : cartes entrées et sorties du sideboard, archétypes, numéro de manche, commencer/piocher, résultat et semaine ISO. Elles ne contiennent aucun nom d’utilisateur, aucune adresse IP ni aucun identifiant d’appareil ou de session et servent uniquement à calculer les suggestions agrégées de la communauté ; l’adresse IP nécessaire à l’acheminement de la requête n’est pas enregistrée. Base juridique : votre consentement (art. 6, par. 1, point a du RGPD et art. 122 du Code italien de la vie privée, qui transpose l’art. 5, par. 3 de la directive ePrivacy), que vous pouvez retirer à tout moment avec le même interrupteur, sans effet sur les envois antérieurs. Dans Firefox, elles ne sont en outre envoyées que si vous accordez l’autorisation de collecte de données du navigateur.',
+            '**Statistiques de sideboard anonymes** (désactivées par défaut : envoyées uniquement si vous les activez dans l’extension) : cartes entrées et sorties du sideboard, archétypes (le vôtre et celui de l’adversaire), format, numéro de manche, commencer/piocher, résultat et semaine ISO. Elles ne contiennent aucun nom d’utilisateur, aucune adresse IP ni aucun identifiant d’appareil ou de session et servent uniquement à calculer les suggestions agrégées de la communauté ; l’adresse IP nécessaire à l’acheminement de la requête n’est pas enregistrée. Base juridique : votre consentement (art. 6, par. 1, point a du RGPD et art. 122 du Code italien de la vie privée, qui transpose l’art. 5, par. 3 de la directive ePrivacy), que vous pouvez retirer à tout moment avec le même interrupteur, sans effet sur les envois antérieurs. Dans Firefox, elles ne sont en outre envoyées que si vous accordez l’autorisation de collecte de données du navigateur.',
             '**Signalements de bugs** (uniquement à votre initiative) : version de l’extension, type et version du navigateur, événements de diagnostic expurgés des adresses e-mail, des URL avec paramètres, des adresses IP et des jetons, ainsi que la description que vous rédigez. Vous pouvez vérifier l’instantané avant de l’envoyer. Base juridique : votre demande d’assistance (art. 6, paragraphe 1, point b) du RGPD).',
             '**E-mails de mise à jour** : adresse e-mail, uniquement avec votre consentement, donné en confirmant le lien de l’e-mail que nous vous envoyons après l’inscription (double opt-in), que vous pouvez retirer à tout moment au moyen du lien figurant dans chaque e-mail (art. 6, paragraphe 1, point a) du RGPD). Comme preuve du consentement et pour limiter les abus, nous conservons un enregistrement pseudonymisé : une empreinte à clé de l’adresse (jamais l’adresse elle-même) avec les dates des e-mails de confirmation et de votre confirmation.',
             '**Site web** : le site est statique et n’utilise ni cookies de profilage ni outils de mesure d’audience. L’hébergeur peut traiter des journaux techniques de sécurité (adresse IP, user agent) pendant la durée strictement nécessaire (art. 6, paragraphe 1, point f) du RGPD, intérêt légitime à assurer la sécurité du service).',
@@ -289,7 +290,7 @@ export const fr: Dictionary = {
     /** Optional account + sync (ADR-0017): published only with PUBLIC_ACCOUNT_SYNC (lib/legal.ts). */
     privacyAccount: {
       localFirstNote:
-        'Exception, uniquement si vous le choisissez : avec le compte gratuit facultatif, les données que vous synchronisez (parties, decks et guides de sideboard) sont aussi conservées sur nos serveurs pour que vous puissiez les utiliser sur vos autres appareils (section 10).',
+        'Exception, uniquement si vous le choisissez : avec le compte gratuit facultatif, les données que vous synchronisez (parties, decks et guides de sideboard avec leurs notes) sont aussi conservées sur nos serveurs pour que vous puissiez les utiliser sur vos autres appareils (section 10).',
       section: {
         heading: '10. Compte gratuit facultatif et synchronisation',
         paragraphs: [

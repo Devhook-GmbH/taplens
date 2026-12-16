@@ -4,13 +4,13 @@ export const de: Dictionary = {
   meta: {
     title: 'TapLens — Kostenloser Magic-Match-Tracker, kompatibel mit endstep.cc',
     description:
-      'Kostenlose Erweiterung für Chrome, Edge und Brave, kompatibel mit endstep.cc: ein Match-Tracker für Magic: The Gathering mit In-Game-Overlay. Gegnerische Karten, Archetyp-Schätzung und Ziehwahrscheinlichkeiten kommen Release für Release.',
+      'Kostenlose Erweiterung für Chrome, Edge und Brave, kompatibel mit endstep.cc: ein Match-Tracker für Magic: The Gathering mit In-Game-Overlay. Gegnerische Karten, Archetyp-Schätzung, Ziehwahrscheinlichkeiten und Sideboard-Gedächtnis kommen Release für Release.',
     ogAlt: 'TapLens-Overlay mit gegnerischem Archetyp und Ziehwahrscheinlichkeiten',
   },
   /** Same copy once the Firefox add-on is live on AMO (lib/availability.ts › FIREFOX_ADDON). */
   firefox: {
     description:
-      'Kostenlose Erweiterung für Chrome, Edge, Brave und Firefox, kompatibel mit endstep.cc: ein Match-Tracker für Magic: The Gathering mit In-Game-Overlay. Gegnerische Karten, Archetyp-Schätzung und Ziehwahrscheinlichkeiten kommen Release für Release.',
+      'Kostenlose Erweiterung für Chrome, Edge, Brave und Firefox, kompatibel mit endstep.cc: ein Match-Tracker für Magic: The Gathering mit In-Game-Overlay. Gegnerische Karten, Archetyp-Schätzung, Ziehwahrscheinlichkeiten und Sideboard-Gedächtnis kommen Release für Release.',
     trust: 'Chrome · Edge · Brave · Firefox',
     faqBrowsers:
       'Chrome, Microsoft Edge, Brave und andere Chromium-basierte Browser, die Manifest-V3-Erweiterungen unterstützen, sowie Firefox ab Version 140.',
@@ -28,11 +28,12 @@ export const de: Dictionary = {
     eyebrow: 'Browser-Erweiterung · Kostenlos',
     compat: 'Kompatibel mit',
     title: ['Du spielst.', 'TapLens schreibt mit.'],
-    lede: 'Gegnerische Karten, wahrscheinlicher Archetyp und Ziehwahrscheinlichkeiten in einem Overlay, das zum Icon schrumpft, wenn du es nicht brauchst. Release für Release, kostenlos für alle.',
+    lede: 'Ziehwahrscheinlichkeiten, die Karten und der wahrscheinliche Archetyp des Gegners und wie du in diesem Matchup zuletzt gesidet hast — in einem Overlay, das zum Icon schrumpft, wenn du es nicht brauchst. Release für Release, kostenlos für alle.',
     cta: 'Zu Chrome hinzufügen — kostenlos',
     secondary: 'Funktionen ansehen',
     trust: ['Kein Konto nötig', 'Daten bleiben auf deinem Gerät', 'Chrome · Edge · Brave'],
-    demoCaption: 'Live-Demo mit Beispieldaten: Klapp das Overlay mit seinem Button oder Esc ein.',
+    demoCaption:
+      'Live-Demo mit Beispieldaten (UW Control gegen Mono-Red, Game 2): Klapp das Overlay mit seinem Button oder Esc ein.',
   },
   features: {
     title: 'Alles, was du brauchst. Nichts, was du nicht brauchst.',
@@ -47,33 +48,33 @@ export const de: Dictionary = {
       {
         kicker: 'Echtzeit',
         title: 'In-Game-Overlay',
-        body: 'Gesehene Karten des Gegners, Archetyp-Schätzung und Ziehwahrscheinlichkeiten. Lässt sich zum Icon einklappen.',
+        body: 'Ziehwahrscheinlichkeiten für dein Deck, die Karten des Gegners mit Kopien und aufgedeckten Handkarten, der wahrscheinliche Archetyp. Lässt sich zum Icon einklappen; probier das warme Tabletop-Theme.',
       },
       {
-        kicker: 'Ein Klick',
-        title: 'Archetyp bestätigen',
-        body: 'Bestätige nach dem Match in einer Sekunde den Archetyp deines Gegners — für Statistiken, denen du vertrauen kannst.',
+        kicker: 'Zwischen den Games',
+        title: 'Sideboard-Gedächtnis',
+        body: 'Gelernt daraus, wie du in jedem Matchup wirklich sidest (Deck, Format, gegnerischer Archetyp), und zwischen den Games angezeigt, neben deinem eigenen Guide und deinen Notizen.',
       },
       {
-        kicker: 'Unbegrenzt',
-        title: 'Lokaler Verlauf',
-        body: 'Jedes Match bleibt auf deinem Gerät — ohne Limits, ohne Cloud-Zwang.',
+        kicker: 'Decks',
+        title: 'Jedes Deck auf einen Blick',
+        body: 'Winrate, Matchup-Aufschlüsselung und Deckliste für jedes Deck, über einen unbegrenzten Verlauf, der auf deinem Gerät bleibt.',
       },
       {
         kicker: 'Statistiken',
         title: 'Winrates, die zählen',
-        body: 'Gesamt, pro Deck, pro gegnerischem Archetyp sowie auf dem Play vs. auf dem Draw.',
+        body: 'Gesamt, pro gegnerischem Archetyp sowie auf dem Play vs. auf dem Draw. Bestätige den Archetyp nach dem Match mit einem Klick.',
       },
       {
         kicker: 'Turnier',
         title: 'PDF-Export',
-        body: 'Deckliste und Sideboard-Guide, fertig zum Ausdrucken.',
+        body: 'Zwei Seiten, fertig zum Ausdrucken: deine Deckliste, dann deine Sideboard-Guides. Auf deinem Gerät erstellt.',
       },
     ],
   },
   privacy: {
     title: 'Datenschutz by Design, nicht als Slogan.',
-    body: 'Deine Matches bleiben in deinem Browser. Anonyme Sideboard-Statistiken sind aus, bis du sie einschaltest, und enthalten nur Karten, Archetypen und Ergebnisse – nie Benutzernamen, nie IP-Adressen.',
+    body: 'Deine Matches, Decks, Sideboard-Guides und Notizen bleiben in deinem Browser. Anonyme Sideboard-Statistiken sind aus, bis du sie einschaltest, und enthalten nur Karten, Archetypen und Ergebnisse – nie Benutzernamen, nie IP-Adressen.',
     points: [
       'Keine Tracking-Cookies',
       'Diagnose-Snapshots ohne personenbezogene Daten',
@@ -95,7 +96,7 @@ export const de: Dictionary = {
         'Unbegrenzter Verlauf auf dem Gerät',
         'Winrate gesamt, pro Deck, Play/Draw',
         'PDF-Deckliste und Sideboard-Guide',
-        'Erinnerung vor Game 2 und 3: wie du zuletzt gesidet hast',
+        'Sideboard-Gedächtnis pro Matchup, zwischen den Games angezeigt',
         'Optionales kostenloses Konto mit Cloud-Sync',
         'Bug-Reports mit anonymer Diagnose',
       ],
@@ -127,11 +128,11 @@ export const de: Dictionary = {
       },
       {
         q: 'Wo werden meine Daten gespeichert?',
-        a: 'In deinem Browser (IndexedDB), auf deinem Gerät. Ein optionales kostenloses Konto zur Synchronisierung zwischen Geräten ist geplant: Es bleibt aus, bis du es einschaltest.',
+        a: 'In deinem Browser (IndexedDB), auf deinem Gerät: Matches, Decks, Sideboard-Guides und Notizen. Auch das PDF wird dort erstellt. Ein optionales kostenloses Konto zur Synchronisierung zwischen Geräten ist geplant: Es bleibt aus, bis du es einschaltest.',
       },
       {
         q: 'Welche Daten erhebt TapLens?',
-        a: 'Nichts, außer du entscheidest dich dafür. Wenn du die anonymen Sideboard-Statistiken in der Erweiterung einschaltest, sendet sie nur Karten, Archetypen, Game-Nummer, Play/Draw und Ergebnis: keine Benutzernamen, keine IP-Adressen, keine Kennungen. Du kannst sie jederzeit ausschalten.',
+        a: 'Nichts, außer du entscheidest dich dafür. Wenn du die anonymen Sideboard-Statistiken in der Erweiterung einschaltest, sendet sie nur die ein- und ausgesideten Karten, Archetypen, Format, Game-Nummer, Play/Draw, Ergebnis und Woche: keine Benutzernamen, keine IP-Adressen, keine Kennungen. Du kannst sie jederzeit ausschalten.',
       },
       {
         q: 'Wie melde ich ein Problem?',
@@ -225,7 +226,7 @@ export const de: Dictionary = {
         {
           heading: '2. Grundprinzip: Deine Daten bleiben auf deinem Gerät',
           paragraphs: [
-            'Die TapLens-Erweiterung speichert Match-Verlauf, Decks und Statistiken ausschließlich in deinem Browser (IndexedDB und `chrome.storage`). Diese Daten werden nie an unsere Server gesendet.',
+            'Die TapLens-Erweiterung speichert Match-Verlauf, Decks (Decklisten), Sideboard-Guides und Notizen, die Sideboard-Wechsel, die sie sich für jedes Matchup merkt, Statistiken und Einstellungen ausschließlich in deinem Browser (IndexedDB und `chrome.storage`), einschließlich des Decks und der Sideboard-Wechsel, die sie während deiner Matches aus dem Spiel-Client liest. Diese Daten werden nie an unsere Server gesendet. Der PDF-Export (Deckliste und Sideboard-Guides) wird auf deinem Gerät erstellt.',
           ],
           items: [],
         },
@@ -233,7 +234,7 @@ export const de: Dictionary = {
           heading: '3. Verarbeitete Daten, Zwecke und Rechtsgrundlagen',
           paragraphs: [],
           items: [
-            '**Anonyme Sideboard-Statistiken** (standardmäßig aus: nur gesendet, wenn du sie in der Erweiterung einschaltest): ein- und ausgesidete Karten, Archetypen, Game-Nummer, Play/Draw, Ergebnis und ISO-Woche. Sie enthalten keinen Benutzernamen, keine IP-Adresse und keine Geräte- oder Sitzungskennung und dienen nur der Berechnung der aggregierten Community-Empfehlungen; die für den Transport der Anfrage nötige IP-Adresse wird nicht gespeichert. Rechtsgrundlage: deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO und Art. 122 des italienischen Datenschutzgesetzes, der Art. 5 Abs. 3 der ePrivacy-Richtlinie umsetzt), die du jederzeit mit demselben Schalter widerrufen kannst, ohne dass frühere Übermittlungen berührt werden. In Firefox werden sie zusätzlich nur gesendet, wenn du die Berechtigung des Browsers zur Datenerhebung erteilst.',
+            '**Anonyme Sideboard-Statistiken** (standardmäßig aus: nur gesendet, wenn du sie in der Erweiterung einschaltest): ein- und ausgesidete Karten, Archetypen (deiner und der des Gegners), Format, Game-Nummer, Play/Draw, Ergebnis und ISO-Woche. Sie enthalten keinen Benutzernamen, keine IP-Adresse und keine Geräte- oder Sitzungskennung und dienen nur der Berechnung der aggregierten Community-Empfehlungen; die für den Transport der Anfrage nötige IP-Adresse wird nicht gespeichert. Rechtsgrundlage: deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO und Art. 122 des italienischen Datenschutzgesetzes, der Art. 5 Abs. 3 der ePrivacy-Richtlinie umsetzt), die du jederzeit mit demselben Schalter widerrufen kannst, ohne dass frühere Übermittlungen berührt werden. In Firefox werden sie zusätzlich nur gesendet, wenn du die Berechtigung des Browsers zur Datenerhebung erteilst.',
             '**Bug-Reports** (nur auf deine Initiative): Version der Erweiterung, Browsertyp und -version, Diagnoseereignisse, aus denen E-Mail-Adressen, URLs mit Parametern, IP-Adressen und Tokens entfernt wurden, sowie die von dir verfasste Beschreibung. Du kannst den Snapshot vor dem Senden prüfen. Rechtsgrundlage: deine Supportanfrage (Art. 6 Abs. 1 lit. b DSGVO).',
             '**Update-E-Mails**: E-Mail-Adresse, nur mit deiner Einwilligung, die du durch den Link in der E-Mail erteilst, die wir dir nach der Anmeldung senden (Double-Opt-in), und jederzeit über den Link in jeder E-Mail widerrufen kannst (Art. 6 Abs. 1 lit. a DSGVO). Als Nachweis der Einwilligung und gegen Missbrauch speichern wir einen pseudonymen Eintrag: einen Schlüssel-Hash der Adresse (nie die Adresse selbst) mit den Zeitpunkten der Bestätigungs-E-Mails und deiner Bestätigung.',
             '**Website**: Die Website ist statisch und verwendet weder Profiling-Cookies noch Analysetools. Der Hosting-Anbieter kann technische Sicherheitsprotokolle (IP-Adresse, User-Agent) für die unbedingt erforderliche Dauer verarbeiten (Art. 6 Abs. 1 lit. f DSGVO, berechtigtes Interesse an der Sicherheit des Dienstes).',
@@ -288,7 +289,7 @@ export const de: Dictionary = {
     /** Optional account + sync (ADR-0017): published only with PUBLIC_ACCOUNT_SYNC (lib/legal.ts). */
     privacyAccount: {
       localFirstNote:
-        'Ausnahme, nur wenn du es willst: Mit dem optionalen kostenlosen Konto werden die Daten, die du synchronisierst (Matches, Decks und Sideboard-Guides), auch auf unseren Servern gespeichert, damit du sie auf deinen anderen Geräten nutzen kannst (Abschnitt 10).',
+        'Ausnahme, nur wenn du es willst: Mit dem optionalen kostenlosen Konto werden die Daten, die du synchronisierst (Matches, Decks und Sideboard-Guides mit ihren Notizen), auch auf unseren Servern gespeichert, damit du sie auf deinen anderen Geräten nutzen kannst (Abschnitt 10).',
       section: {
         heading: '10. Optionales kostenloses Konto und Synchronisierung',
         paragraphs: [

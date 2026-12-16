@@ -14,13 +14,15 @@
    violazioni. Da fare: conferma dell'archetipo avversario a fine match (oggi "Non confermato").
 5. ✅ Guide di sideboard per mazzo × archetipo (dashboard: dentro/fuori/note, avvisi se il piano non
    torna col mazzo), mostrate nell'overlay dal game 2 e tra un game e l'altro per l'archetipo stimato
-   (confidenza ≥ 50%); export PDF locale (lista + guide) con un writer PDF interno da ~2 KB caricato
-   on demand.
+   (confidenza ≥ 50%); export PDF locale in due pagine (lista + guide, ADR-0036) con un writer PDF
+   interno caricato on demand. ✅ Memoria di sideboard per matchup (mazzo × formato × archetipo),
+   appresa dai cambi reali tra i game e mostrata tra i game con guida e note (ADR-0030/0032).
 6. ✅ Conferma rapida dell'archetipo avversario a fine match (overlay: prime 3 stime + "Salta"),
    che alimenta i grafici; invio telemetria solo con opt-in esplicito (ADR-0014) → Edge Function
    `telemetry-ingest`. Da fare: vista aggregata/suggerimenti della community.
-7. Account gratuito e facoltativo (ADR-0013): Supabase Auth, sync `synced_matches`, box pre-Game 2/3
-   "come hai sidato l'ultima volta" + sidata consigliata. Nessun piano a pagamento.
+7. Account gratuito e facoltativo (ADR-0013): Supabase Auth, sync `synced_matches`, sidata consigliata.
+   Nessun piano a pagamento. (Il box "come hai sidato l'ultima volta" è già nel
+   punto 5, senza account.)
 8. Catalogo archetipi: ✅ catalogo iniziale ampliato (30 archetipi: Pauper, Modern, Premodern,
    Legacy, Pioneer). Da fare: versione servita dal backend (sostituisce `lib/archetypes/seed.ts`).
 9. Landing: pagina `/support`, iscrizione newsletter (double opt-in Resend), versioni EN delle pagine
