@@ -10,13 +10,16 @@ export const en = {
       'Free extension for Chrome, Edge and Brave, compatible with endstep.cc: a Magic: The Gathering match tracker with an in-game overlay. Opponent cards, archetype estimate, draw odds and sideboard memory are rolling out release by release.',
     ogAlt: 'TapLens overlay with opponent archetype and draw probabilities',
   },
-  /** Same copy once the Firefox add-on is live on AMO (lib/availability.ts › FIREFOX_ADDON). */
+  /**
+   * Same copy once the Firefox add-on is live on AMO (lib/availability.ts › FIREFOX_ADDON); until then
+   * hero.trust and the FAQ name it as coming soon. Safari is said to be unsupported in both.
+   */
   firefox: {
     description:
       'Free extension for Chrome, Edge, Brave and Firefox, compatible with endstep.cc: a Magic: The Gathering match tracker with an in-game overlay. Opponent cards, archetype estimate, draw odds and sideboard memory are rolling out release by release.',
     trust: 'Chrome · Edge · Brave · Firefox',
     faqBrowsers:
-      'Chrome, Microsoft Edge, Brave and other Chromium-based browsers that support Manifest V3 extensions, plus Firefox 140 or later.',
+      'Chrome, Microsoft Edge, Brave and other Chromium-based browsers that support Manifest V3 extensions, plus Firefox 140 or later. Safari is not supported yet.',
   },
   skipLink: 'Skip to content',
   nav: {
@@ -25,18 +28,18 @@ export const en = {
     pricing: 'Pricing',
     faq: 'FAQ',
     about: 'About',
-    cta: 'Add to Chrome',
+    cta: 'Add to browser',
   },
   hero: {
     eyebrow: 'Browser extension · Free',
     compat: 'Compatible with',
     title: ['Play the game.', 'TapLens keeps the notes.'],
     lede: 'Draw odds, the opponent’s cards and likely archetype, and how you sided last time in this matchup — in an overlay that shrinks to an icon when you don’t need it. Rolling out release by release, free for everyone.',
-    cta: 'Add to Chrome — it’s free',
+    cta: 'Add to your browser — it’s free',
     secondary: 'See features',
-    trust: ['No account needed', 'Data stays on your device', 'Chrome · Edge · Brave'],
+    trust: ['No account needed', 'Data stays on your device', 'Chrome · Edge · Brave · Firefox soon'],
     demoCaption:
-      'Live demo with sample data (UW Control vs Mono-Red, game 2): collapse the overlay with its button or Esc.',
+      'Live demo with sample data (UW Control vs Mono-Red, game 2): drag its edges or corners to resize it; shrink it all the way, use its button or press Esc to collapse it to the lens.',
   },
   features: {
     title: 'Everything you need. Nothing you don’t.',
@@ -123,7 +126,7 @@ export const en = {
       },
       {
         q: 'Which browsers are supported?',
-        a: 'Chrome, Microsoft Edge, Brave and other Chromium-based browsers that support Manifest V3 extensions.',
+        a: 'Chrome, Microsoft Edge, Brave and other Chromium-based browsers that support Manifest V3 extensions. Firefox is coming soon; Safari is not supported yet.',
       },
       {
         q: 'Which game client is it compatible with?',

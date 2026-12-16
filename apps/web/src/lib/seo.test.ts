@@ -4,7 +4,7 @@ import { dictionaries } from '../i18n';
 import { en } from '../i18n/en';
 import { it as itDict } from '../i18n/it';
 import { FEATURE_AVAILABILITY } from './availability';
-import { buildLlmsFullTxt, buildLlmsTxt } from './llms';
+import { browserSupportLines, buildLlmsFullTxt, buildLlmsTxt } from './llms';
 import { AI_BOTS, robotsTxt } from './robots';
 import { homeJsonLd, serializeJsonLd } from './structured-data';
 
@@ -67,6 +67,28 @@ describe('llms.txt', () => {
     for (const path of ['https://example.test ·', '/it', '/de/privacy', '/es', '/fr/privacy'])
       expect(txt).toContain(path);
     expect(txt).toContain('- [Home](https://example.test)');
+  });
+});
+
+describe('llms.txt browser support and formats', () => {
+  it('names the stores it is really in: Firefox only once live, Safari never claimed', () => {
+    const soon = browserSupportLines(env, 'soon').join('\n');
+    expect(soon).toContain('Chrome, Microsoft Edge, Brave');
+    expect(soon).toContain('Firefox: coming soon');
+    expect(soon).toContain('Safari: not supported yet');
+    expect(soon).toContain(env.PUBLIC_CHROME_WEB_STORE_URL);
+    const live = browserSupportLines(env, 'live').join('\n');
+    expect(live).toContain('Firefox 140+');
+    expect(live).not.toContain('coming soon');
+    expect(live).toContain('Safari: not supported yet');
+  });
+
+  it('lists the formats by their display names', () => {
+    const txt = buildLlmsTxt(env, en);
+    expect(txt).toContain('## Browser support');
+    expect(txt).toMatch(
+      /## Formats\n.*Standard, Pioneer, Modern.*Penny Dreadful, Limited; anything else is recorded as "Other"/,
+    );
   });
 });
 

@@ -13,7 +13,7 @@ export const it: Dictionary = {
       'Estensione gratuita per Chrome, Edge, Brave e Firefox, compatibile con endstep.cc: un tracker delle partite di Magic: The Gathering con overlay in gioco. Carte avversarie, stima dell’archetipo, probabilità di pescata e memoria di sideboard arrivano release dopo release.',
     trust: 'Chrome · Edge · Brave · Firefox',
     faqBrowsers:
-      'Su Chrome, Microsoft Edge, Brave e sugli altri browser basati su Chromium che supportano le estensioni Manifest V3, e su Firefox dalla versione 140.',
+      'Su Chrome, Microsoft Edge, Brave e sugli altri browser basati su Chromium che supportano le estensioni Manifest V3, e su Firefox dalla versione 140. Safari non è ancora supportato.',
   },
   skipLink: 'Vai al contenuto',
   nav: {
@@ -22,18 +22,22 @@ export const it: Dictionary = {
     pricing: 'Prezzi',
     faq: 'FAQ',
     about: 'Chi siamo',
-    cta: 'Aggiungi a Chrome',
+    cta: 'Aggiungi al browser',
   },
   hero: {
     eyebrow: 'Estensione browser · Gratis',
     compat: 'Compatibile con',
     title: ['Gioca la partita.', 'Al resto pensa TapLens.'],
     lede: 'Probabilità di pescata, carte e archetipo probabile dell’avversario, e come hai sidato l’ultima volta in questo matchup — in un overlay che si riduce a un’icona quando non ti serve. In arrivo release dopo release, gratis per tutti.',
-    cta: 'Aggiungi a Chrome — è gratis',
+    cta: 'Aggiungi al tuo browser — è gratis',
     secondary: 'Scopri le funzioni',
-    trust: ['Nessun account richiesto', 'Dati salvati sul tuo dispositivo', 'Chrome · Edge · Brave'],
+    trust: [
+      'Nessun account richiesto',
+      'Dati salvati sul tuo dispositivo',
+      'Chrome · Edge · Brave · Firefox in arrivo',
+    ],
     demoCaption:
-      'Demo interattiva con dati di esempio (UW Control contro Mono-Red, game 2): riduci l’overlay con il suo pulsante o con Esc.',
+      'Demo interattiva con dati di esempio (UW Control contro Mono-Red, game 2): trascina bordi o angoli dell’overlay per ridimensionarlo; rimpicciolito al minimo, con il suo pulsante o con Esc si riduce alla lente.',
   },
   features: {
     title: 'Tutto quello che serve. Niente di superfluo.',
@@ -120,7 +124,7 @@ export const it: Dictionary = {
       },
       {
         q: 'Su quali browser funziona?',
-        a: 'Su Chrome, Microsoft Edge, Brave e sugli altri browser basati su Chromium che supportano le estensioni Manifest V3.',
+        a: 'Su Chrome, Microsoft Edge, Brave e sugli altri browser basati su Chromium che supportano le estensioni Manifest V3. Firefox è in arrivo; Safari non è ancora supportato.',
       },
       {
         q: 'Con quale client di gioco è compatibile?',

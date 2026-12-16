@@ -13,7 +13,7 @@ export const fr: Dictionary = {
       'Extension gratuite pour Chrome, Edge, Brave et Firefox, compatible avec endstep.cc : un tracker de parties de Magic: The Gathering avec overlay en jeu. Cartes adverses, estimation de l’archétype, probabilités de pioche et mémoire de sideboard arrivent version après version.',
     trust: 'Chrome · Edge · Brave · Firefox',
     faqBrowsers:
-      'Chrome, Microsoft Edge, Brave et les autres navigateurs basés sur Chromium compatibles avec les extensions Manifest V3, ainsi que Firefox 140 ou ultérieur.',
+      'Chrome, Microsoft Edge, Brave et les autres navigateurs basés sur Chromium compatibles avec les extensions Manifest V3, ainsi que Firefox 140 ou ultérieur. Safari n’est pas encore pris en charge.',
   },
   skipLink: 'Aller au contenu',
   nav: {
@@ -22,18 +22,22 @@ export const fr: Dictionary = {
     pricing: 'Tarifs',
     faq: 'FAQ',
     about: 'À propos',
-    cta: 'Ajouter à Chrome',
+    cta: 'Ajouter au navigateur',
   },
   hero: {
     eyebrow: 'Extension de navigateur · Gratuite',
     compat: 'Compatible avec',
     title: ['Jouez la partie.', 'TapLens prend les notes.'],
     lede: 'Probabilités de pioche, cartes et archétype probable de l’adversaire, et votre dernier sideboard dans ce matchup — dans un overlay qui se réduit à une icône quand vous n’en avez pas besoin. Version après version, gratuit pour tous.',
-    cta: 'Ajouter à Chrome — c’est gratuit',
+    cta: 'Ajouter à votre navigateur — c’est gratuit',
     secondary: 'Voir les fonctionnalités',
-    trust: ['Aucun compte requis', 'Vos données restent sur votre appareil', 'Chrome · Edge · Brave'],
+    trust: [
+      'Aucun compte requis',
+      'Vos données restent sur votre appareil',
+      'Chrome · Edge · Brave · Firefox bientôt',
+    ],
     demoCaption:
-      'Démo interactive avec des données d’exemple (UW Control contre Mono-Red, manche 2) : réduisez l’overlay avec son bouton ou Échap.',
+      'Démo interactive avec des données d’exemple (UW Control contre Mono-Red, manche 2) : faites glisser ses bords ou ses coins pour le redimensionner ; réduit au minimum, avec son bouton ou Échap, il se replie en lentille.',
   },
   features: {
     title: 'Tout ce qu’il vous faut. Rien de superflu.',
@@ -120,7 +124,7 @@ export const fr: Dictionary = {
       },
       {
         q: 'Quels navigateurs sont pris en charge ?',
-        a: 'Chrome, Microsoft Edge, Brave et les autres navigateurs basés sur Chromium compatibles avec les extensions Manifest V3.',
+        a: 'Chrome, Microsoft Edge, Brave et les autres navigateurs basés sur Chromium compatibles avec les extensions Manifest V3. Firefox arrive bientôt ; Safari n’est pas encore pris en charge.',
       },
       {
         q: 'Avec quel client de jeu est-il compatible ?',

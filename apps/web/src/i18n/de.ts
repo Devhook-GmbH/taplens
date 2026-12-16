@@ -13,7 +13,7 @@ export const de: Dictionary = {
       'Kostenlose Erweiterung für Chrome, Edge, Brave und Firefox, kompatibel mit endstep.cc: ein Match-Tracker für Magic: The Gathering mit In-Game-Overlay. Gegnerische Karten, Archetyp-Schätzung, Ziehwahrscheinlichkeiten und Sideboard-Gedächtnis kommen Release für Release.',
     trust: 'Chrome · Edge · Brave · Firefox',
     faqBrowsers:
-      'Chrome, Microsoft Edge, Brave und andere Chromium-basierte Browser, die Manifest-V3-Erweiterungen unterstützen, sowie Firefox ab Version 140.',
+      'Chrome, Microsoft Edge, Brave und andere Chromium-basierte Browser, die Manifest-V3-Erweiterungen unterstützen, sowie Firefox ab Version 140. Safari wird noch nicht unterstützt.',
   },
   skipLink: 'Zum Inhalt springen',
   nav: {
@@ -22,18 +22,18 @@ export const de: Dictionary = {
     pricing: 'Preise',
     faq: 'FAQ',
     about: 'Über uns',
-    cta: 'Zu Chrome hinzufügen',
+    cta: 'Zum Browser hinzufügen',
   },
   hero: {
     eyebrow: 'Browser-Erweiterung · Kostenlos',
     compat: 'Kompatibel mit',
     title: ['Du spielst.', 'TapLens schreibt mit.'],
     lede: 'Ziehwahrscheinlichkeiten, die Karten und der wahrscheinliche Archetyp des Gegners und wie du in diesem Matchup zuletzt gesidet hast — in einem Overlay, das zum Icon schrumpft, wenn du es nicht brauchst. Release für Release, kostenlos für alle.',
-    cta: 'Zu Chrome hinzufügen — kostenlos',
+    cta: 'Zu deinem Browser hinzufügen — kostenlos',
     secondary: 'Funktionen ansehen',
-    trust: ['Kein Konto nötig', 'Daten bleiben auf deinem Gerät', 'Chrome · Edge · Brave'],
+    trust: ['Kein Konto nötig', 'Daten bleiben auf deinem Gerät', 'Chrome · Edge · Brave · Firefox bald'],
     demoCaption:
-      'Live-Demo mit Beispieldaten (UW Control gegen Mono-Red, Game 2): Klapp das Overlay mit seinem Button oder Esc ein.',
+      'Live-Demo mit Beispieldaten (UW Control gegen Mono-Red, Game 2): Zieh an Rändern oder Ecken, um das Overlay zu skalieren; ganz klein gezogen, per Button oder mit Esc klappt es zur Linse ein.',
   },
   features: {
     title: 'Alles, was du brauchst. Nichts, was du nicht brauchst.',
@@ -120,7 +120,7 @@ export const de: Dictionary = {
       },
       {
         q: 'Welche Browser werden unterstützt?',
-        a: 'Chrome, Microsoft Edge, Brave und andere Chromium-basierte Browser, die Manifest-V3-Erweiterungen unterstützen.',
+        a: 'Chrome, Microsoft Edge, Brave und andere Chromium-basierte Browser, die Manifest-V3-Erweiterungen unterstützen. Firefox folgt bald; Safari wird noch nicht unterstützt.',
       },
       {
         q: 'Mit welchem Spiel-Client ist TapLens kompatibel?',

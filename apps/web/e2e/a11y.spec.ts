@@ -36,7 +36,7 @@ test.describe('accessibility (axe, zero violations)', () => {
       test(`${locale}`, async ({ page }) => {
         await page.goto(locale === 'en' ? '/' : `/${locale}`);
         await hydrateIslands(page);
-        await page.locator('section[aria-label] header button').click();
+        await page.getByRole('button', { name: overlayLabels[locale].collapse }).click();
         await expect(page.getByRole('button', { name: overlayLabels[locale].expand })).toBeVisible();
         // The click scrolled the demo to mid-screen, leaving whatever sits there partly under the
         // sticky header (axe target-size, e.g. the German hero link 9 px below it). The collapsed

@@ -13,7 +13,7 @@ export const es: Dictionary = {
       'Extensión gratuita para Chrome, Edge, Brave y Firefox, compatible con endstep.cc: un tracker de partidas de Magic: The Gathering con overlay en el juego. Las cartas del rival, la estimación del arquetipo, las probabilidades de robo y la memoria de sideboard llegan versión a versión.',
     trust: 'Chrome · Edge · Brave · Firefox',
     faqBrowsers:
-      'Chrome, Microsoft Edge, Brave y otros navegadores basados en Chromium que admitan extensiones Manifest V3, además de Firefox 140 o posterior.',
+      'Chrome, Microsoft Edge, Brave y otros navegadores basados en Chromium que admitan extensiones Manifest V3, además de Firefox 140 o posterior. Safari aún no es compatible.',
   },
   skipLink: 'Ir al contenido',
   nav: {
@@ -22,18 +22,22 @@ export const es: Dictionary = {
     pricing: 'Precios',
     faq: 'Preguntas',
     about: 'Quiénes somos',
-    cta: 'Añadir a Chrome',
+    cta: 'Añadir al navegador',
   },
   hero: {
     eyebrow: 'Extensión de navegador · Gratis',
     compat: 'Compatible con',
     title: ['Tú juega la partida.', 'TapLens toma nota.'],
     lede: 'Probabilidades de robo, las cartas y el arquetipo probable del rival, y cómo cambiaste el sideboard la última vez en este matchup — en un overlay que se reduce a un icono cuando no lo necesitas. Llegan versión a versión, gratis para todos.',
-    cta: 'Añadir a Chrome — es gratis',
+    cta: 'Añadir a tu navegador — es gratis',
     secondary: 'Ver funciones',
-    trust: ['Sin necesidad de cuenta', 'Tus datos se quedan en tu dispositivo', 'Chrome · Edge · Brave'],
+    trust: [
+      'Sin necesidad de cuenta',
+      'Tus datos se quedan en tu dispositivo',
+      'Chrome · Edge · Brave · Firefox pronto',
+    ],
     demoCaption:
-      'Demo interactiva con datos de ejemplo (UW Control contra Mono-Red, game 2): contrae el overlay con su botón o con Esc.',
+      'Demo interactiva con datos de ejemplo (UW Control contra Mono-Red, game 2): arrastra sus bordes o esquinas para cambiar su tamaño; al reducirlo del todo, con su botón o con Esc se contrae en la lente.',
   },
   features: {
     title: 'Todo lo que necesitas. Nada que sobre.',
@@ -120,7 +124,7 @@ export const es: Dictionary = {
       },
       {
         q: '¿Qué navegadores son compatibles?',
-        a: 'Chrome, Microsoft Edge, Brave y otros navegadores basados en Chromium que admitan extensiones Manifest V3.',
+        a: 'Chrome, Microsoft Edge, Brave y otros navegadores basados en Chromium que admitan extensiones Manifest V3. Firefox llegará pronto; Safari aún no es compatible.',
       },
       {
         q: '¿Con qué cliente de juego es compatible?',

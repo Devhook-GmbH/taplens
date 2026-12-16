@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { hydrateIslands, isMobileViewport } from './helpers';
+import { expectNoHorizontalOverflow, hydrateIslands, isMobileViewport } from './helpers';
 
 test.describe('landing page', () => {
   test('renders hero, CTA and legal footer (EN default, IT localized)', async ({ page }) => {
@@ -42,8 +42,67 @@ test.describe('landing page', () => {
     // Two columns at once: my deck with draw odds, the opponent with the archetype estimate.
     await expect(panel.getByRole('region', { name: 'My deck' })).toContainText('Counterspell');
     await expect(panel.getByRole('region', { name: 'Opponent' })).toContainText('Mono-Red Aggro');
-    // The demo is inline: never draggable, so no move handle.
-    await expect(panel.getByRole('button', { name: 'Move TapLens' })).toHaveCount(0);
+    // Placed in its frame like in game: it has the move handle (drag, arrow keys).
+    await expect(panel.getByRole('button', { name: 'Move TapLens' })).toBeVisible();
+    // The ◆ caption under the cards seen is gone (ADR-0038); the ◆ keeps its accessible name.
+    await expect(panel).not.toContainText('Signature card:');
+  });
+
+  test('the live overlay demo resizes by edges and corners, stays inside its frame, and shrinks to the lens', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await hydrateIslands(page);
+    const frame = page.locator('[data-demo-frame]');
+    const panel = page.getByRole('region', { name: 'TapLens' });
+    const grip = (edges: string) => panel.locator(`[data-resize="${edges}"]`);
+    /** Presses a grip and releases it at `to` (in the viewport: pointer events outside it are not sent). */
+    const drag = async (edges: string, to: (grip: { x: number; y: number }) => { x: number; y: number }) => {
+      await grip(edges).scrollIntoViewIfNeeded();
+      const box = await grip(edges).boundingBox();
+      if (!box) throw new Error(`no ${edges} grip`);
+      const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      const end = to(from);
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down();
+      await page.mouse.move(end.x, end.y, { steps: 8 });
+      await page.mouse.up();
+    };
+    const inside = async () => {
+      const f = await frame.boundingBox();
+      const p = await panel.boundingBox();
+      if (!f || !p) throw new Error('no frame or panel');
+      // 8 px from every side of the frame, at most (sub-pixel rounding aside).
+      expect(p.x).toBeGreaterThanOrEqual(f.x + 7.5);
+      expect(p.y).toBeGreaterThanOrEqual(f.y + 7.5);
+      expect(p.x + p.width).toBeLessThanOrEqual(f.x + f.width - 7.5);
+      expect(p.y + p.height).toBeLessThanOrEqual(f.y + f.height - 7.5);
+      return p;
+    };
+
+    const before = await inside();
+    // Widened far past the frame's left edge: it stops inside the frame, the page never scrolls sideways.
+    await drag('w', ({ y }) => ({ x: 1, y }));
+    const widened = await inside();
+    expect(widened.width).toBeGreaterThan(before.width);
+    await expectNoHorizontalOverflow(page);
+
+    // Shrunk by a corner under 240×150: it collapses to the lens, which reopens it at its last usable size.
+    await drag('se', ({ x, y }) => ({ x: x - widened.width + 100, y: Math.max(5, y - widened.height + 60) }));
+    await expect(panel).toBeHidden();
+    await page.getByRole('button', { name: 'Open TapLens' }).click();
+    await expect(panel).toBeVisible();
+    // Measured once the open animation (a short scale-in) has settled.
+    await expect
+      .poll(async () => Math.round((await panel.boundingBox())?.width ?? 0))
+      .toBe(Math.round(widened.width));
+    await inside();
+    // Reset (shown once it was resized; here from the keyboard, as nothing covers a focused control)
+    // restores the default size and corner: no inline size or place is left.
+    await panel.getByRole('button', { name: 'Reset position and size' }).focus();
+    await page.keyboard.press('Enter');
+    await expect.poll(() => panel.evaluate((element) => (element as HTMLElement).style.cssText)).toBe('');
+    await inside();
   });
 
   test('"About" section presents the company, reachable from the header', async ({ page }) => {

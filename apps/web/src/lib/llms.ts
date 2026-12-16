@@ -1,14 +1,31 @@
 import { ENDSTEP_ORIGIN } from '@taplens/shared/endstep';
 import type { WebEnv } from '@taplens/shared/env';
+import { FORMAT_LABELS, FORMATS } from '@taplens/shared/formats';
 import { interpolate, LOCALE_NAMES } from '@taplens/shared/i18n';
 import { type Dictionary, localePath, locales } from '../i18n';
-import { FEATURE_AVAILABILITY, FREE_PLAN_AVAILABILITY, withAvailability } from './availability';
+import {
+  type Availability,
+  FEATURE_AVAILABILITY,
+  FIREFOX_ADDON,
+  FREE_PLAN_AVAILABILITY,
+  supportedPlatforms,
+  withAvailability,
+} from './availability';
 
 /**
  * /llms.txt (https://llmstxt.org) — a concise, factual Markdown brief for generative engines (GEO).
  * Generated from the same dictionary as the page, so answers never drift from the site copy.
  */
 const url = (env: WebEnv, path: string) => `${env.PUBLIC_SITE_URL}${path === '/' ? '' : path}`;
+
+/** Where it installs today, following the Firefox release switch: never claims a store it is not in. */
+export const browserSupportLines = (env: WebEnv, firefox: Availability = FIREFOX_ADDON): string[] => [
+  `- Supported: ${supportedPlatforms(firefox)}.`,
+  `- Install: ${env.PUBLIC_CHROME_WEB_STORE_URL} (Chrome Web Store; Edge and Brave install from it too).`,
+  ...(firefox === 'live' ? [] : ['- Firefox: coming soon (not on addons.mozilla.org yet).']),
+  '- Safari: not supported yet.',
+  '- Mobile browsers: not supported (endstep.cc is played on desktop).',
+];
 
 export const buildLlmsTxt = (env: WebEnv, dict: Dictionary): string => {
   const lines = [
@@ -29,6 +46,16 @@ export const buildLlmsTxt = (env: WebEnv, dict: Dictionary): string => {
     ...withAvailability(dict.pricing.free.items, FREE_PLAN_AVAILABILITY).map(
       ({ item, soon }) => `- ${item}${soon ? ' (coming soon)' : ''}`,
     ),
+    '',
+    '## Browser support',
+    ...browserSupportLines(env),
+    '',
+    '## Formats',
+    `Matches are recorded in any format played on endstep.cc. Formats it names: ${FORMATS.filter(
+      (f) => f !== 'other',
+    )
+      .map((f) => FORMAT_LABELS[f])
+      .join(', ')}; anything else is recorded as "${FORMAT_LABELS.other}".`,
     '',
     '## Privacy',
     dict.privacy.body,

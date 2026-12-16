@@ -15,33 +15,48 @@ describe('Firefox release switch (store doc B6)', () => {
     expect(supportedPlatforms()).not.toMatch(/Firefox/);
   });
 
-  it.each(LOCALES)('%s: while soon the copy is untouched (Chromium browsers only)', (locale) => {
-    const dict = raw[locale];
-    const shown = withSupportedBrowsers(dict, 'soon');
-    expect(shown).toBe(dict);
-    expect(JSON.stringify([shown.meta.description, shown.hero.trust, shown.faq.items[1]])).not.toMatch(
-      /Firefox/,
-    );
-  });
+  /** "Coming soon" in each language, as the browser copy says it. */
+  const SOON = /\b(soon|in arrivo|bald|pronto|bientôt)\b/;
 
-  it.each(LOCALES)('%s: once live, exactly the three browser mentions name Firefox', (locale) => {
-    const dict = raw[locale];
-    const shown = withSupportedBrowsers(dict, 'live');
-    // The replaced strings are the browser ones (they named Brave), and now name Firefox too.
-    for (const [before, after] of [
-      [dict.meta.description, shown.meta.description],
-      [dict.hero.trust[2], shown.hero.trust[2]],
-      [dict.faq.items[1]?.a, shown.faq.items[1]?.a],
-    ]) {
-      expect(before).toMatch(/Brave/);
-      expect(before).not.toMatch(/Firefox/);
-      expect(after).toMatch(/Brave/);
-      expect(after).toMatch(/Firefox/);
-    }
-    // Everything else stays as written.
-    expect(shown.hero.trust.slice(0, 2)).toEqual(dict.hero.trust.slice(0, 2));
-    expect(shown.faq.items.filter((_, i) => i !== 1)).toEqual(dict.faq.items.filter((_, i) => i !== 1));
-    expect({ ...shown, meta: dict.meta, hero: dict.hero, faq: dict.faq }).toEqual(dict);
-    expect(supportedPlatforms('live')).toMatch(/Firefox 140\+/);
-  });
+  it.each(LOCALES)(
+    '%s: while soon, Firefox is named only as coming soon; Safari is never claimed',
+    (locale) => {
+      const dict = raw[locale];
+      const shown = withSupportedBrowsers(dict, 'soon');
+      expect(shown).toBe(dict);
+      expect(shown.meta.description).not.toMatch(/Firefox/); // the search snippet names installable browsers only
+      for (const text of [shown.hero.trust[2], shown.faq.items[1]?.a]) {
+        expect(text).toMatch(/Chrome.*Edge.*Brave/);
+        expect(text).toMatch(/Firefox/);
+        expect(text).toMatch(SOON);
+      }
+      expect(shown.faq.items[1]?.a).toMatch(/Safari/);
+    },
+  );
+
+  it.each(LOCALES)(
+    '%s: once live, exactly the three browser mentions name Firefox as available',
+    (locale) => {
+      const dict = raw[locale];
+      const shown = withSupportedBrowsers(dict, 'live');
+      // The replaced strings are the browser ones (they named Brave), and now name Firefox without "soon".
+      for (const [before, after] of [
+        [dict.meta.description, shown.meta.description],
+        [dict.hero.trust[2], shown.hero.trust[2]],
+        [dict.faq.items[1]?.a, shown.faq.items[1]?.a],
+      ]) {
+        expect(before).toMatch(/Brave/);
+        expect(before).not.toBe(after);
+        expect(after).toMatch(/Brave/);
+        expect(after).toMatch(/Firefox/);
+        expect(after).not.toMatch(SOON);
+      }
+      expect(shown.faq.items[1]?.a).toMatch(/Safari/); // still not supported, still said
+      // Everything else stays as written.
+      expect(shown.hero.trust.slice(0, 2)).toEqual(dict.hero.trust.slice(0, 2));
+      expect(shown.faq.items.filter((_, i) => i !== 1)).toEqual(dict.faq.items.filter((_, i) => i !== 1));
+      expect({ ...shown, meta: dict.meta, hero: dict.hero, faq: dict.faq }).toEqual(dict);
+      expect(supportedPlatforms('live')).toMatch(/Firefox 140\+/);
+    },
+  );
 });

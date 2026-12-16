@@ -59,7 +59,8 @@ export const withAvailability = <T>(items: readonly T[], availability: readonly 
 
 /**
  * Firefox add-on (store doc B6). Release switch: flip to 'live' in the commit that follows its
- * approval on addons.mozilla.org, so the landing names Firefox only when users can install it.
+ * approval on addons.mozilla.org. Until then the hero strip and the FAQ name Firefox only as coming
+ * soon, and the meta description (search snippet) names installable browsers only.
  */
 export const FIREFOX_ADDON: Availability = 'soon';
 
