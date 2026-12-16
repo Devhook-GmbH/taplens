@@ -197,7 +197,7 @@ export const en = {
     themeEndstep: 'Tabletop',
     themeDarkHint: 'Graphite, the TapLens default',
     themeLightHint: 'Bright and high-contrast',
-    themeEndstepHint: 'Slate and gold, blends into the endstep.cc table',
+    themeEndstepHint: 'Warm charcoal and antique gold, like the endstep.cc table',
     themeSystemHint: 'Light or dark, like your device',
     themeEverywhere: 'Applies at once to the dashboard, the popup and the in-game overlay.',
     settingsAppearance: 'Appearance',

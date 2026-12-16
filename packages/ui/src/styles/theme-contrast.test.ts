@@ -91,6 +91,16 @@ describe.each(Object.entries(PALETTES))('%s theme', (_, palette) => {
   });
 });
 
+it('the endstep theme wears the game table: charcoal surfaces, bronze border, parchment text, antique gold', () => {
+  expect(PALETTES.endstep).toMatchObject({
+    'ink-900': '#181510',
+    'ink-800': '#221d15',
+    'ink-600': '#3a3224',
+    'ink-100': '#d8c9a6',
+    'lens-400': '#d4a84f',
+  });
+});
+
 it('the dark theme equals the tokens.css defaults (the default palette is unchanged)', () => {
   const defaults = Object.fromEntries(declarations(tokens));
   for (const [name, value] of Object.entries(PALETTES.dark ?? {})) expect(defaults[name], name).toBe(value);

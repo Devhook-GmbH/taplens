@@ -195,7 +195,7 @@ export const it: ExtensionMessages = {
     themeEndstep: 'Tavolo',
     themeDarkHint: 'Grafite, il tema predefinito di TapLens',
     themeLightHint: 'Chiaro e ad alto contrasto',
-    themeEndstepHint: 'Ardesia e oro, si fonde con il tavolo di endstep.cc',
+    themeEndstepHint: 'Antracite calda e oro antico, come il tavolo di endstep.cc',
     themeSystemHint: 'Chiaro o scuro, come il dispositivo',
     themeEverywhere: 'Vale subito per dashboard, popup e overlay in partita.',
     settingsAppearance: 'Aspetto',

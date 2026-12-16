@@ -196,7 +196,7 @@ export const de: ExtensionMessages = {
     themeEndstep: 'Spieltisch',
     themeDarkHint: 'Graphit, der TapLens-Standard',
     themeLightHint: 'Hell und kontrastreich',
-    themeEndstepHint: 'Schiefer und Gold, passt zum Tisch von endstep.cc',
+    themeEndstepHint: 'Warmes Anthrazit und Altgold, wie der Tisch von endstep.cc',
     themeSystemHint: 'Hell oder dunkel, wie dein Gerät',
     themeEverywhere: 'Gilt sofort für Dashboard, Popup und das Overlay im Spiel.',
     settingsAppearance: 'Darstellung',

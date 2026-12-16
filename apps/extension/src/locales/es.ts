@@ -198,7 +198,7 @@ export const es: ExtensionMessages = {
     themeEndstep: 'Mesa',
     themeDarkHint: 'Grafito, el tema predeterminado de TapLens',
     themeLightHint: 'Claro y de alto contraste',
-    themeEndstepHint: 'Pizarra y oro, se funde con la mesa de endstep.cc',
+    themeEndstepHint: 'Carbón cálido y oro viejo, como la mesa de endstep.cc',
     themeSystemHint: 'Claro u oscuro, como tu dispositivo',
     themeEverywhere: 'Se aplica al instante al panel, a la ventana emergente y al overlay de la partida.',
     settingsAppearance: 'Apariencia',

@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { createBackup, type Deck, type Match } from '@taplens/shared';
+import { ENDSTEP_ORIGIN } from '@taplens/shared/endstep';
 import { expect, pick, test } from './fixtures';
 
 /** Calls the real background through the @webext-core/messaging wire format. */
@@ -139,13 +140,49 @@ test.describe('dashboard app shell', () => {
     expect(await background()).toBe('rgb(7, 9, 12)');
 
     await themes.getByRole('radio', { name: /^Tabletop/ }).check();
-    expect(await background()).toBe('rgb(10, 17, 29)'); // endstep ink-950
+    expect(await background()).toBe('rgb(17, 14, 10)'); // endstep ink-950 (warm charcoal)
     // Keyboard: arrows move within the radio group (one tab stop).
     await page.keyboard.press('ArrowLeft');
     await expect(themes.getByRole('radio', { name: /^Light/ })).toBeChecked();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  });
+
+  test('Tabletop: chosen in Settings, it repaints the open game overlay live and survives reloads', async ({
+    context,
+    extensionId,
+  }) => {
+    const game = await context.newPage();
+    await game.goto(`${ENDSTEP_ORIGIN}/`);
+    const logo = game.getByRole('button', { name: 'Open your TapLens dashboard' });
+    await expect(logo).toBeVisible();
+    const color = () => logo.evaluate((el) => getComputedStyle(el).color);
+    expect(await color()).toBe('rgb(95, 240, 174)'); // default: emerald lens-400
+
+    const page = await context.newPage();
+    await page.goto(`chrome-extension://${extensionId}/dashboard.html#settings`);
+    await page
+      .getByRole('group', { name: 'Theme' })
+      .getByRole('radio', { name: /^Tabletop/ })
+      .check();
+    const surfaces = () =>
+      page.evaluate(() => {
+        const style = getComputedStyle(document.body);
+        return [style.backgroundColor, style.color];
+      });
+    expect((await surfaces())[0]).toBe('rgb(17, 14, 10)'); // warm charcoal page
+
+    // No reload: the game tab's overlay follows at once — antique gold signal, parchment text.
+    await expect(game.locator('[data-theme]')).toHaveAttribute('data-theme', 'endstep');
+    await expect.poll(color).toBe('rgb(212, 168, 79)');
+    await expect(game.getByRole('region', { name: 'TapLens' })).toHaveCSS('color', 'rgb(216, 201, 166)');
+
+    await page.reload();
+    await game.reload();
+    await expect(page.getByRole('radio', { name: /^Tabletop/ })).toBeChecked();
+    expect((await surfaces())[0]).toBe('rgb(17, 14, 10)');
+    await expect(logo).toHaveCSS('color', 'rgb(212, 168, 79)');
   });
 
   test('keyboard: skip link, sections, filters and the language switcher', async ({

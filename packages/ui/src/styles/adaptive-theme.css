@@ -5,7 +5,8 @@
  * `data-theme` on <html> (pages) or on the overlay's wrapper inside its shadow root:
  *   "dark"     the default; the tokens.css values, unchanged.
  *   "light"    crisp light surfaces.
- *   "endstep"  slate-navy surfaces, emerald signal, amber/gold flare: blends into the game table.
+ *   "endstep"  warm charcoal surfaces, bronze borders, parchment text, antique-gold signal and a
+ *              copper flare: the palette of the endstep.cc table ("Tabletop" in Settings).
  *   "system"   light or dark following `prefers-color-scheme` (no script needed).
  * Every utility reads these variables, so components need no theme-specific classes. An element with
  * no `data-theme` keeps the tokens.css (dark) values. Contrast: text ≥ 4.5:1 (ink-50…400, lens-300/400,
@@ -44,24 +45,28 @@
 /* After [data-theme] on purpose: same specificity, so these values win. */
 [data-theme="endstep"] {
   color-scheme: dark;
-  --color-ink-950: #0a111d;
-  --color-ink-900: #0f1928;
-  --color-ink-850: #132033;
-  --color-ink-800: #18273c;
-  --color-ink-700: #22344f;
-  --color-ink-600: #2f4566;
-  --color-ink-500: #4c6286;
-  --color-ink-400: #8a9cba;
-  --color-ink-300: #a2b2cb;
-  --color-ink-200: #ccd6e5;
-  --color-ink-100: #e8eef6;
-  --color-ink-50: #f7f9fc;
-  --color-lens-300: #a7f3d0;
-  --color-lens-400: #34d399;
-  --color-lens-500: #10b981;
-  --color-lens-600: #0f9f6e;
-  --color-flare-300: #fde3a7;
-  --color-flare-400: #f6b73c;
-  --color-flare-500: #e39a12;
-  --color-warn-400: #ff9e8f;
+  /* Surfaces: espresso charcoal (#181510 panels, #221d15 cards); ink-600 is the bronze border. */
+  --color-ink-950: #110e0a;
+  --color-ink-900: #181510;
+  --color-ink-850: #1d1913;
+  --color-ink-800: #221d15;
+  --color-ink-700: #2c261b;
+  --color-ink-600: #3a3224;
+  --color-ink-500: #5e523c;
+  /* Text: parchment (ink-100 = #d8c9a6), muted steps stay ≥ 4.5:1 on every surface. */
+  --color-ink-400: #a39477;
+  --color-ink-300: #b4a585;
+  --color-ink-200: #c9b994;
+  --color-ink-100: #d8c9a6;
+  --color-ink-50: #f0e5c8;
+  /* Signal (you): antique gold. */
+  --color-lens-300: #e6c67f;
+  --color-lens-400: #d4a84f;
+  --color-lens-500: #b88d34;
+  --color-lens-600: #9a7428;
+  /* Flare (the opponent): copper, distinct from the gold. Warn: a soft rose, distinct from both. */
+  --color-flare-300: #f0b29a;
+  --color-flare-400: #e08a68;
+  --color-flare-500: #c86a45;
+  --color-warn-400: #ef9a9a;
 }
