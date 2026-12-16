@@ -46,14 +46,16 @@ export interface OverlayViewModel {
   /** Detected match format (`FormatName`); absent or 'other' = not detected yet. */
   readonly format?: string;
   /**
-   * Opponent cards seen, played or revealed; `signature` = characteristic of the likely archetype,
-   * `revealed` = only revealed (from a hand or library) so far, not played.
+   * Opponent cards seen across the match, played or revealed; `signature` = characteristic of the
+   * likely archetype, `revealed` = only revealed (from a hand or library) so far, not played,
+   * `earlier` = not seen in the current game, only in these earlier games of the match.
    */
   readonly opponentCards: ReadonlyArray<{
     readonly name: string;
     readonly count: number;
     readonly signature?: boolean;
     readonly revealed?: boolean;
+    readonly earlier?: readonly number[];
   }>;
   readonly archetypes: ReadonlyArray<{
     readonly id: string;
@@ -91,11 +93,21 @@ export interface OverlayViewModel {
   /** Between games of a match (the next game has not started yet). */
   readonly between?: boolean;
   /**
-   * Between games of a match (game 2+): the player's sideboard plan for the matchup — their saved
-   * guide, and/or their latest swaps in the matchup (deck, format, archetype), from their own matches.
+   * Between games of a match (and during game 2+): the player's sideboard plan for the matchup —
+   * their swaps in this match, their saved guide, their latest swaps in the matchup (deck, format,
+   * archetype) from their past matches. Between games it is always there once the archetype is
+   * known: without any of them, it says so (`empty`).
    */
   readonly sideboard?: {
     readonly archetype: string;
+    /** No guide and no past swaps for the matchup yet (this match's swaps are saved with it). */
+    readonly empty?: boolean;
+    /** This match: the main deck chosen for game `game`, as swaps from game 1's (empty = kept). */
+    readonly thisMatch?: {
+      readonly game: number;
+      readonly in: ReadonlyArray<{ readonly name: string; readonly count: number }>;
+      readonly out: ReadonlyArray<{ readonly name: string; readonly count: number }>;
+    };
     readonly guide?: {
       readonly in: ReadonlyArray<{ readonly name: string; readonly count: number }>;
       readonly out: ReadonlyArray<{ readonly name: string; readonly count: number }>;

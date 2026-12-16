@@ -54,8 +54,15 @@ export const fr: OverlayLabels = {
   badgeExactHint: 'Même liste que votre deck enregistré',
   badgeSyncedHint: 'Lu depuis vos decks sur le client de jeu',
   badgeRevisionHint: '{added} cartes entrées et {removed} sorties par rapport à votre deck enregistré',
-  signatureCard: 'Carte emblématique de {archetype}',
+  signatureCard: 'Carte emblématique de {archetype}, l’archétype probable',
   revealedCard: 'révélée',
   learnedTitle: 'Vos derniers changements contre {archetype}',
   learnedFrom: 'Matchs enregistrés : {n}',
+  noPlanYet:
+    'Pas encore de plan enregistré contre {archetype} : les changements faits ici sont enregistrés automatiquement.',
+  swapsHint: 'Vos changements apparaissent ici dès que vous les confirmez dans le client de jeu.',
+  thisMatchSwaps: 'Ce match · game {n}',
+  noSwaps: 'Aucun changement : votre deck de la game 1.',
+  earlierTag: 'G{n}',
+  seenEarlier: 'pas vue dans cette game, seulement dans la game {list}',
 };

@@ -229,10 +229,21 @@ export interface ReplayGuard {
 }
 export const replayGuard = (): ReplayGuard => ({ game: 0, wins: 0, seq: 0, ended: false });
 
+/** Events outside the game's numbering (hash-like or out-of-order numbers): never dropped, never counted. */
+const UNORDERED_EVENTS: ReadonlySet<unknown> = new Set([
+  'CARD_REVEALED',
+  'CARD_REVEALED_TO_HAND',
+  'VALUE_CHOSEN',
+]);
+
 /** An event already projected on this stream (replayed after a reconnect)? Advances the guard. */
 const isReplay = (e: Dict, guard: ReplayGuard): boolean => {
   const seq = e.sequenceNumber;
   if (typeof seq !== 'number' || !Number.isInteger(seq) || seq < 0 || seq >= UNSEQUENCED) return false;
+  // A reveal is sent apart from the game's numbered stream (its number may even look like one): its
+  // cards are idempotent downstream, so a repeat costs nothing, while a number taken at face value
+  // could drop it, or every later event of the game (ADR-0032).
+  if (UNORDERED_EVENTS.has(e.type)) return false;
   // Numbers restart with each game: once a game is over, the next GAME_STARTED opens another.
   if (e.type === 'GAME_STARTED' && guard.ended) {
     guard.seq = 0;
@@ -365,9 +376,12 @@ const projectEvent = (e: Dict, memory: NonCardObjects): PublicGameMessage[] => {
           cardIds: ids,
         }),
       );
-      // The cards belong to the player who revealed them (`playerIndex`); `ownerEcho` = the owner's
-      // own copy of the notice, i.e. the viewer's cards: never reported as someone else's.
-      const owner = e.ownerEcho === true ? null : seat(e.playerIndex);
+      // The cards belong to the player whose zone was revealed (`playerIndex`): the client names the
+      // notice "<playerName>'s <zone>" whoever receives it. `ownerEcho` only tells the client not to
+      // announce it again (the copy sent to the player who caused the reveal, e.g. the viewer's own
+      // Duress): the cards are still the revealing player's (ADR-0032). The viewer's own reveals
+      // are dropped by the tracker.
+      const owner = seat(e.playerIndex);
       if (!owner) return touched;
       const names = (Array.isArray(e.cardNames) ? e.cardNames : [e.cardName]).map(publicCard);
       return [

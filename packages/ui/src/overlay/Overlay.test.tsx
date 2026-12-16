@@ -60,7 +60,13 @@ describe('<Overlay />', () => {
     expect(opponent).toHaveTextContent('Modern');
     const seen = within(opponent).getAllByRole('listitem');
     expect(seen[0]).toHaveTextContent('2×Monastery Swiftspear');
-    expect(within(opponent).getAllByRole('img', { name: 'Carta tipica di Izzet Prowess' })).toHaveLength(3);
+    const marks = within(opponent).getAllByRole('img', {
+      name: 'Carta tipica di Izzet Prowess, l’archetipo probabile',
+    });
+    expect(marks).toHaveLength(3);
+    // The ◆ explains itself: a native tooltip on the mark, and one caption under the list.
+    expect(marks[0]).toHaveAttribute('title', 'Carta tipica di Izzet Prowess, l’archetipo probabile');
+    expect(within(opponent).getByText('Carta tipica di Izzet Prowess, l’archetipo probabile')).toBeVisible();
     // Columns take their natural height: no nested scroll region, no extra tab stop.
     expect(deck).not.toHaveAttribute('tabindex');
     expect(opponent).not.toHaveAttribute('tabindex');
@@ -176,6 +182,29 @@ describe('<Overlay />', () => {
     );
     expect(played).not.toHaveTextContent('revealed');
     expect(revealed).toHaveTextContent('Snuff Out, revealed');
+  });
+
+  it('keeps cards of earlier games of the match, muted and tagged with their games (ADR-0032)', () => {
+    render(
+      <Overlay
+        model={{
+          ...demoOverlayModel,
+          gameNumber: 3,
+          opponentCards: [
+            { name: 'Faerie Seer', count: 1 },
+            { name: 'Snuff Out', count: 1, earlier: [1] },
+            { name: 'Gush', count: 1, earlier: [1, 2], revealed: true },
+          ],
+        }}
+      />,
+    );
+    const [now, g1, both] = within(screen.getByRole('region', { name: 'Opponent' })).getAllByRole('listitem');
+    expect(now).toHaveTextContent(/^1×Faerie Seer$/);
+    expect(g1).toHaveTextContent('Snuff Out, not seen this game, only in game 1G1');
+    expect(within(g1 as HTMLElement).getByText('Snuff Out', { exact: false })).toHaveClass('text-ink-300');
+    expect(within(g1 as HTMLElement).getByText('G1')).toHaveAttribute('aria-hidden', 'true');
+    expect(both).toHaveTextContent('Gush, revealed, not seen this game, only in game 1, 2G1·G2');
+    expect(within(both as HTMLElement).getByText('Gush', { exact: false })).toHaveClass('italic');
   });
 
   it('renders the idle state without columns', () => {
@@ -609,11 +638,80 @@ describe('<Overlay /> sideboard plan (Step 4)', () => {
         }}
       />,
     );
-    const plan = screen.getByRole('region', { name: 'Your last swaps vs Kuldotha Red' });
+    const plan = screen.getByRole('region', { name: 'Sideboard plan vs Kuldotha Red' });
+    expect(plan).toHaveTextContent('Your last swaps vs Kuldotha Red');
     expect(plan).toHaveTextContent('−2Preordain');
     expect(plan).not.toHaveTextContent('In');
-    await user.click(screen.getByRole('button', { name: 'Your last swaps vs Kuldotha Red' }));
-    expect(screen.queryByRole('region', { name: 'Your last swaps vs Kuldotha Red' })).not.toBeInTheDocument();
+    expect(plan).not.toHaveTextContent('No saved plan');
+    await user.click(screen.getByRole('button', { name: 'Sideboard plan vs Kuldotha Red' }));
+    expect(screen.queryByRole('region', { name: 'Sideboard plan vs Kuldotha Red' })).not.toBeInTheDocument();
+  });
+
+  it('between games without any saved plan: says so, and how this match’s swaps show up (ADR-0032)', () => {
+    const between = {
+      status: 'in-game' as const,
+      gameNumber: 2,
+      between: true,
+      opponentCards: [],
+      archetypes: [],
+    };
+    const { rerender } = render(
+      <Overlay placement="inline" model={{ ...between, sideboard: { archetype: 'Elves', empty: true } }} />,
+    );
+    const plan = screen.getByRole('region', { name: 'Sideboard plan vs Elves' });
+    expect(plan).toHaveTextContent(
+      'No saved plan vs Elves yet — swaps here are saved automatically.Your swaps appear here as soon as you confirm them in the game client.',
+    );
+    // Confirmed in the game client: the swaps of this match, right away.
+    rerender(
+      <Overlay
+        placement="inline"
+        model={{
+          ...between,
+          sideboard: {
+            archetype: 'Elves',
+            empty: true,
+            thisMatch: {
+              game: 2,
+              in: [{ name: 'Pyroblast', count: 2 }],
+              out: [{ name: 'Counterspell', count: 2 }],
+            },
+          },
+        }}
+      />,
+    );
+    const live = screen.getByRole('region', { name: 'Sideboard plan vs Elves' });
+    expect(live).toHaveTextContent('This match · game 2');
+    expect(live).toHaveTextContent('−2Counterspell');
+    expect(live).toHaveTextContent('+2Pyroblast');
+    expect(live).toHaveTextContent('No saved plan vs Elves yet');
+    expect(live).not.toHaveTextContent('as soon as you confirm');
+  });
+
+  it('shows this match’s earlier swaps first, then the guide and past swaps; a kept deck says so', () => {
+    render(
+      <Overlay
+        placement="inline"
+        locale="it"
+        model={{
+          status: 'in-game',
+          gameNumber: 3,
+          between: true,
+          opponentCards: [],
+          archetypes: [],
+          sideboard: {
+            archetype: 'Elves',
+            thisMatch: { game: 2, in: [], out: [] },
+            learned: { matches: 2, in: [{ name: 'Pyroblast', count: 1 }], out: [] },
+          },
+        }}
+      />,
+    );
+    const plan = screen.getByRole('region', { name: 'Piano di sideboard contro Elves' });
+    expect(plan.textContent).toMatch(
+      /^Questo match · game 2Nessun cambio: il mazzo del game 1\.I tuoi ultimi cambi/,
+    );
+    expect(plan).not.toHaveTextContent('Ancora nessun piano');
   });
 
   it('shows no plan section without a guide (zero clutter)', () => {

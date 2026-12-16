@@ -684,7 +684,11 @@ const Plan = ({
   </div>
 );
 
-/** Between games (game 2+): the player's plan, open by default, folds away with one click. */
+/**
+ * Between games (and in game 2+): the player's plan for the matchup, open by default, folds away
+ * with one click. This match's swaps first (what the deck is now), then their guide, then their last
+ * swaps in past matches. Without a guide or past swaps it says so: swaps made now are saved anyway.
+ */
 const SideboardPanel = ({
   plan,
   labels,
@@ -694,9 +698,64 @@ const SideboardPanel = ({
 }) => {
   const [open, setOpen] = useState(true);
   const id = useId();
-  const title = interpolate(plan.guide ? labels.sideboardPlan : labels.learnedTitle, {
-    archetype: plan.archetype,
-  });
+  const title = interpolate(labels.sideboardPlan, { archetype: plan.archetype });
+  const swaps = plan.thisMatch;
+  const blocks: Array<{ key: string; node: ReactNode }> = [];
+  if (swaps)
+    blocks.push({
+      key: 'match',
+      node: (
+        <>
+          <p className="mb-1 text-xs font-semibold text-lens-300">
+            {interpolate(labels.thisMatchSwaps, { n: swaps.game })}
+          </p>
+          {swaps.in.length + swaps.out.length > 0 ? (
+            <Plan plan={swaps} labels={labels} />
+          ) : (
+            <p className="text-xs text-ink-300">{labels.noSwaps}</p>
+          )}
+        </>
+      ),
+    });
+  if (plan.empty)
+    blocks.push({
+      key: 'empty',
+      node: (
+        <p className="text-xs leading-relaxed text-ink-200">
+          {interpolate(labels.noPlanYet, { archetype: plan.archetype })}
+          {!swaps && <span className="mt-1 block text-ink-300">{labels.swapsHint}</span>}
+        </p>
+      ),
+    });
+  if (plan.guide) {
+    const guide = plan.guide;
+    blocks.push({
+      key: 'guide',
+      node: (
+        <>
+          <Plan plan={guide} labels={labels} />
+          {guide.notes && <p className="mt-2 text-xs leading-relaxed text-ink-200">{guide.notes}</p>}
+        </>
+      ),
+    });
+  }
+  if (plan.learned) {
+    const learned = plan.learned;
+    blocks.push({
+      key: 'learned',
+      node: (
+        <>
+          <p className="mb-1 flex flex-wrap items-baseline justify-between gap-x-2 text-xs text-ink-300">
+            <span className="font-semibold text-lens-300">
+              {interpolate(labels.learnedTitle, { archetype: plan.archetype })}
+            </span>
+            <span>{interpolate(labels.learnedFrom, { n: learned.matches })}</span>
+          </p>
+          <Plan plan={learned} labels={labels} />
+        </>
+      ),
+    });
+  }
   return (
     <div className="mx-3 mb-2 rounded-xl border border-lens-400/20 bg-lens-400/6">
       <h2>
@@ -727,28 +786,12 @@ const SideboardPanel = ({
         </button>
       </h2>
       {open && (
-        <section id={id} aria-label={title} className="space-y-3 px-3 pb-3">
-          {plan.guide && (
-            <div>
-              <Plan plan={plan.guide} labels={labels} />
-              {plan.guide.notes && (
-                <p className="mt-2 text-xs leading-relaxed text-ink-200">{plan.guide.notes}</p>
-              )}
+        <section id={id} aria-label={title} className="space-y-2 px-3 pb-3">
+          {blocks.map(({ key, node }, i) => (
+            <div key={key} className={cx(i > 0 && 'border-t border-ink-50/8 pt-2')}>
+              {node}
             </div>
-          )}
-          {plan.learned && (
-            <div className={cx(plan.guide && 'border-t border-ink-50/8 pt-2')}>
-              <p className="mb-1 flex flex-wrap items-baseline justify-between gap-x-2 text-xs text-ink-300">
-                {plan.guide && (
-                  <span className="font-semibold text-lens-300">
-                    {interpolate(labels.learnedTitle, { archetype: plan.archetype })}
-                  </span>
-                )}
-                <span>{interpolate(labels.learnedFrom, { n: plan.learned.matches })}</span>
-              </p>
-              <Plan plan={plan.learned} labels={labels} />
-            </div>
-          )}
+          ))}
         </section>
       )}
     </div>
@@ -819,14 +862,23 @@ const OpponentColumn = ({
       <div className="mt-2.5">
         <SectionTitle>{labels.cardsSeen}</SectionTitle>
         <CardRows cards={model.opponentCards} labels={labels} tone="flare" archetype={likely} />
+        {likely && model.opponentCards.some((c) => c.signature) && (
+          // The ◆'s meaning for everyone (its name already says it to assistive tech).
+          <p aria-hidden="true" className="mt-1 text-[0.6875rem] leading-snug text-ink-300">
+            <span className="text-flare-400">◆</span>{' '}
+            {interpolate(labels.signatureCard, { archetype: likely })}
+          </p>
+        )}
       </div>
     </>
   );
 };
 
 /**
- * Cards seen, one per row: copies, name, and a mark on the likely archetype's signature cards. A card
- * only revealed so far (not played) is set in muted italics, and said so to assistive tech.
+ * Cards seen, one per row: copies, name, and a mark on the likely archetype's signature cards (its
+ * meaning in a tooltip and in a caption under the list). A card only revealed so far (not played) is set in
+ * muted italics; a card of earlier games only (not seen this game) is muted and tagged with those
+ * games. Both are said in words to assistive tech.
  */
 const CardRows = ({
   cards,
@@ -834,7 +886,13 @@ const CardRows = ({
   tone,
   archetype,
 }: {
-  cards: ReadonlyArray<{ name: string; count: number; signature?: boolean; revealed?: boolean }>;
+  cards: ReadonlyArray<{
+    name: string;
+    count: number;
+    signature?: boolean;
+    revealed?: boolean;
+    earlier?: readonly number[];
+  }>;
   labels: OverlayLabels;
   tone: 'flare' | 'lens';
   archetype?: string | undefined;
@@ -843,37 +901,66 @@ const CardRows = ({
     <p className="text-sm text-ink-300">{labels.noCardsYet}</p>
   ) : (
     <ul className="space-y-px">
-      {cards.map((card) => (
-        <li key={card.name} className={cx(rowClass, 'grid-cols-[1.75rem_minmax(0,1fr)_0.75rem]')}>
-          <span
-            className={cx(
-              'font-mono text-[0.6875rem] tabular-nums',
-              tone === 'flare' ? 'text-flare-300' : 'text-lens-300',
-            )}
-          >
-            {card.count}×
-          </span>
-          <span className={cx('truncate', card.revealed ? 'text-ink-300 italic' : 'text-ink-100')}>
-            {card.name}
-            {card.revealed && <span className="sr-only">, {labels.revealedCard}</span>}
-          </span>
-          {card.signature && archetype ? (
-            <svg
-              viewBox="0 0 12 12"
-              className="size-2.5 text-flare-400"
-              role="img"
-              aria-label={interpolate(labels.signatureCard, { archetype })}
+      {cards.map((card) => {
+        const muted = card.revealed || (card.earlier && card.earlier.length > 0);
+        return (
+          <li key={card.name} className={cx(rowClass, 'grid-cols-[1.75rem_minmax(0,1fr)_1rem]')}>
+            <span
+              className={cx(
+                'font-mono text-[0.6875rem] tabular-nums',
+                tone === 'flare' ? 'text-flare-300' : 'text-lens-300',
+              )}
             >
-              <title>{interpolate(labels.signatureCard, { archetype })}</title>
-              <path d="M6 1 11 6 6 11 1 6Z" fill="currentColor" />
-            </svg>
-          ) : (
-            <span />
-          )}
-        </li>
-      ))}
+              {card.count}×
+            </span>
+            <span className="flex min-w-0 items-baseline gap-1.5">
+              <span
+                className={cx('truncate', muted ? 'text-ink-300' : 'text-ink-100', card.revealed && 'italic')}
+              >
+                {card.name}
+                {card.revealed && <span className="sr-only">, {labels.revealedCard}</span>}
+                {card.earlier && card.earlier.length > 0 && (
+                  <span className="sr-only">
+                    , {interpolate(labels.seenEarlier, { list: card.earlier.join(', ') })}
+                  </span>
+                )}
+              </span>
+              {card.earlier && card.earlier.length > 0 && (
+                <span
+                  aria-hidden="true"
+                  className="shrink-0 rounded border border-ink-50/15 px-1 font-mono text-[0.625rem] leading-4 text-ink-300"
+                >
+                  {card.earlier.map((n) => interpolate(labels.earlierTag, { n })).join('·')}
+                </span>
+              )}
+            </span>
+            {card.signature && archetype ? (
+              <SignatureMark label={interpolate(labels.signatureCard, { archetype })} />
+            ) : (
+              <span />
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
+
+/**
+ * The ◆ on a signature card. Its meaning is its name (assistive tech), its native tooltip on hover
+ * (drawn by the browser, so never clipped by the row) and the caption under the list (keyboard, touch).
+ */
+const SignatureMark = ({ label }: { label: string }) => (
+  <span
+    role="img"
+    aria-label={label}
+    title={label}
+    className="flex size-4 cursor-help items-center justify-center"
+  >
+    <svg viewBox="0 0 12 12" className="size-2.5 text-flare-400" aria-hidden="true">
+      <path d="M6 1 11 6 6 11 1 6Z" fill="currentColor" />
+    </svg>
+  </span>
+);
 
 /** Spectator mode marker (decorative: the notice next to it says it in words). */
 const EyeIcon = ({ className }: { className: string }) => (

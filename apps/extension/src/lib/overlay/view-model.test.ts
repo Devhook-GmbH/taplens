@@ -199,6 +199,62 @@ describe('toOverlayViewModel', () => {
     expect(nothing.sideboard).toBeUndefined();
   });
 
+  it('between games: always a plan once the archetype is known, with this match’s swaps (ADR-0032)', () => {
+    const none = { archetype: 'Burn', guide: null, learned: null };
+    const swaps = {
+      game: 2,
+      in: [{ name: 'Kor Firewalker', count: 2 }],
+      out: [{ name: 'Preordain', count: 2 }],
+    };
+    // Between games, nothing saved yet: an empty plan, so the player sees tracking is on.
+    expect(
+      toOverlayViewModel(game({ gameNumber: 2, phase: 'between' }), estimator, undefined, { sideboard: none })
+        .sideboard,
+    ).toEqual({ archetype: 'Burn', empty: true });
+    // Confirmed in the client: this match's swaps, in game 2 as well.
+    expect(
+      toOverlayViewModel(game({ gameNumber: 2, phase: 'between', swaps }), estimator, undefined, {
+        sideboard: none,
+      }).sideboard,
+    ).toEqual({ archetype: 'Burn', empty: true, thisMatch: swaps });
+    expect(
+      toOverlayViewModel(game({ gameNumber: 2, swaps }), estimator, undefined, { sideboard: none }).sideboard,
+    ).toEqual({ archetype: 'Burn', empty: true, thisMatch: swaps });
+    // With a guide: not empty. Without a known archetype: nothing at all.
+    expect(
+      toOverlayViewModel(game({ gameNumber: 2, phase: 'between' }), estimator, undefined, {
+        sideboard: { ...none, guide },
+      }).sideboard?.empty,
+    ).toBeUndefined();
+    expect(
+      toOverlayViewModel(game({ gameNumber: 2, phase: 'between', swaps }), estimator).sideboard,
+    ).toBeUndefined();
+  });
+
+  it('marks the opponent cards seen only in earlier games of the match, with those games', () => {
+    const model = toOverlayViewModel(
+      game({
+        gameNumber: 3,
+        opponentCards: ['Lightning Bolt', 'Goblin Guide', 'Fireblast'],
+        opponentEarlier: [
+          { name: 'lightning bolt', games: [1] },
+          { name: 'Goblin Guide', games: [1, 2] },
+        ],
+      }),
+      estimator,
+    );
+    expect(model.opponentCards.map(({ name, earlier }) => [name, earlier])).toEqual([
+      ['Lightning Bolt', [1]],
+      ['Goblin Guide', [1, 2]],
+      ['Fireblast', undefined],
+    ]);
+    // The estimate still reads every card of the match.
+    expect(model.archetypes[0]?.name).toBe(
+      toOverlayViewModel(game({ opponentCards: ['Lightning Bolt', 'Goblin Guide', 'Fireblast'] }), estimator)
+        .archetypes[0]?.name,
+    );
+  });
+
   it('the player’s correction wins: no signature marks, options offered only when there are some', () => {
     const model = toOverlayViewModel(
       game({ opponentCards: ['Island'], format: 'pauper' }),

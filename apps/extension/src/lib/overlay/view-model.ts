@@ -37,7 +37,10 @@ export interface OverlayExtras {
   readonly override?: { readonly id: string; readonly name: string } | null;
   /** Archetypes offered to correct the estimate (the detected format's, or every format's). */
   readonly options?: ReadonlyArray<{ readonly id: string; readonly name: string }>;
-  /** Between games: the player's guide and learnt swaps for the matchup. */
+  /**
+   * Once the opponent archetype is known (game 2+ or between games): the player's guide and learnt
+   * swaps for the matchup, null when they have none yet. Absent = archetype not known.
+   */
   readonly sideboard?: {
     readonly archetype: string;
     readonly guide: SideboardGuide | null;
@@ -108,13 +111,28 @@ export const toOverlayViewModel = (
   const [top] = estimates;
   const signature = new Set((override ? [] : (top?.matchedCards ?? [])).map(cardKey));
   const revealed = new Set((game.opponentRevealed ?? []).map(cardKey));
+  const earlier = new Map((game.opponentEarlier ?? []).map((c) => [cardKey(c.name), c.games] as const));
   const format = scope.format ?? (game.format && game.format !== 'other' ? game.format : undefined);
   const between = game.phase === 'between' || game.gameNumber >= 2;
+  const swaps = game.swaps && game.swaps.game >= 2 ? game.swaps : undefined;
+  const saved = Boolean(sideboard?.guide || sideboard?.learned);
+  // Between games the plan is always there once the archetype is known (even empty, so the player
+  // sees their swaps are tracked); in game 2+ only with something to show (zero clutter).
   const plan =
-    sideboard && between && (sideboard.guide || sideboard.learned)
+    sideboard && between && (saved || swaps || game.phase === 'between')
       ? {
           sideboard: {
             archetype: sideboard.archetype,
+            ...(saved ? {} : { empty: true }),
+            ...(swaps
+              ? {
+                  thisMatch: {
+                    game: swaps.game,
+                    in: swaps.in.map(({ name, count }) => ({ name, count })),
+                    out: swaps.out.map(({ name, count }) => ({ name, count })),
+                  },
+                }
+              : {}),
             ...(sideboard.guide
               ? {
                   guide: {
@@ -164,6 +182,7 @@ export const toOverlayViewModel = (
       ...c,
       ...(signature.has(cardKey(c.name)) ? { signature: true } : {}),
       ...(revealed.has(cardKey(c.name)) ? { revealed: true } : {}),
+      ...(earlier.has(cardKey(c.name)) ? { earlier: [...(earlier.get(cardKey(c.name)) ?? [])] } : {}),
     })),
     archetypes: estimates.map(({ archetypeId, name, confidence }) => ({ id: archetypeId, name, confidence })),
   };

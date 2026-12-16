@@ -17,6 +17,20 @@ export interface GameSnapshot {
   readonly opponentCards: readonly string[];
   /** Those of `opponentCards` only ever revealed (hand, library), not played yet. */
   readonly opponentRevealed?: readonly string[];
+  /**
+   * Those of `opponentCards` not seen in the current game (the one being played, or just played while
+   * between games), with the earlier games of the match they were seen in (ADR-0032).
+   */
+  readonly opponentEarlier?: ReadonlyArray<{ readonly name: string; readonly games: readonly number[] }>;
+  /**
+   * This match's sideboarding so far: the latest main deck the viewer chose (confirmed, or kept) for a
+   * game up to this one, as cards in and out from game 1's. Empty lists = game 1's deck kept.
+   */
+  readonly swaps?: {
+    readonly game: number;
+    readonly in: readonly CardEntry[];
+    readonly out: readonly CardEntry[];
+  };
   /** The match format when known (client label or deck size); 'other' = not yet known. */
   readonly format?: FormatName;
   /** The viewer's own cards outside the library this game (drawn, played…), name → copies. */
@@ -373,12 +387,22 @@ export class EndstepMatchTracker {
       if (!byKey.has(cardKey(name))) byKey.set(cardKey(name), name);
     const opponentCards = [...byKey.values()];
     const revealed = opponentCards.filter((name) => this.revealedOnly.has(cardKey(name)));
+    // Cards of earlier games only: still shown (known threats, the estimate), told apart.
+    const seenIn = (key: string) =>
+      match.games.filter((g) => g.opponentCardsSeen.some((n) => cardKey(n) === key)).map((g) => g.number);
+    const earlier = opponentCards
+      .map((name) => ({ name, games: seenIn(cardKey(name)) }))
+      .filter((c) => c.games.length > 0 && !c.games.includes(last.number));
+    const gameNumber = playing ? last.number : last.number + 1;
+    const swaps = this.swapsUpTo(gameNumber);
     return {
-      gameNumber: playing ? last.number : last.number + 1,
+      gameNumber,
       onThePlay: last.onThePlay,
       phase: playing ? 'playing' : 'between',
       opponentCards,
       ...(revealed.length > 0 ? { opponentRevealed: revealed } : {}),
+      ...(earlier.length > 0 ? { opponentEarlier: earlier } : {}),
+      ...(swaps ? { swaps } : {}),
       format: match.format,
       ownCards: playing ? entries(this.library.outside()) : [],
     };
@@ -412,6 +436,15 @@ export class EndstepMatchTracker {
       kept === null ? prompt.options.slice(0, prompt.mainCount) : kept.map((i) => prompt.options[i]);
     if (names.some((n) => n === undefined)) return;
     this.recordMain(prompt.nextGame, countNames(names as string[]));
+  }
+
+  /** The latest game ≥ 2, up to `gameNumber`, whose main deck the viewer chose: its swaps from game 1. */
+  private swapsUpTo(gameNumber: number): GameSnapshot['swaps'] {
+    const game1 = this.mains.get(1);
+    const game = [...this.mains.keys()].filter((n) => n >= 2 && n <= gameNumber).sort((a, b) => b - a)[0];
+    const main = game === undefined ? undefined : this.mains.get(game);
+    if (!game1 || game === undefined || !main) return undefined;
+    return { game, ...sideboardDiff(game1, main) };
   }
 
   private recordMain(gameNumber: number, main: Counts): void {

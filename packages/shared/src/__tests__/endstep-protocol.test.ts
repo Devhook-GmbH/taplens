@@ -302,7 +302,8 @@ describe('projectFrame (strict allow-list before the bridge)', () => {
       expect(
         ev({ type: 'CARD_REVEALED_TO_HAND', cardName: 'Faerie Seer', cardId: 5, playerIndex: '1' }),
       ).toEqual([{ kind: 'card-public', seat: '1', card: 'Faerie Seer', revealed: true }]);
-      // The owner's own echo of a reveal: their own cards, never reported by name.
+      // An echo (not announced again by the client) still names the revealing player's cards; the
+      // tracker drops the viewer's own (ADR-0032).
       expect(
         ev({
           type: 'CARD_REVEALED',
@@ -311,7 +312,10 @@ describe('projectFrame (strict allow-list before the bridge)', () => {
           playerIndex: '0',
           ownerEcho: true,
         }),
-      ).toEqual([{ kind: 'library-touched', seat: '0', reason: 'revealed', fromZone: null, cardIds: [8] }]);
+      ).toEqual([
+        { kind: 'library-touched', seat: '0', reason: 'revealed', fromZone: null, cardIds: [8] },
+        { kind: 'card-public', seat: '0', card: 'Lightning Bolt', revealed: true },
+      ]);
       // No seat, no names.
       expect(ev({ type: 'CARD_REVEALED_TO_HAND', cardName: 'Faerie Seer' })).toEqual([]);
       // A big reveal stays within one bridge envelope.

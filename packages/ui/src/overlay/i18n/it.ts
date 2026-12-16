@@ -54,8 +54,15 @@ export const it: OverlayLabels = {
   badgeExactHint: 'Stessa lista del mazzo salvato',
   badgeSyncedHint: 'Letto dai tuoi mazzi sul client di gioco',
   badgeRevisionHint: '{added} carte dentro e {removed} fuori rispetto al mazzo salvato',
-  signatureCard: 'Carta tipica di {archetype}',
+  signatureCard: 'Carta tipica di {archetype}, l’archetipo probabile',
   revealedCard: 'rivelata',
   learnedTitle: 'I tuoi ultimi cambi contro {archetype}',
   learnedFrom: 'Partite registrate: {n}',
+  noPlanYet:
+    'Ancora nessun piano salvato contro {archetype}: i cambi fatti qui vengono salvati in automatico.',
+  swapsHint: 'I tuoi cambi compaiono qui appena li confermi nel client di gioco.',
+  thisMatchSwaps: 'Questo match · game {n}',
+  noSwaps: 'Nessun cambio: il mazzo del game 1.',
+  earlierTag: 'G{n}',
+  seenEarlier: 'non vista in questo game, solo nel game {list}',
 };

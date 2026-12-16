@@ -252,6 +252,43 @@ describe('<OverlayApp />', () => {
     expect(suggest).toHaveBeenCalledWith({ deckId: null, opponentArchetypeId: 'modern-burn' });
   });
 
+  it('first time against an archetype: an empty plan between games, then this match’s swaps (ADR-0032)', async () => {
+    const between = {
+      gameNumber: 2,
+      onThePlay: true,
+      phase: 'between' as const,
+      ownCards: [],
+      opponentCards: ['Goblin Guide', 'Lava Spike', 'Rift Bolt'],
+    };
+    const game = gameStore(between);
+    const suggest = vi.fn(async () => ({ guide: null, learned: null }));
+    render(
+      <OverlayApp
+        game={game.store}
+        catalogue={catalogue}
+        sideboard={{ suggest }}
+        language={languagePort().port}
+        languages={['en-US']}
+        preference={preference()}
+      />,
+    );
+    const plan = await screen.findByRole('region', { name: 'Sideboard plan vs Burn' });
+    expect(plan).toHaveTextContent('No saved plan vs Burn yet — swaps here are saved automatically.');
+    expect(plan).toHaveTextContent('as soon as you confirm them');
+    game.push({
+      ...between,
+      swaps: { game: 2, in: [{ name: 'Kor Firewalker', count: 2 }], out: [{ name: 'Opt', count: 2 }] },
+    });
+    await waitFor(() =>
+      expect(screen.getByRole('region', { name: 'Sideboard plan vs Burn' })).toHaveTextContent(
+        'This match · game 2',
+      ),
+    );
+    expect(screen.getByRole('region', { name: 'Sideboard plan vs Burn' })).toHaveTextContent(
+      '+2Kor Firewalker',
+    );
+  });
+
   it('never looks up a plan in game 1 or for an unsure estimate, and survives a failing lookup', async () => {
     const active = vi.fn(async (_: { deckId: string | null; opponentArchetypeId: string }) => ({
       guide: null,

@@ -20,6 +20,11 @@ import { gzipSize, kb, listFiles } from './fs-utils.ts';
  * replays and their guard, public zones read from full states, the running score as a fallback for
  * missed outcomes, face-aware own-card matching and Commander's command zone: in-game content script
  * +1.0 KB (now 109.0 KB of its 110 KB per-file cap), MAIN-world tap +0.6 KB. No new dependency.
+ * Extension JS raised on 2026-12-16 (owner brief "update budgets if needed", ADR-0032): total 282 →
+ * 285 KB, per file 110 → 112 KB. Measured by `pnpm quality` 281.6 KB Firefox (was 280.4 KB): the
+ * in-game content script is 110.3 KB (112 857 B, was 111 614 B) with this match's swaps and the
+ * always-on plan between games, earlier-game tags on cards seen, the ◆ caption and their strings in
+ * five dictionaries, plus the reveal attribution fix. No new dependency.
  * Extension CSS raised on 2026-12-15 (owner decision): total 16 → 18 KB, per file 8 → 9 KB. Measured
  * 15.9 KB (two sheets of ~8.1 KB) with three themes; the overlay sheet now scans only its own sources
  * (≈ 5.9 KB), and the headroom keeps the dashboard sheet free to grow with the Settings view.
@@ -41,8 +46,8 @@ const extension = (target: 'chrome-mv3' | 'firefox-mv3'): FileBudget[] => [
     label: `extension ${target} JS`,
     root: `apps/extension/.output/${target}`,
     include: /\.js$/,
-    maxFile: 110 * KB,
-    maxTotal: 282 * KB,
+    maxFile: 112 * KB,
+    maxTotal: 285 * KB,
   },
   {
     label: `extension ${target} CSS`,

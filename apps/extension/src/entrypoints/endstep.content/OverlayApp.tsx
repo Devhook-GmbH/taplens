@@ -299,9 +299,10 @@ export const OverlayApp = ({
     Promise.resolve()
       .then(() => sideboard.suggest({ deckId, opponentArchetypeId: archetypeId }))
       .then((found) => {
-        if (live && (found.guide || found.learned)) setPlan({ archetype: archetypeName, ...found });
+        // Kept even without a guide or past swaps: between games the panel says so (ADR-0032).
+        if (live) setPlan({ archetype: archetypeName, ...found });
       })
-      .catch(() => undefined); // no plan: the overlay still shows the game
+      .catch(() => undefined); // plans unreadable: no panel rather than a false "no plan yet"
     return () => {
       live = false;
     };

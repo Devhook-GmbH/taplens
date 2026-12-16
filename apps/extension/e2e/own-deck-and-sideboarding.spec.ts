@@ -215,9 +215,11 @@ test.describe('own deck from the game client, Pauper classification, learnt side
     // The override offers Pauper archetypes only (one format: no format suffix).
     await expect(opponent.getByRole('combobox')).not.toContainText(/·|Goryo/);
     await expect(opponent.getByRole('listitem')).toHaveCount(OPPONENT.length);
-    await expect(
-      opponent.getByRole('img', { name: 'Signature card of Azorius Ephemerate' }).first(),
-    ).toBeVisible();
+    const signature = 'Signature card: typical of Azorius Ephemerate, the likely archetype';
+    await expect(opponent.getByRole('img', { name: signature }).first()).toBeVisible();
+    // The ◆ explains itself: a tooltip on the mark and a caption under the list (ADR-0032).
+    await expect(opponent.getByRole('img', { name: signature }).first()).toHaveAttribute('title', signature);
+    await expect(opponent.getByText(signature)).toBeVisible();
 
     // Two earlier matches with this deck against the archetype, sideboarded the same way.
     const popup = await context.newPage();
@@ -264,8 +266,9 @@ test.describe('own deck from the game client, Pauper classification, learnt side
         },
       }),
     ]);
-    const plan = overlay.getByRole('region', { name: 'Your last swaps vs Azorius Ephemerate' });
+    const plan = overlay.getByRole('region', { name: 'Sideboard plan vs Azorius Ephemerate' });
     await expect(plan).toBeVisible({ timeout: 10_000 });
+    await expect(plan).toContainText('Your last swaps vs Azorius Ephemerate');
     await expect(plan).toContainText('Recorded matches: 2');
     await expect(plan).toContainText('−2Lava Dart');
     await expect(plan).toContainText('+2Pyroblast');
