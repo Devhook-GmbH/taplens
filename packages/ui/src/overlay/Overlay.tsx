@@ -52,6 +52,8 @@ const iconButton = cx(
   ring,
 );
 const formatName = formatDisplayName;
+/** Clicks of one multi-click on the header logo (longer than any system double-click interval). */
+const REPEAT_CLICK_MS = 1000;
 
 /** Resize handles: four edges and four corners, inside the panel's border (it clips overflow). */
 const HANDLES = {
@@ -110,6 +112,8 @@ export const Overlay = ({
   const expandRef = useRef<HTMLButtonElement>(null);
   const collapseRef = useRef<HTMLButtonElement>(null);
   const pendingFocus = useRef(false);
+  /** When the header logo last opened the dashboard (event time): a double-click opens one, not two. */
+  const openedAt = useRef(Number.NEGATIVE_INFINITY);
   useEffect(() => {
     if (!pendingFocus.current) return;
     pendingFocus.current = false;
@@ -270,8 +274,13 @@ export const Overlay = ({
             data-drag-handle
             onKeyDown={onNudgeKey}
             onClick={(event) => {
-              // detail ≥ 2: the second click of a double-click (one dashboard, not two).
-              if (!consumeDragClick() && event.detail < 2) onOpenDashboard?.();
+              if (consumeDragClick()) return;
+              // A double-click opens one dashboard, not two. The browser's click count alone is not
+              // enough: a quick "pill, then logo" counts as a double-click (the logo opens under the
+              // pointer) though the logo was clicked once, so only a repeat of our own opening is skipped.
+              if (event.detail >= 2 && event.timeStamp - openedAt.current < REPEAT_CLICK_MS) return;
+              openedAt.current = event.timeStamp;
+              onOpenDashboard?.();
             }}
             aria-label={onOpenDashboard ? labels.openDashboard : labels.move}
             aria-describedby={hintId}

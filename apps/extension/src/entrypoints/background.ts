@@ -17,6 +17,7 @@ import { defineBackground } from 'wxt/utils/define-background';
 import * as z from 'zod/mini';
 import { type ChangeTracker, wireAccount } from '../lib/account/background-account';
 import { BugReportClient } from '../lib/bug-report/bug-report-client';
+import { type DashboardTabsApi, openDashboard } from '../lib/dashboard-tab';
 import { TapLensDatabase } from '../lib/db/database';
 import { DexieDeckRepository } from '../lib/db/deck-repository';
 import { DexieGuideRepository } from '../lib/db/guide-repository';
@@ -198,13 +199,20 @@ export default defineBackground({
       if (!sender.tab) refreshCatalogue();
       return (await catalogueInUse()).catalogue;
     });
-    // The overlay's header logo: the dashboard opens right after the game's tab, which stays its opener.
+    // The overlay's header logo: the dashboard opens right after the game's tab, which stays its opener
+    // (or in a regular window when the game's cannot take tabs). Failures are logged, then rethrown.
     onMessage('dashboard:open', async ({ sender }) => {
-      const game = sender.tab;
-      await browser.tabs.create({
-        url: getUrl('/dashboard.html'),
-        ...(game?.id === undefined ? {} : { openerTabId: game.id, index: game.index + 1 }),
-      });
+      try {
+        const placed = await openDashboard(
+          getUrl('/dashboard.html'),
+          sender.tab,
+          browser as unknown as DashboardTabsApi,
+        );
+        if (placed !== 'next-to-game') await logger.log('info', 'dashboard.opened', `where=${placed}`);
+      } catch (error) {
+        await logger.log('warn', 'dashboard.open-failed', error instanceof Error ? error.message : '?');
+        throw error;
+      }
     });
     onMessage('match:set-format', async ({ data }) => {
       const match = await matches.get(data.id);

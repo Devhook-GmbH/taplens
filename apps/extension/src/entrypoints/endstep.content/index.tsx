@@ -127,7 +127,14 @@ export default defineContentScript({
               preference={overlayCollapsed}
               position={overlayPosition}
               size={overlaySize}
-              onOpenDashboard={() => void sendMessage('dashboard:open', undefined).catch(() => undefined)}
+              onOpenDashboard={() =>
+                // Never silent: an orphan retires (only a page reload can open it), anything else is logged.
+                void sendMessage('dashboard:open', undefined).catch((error: unknown) =>
+                  isOrphanFailure(error)
+                    ? orphan.retire()
+                    : report('warn', 'dashboard.open-failed', error instanceof Error ? error.message : '?'),
+                )
+              }
               deck={tracking.deck}
               language={localePreference}
               languages={languages}

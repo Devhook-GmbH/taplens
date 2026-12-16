@@ -551,6 +551,16 @@ describe('<Overlay /> header logo', () => {
     expect(onPosition).toHaveBeenLastCalledWith(expect.objectContaining({ y: expect.any(Number) }));
   });
 
+  it('opens on a first click the browser counts as a double-click (pill, then logo, in quick succession)', async () => {
+    const user = userEvent.setup();
+    const onOpen = vi.fn();
+    render(<Overlay model={demoOverlayModel} defaultCollapsed onOpenDashboard={onOpen} />);
+    // Anchored top-left, the logo opens right under the pointer that clicked the pill.
+    await user.click(screen.getByRole('button', { name: 'Open TapLens' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open your TapLens dashboard' }), { detail: 2 });
+    expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+
   it('a press on it is captured by the logo itself, so the browser sends the click to it (not the header)', () => {
     const capture = vi.spyOn(HTMLElement.prototype, 'setPointerCapture').mockImplementation(() => undefined);
     render(<Overlay model={demoOverlayModel} onOpenDashboard={() => undefined} />);
