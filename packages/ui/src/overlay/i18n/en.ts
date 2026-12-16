@@ -27,6 +27,8 @@ export const en = {
   confirmTitle: 'Who was your opponent?',
   confirmHint: 'Your answer makes your stats per archetype reliable.',
   confirmSkip: 'Skip',
+  otherArchetype: 'Other',
+  otherArchetypeHint: 'Off-meta or not listed',
   deckColumn: 'My deck',
   opponentColumn: 'Opponent',
   formatOther: 'Other format',

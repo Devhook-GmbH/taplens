@@ -327,9 +327,13 @@ export const OverlayApp = ({
       fail('view-model'),
     );
     if (current || !pending) return base;
-    const estimates = safely(() => estimator.estimate(pending.opponentCards, 3), [], fail('confirm')).map(
-      ({ archetypeId, name, confidence }) => ({ id: archetypeId, name, confidence }),
-    );
+    // Ranked within the match format, as the default saved with the match (ADR-0033).
+    const within = pending.format ? { format: pending.format } : {};
+    const estimates = safely(
+      () => estimator.estimate(pending.opponentCards, 3, within),
+      [],
+      fail('confirm'),
+    ).map(({ archetypeId, name, confidence }) => ({ id: archetypeId, name, confidence }));
     // What the player set during the match comes first: one tap confirms it.
     const choices = chosen
       ? [
@@ -339,6 +343,23 @@ export const OverlayApp = ({
       : estimates;
     return choices.length > 0 ? { ...base, confirm: { options: choices } } : base;
   }, [spectated, current, estimator, plan, libraryView, pending, deckState, scope, chosen, options, fail]);
+
+  // The match is over and its question is on screen: a collapsed overlay opens to ask it, without
+  // touching the saved preference, and folds back once it is answered, skipped or expired — unless the
+  // player toggled it meanwhile (their choice then stays). ADR-0033.
+  const asking = model.confirm ? (pending?.matchId ?? null) : null;
+  const opened = useRef<{ id: string; restore: boolean } | null>(null);
+  useEffect(() => {
+    if (asking) {
+      if (collapsed === undefined || opened.current?.id === asking) return;
+      opened.current = { id: asking, restore: collapsed };
+      if (collapsed) setCollapsed(false);
+    } else if (opened.current) {
+      const { restore } = opened.current;
+      opened.current = null;
+      if (restore) setCollapsed(true);
+    }
+  }, [asking, collapsed]);
 
   // Avoid a flash of the expanded panel before the persisted preference is read.
   if (collapsed === undefined || stored === undefined || storedSize === undefined) return null;
@@ -362,6 +383,7 @@ export const OverlayApp = ({
         {...(onOpenDashboard ? { onOpenDashboard } : {})}
         collapsed={collapsed}
         onCollapsedChange={(next) => {
+          if (opened.current) opened.current = { ...opened.current, restore: false };
           setCollapsed(next);
           preference.setValue(next).catch(() => undefined);
         }}

@@ -1,5 +1,6 @@
 import { formatDisplayName } from '@taplens/shared/formats';
 import { interpolate, LOCALE_TAGS, type Locale } from '@taplens/shared/i18n';
+import { OTHER_ARCHETYPE_ID } from '@taplens/shared/other-archetype';
 import {
   type KeyboardEvent,
   type ReactNode,
@@ -385,6 +386,18 @@ export const Overlay = ({
                     </span>
                   </button>
                 ))}
+                {/* Always the last choice: an off-meta or unlisted deck (ADR-0033). */}
+                <button
+                  type="button"
+                  onClick={() => onConfirmArchetype?.(OTHER_ARCHETYPE_ID)}
+                  className={cx(
+                    'flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-xl border border-dashed border-ink-50/15 bg-ink-800 px-3 text-left text-sm text-ink-100 transition hover:border-flare-400/40',
+                    ring,
+                  )}
+                >
+                  <span>{labels.otherArchetype}</span>
+                  <span className="text-xs text-ink-300">{labels.otherArchetypeHint}</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => onDismissConfirm?.()}

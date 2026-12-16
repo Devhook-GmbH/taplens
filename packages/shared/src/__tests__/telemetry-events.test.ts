@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { telemetryEventsFor } from '../domain/telemetry-events.ts';
 import type { Match } from '../schemas/match.ts';
+import { OTHER_ARCHETYPE_ID } from '../schemas/other-archetype.ts';
 import { SideboardTelemetryEventSchema } from '../schemas/telemetry.ts';
 
 const match: Match = {
@@ -47,6 +48,10 @@ describe('telemetryEventsFor (opt-in, anonymous)', () => {
     expect(telemetryEventsFor(match, {}, guide)).toEqual([]);
     const { opponentArchetypeId: _, ...unconfirmed } = match;
     expect(telemetryEventsFor(unconfirmed, { archetypeId: 'x' }, guide)).toEqual([]);
+    // "Other" (off-meta, ADR-0033) is no archetype: never sent.
+    expect(
+      telemetryEventsFor({ ...match, opponentArchetypeId: OTHER_ARCHETYPE_ID }, { archetypeId: 'x' }, guide),
+    ).toEqual([]);
     expect(telemetryEventsFor(match, { archetypeId: 'pauper-kuldotha-red' }, undefined)[0]).toMatchObject({
       sideIn: [],
       sideOut: [],

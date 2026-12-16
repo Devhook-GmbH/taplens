@@ -81,6 +81,7 @@ export const fr: ExtensionMessages = {
     byFormat: 'Taux de victoire par format',
     byArchetype: 'Taux de victoire par archétype adverse',
     unknownArchetype: 'Non confirmé',
+    otherArchetype: 'Autre (hors méta)',
     showTable: 'Afficher en tableau',
     record: '{wins}–{losses}–{draws}',
     matchesCount: '{n} parties',

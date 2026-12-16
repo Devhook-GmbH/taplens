@@ -9,6 +9,7 @@ import {
   summarizePerformance,
 } from '@taplens/shared';
 import { interpolate, LOCALE_NAMES, LOCALE_TAGS, LOCALES, type Locale } from '@taplens/shared/i18n';
+import { isOtherArchetype } from '@taplens/shared/other-archetype';
 import { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { DeckImportDialog } from '../../components/DeckImportDialog';
 import { Select } from '../../components/Select';
@@ -378,7 +379,11 @@ export const Dashboard = ({
                 strings={s}
                 percent={percent}
                 rows={rows(summary.byOpponentArchetype, (k) =>
-                  k === 'unassigned' ? s.unknownArchetype : (archetypes.find((a) => a.id === k)?.name ?? k),
+                  k === 'unassigned'
+                    ? s.unknownArchetype
+                    : isOtherArchetype(k)
+                      ? s.otherArchetype
+                      : (archetypes.find((a) => a.id === k)?.name ?? k),
                 )}
               />
             </div>

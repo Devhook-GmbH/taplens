@@ -81,6 +81,7 @@ export const es: ExtensionMessages = {
     byFormat: 'Winrate por formato',
     byArchetype: 'Winrate por arquetipo rival',
     unknownArchetype: 'Sin confirmar',
+    otherArchetype: 'Otro (fuera del meta)',
     showTable: 'Ver como tabla',
     record: '{wins}–{losses}–{draws}',
     matchesCount: '{n} partidas',

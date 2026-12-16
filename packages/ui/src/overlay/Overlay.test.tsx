@@ -762,6 +762,34 @@ describe('<Overlay /> post-match archetype question (Step 5)', () => {
     expect(onDismiss).toHaveBeenCalled();
     expect(question).toHaveTextContent('70%');
   });
+
+  it('always offers "Other" as the last choice, for an off-meta deck, in every language (ADR-0033)', async () => {
+    const user = userEvent.setup();
+    const onConfirm = vi.fn();
+    const model = {
+      status: 'idle' as const,
+      opponentCards: [],
+      archetypes: [],
+      confirm: { options: [{ id: 'pauper-affinity', name: 'Affinity', confidence: 0.7 }] },
+    };
+    const { rerender } = render(<Overlay placement="inline" onConfirmArchetype={onConfirm} model={model} />);
+    const question = screen.getByRole('region', { name: 'Who was your opponent?' });
+    const choices = within(question)
+      .getAllByRole('button')
+      .map((b) => b.textContent);
+    expect(choices).toEqual(['Affinity70%', 'OtherOff-meta or not listed', 'Skip']);
+    await user.click(within(question).getByRole('button', { name: /^Other/ }));
+    expect(onConfirm).toHaveBeenCalledWith('other');
+    for (const [locale, other] of [
+      ['it', 'Altro'],
+      ['de', 'Anderes'],
+      ['es', 'Otro'],
+      ['fr', 'Autre'],
+    ] as const) {
+      rerender(<Overlay placement="inline" locale={locale} onConfirmArchetype={onConfirm} model={model} />);
+      expect(screen.getByRole('button', { name: new RegExp(`^${other}`) })).toBeInTheDocument();
+    }
+  });
   it('spectator mode: one status notice, each player’s public cards, no deck panel or odds', () => {
     render(
       <Overlay

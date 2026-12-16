@@ -37,7 +37,11 @@ export interface Enriched {
  *  2. deck — the deck the game client registered (already linked during the match, ADR-0025);
  *     else the active deck if the player chose one (recording a revision when the cards seen show
  *     1–4 changed copies); otherwise recognised among saved decks, or catalogued as a new detected
- *     deck. The player can correct both from the dashboard.
+ *     deck. The player can correct both from the dashboard;
+ *  3. opponent archetype — the one the player set during the match; otherwise the classifier's top
+ *     estimate from the opponent's cards (in the match format), so a match whose post-match question
+ *     is dismissed, ignored or closed is never left unattributed when an estimate exists. The
+ *     player's answer replaces it (ADR-0033). No telemetry comes from it: only an answer sends any.
  */
 export const enrichCompletedMatch = (input: Match, deps: EnrichmentDeps): Enriched => {
   let match = input;
@@ -59,6 +63,16 @@ export const enrichCompletedMatch = (input: Match, deps: EnrichmentDeps): Enrich
       archetypeFormat: (candidates) => deps.classifier.bestFormat(cards, candidates),
     });
     if (detection.source) match = { ...match, format: detection.format, formatSource: detection.source };
+  }
+
+  if (!match.opponentArchetypeId) {
+    const opponent = [...new Set(match.games.flatMap((g) => g.opponentCardsSeen))];
+    const [top] = deps.classifier.estimate(
+      opponent,
+      1,
+      match.format === 'other' ? {} : { format: match.format },
+    );
+    if (top) match = { ...match, opponentArchetypeId: top.archetypeId };
   }
 
   if (match.deckId) return { match };

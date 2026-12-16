@@ -28,6 +28,8 @@ export const fr: OverlayLabels = {
   confirmTitle: 'Contre quel archétype avez-vous joué ?',
   confirmHint: 'Votre réponse fiabilise vos statistiques par archétype.',
   confirmSkip: 'Passer',
+  otherArchetype: 'Autre',
+  otherArchetypeHint: 'Hors méta ou non listé',
   deckColumn: 'Mon deck',
   opponentColumn: 'Adversaire',
   formatOther: 'Autre format',

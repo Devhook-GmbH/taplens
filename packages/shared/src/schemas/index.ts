@@ -7,4 +7,5 @@ export * from './diagnostics.ts';
 export * from './formats.ts';
 export * from './guide.ts';
 export * from './match.ts';
+export * from './other-archetype.ts';
 export * from './telemetry.ts';

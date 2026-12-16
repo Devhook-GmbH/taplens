@@ -75,6 +75,8 @@ const RECOGNITION_MIN = 5;
 export interface PendingConfirmation {
   readonly matchId: string;
   readonly opponentCards: readonly string[];
+  /** The match format when known: the choices are ranked within it, as the saved default is. */
+  readonly format?: Format;
 }
 
 const createStore = <T>(initial: T) => {
@@ -357,6 +359,7 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
           confirmation.set({
             matchId: match.id,
             opponentCards: [...new Set(match.games.flatMap((g) => g.opponentCardsSeen))],
+            ...(match.format !== 'other' ? { format: match.format } : {}),
           }),
         )
         .catch(() => deps.report('error', 'match.save-failed', 'completed match could not be saved'));

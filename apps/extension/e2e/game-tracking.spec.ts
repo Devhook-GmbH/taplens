@@ -346,4 +346,59 @@ test.describe('match tracking on the game client (ADR-0015)', () => {
       }
     });
   }
+
+  for (const answer of ['Skip', 'Other'] as const) {
+    test(`post-match question (ADR-0033): opens a collapsed overlay; ${answer === 'Skip' ? 'skipped, the match keeps the top estimate' : '"Other" files an off-meta deck apart'}`, async ({
+      context,
+      extensionId,
+    }) => {
+      const ingested: unknown[] = [];
+      await context.route('**/telemetry-ingest', async (route) => {
+        ingested.push(route.request().postDataJSON());
+        await route.fulfill({ status: 202, contentType: 'application/json', body: '{}' });
+      });
+      const popup = await context.newPage();
+      await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+      await popup.getByRole('switch').click(); // opted in: still nothing may be sent below
+      await expect(popup.getByRole('switch')).toHaveAttribute('aria-checked', 'true');
+      // The player collapsed the overlay to its icon.
+      await popup.evaluate(() =>
+        (
+          globalThis as unknown as { chrome: { storage: { local: { set: (v: object) => Promise<void> } } } }
+        ).chrome.storage.local.set({ 'overlay.collapsed.v1': true }),
+      );
+
+      const game = await replayRecordedGame(context);
+      const overlay = game.getByRole('region', { name: 'TapLens' });
+      const question = overlay.getByRole('region', { name: 'Who was your opponent?' });
+      // The match is over: the overlay opened by itself to ask.
+      await expect(question).toBeVisible({ timeout: 10_000 });
+      const choices = question.getByRole('button');
+      await expect(choices.first()).toContainText('Burn');
+      await expect(choices.nth(-2)).toContainText('Other');
+      await expect(choices.last()).toHaveText('Skip');
+
+      await question.getByRole('button', { name: answer === 'Skip' ? 'Skip' : /^Other/ }).click();
+      await expect(question).toBeHidden();
+      // Answered: it folds back to the icon the player left it as.
+      await expect(game.getByRole('button', { name: 'Open TapLens' })).toBeVisible();
+
+      const expected = answer === 'Skip' ? 'modern-burn' : 'other';
+      await expect
+        .poll(async () => (await rpc<Array<{ opponentArchetypeId?: string }>>(popup, 'matches:list')).res)
+        .toEqual([expect.objectContaining({ opponentArchetypeId: expected })]);
+      const dashboard = await context.newPage();
+      await dashboard.goto(`chrome-extension://${extensionId}/dashboard.html`);
+      await expect(
+        dashboard
+          .getByLabel(
+            answer === 'Skip' ? /^Burn: 0% win rate over 1 matches/ : /^Other \(off-meta\): 0% win rate/,
+          )
+          .last(),
+      ).toBeVisible();
+      // Only a real answer naming a known archetype feeds the community data.
+      await dashboard.waitForTimeout(1_000);
+      expect(ingested).toEqual([]);
+    });
+  }
 });

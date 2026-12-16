@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { LanguagePreference } from '../../lib/i18n';
@@ -360,6 +360,60 @@ describe('<OverlayApp />', () => {
     await user.click(screen.getByRole('button', { name: 'Skip' }));
     expect(dismiss).toHaveBeenCalled();
     current = null;
+  });
+
+  it('opens a collapsed overlay for the post-match question, then folds it back (ADR-0033)', async () => {
+    const user = userEvent.setup();
+    type Pending = { matchId: string; opponentCards: string[]; format?: 'modern' } | null;
+    let current: Pending = null;
+    const listeners = new Set<(v: Pending) => void>();
+    const store = {
+      get current() {
+        return current;
+      },
+      subscribe: (cb: (v: Pending) => void) => {
+        listeners.add(cb);
+        cb(current);
+        return () => listeners.delete(cb);
+      },
+    };
+    const push = (next: Pending) =>
+      act(() => {
+        current = next;
+        for (const cb of listeners) cb(next);
+      });
+    const confirm = vi.fn();
+    const collapsedPreference = preference({ getValue: vi.fn(async () => true) });
+    render(
+      <OverlayApp
+        game={gameStore().store}
+        catalogue={catalogue}
+        confirmation={{ store, confirm, dismiss: vi.fn() }}
+        language={languagePort().port}
+        languages={['en-US']}
+        preference={collapsedPreference}
+      />,
+    );
+    await screen.findByRole('button', { name: 'Open TapLens' });
+
+    // The match is over: the question opens the overlay by itself, the saved preference untouched.
+    push({ matchId: 'm1', opponentCards: ['Goblin Guide', 'Lava Spike'], format: 'modern' });
+    const question = await screen.findByRole('region', { name: 'Who was your opponent?' });
+    expect(within(question).getAllByRole('button').at(-2)).toHaveTextContent('Other');
+    await user.click(within(question).getByRole('button', { name: /^Other/ }));
+    expect(confirm).toHaveBeenCalledWith('other');
+    // Answered: the question closes and the overlay folds back as the player left it.
+    push(null);
+    expect(await screen.findByRole('button', { name: 'Open TapLens' })).toBeInTheDocument();
+    expect(collapsedPreference.setValue).not.toHaveBeenCalled();
+
+    // Opened again for the next match; the player collapses it themselves: their choice stays.
+    push({ matchId: 'm2', opponentCards: ['Goblin Guide'], format: 'modern' });
+    await screen.findByRole('region', { name: 'Who was your opponent?' });
+    await user.click(screen.getByRole('button', { name: 'Collapse TapLens' }));
+    expect(collapsedPreference.setValue).toHaveBeenLastCalledWith(true);
+    push(null);
+    expect(screen.getByRole('button', { name: 'Open TapLens' })).toBeInTheDocument();
   });
 
   it('estimates nothing without a catalogue, or when it cannot be loaded, and still tracks', async () => {

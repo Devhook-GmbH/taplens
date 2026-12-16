@@ -81,6 +81,7 @@ export const en = {
     byFormat: 'Win rate by format',
     byArchetype: 'Win rate by opponent archetype',
     unknownArchetype: 'Not confirmed',
+    otherArchetype: 'Other (off-meta)',
     showTable: 'Show as table',
     record: '{wins}–{losses}–{draws}',
     matchesCount: '{n} matches',

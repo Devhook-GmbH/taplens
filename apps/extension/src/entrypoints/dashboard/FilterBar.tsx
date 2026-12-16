@@ -8,6 +8,7 @@ import {
   type Match,
 } from '@taplens/shared';
 import { interpolate } from '@taplens/shared/i18n';
+import { isOtherArchetype } from '@taplens/shared/other-archetype';
 import { Select, type SelectOption } from '../../components/Select';
 import type { ExtensionMessages } from '../../locales';
 import { diffLabel } from './DecksPanel';
@@ -52,7 +53,8 @@ export const FilterBar = ({
 }) => {
   const deck = decks.find((d) => d.id === filter.deckId);
   const revisions = deck?.revisions ?? [];
-  const archetypeName = (id: string) => archetypes.find((a) => a.id === id)?.name ?? id;
+  const archetypeName = (id: string) =>
+    isOtherArchetype(id) ? s.otherArchetype : (archetypes.find((a) => a.id === id)?.name ?? id);
   const seenArchetypes = [
     ...new Set(matches.flatMap((m) => (m.opponentArchetypeId ? [m.opponentArchetypeId] : []))),
   ]

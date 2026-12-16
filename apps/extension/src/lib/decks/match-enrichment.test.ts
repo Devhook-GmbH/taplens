@@ -116,7 +116,7 @@ describe('enrichCompletedMatch', () => {
   });
 
   it('leaves a match that already names its deck alone, and does nothing on too little evidence', () => {
-    const named = match({ format: 'modern', deckId: id(5) });
+    const named = match({ format: 'modern', deckId: id(5), opponentArchetypeId: 'modern-burn' });
     expect(enrichCompletedMatch(named, { ...base, activeDeck: undefined, decks: [burn] }).match).toBe(named);
     const thin = enrichCompletedMatch(match({ format: 'modern' }, [{ name: 'Goblin Guide', count: 1 }]), {
       ...base,
@@ -142,5 +142,40 @@ describe('enrichCompletedMatch', () => {
     expect(
       enrichCompletedMatch(linked, { ...base, activeDeck: other, decks: [burn, other] }).match.deckId,
     ).toBe(burn.id);
+  });
+
+  it('files the match under the top estimate unless the player set an archetype (ADR-0033)', () => {
+    const cards = ['Goblin Guide', 'Lava Spike', 'Rift Bolt', 'Boros Charm'];
+    const burnGames = (over: Partial<Match> = {}) =>
+      match({
+        format: 'modern',
+        deckId: id(5),
+        games: [{ number: 1, onThePlay: true, result: 'loss', opponentCardsSeen: cards }],
+        ...over,
+      });
+    const [top] = classifier.estimate(cards, 1, { format: 'modern' });
+    expect(top).toBeDefined();
+    // Dismissed, ignored or the tab closed: the saved match already names the estimate.
+    expect(
+      enrichCompletedMatch(burnGames(), { ...base, activeDeck: undefined, decks: [] }).match,
+    ).toMatchObject({
+      opponentArchetypeId: top?.archetypeId,
+    });
+    // The player's choice (during the match, or "Other") is never replaced.
+    for (const chosen of ['modern-amulet-titan', 'other'])
+      expect(
+        enrichCompletedMatch(burnGames({ opponentArchetypeId: chosen }), {
+          ...base,
+          activeDeck: undefined,
+          decks: [],
+        }).match.opponentArchetypeId,
+      ).toBe(chosen);
+    // No estimate (no known card): left unattributed.
+    const unknown = burnGames({
+      games: [{ number: 1, onThePlay: true, result: 'loss', opponentCardsSeen: ['Not A Real Card'] }],
+    });
+    expect(
+      enrichCompletedMatch(unknown, { ...base, activeDeck: undefined, decks: [] }).match.opponentArchetypeId,
+    ).toBeUndefined();
   });
 });
