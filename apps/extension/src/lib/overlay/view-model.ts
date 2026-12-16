@@ -167,7 +167,8 @@ export const toOverlayViewModel = (
       ? {
           deck: {
             ...(deck.name ? { name: deck.name } : {}),
-            ...(deck.badge ? { badge: deck.badge } : {}),
+            // A revision (+X/−Y) stays in the dashboard: no badge for it during a game.
+            ...(deck.badge && deck.badge.kind !== 'revision' ? { badge: { kind: deck.badge.kind } } : {}),
             ...own,
           },
         }

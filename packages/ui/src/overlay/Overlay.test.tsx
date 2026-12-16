@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { demoOverlayModel, idleOverlayModel } from './demo-model';
+import { overlayLabels } from './i18n';
 import { Overlay } from './Overlay';
 
 const panel = () => screen.getByRole('region', { name: 'TapLens' });
@@ -95,21 +96,26 @@ describe('<Overlay />', () => {
     expect(screen.getByRole('region', { name: 'Opponent' })).not.toHaveTextContent(/Pauper|Modern/);
   });
 
-  it('labels a revision and a list not saved yet', () => {
+  it('labels a list not saved yet, and an exact one', () => {
     const deck = demoOverlayModel.deck as NonNullable<typeof demoOverlayModel.deck>;
-    const { rerender } = render(
-      <Overlay
-        model={{ ...demoOverlayModel, deck: { ...deck, badge: { kind: 'revision', added: 2, removed: 1 } } }}
-      />,
-    );
-    const column = () => screen.getByRole('region', { name: 'My deck' });
-    expect(column()).toHaveTextContent('Rev +2/−1');
-    expect(column()).toHaveTextContent('2 cards in and 1 out, compared with your saved deck');
     const { name: _, badge: __, ...unnamed } = deck;
-    rerender(<Overlay model={{ ...demoOverlayModel, deck: unnamed }} />);
+    const { rerender } = render(<Overlay model={{ ...demoOverlayModel, deck: unnamed }} />);
+    const column = () => screen.getByRole('region', { name: 'My deck' });
     expect(column()).toHaveTextContent('Your deck on the game client');
     rerender(<Overlay model={{ ...demoOverlayModel, deck: { ...deck, badge: { kind: 'exact' } } }} />);
     expect(column()).toHaveTextContent('Exact');
+  });
+
+  it('never shows a revision (+X/−Y) during a game: that history lives in the dashboard', () => {
+    const deck = demoOverlayModel.deck as NonNullable<typeof demoOverlayModel.deck>;
+    const { badge: _, ...unbadged } = deck;
+    const { rerender } = render(<Overlay model={demoOverlayModel} />);
+    const column = () => screen.getByRole('region', { name: 'My deck' });
+    expect(column()).not.toHaveTextContent(/R[eé]v\s*\+\d+\/[−-]\d+/);
+    rerender(<Overlay model={{ ...demoOverlayModel, deck: unbadged }} />);
+    expect(column()).not.toHaveTextContent(/R[eé]v\s*\+\d+\/[−-]\d+/);
+    for (const labels of Object.values(overlayLabels))
+      expect(Object.keys(labels).filter((key) => key.startsWith('badgeRevision'))).toEqual([]);
   });
 
   it('without a deck list, lists the cards drawn and played, never stuck on a picker hint', () => {

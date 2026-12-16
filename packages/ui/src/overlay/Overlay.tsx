@@ -596,19 +596,17 @@ const rowClass =
 const BADGE = {
   exact: ['badgeExact', 'badgeExactHint'],
   synced: ['badgeSynced', 'badgeSyncedHint'],
-  revision: ['badgeRevision', 'badgeRevisionHint'],
 } as const satisfies Record<DeckBadge['kind'], readonly [keyof OverlayLabels, keyof OverlayLabels]>;
 
 const Badge = ({ badge, labels }: { badge: DeckBadge; labels: OverlayLabels }) => {
   const [text, hint] = BADGE[badge.kind];
-  const values = badge.kind === 'revision' ? { added: badge.added, removed: badge.removed } : {};
   return (
     <span
-      title={interpolate(labels[hint], values)}
+      title={labels[hint]}
       className="shrink-0 rounded-full border border-lens-400/30 px-1.5 py-0.5 font-mono text-[0.625rem] text-lens-300 tabular-nums"
     >
-      {interpolate(labels[text], values)}
-      <span className="sr-only">: {interpolate(labels[hint], values)}</span>
+      {labels[text]}
+      <span className="sr-only">: {labels[hint]}</span>
     </span>
   );
 };

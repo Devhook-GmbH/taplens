@@ -8,11 +8,11 @@ export type DrawsUnavailableReason =
   | 'deck-mismatch'
   | 'waiting';
 
-/** How the list played relates to the saved deck (ADR-0025). */
-export type DeckBadge =
-  | { readonly kind: 'exact' }
-  | { readonly kind: 'synced' }
-  | { readonly kind: 'revision'; readonly added: number; readonly removed: number };
+/**
+ * How the list played relates to the saved deck (ADR-0025). A revision (+X/−Y) is not shown during
+ * a game (zero clutter): its history and win rate live in the dashboard's deck view.
+ */
+export type DeckBadge = { readonly kind: 'exact' } | { readonly kind: 'synced' };
 
 /** One card of the player's main deck: copies left in the library, of the copies in the list. */
 export interface DeckRow {

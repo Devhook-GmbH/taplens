@@ -90,6 +90,19 @@ describe('toOverlayViewModel', () => {
     expect(model.ownCards).toBeUndefined();
   });
 
+  it('never carries a revision (+X/−Y) badge into the overlay; exact and synced stay', () => {
+    const library = { status: 'unavailable', reason: 'waiting' } as const;
+    const revised = toOverlayViewModel(game(), estimator, library, {
+      deck: deck({ badge: { kind: 'revision', added: 0, removed: 1 } }),
+    });
+    expect(revised.deck?.name).toBe('Mono Blue');
+    expect(revised.deck).not.toHaveProperty('badge');
+    const exact = toOverlayViewModel(game(), estimator, library, {
+      deck: deck({ badge: { kind: 'exact' } }),
+    });
+    expect(exact.deck?.badge).toEqual({ kind: 'exact' });
+  });
+
   it('a partly known library order keeps every draw chance, flagged approximate (never hidden)', () => {
     const model = toOverlayViewModel(
       game({ ownCards: [{ name: 'Island', count: 1 }] }),
