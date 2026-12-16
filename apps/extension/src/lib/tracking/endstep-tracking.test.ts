@@ -219,6 +219,69 @@ describe('endstep.cc tracking (bridge → detector → tracker → local history
     tracking.dispose();
   });
 
+  it('saves the archetype the player set during the match with it, without confirming (no telemetry)', async () => {
+    const app = document.createElement('div');
+    document.body.append(app);
+    app.insertAdjacentHTML('beforeend', GAME_HTML);
+    const detector = new MatchDetector(document, undefined, { schedule: (cb) => queueMicrotask(cb) });
+    const saved: Match[] = [];
+    const setArchetype = vi.fn(async () => undefined);
+    const tracking = createEndstepTracking({
+      win: window,
+      detector,
+      saveMatch: async (match) => {
+        saved.push(match);
+      },
+      setArchetype,
+      report: vi.fn(),
+    });
+    detector.start();
+    const msg = (messages: unknown[]) =>
+      fromTap({ source: BRIDGE_SOURCE, version: 1, kind: 'messages', messages });
+    const bo1 = (during: () => void = () => undefined) => {
+      msg([
+        {
+          kind: 'score',
+          gameNumber: 1,
+          gamesPerMatch: 1,
+          winsBySeat: [0, 0],
+          isMatchOver: false,
+          active: true,
+          turnNumber: 0,
+          activeSeat: null,
+        },
+      ]);
+      msg([{ kind: 'game-started', firstSeat: '0' }]);
+      during();
+      msg([{ kind: 'card-public', seat: '1', card: 'Thoughtcast' }]);
+      msg([{ kind: 'game-outcome', winnerSeat: '1' }]);
+    };
+
+    bo1(() => tracking.choose('pauper-affinity'));
+    await flush();
+    tracking.dismiss(); // the post-match question skipped: the choice is kept anyway
+    expect(saved.at(-1)?.opponentArchetypeId).toBe('pauper-affinity');
+    expect(MatchSchema.parse(saved.at(-1))).toEqual(saved.at(-1));
+    expect(setArchetype).not.toHaveBeenCalled(); // only confirm sends telemetry
+
+    bo1(); // the next match: the last one's choice does not carry over
+    await flush();
+    expect(saved.at(-1)?.opponentArchetypeId).toBeUndefined();
+
+    bo1(() => {
+      tracking.choose('pauper-affinity');
+      tracking.choose(null); // back to the estimate
+    });
+    await flush();
+    expect(saved.at(-1)?.opponentArchetypeId).toBeUndefined();
+
+    bo1(() => tracking.choose('x'.repeat(81))); // not an archetype id: ignored
+    await flush();
+    expect(saved).toHaveLength(4);
+    expect(saved.at(-1)?.opponentArchetypeId).toBeUndefined();
+    tracking.dispose();
+  });
+
   it('reports a failed archetype save without throwing', async () => {
     const app = document.createElement('div');
     document.body.append(app);

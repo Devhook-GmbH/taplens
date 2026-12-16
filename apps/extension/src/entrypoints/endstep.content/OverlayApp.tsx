@@ -148,6 +148,8 @@ export const OverlayApp = ({
     readonly store: Store<PendingConfirmation | null>;
     confirm(archetypeId: string): void;
     dismiss(): void;
+    /** The archetype the player set during the match, kept with the match (ADR-0030); optional. */
+    choose?(archetypeId: string | null): void;
   };
   preference: CollapsedPreference;
   /** Where the player dragged the overlay; optional: without it, the default corner, not persisted. */
@@ -348,7 +350,10 @@ export const OverlayApp = ({
         locale={locale}
         onConfirmArchetype={(id) => confirmation?.confirm(id)}
         onDismissConfirm={() => confirmation?.dismiss()}
-        onOverrideArchetype={setOverride}
+        onOverrideArchetype={(id) => {
+          setOverride(id);
+          confirmation?.choose?.(id);
+        }}
         position={stored}
         onPositionChange={savePosition}
         size={storedSize}

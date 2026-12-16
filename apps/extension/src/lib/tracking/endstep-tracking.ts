@@ -141,6 +141,12 @@ export interface EndstepTracking {
   confirm(opponentArchetypeId: string): Promise<void>;
   /** Closes the question without an answer. */
   dismiss(): void;
+  /**
+   * The opponent archetype the player set during the match (null = back to the estimate). Saved with
+   * the match when it ends, so its sideboarding is remembered under that matchup even when the
+   * post-match question is dismissed or expires (ADR-0030). No telemetry: only `confirm` sends any.
+   */
+  choose(opponentArchetypeId: string | null): void;
   dispose(): void;
 }
 
@@ -159,6 +165,8 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
   const library = createStore<LibraryView>({ status: 'unavailable', reason: 'no-deck' });
   const spectator = createStore<SpectatedGame | null>(null);
   let disabled = false;
+  /** The opponent archetype the player set during this match (`choose`), saved with it. */
+  let chosen: string | null = null;
   /** The page itself says the viewer is spectating (the stream may say so too, via the tracker). */
   let pageSaysSpectator = false;
   const spectating = () => pageSaysSpectator || tracker.isSpectating;
@@ -274,6 +282,7 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
     const previousGame = game.store.current;
     const next = tracker.game;
     if (next?.phase === 'playing') confirmation.set(null); // a new match began: the question expired
+    if (next && !previousGame) chosen = null; // a new match: the last one's choice does not carry over
     if (!next) {
       // Between matches: the next one brings its own deck.
       recognized = null;
@@ -322,7 +331,8 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
     (event) => {
       // Second lock: a spectated match never reaches storage, whatever the session emitted.
       if (event.type !== 'match-completed' || spectating()) return;
-      const { match } = event;
+      const match = chosen ? { ...event.match, opponentArchetypeId: chosen } : event.match;
+      chosen = null;
       deps
         .saveMatch(match)
         .then(() =>
@@ -416,6 +426,9 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
     },
     dismiss() {
       confirmation.set(null);
+    },
+    choose(opponentArchetypeId) {
+      chosen = opponentArchetypeId && opponentArchetypeId.length <= 80 ? opponentArchetypeId : null;
     },
     dispose() {
       unsubscribe();

@@ -84,6 +84,12 @@ export const catalogueArchetypes = (catalogue: MetagameCatalogue, format?: Forma
       (list ?? []).map((a) => ({ id: a.id, name: a.name, format: f, signature: a.signature })),
     );
 
+/** The format an archetype id belongs to (ids are unique across formats), or undefined. */
+export const archetypeFormat = (catalogue: MetagameCatalogue, archetypeId: string): FormatName | undefined =>
+  (Object.entries(catalogue.formats) as Array<[FormatName, CatalogueArchetype[] | undefined]>).find(
+    ([, list]) => list?.some((a) => a.id === archetypeId),
+  )?.[0];
+
 /** Releases compare by version string (`YYYY-MM-DD[.n]`, numeric suffix). */
 export const compareCatalogueVersions = (a: string, b: string): number => {
   const [dayA = '', nA = '0'] = a.split('.');

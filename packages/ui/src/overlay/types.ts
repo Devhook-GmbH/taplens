@@ -92,7 +92,7 @@ export interface OverlayViewModel {
   readonly between?: boolean;
   /**
    * Between games of a match (game 2+): the player's sideboard plan for the matchup — their saved
-   * guide, and/or the swaps they usually make, learnt from their own recorded matches.
+   * guide, and/or their latest swaps in the matchup (deck, format, archetype), from their own matches.
    */
   readonly sideboard?: {
     readonly archetype: string;
@@ -102,7 +102,7 @@ export interface OverlayViewModel {
       readonly notes: string;
     };
     readonly learned?: {
-      /** Recorded matches the swaps were learnt from. */
+      /** Recorded matches in the matchup. */
       readonly matches: number;
       readonly in: ReadonlyArray<{ readonly name: string; readonly count: number }>;
       readonly out: ReadonlyArray<{ readonly name: string; readonly count: number }>;

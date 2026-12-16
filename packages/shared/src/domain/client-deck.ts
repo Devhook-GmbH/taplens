@@ -1,6 +1,7 @@
 import type { CardEntry, Format } from '../schemas/card.ts';
 import { type Deck, type DeckRevision, MAX_DECK_REVISIONS } from '../schemas/deck.ts';
 import type { DeckLink } from '../schemas/match.ts';
+import { cardsFingerprint } from './deck-fingerprint.ts';
 import { currentList, revisionList } from './deck-lists.ts';
 import { detectedDeckName } from './deck-recognition.ts';
 import { listDiff, MAX_REVISION_ENTRIES } from './deck-sync.ts';
@@ -18,7 +19,8 @@ import { listDiff, MAX_REVISION_ENTRIES } from './deck-sync.ts';
  *     MIN_CLIENT_OVERLAP of the copies shared): a revision `+X / −Y` against its base list, which
  *     becomes the current one.
  *  4. Otherwise a new deck, read from the client ('synced').
- * Ties go to the most recently updated deck, then the id. The sideboard is filled when the deck has
+ * Ties go to the deck with the same sideboard, then the same format, then the most recently updated
+ * deck, then the id. The sideboard is filled when the deck has
  * none (match details list the main deck only; the sideboarding prompt tells the sideboard).
  */
 export const MAX_CLIENT_CHANGES = 15;
@@ -76,9 +78,15 @@ export const reconcileClientDeck = (
   const at = deps.now().toISOString();
   const mainboard = clean(input.mainboard, 250);
   const sideboard = clean(input.sideboard, 30);
+  // Among decks with the same main deck, the one with this sideboard, then this exact format, is the
+  // deck played (ADR-0030): two tunings of one list stay two decks.
+  const sidePrint = sideboard.length > 0 ? cardsFingerprint(sideboard) : null;
+  const rank = (d: Deck) =>
+    (sidePrint !== null && cardsFingerprint(d.sideboard) === sidePrint ? 0 : 2) +
+    (d.format === input.format ? 0 : 1);
   const candidates = decks
     .filter((d) => compatible(d, input.format))
-    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id));
+    .sort((a, b) => rank(a) - rank(b) || b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id));
 
   /** Fills the sideboard (and the format) the deck lacks; `changed` = something else changed. */
   const finish = (

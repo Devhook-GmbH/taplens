@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { reconcileClientDeck } from '../domain/client-deck.ts';
+import { cardsFingerprint, deckFingerprint, sameDeckIds } from '../domain/deck-fingerprint.ts';
 import { learnSideboardPlan } from '../domain/sideboard-learning.ts';
 import type { Deck } from '../schemas/deck.ts';
-import { type Match, MatchSchema } from '../schemas/match.ts';
+import { type Match, MatchSchema, type SideboardPlan } from '../schemas/match.ts';
 
 const at = '2026-12-15T12:00:00.000Z';
 let n = 0;
@@ -93,6 +94,27 @@ describe('reconcileClientDeck (the deck the client registered for the match)', (
     expect(unnamed.deck.name).toBe('Augur of Bolas / Ephemerate');
   });
 
+  it('tells two tunings of one main deck apart by their sideboard, whatever their names', () => {
+    const older = deck({
+      id: ID(7),
+      name: 'Flicker vs aggro',
+      mainboard: BASE,
+      sideboard: [{ name: 'Pyroblast', count: 3 }],
+    });
+    const newer = deck({
+      id: ID(8),
+      name: 'Flicker vs control',
+      mainboard: BASE,
+      sideboard: [{ name: 'Hydroblast', count: 3 }],
+      updatedAt: '2026-12-10T00:00:00.000Z',
+    });
+    const played = (sideboard: Deck['sideboard']) =>
+      reconcileClientDeck([older, newer], { format: 'pauper', mainboard: BASE, sideboard }, deps()).deck.id;
+    expect(played([{ name: 'pyroblast', count: 3 }])).toBe(ID(7));
+    expect(played([{ name: 'Hydroblast', count: 3 }])).toBe(ID(8));
+    expect(played([])).toBe(ID(8)); // no sideboard to tell: the most recent
+  });
+
   it('starts a new deck when the change is too large for a revision', () => {
     const saved = deck({ id: ID(6), mainboard: BASE });
     const changed = [
@@ -128,69 +150,158 @@ const match = (i: number, over: Partial<Match>): Match =>
     ...over,
   });
 
-describe('learnSideboardPlan (the player’s own past swaps in the matchup)', () => {
+const games = (...plans: Array<SideboardPlan | null>) => [
+  { number: 1, onThePlay: true, opponentCardsSeen: [] },
+  ...plans.map((plan, i) => ({
+    number: i + 2,
+    onThePlay: i % 2 === 0,
+    opponentCardsSeen: [],
+    ...(plan ? { sideboardPlan: plan } : {}),
+  })),
+];
+const STRANDS = { in: [{ name: 'Prismatic Strands', count: 3 }], out: [{ name: 'Preordain', count: 3 }] };
+const PYRO = { in: [{ name: 'Pyroblast', count: 2 }], out: [{ name: 'Ponder', count: 2 }] };
+
+describe('learnSideboardPlan (the player’s sideboard memory for one matchup)', () => {
   const scope = {
     deckIds: new Set([ID(1)]),
+    format: 'pauper' as const,
     archetypeId: 'pauper-kuldotha-red',
     archetypeOf: (m: Match) => m.opponentArchetypeId,
   };
 
-  it('recommends the swaps made in at least half of the recent matches', () => {
+  it('is the latest real choice: the last changed game of the most recent match in the matchup', () => {
     const plan = learnSideboardPlan(
       [
-        match(1, {}),
+        match(1, { games: games(STRANDS) }),
         match(2, {
-          games: [
-            { number: 1, onThePlay: true, opponentCardsSeen: [] },
-            {
-              number: 2,
-              onThePlay: true,
-              opponentCardsSeen: [],
-              sideboardPlan: {
-                in: [{ name: 'Prismatic Strands', count: 3 }],
-                out: [{ name: 'Preordain', count: 3 }],
-              },
-            },
-            {
-              number: 3,
-              onThePlay: true,
-              opponentCardsSeen: [],
-              sideboardPlan: {
-                in: [
-                  { name: 'Prismatic Strands', count: 3 },
-                  { name: 'Weather the Storm', count: 1 },
-                ],
-                out: [
-                  { name: 'Preordain', count: 3 },
-                  { name: 'Island', count: 1 },
-                ],
-              },
-            },
-          ],
+          games: games(STRANDS, {
+            in: [...STRANDS.in, { name: 'Weather the Storm', count: 1 }],
+            out: [...STRANDS.out, { name: 'Island', count: 1 }],
+          }),
         }),
-        match(3, {}),
-        match(4, { opponentArchetypeId: 'pauper-affinity' }), // another matchup
-        match(5, { deckId: ID(9) }), // another deck
-        match(6, { games: [{ number: 1, onThePlay: true, opponentCardsSeen: [] }] }), // Bo1, nothing learnt
+        match(3, { games: games({ in: [], out: [] }) }), // kept the deck: no choice, skipped
       ],
       scope,
     );
     expect(plan).toEqual({
-      matches: 3,
-      in: [{ name: 'Prismatic Strands', count: 2, matches: 3 }],
-      out: [{ name: 'Preordain', count: 2, matches: 3 }],
+      matches: 2,
+      in: [
+        { name: 'Prismatic Strands', count: 3, matches: 2 },
+        { name: 'Weather the Storm', count: 1, matches: 1 },
+      ],
+      out: [
+        { name: 'Preordain', count: 3, matches: 2 },
+        { name: 'Island', count: 1, matches: 1 },
+      ],
     });
   });
 
-  it('keeps only the most recent matches, and uses estimates for unconfirmed ones', () => {
-    const list = [1, 2, 3].map((i) => {
-      const { opponentArchetypeId: _, ...m } = match(i, {});
-      return m;
+  it('updates as soon as the player makes a new choice in the matchup', () => {
+    const before = [match(1, { games: games(STRANDS) }), match(2, { games: games(STRANDS) })];
+    expect(learnSideboardPlan(before, scope)?.in[0]?.name).toBe('Prismatic Strands');
+    const after = learnSideboardPlan([...before, match(3, { games: games(PYRO) })], scope);
+    expect(after).toEqual({
+      matches: 3,
+      in: [{ name: 'Pyroblast', count: 2, matches: 1 }],
+      out: [{ name: 'Ponder', count: 2, matches: 1 }],
     });
+  });
+
+  it('isolates the matchup: another deck, format or opponent archetype never leaks in', () => {
+    const mine = match(1, { games: games(STRANDS) });
+    const others = [
+      match(5, { deckId: ID(9), games: games(PYRO) }), // another deck (same archetype or not)
+      match(6, { format: 'modern', games: games(PYRO) }), // another format
+      match(7, { format: 'other', games: games(PYRO) }), // unknown format: never matches
+      match(8, { opponentArchetypeId: 'pauper-affinity', games: games(PYRO) }), // another matchup
+      match(9, { games: games(null) }), // sided game without a recorded plan
+      (({ deckId: _, ...m }) => ({ ...m, startedAt: '2026-12-30T10:00:00.000Z' }))(
+        match(4, { games: games(PYRO) }),
+      ),
+    ];
+    expect(learnSideboardPlan([mine, ...others], scope)).toEqual({
+      matches: 1,
+      in: [{ name: 'Prismatic Strands', count: 3, matches: 1 }],
+      out: [{ name: 'Preordain', count: 3, matches: 1 }],
+    });
+    expect(learnSideboardPlan([mine], { ...scope, format: 'modern' })).toBeNull();
+    expect(learnSideboardPlan([mine], { ...scope, format: 'other' })).toBeNull();
+    expect(learnSideboardPlan([mine], { ...scope, deckIds: new Set([ID(9)]) })).toBeNull();
+    expect(learnSideboardPlan([mine], { ...scope, archetypeId: 'pauper-affinity' })).toBeNull();
+  });
+
+  it('files a match under the archetype the player set, else its estimate', () => {
+    const { opponentArchetypeId: _, ...unconfirmed } = match(1, { games: games(STRANDS) });
+    const corrected = match(2, { opponentArchetypeId: 'pauper-affinity', games: games(PYRO) });
+    const estimate = () => 'pauper-kuldotha-red';
+    const archetypeOf = (m: Match) => m.opponentArchetypeId ?? estimate();
+    expect(learnSideboardPlan([unconfirmed, corrected], { ...scope, archetypeOf })?.in[0]?.name).toBe(
+      'Prismatic Strands',
+    );
     expect(
-      learnSideboardPlan(list, { ...scope, archetypeOf: () => 'pauper-kuldotha-red', limit: 1 })?.matches,
-    ).toBe(1);
-    expect(learnSideboardPlan(list, scope)).toBeNull();
+      learnSideboardPlan([unconfirmed, corrected], { ...scope, archetypeOf, archetypeId: 'pauper-affinity' })
+        ?.in[0]?.name,
+    ).toBe('Pyroblast');
+    expect(learnSideboardPlan([unconfirmed], scope)).toBeNull(); // no archetype at all: not filed
     expect(learnSideboardPlan([], scope)).toBeNull();
+  });
+
+  it('counts a swap once per match however the client spelt the card', () => {
+    const spelt = { in: [{ name: 'prismatic strands', count: 3 }], out: [{ name: 'PREORDAIN', count: 3 }] };
+    const plan = learnSideboardPlan(
+      [match(1, { games: games(spelt) }), match(2, { games: games(STRANDS, STRANDS) })],
+      scope,
+    );
+    expect(plan?.in).toEqual([{ name: 'Prismatic Strands', count: 3, matches: 2 }]);
+  });
+});
+
+describe('deck fingerprint (a deck’s identity by its cards)', () => {
+  const side = [{ name: 'Pyroblast', count: 2 }];
+
+  it('ignores names, order, spelling and split entries; tells format, copies and sideboard apart', () => {
+    const a = { format: 'pauper' as const, mainboard: BASE, sideboard: side };
+    const shuffled = {
+      format: 'pauper' as const,
+      mainboard: [
+        { name: 'Island', count: 40 },
+        { name: 'ephemerate', count: 4 },
+        { name: 'Mulldrifter', count: 4 },
+        { name: 'Augur of Bolas', count: 4 },
+        { name: 'Island', count: 8 },
+      ],
+      sideboard: [{ name: 'PYROBLAST', count: 2 }],
+    };
+    expect(deckFingerprint(shuffled)).toBe(deckFingerprint(a));
+    expect(deckFingerprint({ ...a, format: 'modern' })).not.toBe(deckFingerprint(a));
+    expect(deckFingerprint({ ...a, sideboard: [] })).not.toBe(deckFingerprint(a));
+    expect(deckFingerprint({ ...a, mainboard: [...BASE, { name: 'Ponder', count: 1 }] })).not.toBe(
+      deckFingerprint(a),
+    );
+    expect(
+      cardsFingerprint([
+        { name: 'Ponder', count: 0 },
+        { name: ' ', count: 1 },
+      ]),
+    ).toBe(cardsFingerprint([]));
+  });
+
+  it('groups a deck with its renamed or duplicated copies, never with other decks of its archetype', () => {
+    const decks = [
+      deck({ id: ID(1), name: 'Flicker', archetypeId: 'pauper-flicker', mainboard: BASE, sideboard: side }),
+      deck({
+        id: ID(2),
+        name: 'Flicker (copy)',
+        archetypeId: 'pauper-flicker',
+        mainboard: BASE,
+        sideboard: side,
+      }),
+      deck({ id: ID(3), name: 'Flicker v2', archetypeId: 'pauper-flicker', mainboard: BASE, sideboard: [] }),
+      deck({ id: ID(4), name: 'Flicker', format: 'modern', mainboard: BASE, sideboard: side }),
+    ];
+    expect([...sameDeckIds(decks, ID(1))].sort()).toEqual([ID(1), ID(2)]);
+    expect([...sameDeckIds(decks, ID(3))]).toEqual([ID(3)]);
+    expect([...sameDeckIds(decks, ID(42))]).toEqual([ID(42)]);
   });
 });

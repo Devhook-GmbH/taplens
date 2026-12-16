@@ -122,6 +122,7 @@ export default defineContentScript({
                 store: tracking.confirmation,
                 confirm: (id) => void tracking.confirm(id),
                 dismiss: () => tracking.dismiss(),
+                choose: (id) => tracking.choose(id),
               }}
               preference={overlayCollapsed}
               position={overlayPosition}

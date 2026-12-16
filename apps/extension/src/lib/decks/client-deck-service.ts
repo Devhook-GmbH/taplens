@@ -4,6 +4,7 @@ import {
   type Deck,
   type DeckBadge,
   detectFormat,
+  type Format,
   FormatSchema,
   type LearnedPlan,
   learnSideboardPlan,
@@ -14,6 +15,7 @@ import {
   reconcileClientDeck,
   revisionList,
   type SideboardGuide,
+  sameDeckIds,
 } from '@taplens/shared';
 import * as z from 'zod/mini';
 import type { DeckRepository } from '../db/deck-repository';
@@ -152,10 +154,11 @@ export interface SideboardSuggestion {
 }
 
 /**
- * Between games: the player's guide for (deck, opponent archetype), and their usual swaps learnt from
- * their most recent matches with the deck — or its family, the decks of the same archetype — against
- * that archetype. A past match counts under the archetype the player confirmed, else a confident
- * estimate from its public opponent cards.
+ * Between games: the player's guide for (deck, opponent archetype), and their sideboard memory for
+ * the strict matchup (deck, format, opponent archetype), ADR-0030. "This deck" is the deck and its
+ * saved copies with the same fingerprint, never other decks of its archetype. The format is the
+ * archetype's own (catalogue), else the deck's. A past match counts under the archetype the player
+ * set, else a confident estimate from its public opponent cards.
  */
 export const suggestSideboard = async (
   raw: unknown,
@@ -164,6 +167,8 @@ export const suggestSideboard = async (
     guides: Pick<DexieGuideRepository, 'find'>;
     matches: Pick<MatchRepository, 'list'>;
     classifier: MetagameClassifier;
+    /** The format of an opponent archetype id (catalogue in use), or undefined if unknown. */
+    formatOf: (archetypeId: string) => Format | undefined;
     activeDeckId: () => Promise<string>;
   },
 ): Promise<SideboardSuggestion> => {
@@ -173,11 +178,7 @@ export const suggestSideboard = async (
   if (!deckId) return { guide: null, learned: null };
   const { opponentArchetypeId } = parsed.data;
   const decks = await deps.decks.list();
-  const deck = decks.find((d) => d.id === deckId);
-  const family = new Set([
-    deckId,
-    ...(deck?.archetypeId ? decks.filter((d) => d.archetypeId === deck.archetypeId).map((d) => d.id) : []),
-  ]);
+  const format = deps.formatOf(opponentArchetypeId) ?? decks.find((d) => d.id === deckId)?.format ?? 'other';
   const archetypeOf = (m: Match) => {
     if (m.opponentArchetypeId) return m.opponentArchetypeId;
     const cards = [...new Set(m.games.flatMap((g) => g.opponentCardsSeen))];
@@ -186,7 +187,8 @@ export const suggestSideboard = async (
   };
   const guide = (await deps.guides.find(deckId, opponentArchetypeId)) ?? null;
   const learned = learnSideboardPlan(await deps.matches.list(), {
-    deckIds: family,
+    deckIds: sameDeckIds(decks, deckId),
+    format,
     archetypeId: opponentArchetypeId,
     archetypeOf,
   });

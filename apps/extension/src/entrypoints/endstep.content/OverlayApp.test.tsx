@@ -521,7 +521,7 @@ describe('<OverlayApp />', () => {
     expect(onOpenDashboard).toHaveBeenCalledTimes(1);
   });
 
-  it("the player's archetype correction drives the guide, comes first after the match and resets next match", async () => {
+  it("the player's archetype correction drives the guide, is kept with the match, comes first after it and resets next match", async () => {
     const user = userEvent.setup();
     const game = gameStore({
       gameNumber: 2,
@@ -535,6 +535,7 @@ describe('<OverlayApp />', () => {
       guide: null,
       learned: null,
     }));
+    const choose = vi.fn();
     let pendingValue: { matchId: string; opponentCards: string[] } | null = null;
     let notify: ((v: typeof pendingValue) => void) | undefined;
     const store = {
@@ -552,7 +553,7 @@ describe('<OverlayApp />', () => {
         game={game.store}
         catalogue={catalogue}
         sideboard={{ suggest: active }}
-        confirmation={{ store, confirm: vi.fn(), dismiss: vi.fn() }}
+        confirmation={{ store, confirm: vi.fn(), dismiss: vi.fn(), choose }}
         language={languagePort().port}
         languages={['en-US']}
         preference={preference()}
@@ -565,6 +566,7 @@ describe('<OverlayApp />', () => {
       expect(active).toHaveBeenCalledWith({ deckId: null, opponentArchetypeId: 'modern-burn' }),
     );
     expect(screen.getByRole('region', { name: 'Opponent' })).toHaveTextContent('Set by you');
+    expect(choose).toHaveBeenLastCalledWith('modern-burn'); // kept with the match (ADR-0030)
 
     // Match over: the question offers the player's choice first.
     game.push(null);

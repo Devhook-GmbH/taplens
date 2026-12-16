@@ -1,5 +1,6 @@
 import '../lib/zod-jitless';
 import {
+  archetypeFormat,
   CardEntrySchema,
   createBackup,
   currentList,
@@ -335,15 +336,17 @@ export default defineBackground({
       return result;
     });
     onMessage('deck:match-live', ({ data }) => recognizeLive(data, { decks }));
-    onMessage('sideboard:suggest', async ({ data }) =>
-      suggestSideboard(data, {
+    onMessage('sideboard:suggest', async ({ data }) => {
+      const { catalogue, classifier } = await catalogueInUse();
+      return suggestSideboard(data, {
         decks,
         guides,
         matches,
-        classifier: (await catalogueInUse()).classifier,
+        classifier,
+        formatOf: (id) => archetypeFormat(catalogue, id),
         activeDeckId: () => activeDeckId.getValue(),
-      }),
-    );
+      });
+    });
     onMessage('matches:list', () => matches.list());
     onMessage('match:set-archetype', async ({ data }) => {
       const match = await matches.get(data.id);

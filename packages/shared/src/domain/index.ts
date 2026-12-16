@@ -2,6 +2,7 @@ export * from './admin.ts';
 export * from './archetype-estimator.ts';
 export * from './bug-report.ts';
 export * from './client-deck.ts';
+export * from './deck-fingerprint.ts';
 export * from './deck-lists.ts';
 export * from './deck-recognition.ts';
 export * from './deck-sync.ts';

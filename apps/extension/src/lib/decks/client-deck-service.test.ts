@@ -1,4 +1,4 @@
-import { type Deck, type Match, MetagameClassifier } from '@taplens/shared';
+import { archetypeFormat, type Deck, type Match, MetagameClassifier } from '@taplens/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { seedCatalogue } from '../metagame/seed';
 import { captureClientDeck, recognizeLive, suggestSideboard } from './client-deck-service';
@@ -131,7 +131,8 @@ describe('recognizeLive', () => {
 
 describe('suggestSideboard', () => {
   const plan = { in: [{ name: 'Prismatic Strands', count: 2 }], out: [{ name: 'Preordain', count: 2 }] };
-  const match = (i: number, over: Partial<Match> = {}): Match => ({
+  const other = { in: [{ name: 'Pyroblast', count: 2 }], out: [{ name: 'Ponder', count: 2 }] };
+  const match = (i: number, over: Partial<Match> = {}, sided = plan): Match => ({
     id: id(100 + i),
     startedAt: `2026-12-0${i}T10:00:00.000Z`,
     format: 'pauper',
@@ -142,7 +143,7 @@ describe('suggestSideboard', () => {
         onThePlay: true,
         opponentCardsSeen: ['Goblin Bushwhacker', 'Fireblast', 'Chain Lightning'],
       },
-      { number: 2, onThePlay: false, opponentCardsSeen: [], sideboardPlan: plan },
+      { number: 2, onThePlay: false, opponentCardsSeen: [], sideboardPlan: sided },
     ],
     ...over,
   });
@@ -178,14 +179,36 @@ describe('suggestSideboard', () => {
       ]),
     },
     classifier,
+    formatOf: (archetypeId: string) => archetypeFormat(seedCatalogue, archetypeId),
     activeDeckId: async () => '',
     ...over,
   });
 
-  it('learns the usual swaps from the deck family against the archetype (confirmed or estimated)', async () => {
+  it('remembers the matchup strictly: this deck (and its saved copies), its format, that archetype', async () => {
+    const tuned = {
+      id: id(10),
+      name: 'Flicker (other sideboard)',
+      format: 'pauper' as const,
+      archetypeId: 'pauper-azorius-ephemerate',
+      mainboard: EPHEMERATE,
+      sideboard: [{ name: 'Hydroblast', count: 3 }],
+      createdAt: TS,
+      updatedAt: TS,
+    };
+    const deps = base();
+    deps.decks = repo([...(await deps.decks.list()), tuned]);
+    deps.matches = {
+      list: vi.fn(async () => [
+        match(1),
+        match(2, { deckId: id(9) }), // a saved copy of the same deck (same cards): the same deck
+        match(3, { opponentArchetypeId: 'pauper-affinity' }), // another matchup
+        match(4, { deckId: id(10) }, other), // another tuning of the main deck: its own memory
+        match(5, { format: 'modern' }, other), // another format
+      ]),
+    };
     const suggestion = await suggestSideboard(
       { deckId: id(1), opponentArchetypeId: 'pauper-kuldotha-red' },
-      base(),
+      deps,
     );
     expect(suggestion.guide).toBeNull();
     expect(suggestion.learned).toEqual({
@@ -193,6 +216,31 @@ describe('suggestSideboard', () => {
       in: [{ name: 'Prismatic Strands', count: 2, matches: 2 }],
       out: [{ name: 'Preordain', count: 2, matches: 2 }],
     });
+    // The other tuning has its own memory, learnt from its own match only.
+    expect(
+      (await suggestSideboard({ deckId: id(10), opponentArchetypeId: 'pauper-kuldotha-red' }, deps)).learned
+        ?.in,
+    ).toEqual([{ name: 'Pyroblast', count: 2, matches: 1 }]);
+  });
+
+  it('takes the format from the archetype, else the deck; unknown format ⇒ no memory', async () => {
+    const formatOf = vi.fn(() => undefined);
+    const fromDeck = await suggestSideboard(
+      { deckId: id(1), opponentArchetypeId: 'pauper-kuldotha-red' },
+      base({ formatOf }),
+    );
+    expect(formatOf).toHaveBeenCalledWith('pauper-kuldotha-red');
+    expect(fromDeck.learned?.matches).toBe(2);
+    const unknown = await suggestSideboard(
+      { deckId: id(77), opponentArchetypeId: 'pauper-kuldotha-red' },
+      base({ formatOf }),
+    );
+    expect(unknown.learned).toBeNull();
+    const modern = await suggestSideboard(
+      { deckId: id(1), opponentArchetypeId: 'pauper-kuldotha-red' },
+      base({ formatOf: () => 'modern' }),
+    );
+    expect(modern.learned).toBeNull();
   });
 
   it('returns the saved guide, falls back to the popup deck, and nothing without a deck or input', async () => {
