@@ -57,6 +57,8 @@ export const en = {
   badgeRevisionHint: '{added} cards in and {removed} out, compared with your saved deck',
   signatureCard: 'Signature card: typical of {archetype}, the likely archetype',
   revealedCard: 'revealed',
+  guideTitle: 'Your guide',
+  guideNotes: 'Notes',
   learnedTitle: 'Your last swaps vs {archetype}',
   learnedFrom: 'Recorded matches: {n}',
   noPlanYet: 'No saved plan vs {archetype} yet — swaps here are saved automatically.',

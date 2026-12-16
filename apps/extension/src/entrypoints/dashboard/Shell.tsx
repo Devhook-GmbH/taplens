@@ -1,5 +1,5 @@
 import type { Locale } from '@taplens/shared/i18n';
-import { LensIcon } from '@taplens/ui';
+import { LensIcon, PublisherMark } from '@taplens/ui';
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
 import type { ExtensionMessages } from '../../locales';
 
@@ -133,7 +133,9 @@ const SidebarContent = ({
       <footer className="mt-auto space-y-1.5 border-t border-ink-50/8 px-5 py-4 text-xs text-ink-300">
         <p>
           {before}
+          {/* The publisher's mark and name (configuration), one link to its site (ADR-0037). */}
           <External href={about.companyUrl} s={s}>
+            <PublisherMark className="mr-2 size-3.5 shrink-0 text-ink-100" />
             {about.companyName}
           </External>
           {after}

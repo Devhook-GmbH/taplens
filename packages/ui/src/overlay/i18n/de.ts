@@ -59,6 +59,8 @@ export const de: OverlayLabels = {
   badgeRevisionHint: '{added} Karten rein und {removed} raus gegenüber deinem gespeicherten Deck',
   signatureCard: 'Typische Karte von {archetype}, dem wahrscheinlichen Archetyp',
   revealedCard: 'aufgedeckt',
+  guideTitle: 'Dein Guide',
+  guideNotes: 'Notizen',
   learnedTitle: 'Deine letzten Wechsel gegen {archetype}',
   learnedFrom: 'Erfasste Matches: {n}',
   noPlanYet: 'Noch kein gespeicherter Plan gegen {archetype}: Wechsel hier werden automatisch gespeichert.',

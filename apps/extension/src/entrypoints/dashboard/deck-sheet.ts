@@ -8,7 +8,7 @@ import {
   matchupPlan,
 } from '@taplens/shared';
 import { interpolate } from '@taplens/shared/i18n';
-import type { PdfBlock, PdfCellLine, PdfListItem, PdfOptions } from '@taplens/shared/pdf';
+import type { PdfBlock, PdfCellLine, PdfListItem, PdfMark, PdfOptions } from '@taplens/shared/pdf';
 import type { ExtensionMessages } from '../../locales';
 
 type Strings = ExtensionMessages['dashboard'];
@@ -29,15 +29,15 @@ const split = (heading: string, entries: readonly CardEntry[], n: number): PdfLi
 export interface SheetContext {
   readonly archetypeName: (id: string) => string;
   readonly date: string;
-  /** Who publishes TapLens, as the footer credits it ("by …"). */
-  readonly publisher: string;
+  /** Who publishes TapLens (configuration), credited and linked in every footer with its mark. */
+  readonly publisher: { readonly name: string; readonly url: string; readonly mark?: PdfMark };
 }
 
 /**
  * The deck sheet for a tournament (ADR-0036): page 1 the decklist (main deck in two columns, the
  * sideboard in the third; three columns without a sideboard), page 2 the sideboard guide as a table,
- * one row per matchup of the deck in its format. The TapLens mark heads every page, the publisher
- * credit closes it.
+ * one row per matchup of the deck in its format. The TapLens mark heads every page; the publisher's
+ * mark and name close it, as a link to the publisher (ADR-0037).
  */
 export const deckSheet = (
   deck: Deck,
@@ -100,20 +100,15 @@ export const deckSheet = (
       title: deck.name,
       header: { brand: 'TapLens', caption: `${deck.name} · ${format}` },
       footer: {
-        left: interpolate(s.pdfBy, { publisher: ctx.publisher }),
+        credit: {
+          prefix: (s.builtBy.split('{company}')[0] ?? '').trim(),
+          name: ctx.publisher.name,
+          url: ctx.publisher.url,
+          ...(ctx.publisher.mark ? { mark: ctx.publisher.mark } : {}),
+        },
         right: (page, pages) =>
           interpolate(s.pdfPage, { date: ctx.date, page: String(page), pages: String(pages) }),
       },
     },
   };
 };
-
-/** The publisher's name without its legal form ("Example S.r.l." → "Example"), for the credit line. */
-export const publisherName = (company: string): string =>
-  company
-    .trim()
-    .replace(
-      /[\s,]+(s\.?\s?r\.?\s?l\.?s?|s\.?\s?p\.?\s?a\.?|s\.?a\.?s\.?|ltd\.?|llc|inc\.?|gmbh|sarl|plc)$/i,
-      '',
-    )
-    .trim() || company.trim();

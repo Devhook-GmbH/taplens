@@ -18,13 +18,14 @@ import {
 } from '@taplens/shared';
 import { interpolate } from '@taplens/shared/i18n';
 import { isOtherArchetype } from '@taplens/shared/other-archetype';
-import type { PdfBlock, PdfOptions } from '@taplens/shared/pdf';
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { Select } from '../../components/Select';
 import type { GuideInput, GuideSaveResult } from '../../lib/decks/guide-service';
 import type { ExtensionMessages } from '../../locales';
 import { CardPicker } from './CardPicker';
-import { deckSheet, publisherName } from './deck-sheet';
+import { downloadDeckPdf, loadPdfWriter, type PdfLoader } from './deck-pdf';
+
+export type { PdfLoader } from './deck-pdf';
 
 type Strings = ExtensionMessages['dashboard'];
 
@@ -34,12 +35,6 @@ export interface GuidesApi {
   saveGuide(input: GuideInput): Promise<GuideSaveResult>;
   deleteGuide(id: string): Promise<void>;
 }
-
-/** The PDF writer is loaded only when a PDF is requested (separate chunk). */
-export type PdfLoader = () => Promise<{
-  buildTextPdf: (blocks: readonly PdfBlock[], options?: PdfOptions) => Uint8Array;
-}>;
-const loadPdfWriter: PdfLoader = () => import('@taplens/shared/pdf');
 
 type Matchups = { status: 'loading' } | { status: 'error' } | ({ status: 'ready' } & DeckMatchups);
 
@@ -69,6 +64,8 @@ export const GuidesPanel = ({
   api,
   formatDate,
   publisher,
+  publisherUrl,
+  initialDeckId,
   loadPdf = loadPdfWriter,
 }: {
   strings: Strings;
@@ -77,15 +74,20 @@ export const GuidesPanel = ({
   archetypes: readonly Archetype[];
   api: GuidesApi;
   formatDate: (date: Date) => string;
-  /** The publisher as configured (legal form dropped for the PDF credit). */
+  /** The publisher as configured: credited and linked, with its mark, in the PDF footer. */
   publisher: string;
+  publisherUrl: string;
+  /** The deck to open on (a deck's detail in Decks); its format comes with it. */
+  initialDeckId?: string;
   loadPdf?: PdfLoader;
 }) => {
   const ids = { heading: useId(), editor: useId(), notes: useId(), balance: useId() };
   const ordered = useMemo(() => byRecency(decks, matches), [decks, matches]);
   const formats = useMemo(() => [...new Set(ordered.map((d) => d.format))], [ordered]);
-  const [format, setFormat] = useState<Format | ''>('');
-  const [deckId, setDeckId] = useState('');
+  const [format, setFormat] = useState<Format | ''>(
+    () => decks.find((d) => d.id === initialDeckId)?.format ?? '',
+  );
+  const [deckId, setDeckId] = useState(initialDeckId ?? '');
   const activeFormat = format && formats.includes(format) ? format : (formats[0] ?? '');
   const inFormat = useMemo(() => ordered.filter((d) => d.format === activeFormat), [ordered, activeFormat]);
   const deck = inFormat.find((d) => d.id === deckId) ?? inFormat[0];
@@ -125,11 +127,27 @@ export const GuidesPanel = ({
       setMatchups({ status: 'error' });
     }
   }, [api, shownId]);
+  // A deck's own cards fill the pickers at once: they never depend on its plans loading (a failed
+  // load left them empty, "This deck has no sideboard", for a deck that has one).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset only when the shown deck changes.
   useEffect(() => {
     setMatchups({ status: 'loading' });
     setArchetypeId('');
     setResult(null);
+    setInRows(deck ? pickerFor(deck.sideboard, []) : []);
+    setOutRows(deck ? pickerFor(currentList(deck), []) : []);
+    setNotes('');
     void refresh();
+  }, [refresh]);
+
+  // Back from the game tab: sideboarding confirmed meanwhile shows at once (ADR-0037). The editor keeps
+  // what the player is typing; only the table and the PDF data refresh.
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void refresh();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
   }, [refresh]);
 
   /** Loads a matchup into the editor: its saved guide, else its latest recorded swaps, else nothing. */
@@ -146,11 +164,13 @@ export const GuidesPanel = ({
     [deck],
   );
   // First the most recent matchup with a plan, else the first archetype faced, else the first listed.
+  // Plans that could not be loaded still leave the editor usable: the catalogue's archetypes.
   useEffect(() => {
-    if (matchups.status !== 'ready' || archetypeId) return;
-    const first = matchups.faced.find((id) => matchups.plans.some((p) => p.archetypeId === id));
-    const start = first ?? matchups.plans[0]?.archetypeId ?? matchups.faced[0] ?? options[0]?.value;
-    if (start) load(start, matchups.plans);
+    if (matchups.status === 'loading' || archetypeId) return;
+    const ready = matchups.status === 'ready' ? matchups : { faced: [], plans: [] };
+    const first = ready.faced.find((id) => ready.plans.some((p) => p.archetypeId === id));
+    const start = first ?? ready.plans[0]?.archetypeId ?? ready.faced[0] ?? options[0]?.value;
+    if (start) load(start, ready.plans);
   }, [matchups, archetypeId, options, load]);
 
   const pick = (side: 'in' | 'out') => (card: string, delta: 1 | -1) => {
@@ -177,19 +197,13 @@ export const GuidesPanel = ({
 
   const downloadPdf = async () => {
     if (!deck) return;
-    const { buildTextPdf } = await loadPdf();
-    const sheet = deckSheet(deck, plans, s, {
+    await downloadDeckPdf(deck, plans, s, {
       archetypeName: name,
-      date: formatDate(new Date()),
-      publisher: publisherName(publisher),
+      formatDate,
+      publisher,
+      publisherUrl,
+      loadPdf,
     });
-    const bytes = buildTextPdf(sheet.blocks, sheet.options);
-    const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/pdf' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${deck.name.replace(/[^\w-]+/g, '-').toLowerCase() || 'deck'}.pdf`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 0);
   };
 
   const warning = (w: PlanWarning) =>

@@ -30,17 +30,21 @@ import {
 } from '../lib/db/migration-guard';
 import {
   captureClientDeck,
+  forgetLiveSwap,
+  type LiveSwapStorage,
   listDeckMatchups,
   recognizeLive,
+  recordLiveSwap,
   suggestSideboard,
 } from '../lib/decks/client-deck-service';
 import { decksToRead, markDecksRead } from '../lib/decks/deck-index';
 import { syncDeckLibrary } from '../lib/decks/deck-library-sync';
 import { importDeck } from '../lib/decks/deck-service';
 import { buildGuide } from '../lib/decks/guide-service';
+import { liveSideboardSwaps } from '../lib/decks/live-swaps-storage';
 import { enrichCompletedMatch } from '../lib/decks/match-enrichment';
 import { buildSnapshot, DiagnosticLogger } from '../lib/diagnostics/logger';
-import { ACCOUNT_SYNC, env } from '../lib/env';
+import { ACCOUNT_SYNC, BUILD_ID, env } from '../lib/env';
 import { StorageFullError } from '../lib/errors';
 import { onMessage } from '../lib/messaging';
 import { CatalogueSync, loadBundledCatalogue } from '../lib/metagame/catalogue-sync';
@@ -73,6 +77,8 @@ const RemovedCardsSchema = z.array(CardEntrySchema).check(z.maxLength(30));
 export default defineBackground({
   type: 'module',
   main() {
+    // First, so even a page of another build gets an answer it can act on (ADR-0037).
+    onMessage('runtime:build', () => BUILD_ID);
     // Zero data loss across updates: a copy of the user's data is saved before any schema upgrade,
     // and rows an upgrade lost are put back from it (migration-guard.ts).
     const db: TapLensDatabase = new TapLensDatabase('taplens', {
@@ -92,6 +98,7 @@ export default defineBackground({
       }),
     });
     const logger = new DiagnosticLogger(db);
+    const liveSwaps: LiveSwapStorage = liveSideboardSwaps;
     const matches = new DexieMatchRepository(db, (id, issues) => {
       void logger.log(
         'warn',
@@ -191,6 +198,8 @@ export default defineBackground({
         }
         await matches.save(enriched.match);
         changed('matches', [data.id]);
+        // Saved with its sideboarding: the live stand-in (ADR-0037) is no longer needed.
+        await forgetLiveSwap(data.id, liveSwaps).catch(() => undefined);
       } catch (error) {
         if (error instanceof StorageFullError) {
           await logger.log('error', 'storage.quota-exceeded', 'match not saved: storage quota exceeded');
@@ -314,7 +323,11 @@ export default defineBackground({
         matches,
         classifier,
         formatOf: (id) => archetypeFormat(catalogue, id),
+        live: liveSwaps,
       });
+    });
+    onMessage('sideboard:observed', async ({ data }) => {
+      await recordLiveSwap(data, { storage: liveSwaps, now: () => new Date() }).catch(() => undefined);
     });
     onMessage('guide:save', async ({ data }) => {
       const result = buildGuide(data, await decks.get(data.deckId), {

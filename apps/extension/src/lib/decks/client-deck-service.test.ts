@@ -7,7 +7,16 @@ import {
 } from '@taplens/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { seedCatalogue } from '../metagame/seed';
-import { captureClientDeck, listDeckMatchups, recognizeLive, suggestSideboard } from './client-deck-service';
+import {
+  captureClientDeck,
+  forgetLiveSwap,
+  type LiveSwapStorage,
+  listDeckMatchups,
+  MAX_LIVE_SWAPS,
+  recognizeLive,
+  recordLiveSwap,
+  suggestSideboard,
+} from './client-deck-service';
 
 const classifier = new MetagameClassifier(seedCatalogue);
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -459,5 +468,125 @@ describe('listDeckMatchups (the dashboard Sideboard view, ADR-0036)', () => {
   it('answers nothing for an invalid or unknown deck id', async () => {
     for (const raw of [42, '', 'x'.repeat(65), id(99)])
       expect(await listDeckMatchups(raw, deps([match(1)]))).toEqual({ faced: [], plans: [] });
+  });
+});
+
+describe('live sideboarding (match in progress, ADR-0037)', () => {
+  const memory = (initial: unknown = null) => {
+    let value = initial;
+    const storage: LiveSwapStorage & { value: () => unknown } = {
+      getValue: vi.fn(async () => value),
+      setValue: vi.fn(async (next) => {
+        value = next;
+      }),
+      value: () => value,
+    };
+    return storage;
+  };
+  const flicker: Deck = {
+    id: id(1),
+    name: 'Flicker',
+    format: 'pauper',
+    mainboard: EPHEMERATE,
+    sideboard: [{ name: 'Prismatic Strands', count: 3 }],
+    createdAt: TS,
+    updatedAt: TS,
+  };
+  const swap = (over: Record<string, unknown> = {}) => ({
+    matchId: id(700),
+    deckId: id(1),
+    format: 'pauper',
+    opponentArchetypeId: 'pauper-kuldotha-red',
+    game: 2,
+    in: [{ name: 'Prismatic Strands', count: 3 }],
+    out: [{ name: 'Mulldrifter', count: 3 }],
+    ...over,
+  });
+  const now = () => new Date('2026-12-16T12:00:00.000Z');
+  const deps = (matches: Match[], live: LiveSwapStorage) => ({
+    decks: repo([flicker]),
+    guides: { listForDeck: vi.fn(async () => []) },
+    matches: { list: vi.fn(async () => matches) },
+    classifier,
+    formatOf: (archetypeId: string) => archetypeFormat(seedCatalogue, archetypeId),
+    live,
+  });
+
+  it('shows a confirmed sideboarding in the matchup plans at once, before the match is saved', async () => {
+    const live = memory();
+    expect(await recordLiveSwap(swap(), { storage: live, now })).toBe(true);
+    const result = await listDeckMatchups(id(1), deps([], live));
+    expect(result.faced).toEqual(['pauper-kuldotha-red']);
+    expect(result.plans).toEqual([
+      {
+        archetypeId: 'pauper-kuldotha-red',
+        guide: null,
+        learned: {
+          matches: 1,
+          in: [{ name: 'Prismatic Strands', count: 3, matches: 1 }],
+          out: [{ name: 'Mulldrifter', count: 3, matches: 1 }],
+        },
+      },
+    ]);
+  });
+
+  it('is replaced by the saved match: never counted twice, then forgotten', async () => {
+    const live = memory();
+    await recordLiveSwap(swap(), { storage: live, now });
+    const saved: Match = {
+      id: id(700),
+      startedAt: '2026-12-16T11:00:00.000Z',
+      format: 'pauper',
+      deckId: id(1),
+      opponentArchetypeId: 'pauper-kuldotha-red',
+      result: 'win',
+      games: [
+        { number: 1, onThePlay: true, opponentCardsSeen: [] },
+        {
+          number: 2,
+          onThePlay: false,
+          opponentCardsSeen: [],
+          sideboardPlan: {
+            in: [{ name: 'Prismatic Strands', count: 2 }],
+            out: [{ name: 'Mulldrifter', count: 2 }],
+          },
+        },
+      ],
+    };
+    const result = await listDeckMatchups(id(1), deps([saved], live));
+    expect(result.plans[0]?.learned).toMatchObject({ matches: 1, in: [{ count: 2 }] });
+    await forgetLiveSwap(id(700), live);
+    expect(live.value()).toEqual([]);
+    await forgetLiveSwap(id(701), live); // nothing to forget: nothing written
+    expect(live.setValue).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the latest choice per match, a bounded number of matches', async () => {
+    const live = memory();
+    await recordLiveSwap(swap(), { storage: live, now });
+    await recordLiveSwap(swap({ game: 3, in: [{ name: 'Prismatic Strands', count: 1 }] }), {
+      storage: live,
+      now,
+    });
+    expect(live.value()).toEqual([expect.objectContaining({ game: 3, at: '2026-12-16T12:00:00.000Z' })]);
+    for (let i = 0; i < MAX_LIVE_SWAPS + 3; i++)
+      await recordLiveSwap(swap({ matchId: id(710 + i) }), { storage: live, now });
+    expect(live.value()).toHaveLength(MAX_LIVE_SWAPS);
+  });
+
+  it('ignores a kept deck, an unknown format, invalid input, and unreadable storage', async () => {
+    const live = memory('corrupt');
+    for (const raw of [
+      swap({ in: [], out: [] }),
+      swap({ format: 'other' }),
+      swap({ matchId: 'not-a-uuid' }),
+      swap({ game: 1 }),
+      swap({ extra: true }),
+      null,
+    ])
+      expect(await recordLiveSwap(raw, { storage: live, now })).toBe(false);
+    expect(live.setValue).not.toHaveBeenCalled();
+    // A corrupt stored value reads as "nothing live": plans still load.
+    expect(await listDeckMatchups(id(1), deps([], live))).toEqual({ faced: [], plans: [] });
   });
 });

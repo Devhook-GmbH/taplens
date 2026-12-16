@@ -5,7 +5,8 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { browser } from 'wxt/browser';
 import { accountApi } from '../../lib/account/account-client';
-import { ACCOUNT_SYNC, env } from '../../lib/env';
+import { checkBackgroundBuild } from '../../lib/build-check';
+import { ACCOUNT_SYNC, BUILD_ID, env } from '../../lib/env';
 import { browserLanguages, type LanguagePreference } from '../../lib/i18n';
 import { sendMessage } from '../../lib/messaging';
 import { useCatalogueArchetypes } from '../../lib/metagame/use-archetypes';
@@ -28,6 +29,13 @@ const api: DashboardApi = {
   setMatchDeck: (input) => sendMessage('match:set-deck', input),
   renameDeck: (input) => sendMessage('deck:rename', input),
   setRevisionRemoved: (input) => sendMessage('deck:revision-set-removed', input),
+};
+
+/** Same build as the background? (ADR-0037) Reloading the extension restarts it; this tab closes. */
+const build = {
+  check: () => checkBackgroundBuild(() => sendMessage('runtime:build', undefined), BUILD_ID),
+  reloadExtension: () => browser.runtime.reload(),
+  reloadPage: () => location.reload(),
 };
 
 const loadCatalogue = () => sendMessage('metagame:catalogue', undefined);
@@ -58,6 +66,7 @@ const Page = () => (
     language={localePreference as LanguagePreference}
     languages={languages}
     about={about}
+    build={build}
     theme={themePreference}
     {...(account ? { account } : {})}
   />

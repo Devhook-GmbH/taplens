@@ -46,6 +46,8 @@ export type DeckLibrarySyncResult =
 
 /** Typed RPC between content script / popup and the background service worker. */
 interface ProtocolMap {
+  /** The background's build id (ADR-0037): pages check they talk to the same build. */
+  'runtime:build'(): string;
   'match:save'(match: Match): void;
   /** The overlay's header logo: opens the dashboard in a new tab, next to the game. */
   'dashboard:open'(): void;
@@ -67,6 +69,8 @@ interface ProtocolMap {
   'deck:match-live'(input: unknown): ResolvedDeck | null;
   /** Between games: the player's guide and their learnt swaps for (deck, opponent archetype). */
   'sideboard:suggest'(input: { deckId: string | null; opponentArchetypeId: string }): SideboardSuggestion;
+  /** The player just confirmed their sideboarding (match in progress): remembered at once. Re-validated. */
+  'sideboard:observed'(input: unknown): void;
   'matches:list'(): Match[];
   'match:delete'(id: string): void;
   /** The player confirmed the opponent archetype after a match (feeds charts and opt-in telemetry). */

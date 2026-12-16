@@ -1,8 +1,9 @@
 import type { Deck, MatchupPlan } from '@taplens/shared';
 import type { PdfBlock } from '@taplens/shared/pdf';
+import { PUBLISHER_MARK } from '@taplens/ui';
 import { describe, expect, it } from 'vitest';
 import { extensionMessages } from '../../locales';
-import { deckSheet, publisherName } from './deck-sheet';
+import { deckSheet } from './deck-sheet';
 
 const s = extensionMessages.en.dashboard;
 const TS = '2026-12-01T00:00:00.000Z';
@@ -42,7 +43,7 @@ const names: Record<string, string> = { 'modern-burn': 'Burn', 'modern-tron': 'T
 const ctx = {
   archetypeName: (id: string) => names[id] ?? id,
   date: '13 December 2026',
-  publisher: 'Example',
+  publisher: { name: 'Example S.r.l.', url: 'https://company.example.test', mark: PUBLISHER_MARK },
 };
 
 const only = <K extends PdfBlock['kind']>(blocks: PdfBlock[], kind: K) =>
@@ -116,19 +117,13 @@ describe('deckSheet (the tournament PDF, ADR-0036)', () => {
     const { options } = deckSheet(deck, plans, s, ctx);
     expect(options.title).toBe('Mono Red');
     expect(options.header).toEqual({ brand: 'TapLens', caption: 'Mono Red · Modern' });
-    expect(options.footer?.left).toBe('by Example');
+    // The publisher's full name (configuration), its mark, a link to its site (ADR-0037).
+    expect(options.footer?.credit).toEqual({
+      prefix: 'Built by',
+      name: 'Example S.r.l.',
+      url: 'https://company.example.test',
+      mark: PUBLISHER_MARK,
+    });
     expect(options.footer?.right?.(2, 2)).toBe('13 December 2026 · Page 2 of 2');
-  });
-});
-
-describe('publisherName', () => {
-  it('drops the legal form, keeps the name', () => {
-    expect(publisherName('Example S.r.l.')).toBe('Example');
-    expect(publisherName('Example SRL')).toBe('Example');
-    expect(publisherName('Example s.p.a.')).toBe('Example');
-    expect(publisherName('Example, Inc.')).toBe('Example');
-    expect(publisherName('Example GmbH')).toBe('Example');
-    expect(publisherName(' Example ')).toBe('Example');
-    expect(publisherName('Ltd')).toBe('Ltd');
   });
 });

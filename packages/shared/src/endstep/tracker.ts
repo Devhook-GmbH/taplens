@@ -13,6 +13,8 @@ export interface GameSnapshot {
   readonly gameNumber: number;
   readonly onThePlay: boolean;
   readonly phase: 'playing' | 'between';
+  /** The match's own id (the one it is saved under): live swaps are keyed by it (ADR-0037). */
+  readonly matchId: string;
   /** Opponent cards seen across the whole match so far, played or revealed (first seen first). */
   readonly opponentCards: readonly string[];
   /**
@@ -418,6 +420,7 @@ export class EndstepMatchTracker {
     const gameNumber = playing ? last.number : last.number + 1;
     const swaps = this.swapsUpTo(gameNumber);
     return {
+      matchId: match.id,
       gameNumber,
       onThePlay: last.onThePlay,
       phase: playing ? 'playing' : 'between',

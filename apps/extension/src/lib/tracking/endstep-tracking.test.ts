@@ -81,6 +81,7 @@ describe('endstep.cc tracking (bridge → detector → tracker → local history
       messages: [{ kind: 'card-public', seat: '1', card: 'Opt' }],
     });
     expect(tracking.game.current).toEqual({
+      matchId: '00000000-0000-4000-8000-000000000042',
       format: 'other',
       gameNumber: 1,
       onThePlay: false,

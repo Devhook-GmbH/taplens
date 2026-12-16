@@ -59,6 +59,8 @@ export const it: OverlayLabels = {
   badgeRevisionHint: '{added} carte dentro e {removed} fuori rispetto al mazzo salvato',
   signatureCard: 'Carta tipica di {archetype}, l’archetipo probabile',
   revealedCard: 'rivelata',
+  guideTitle: 'La tua guida',
+  guideNotes: 'Note',
   learnedTitle: 'I tuoi ultimi cambi contro {archetype}',
   learnedFrom: 'Partite registrate: {n}',
   noPlanYet:

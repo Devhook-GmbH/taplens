@@ -10,6 +10,7 @@ import { MetagameCatalogueSchema } from '@taplens/shared/metagame';
 import { serializeCatalogue } from '@taplens/shared/metagame/build';
 import { overlayLabels } from '@taplens/ui/i18n';
 import { defineConfig } from 'wxt';
+import { computeBuildId } from './build-id';
 import {
   auditSourceArchive,
   BUILD_ENV_FILE,
@@ -31,6 +32,11 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../
 /** Offline seed of the metagame catalogue (ADR-0019), shipped as data (meta/archetypes.json), not JS. */
 const SEED_CATALOGUE = path.join(repoRoot, 'packages/shared/src/metagame/seed-catalogue.json');
 const buildEnvPath = path.join(repoRoot, BUILD_ENV_FILE);
+let cachedBuildId: string | undefined;
+const buildId = () => {
+  cachedBuildId ??= computeBuildId(repoRoot);
+  return cachedBuildId;
+};
 
 export default defineConfig({
   srcDir: 'src',
@@ -39,7 +45,8 @@ export default defineConfig({
   imports: false,
   // One MV3 code base for every target: Chromium (Chrome/Edge/Brave) and Firefox.
   manifestVersion: 3,
-  vite: () => ({ plugins: [tailwindcss()] }),
+  // The build id (ADR-0037): pages and content scripts check that the background is the same build.
+  vite: () => ({ plugins: [tailwindcss()], define: { __TAPLENS_BUILD_ID__: JSON.stringify(buildId()) } }),
   hooks: {
     // Fail fast before bundling (dev and build). `wxt prepare` (postinstall) needs no configuration.
     'build:before': () => {

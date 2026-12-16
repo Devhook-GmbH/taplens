@@ -116,7 +116,10 @@ export default defineContentScript({
               game={tracking.game}
               library={tracking.library}
               spectator={tracking.spectator}
-              sideboard={{ suggest: (input) => sendMessage('sideboard:suggest', input) }}
+              sideboard={{
+                suggest: (input) => sendMessage('sideboard:suggest', input),
+                observe: (input) => sendMessage('sideboard:observed', input),
+              }}
               catalogue={catalogue}
               confirmation={{
                 store: tracking.confirmation,

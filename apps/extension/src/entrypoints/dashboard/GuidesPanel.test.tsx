@@ -107,6 +107,7 @@ const setup = ({
       api={api}
       formatDate={() => '13 December 2026'}
       publisher="Example S.r.l."
+      publisherUrl="https://company.example.test"
       loadPdf={loadPdf}
     />,
   );
@@ -291,12 +292,65 @@ describe('<GuidesPanel /> plans unreadable', () => {
         api={api}
         formatDate={() => ''}
         publisher="Example"
+        publisherUrl="https://company.example.test"
       />,
     );
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Your plans could not be loaded.');
     await user.click(within(alert).getByRole('button', { name: 'Retry' }));
     expect(await screen.findByRole('table', { name: 'Matchup plans' })).toBeInTheDocument();
+  });
+
+  it('keeps the editor usable when the plans cannot be loaded (regression)', async () => {
+    // A background of another build answered nothing: the editor used to show "This deck has no
+    // sideboard" / "No main deck cards saved" and an empty archetype for a deck that has both.
+    const api: GuidesApi = {
+      listMatchups: vi.fn<GuidesApi['listMatchups']>().mockRejectedValue(new Error('No response')),
+      saveGuide: vi.fn(),
+      deleteGuide: vi.fn(),
+    };
+    render(
+      <GuidesPanel
+        strings={s}
+        decks={[monoRed]}
+        archetypes={seedArchetypes}
+        api={api}
+        formatDate={() => ''}
+        publisher="Example"
+        publisherUrl="https://company.example.test"
+      />,
+    );
+    await screen.findByRole('alert');
+    expect(within(group('In — from your sideboard')).getByText('Kor Firewalker')).toBeInTheDocument();
+    expect(within(group('Out — from your main deck')).getByText('Lava Spike')).toBeInTheDocument();
+    expect(screen.queryByText('This deck has no sideboard.')).not.toBeInTheDocument();
+    // The catalogue's archetypes still fill the editor (one is chosen once the failure is known).
+    await waitFor(() =>
+      expect(screen.getByRole('combobox', { name: 'Opponent archetype' })).not.toHaveTextContent(/^$/),
+    );
+  });
+
+  it('opens on the deck chosen in Decks, in its format', async () => {
+    const api: GuidesApi = {
+      listMatchups: vi.fn(async () => ({ faced: [], plans: [] })),
+      saveGuide: vi.fn(),
+      deleteGuide: vi.fn(),
+    };
+    render(
+      <GuidesPanel
+        strings={s}
+        decks={[monoRed, deadpool]}
+        archetypes={seedArchetypes}
+        api={api}
+        formatDate={() => ''}
+        publisher="Example"
+        publisherUrl="https://company.example.test"
+        initialDeckId={deadpool.id}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Commander', pressed: true })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Deck' })).toHaveTextContent('Deadpool');
+    await waitFor(() => expect(api.listMatchups).toHaveBeenCalledWith(deadpool.id));
   });
 
   it('reports a plan that could not be saved', async () => {
@@ -335,9 +389,12 @@ describe('<GuidesPanel /> PDF', () => {
     const [page1, page2] = [...pdf.matchAll(/stream\n([\s\S]*?)\nendstream/g)].map((m) => m[1] ?? '');
     for (const page of [page1, page2]) {
       expect(page).toContain('(TapLens) Tj');
-      expect(page).toContain('(by Example) Tj');
-      expect(page).toContain(' cm'); // the vector mark
+      // The publisher credit: full configured name, its mark, a link to its site (ADR-0037).
+      expect(page).toContain('(Built by) Tj');
+      expect(page).toContain('(Example S.r.l.) Tj');
+      expect(page?.match(/ cm/g)?.length).toBeGreaterThanOrEqual(2); // the TapLens and publisher marks
     }
+    expect(pdf.match(/\/URI \(https:\/\/company\.example\.test\)/g)).toHaveLength(2);
     expect(page1).toContain('(Mono Red) Tj');
     expect(page1).toContain('(Kor Firewalker) Tj');
     expect(page1).not.toContain('(Sideboard guide) Tj');
@@ -355,6 +412,7 @@ describe('<GuidesPanel /> PDF', () => {
         api={{ listMatchups: vi.fn(), saveGuide: vi.fn(), deleteGuide: vi.fn() }}
         formatDate={() => ''}
         publisher="Example"
+        publisherUrl="https://company.example.test"
       />,
     );
     expect(screen.getByText('Import a deck first, in Decks.')).toBeInTheDocument();

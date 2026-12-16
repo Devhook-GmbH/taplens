@@ -145,11 +145,47 @@ test('Sideboard view: format first, recorded swaps surface, plans picked on the 
   const [page1, page2] = [...pdf.matchAll(/stream\n([\s\S]*?)\nendstream/g)].map((m) => m[1] ?? '');
   for (const page of [page1, page2]) {
     expect(page).toContain('(TapLens) Tj');
-    expect(page).toMatch(/\(by [^)]+\) Tj/);
+    // The publisher credit (configured name, its mark) and its link on every page (ADR-0037).
+    expect(page).toContain('(Built by) Tj');
   }
+  expect(pdf.match(/\/Subtype \/Link .*\/URI \(https:\/\/[^)]+\)/g)).toHaveLength(2);
   expect(page1).toContain('(Main deck \\(28\\)) Tj');
   expect(page1).toContain('(Sideboard \\(5\\)) Tj');
   expect(page2).toContain('(Sideboard guide) Tj');
   expect(page2).toContain('(+3 Kor Firewalker) Tj');
   expect(page2).toMatch(/\(Side out burn spells[^)]*\) Tj/); // wrapped in the Notes column
+});
+
+test('sideboarding confirmed in a match in progress shows in the Sideboard view at once (ADR-0037)', async ({
+  context,
+  extensionId,
+}) => {
+  const dashboard = await context.newPage();
+  await dashboard.goto(`chrome-extension://${extensionId}/dashboard.html#sideboard`);
+  // Same build: no update banner.
+  expect(await rpc<string>(dashboard, 'runtime:build')).toMatch(/^[0-9a-f]{16}$/);
+  const red = await rpc<{ ok: boolean; deck: { id: string } }>(dashboard, 'deck:import', {
+    name: 'Mono Red',
+    format: 'modern',
+    text: '20 Mountain\n4 Lava Spike\n4 Rift Bolt\n\n3 Kor Firewalker\n2 Smash to Smithereens',
+  });
+  expect(red.ok).toBe(true);
+  // What the overlay sends when the player confirms their sideboard before game 2 vs Tron.
+  await rpc(dashboard, 'sideboard:observed', {
+    matchId: '00000000-0000-4000-8000-000000000301',
+    deckId: red.deck.id,
+    format: 'modern',
+    opponentArchetypeId: 'modern-tron',
+    game: 2,
+    in: [{ name: 'Smash to Smithereens', count: 2 }],
+    out: [{ name: 'Lava Spike', count: 2 }],
+  });
+  await dashboard.reload();
+  await expect(dashboard.getByRole('alert')).toHaveCount(0);
+  const table = dashboard.getByRole('table', { name: 'Matchup plans' });
+  const row = table.getByRole('row', { name: /Tron/ });
+  await expect(row).toContainText('+2 Smash to Smithereens');
+  await expect(row).toContainText('−2 Lava Spike');
+  await expect(row).toContainText('From last match');
+  await axe(dashboard);
 });

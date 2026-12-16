@@ -40,8 +40,30 @@ export interface PdfOptions {
   readonly title?: string;
   /** On every page: the mark and `brand` on the left, `caption` on the right. */
   readonly header?: { readonly brand: string; readonly caption?: string };
-  /** On every page: `left`, and on the right what `right` says for the page (1-based) of `pages`. */
-  readonly footer?: { readonly left: string; readonly right?: (page: number, pages: number) => string };
+  /**
+   * On every page: on the left `left`, or the publisher's `credit` (its `prefix`, its mark, its name,
+   * the mark and name a link to `url`); on the right what `right` says for the page (1-based) of `pages`.
+   */
+  readonly footer?: {
+    readonly left?: string;
+    readonly credit?: PdfCredit;
+    readonly right?: (page: number, pages: number) => string;
+  };
+}
+
+/** A filled vector mark: SVG path data (M L H V C Z, absolute or relative) in a width × height box. */
+export interface PdfMark {
+  readonly width: number;
+  readonly height: number;
+  readonly paths: readonly string[];
+}
+
+export interface PdfCredit {
+  readonly prefix?: string;
+  readonly name: string;
+  /** http(s) only; anything else is drawn without a link. */
+  readonly url?: string;
+  readonly mark?: PdfMark;
 }
 
 const PAGE_W = 595;
@@ -156,6 +178,83 @@ export const logoOps = (x: number, y: number, size: number): string => {
     `${LENS} rg ${circle(18.5, 13.5, 3.5)} f`,
     'Q',
   ].join('\n');
+};
+
+const PATH_TOKEN = /[A-Za-z]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g;
+const PATH_ARITY: Readonly<Record<string, number>> = { m: 2, l: 2, h: 1, v: 1, c: 6, z: 0 };
+
+/**
+ * SVG path data as PDF path operators, in the path's own coordinates (the caller's matrix places
+ * them). Supports M L H V C Z, absolute and relative, with implicit repeats; anything else ends it.
+ */
+export const svgPathOps = (d: string): string => {
+  const tokens = d.match(PATH_TOKEN) ?? [];
+  const ops: string[] = [];
+  let i = 0;
+  let command = '';
+  let x = 0;
+  let y = 0;
+  let startX = 0;
+  let startY = 0;
+  const next = () => Number(tokens[i++]);
+  while (i < tokens.length) {
+    const token = tokens[i] as string;
+    if (/^[a-z]$/i.test(token)) {
+      command = token;
+      i++;
+    } else if (!command) break;
+    const lower = command.toLowerCase();
+    const arity = PATH_ARITY[lower];
+    if (arity === undefined) break;
+    if (lower === 'z') {
+      ops.push('h');
+      x = startX;
+      y = startY;
+      continue;
+    }
+    if (i + arity > tokens.length) break;
+    const rel = command === lower;
+    const dx = rel ? x : 0;
+    const dy = rel ? y : 0;
+    if (lower === 'm' || lower === 'l') {
+      x = next() + dx;
+      y = next() + dy;
+      ops.push(`${num(x)} ${num(y)} ${lower === 'm' ? 'm' : 'l'}`);
+      if (lower === 'm') {
+        startX = x;
+        startY = y;
+        command = rel ? 'l' : 'L'; // pairs after a moveto are linetos
+      }
+    } else if (lower === 'h') {
+      x = next() + dx;
+      ops.push(`${num(x)} ${num(y)} l`);
+    } else if (lower === 'v') {
+      y = next() + dy;
+      ops.push(`${num(x)} ${num(y)} l`);
+    } else {
+      const points = [next() + dx, next() + dy, next() + dx, next() + dy, next() + dx, next() + dy];
+      [x, y] = [points[4] as number, points[5] as number];
+      ops.push(`${points.map(num).join(' ')} c`);
+    }
+  }
+  return ops.join(' ');
+};
+
+/** A mark scaled to `size` points high, its top-left corner at (x, y + size), filled with `color`. */
+export const markOps = (mark: PdfMark, x: number, y: number, size: number, color = INK): string => {
+  const s = size / mark.height;
+  return [
+    `q ${num(s)} 0 0 ${num(-s)} ${num(x)} ${num(y + size)} cm`,
+    `${color} rg`,
+    ...mark.paths.map((d) => `${svgPathOps(d)} f`),
+    'Q',
+  ].join('\n');
+};
+
+/** A web link the PDF can carry: http(s) only, ASCII, bounded. */
+const linkUrl = (url: string | undefined): string | null => {
+  if (!url || url.length > 500 || !/^https?:\/\/[\x21-\x7e]+$/.test(url)) return null;
+  return url;
 };
 
 /** Lays out the blocks into pages of PDF operators (header and footer excluded). */
@@ -284,6 +383,18 @@ const layout = (blocks: readonly PdfBlock[], options: PdfOptions): string[][] =>
   return pages;
 };
 
+const CREDIT = { size: 8, mark: 9, gap: 3 } as const;
+
+/** The footer credit's link area, the same on every page (PDF user space). */
+const creditLink = (options: PdfOptions): { rect: number[]; url: string } | null => {
+  const credit = options.footer?.credit;
+  const url = linkUrl(credit?.url);
+  if (!credit || !url) return null;
+  const start = MARGIN + (credit.prefix ? textWidth(credit.prefix, CREDIT.size) + CREDIT.gap : 0);
+  const end = start + (credit.mark ? CREDIT.mark + CREDIT.gap : 0) + textWidth(credit.name, CREDIT.size);
+  return { rect: [start - 1, MARGIN - 3, end + 1, MARGIN + CREDIT.mark], url };
+};
+
 /** Header and footer of one page. */
 const decorations = (options: PdfOptions, page: number, pages: number): string[] => {
   const ops: string[] = [];
@@ -297,7 +408,19 @@ const decorations = (options: PdfOptions, page: number, pages: number): string[]
   }
   if (options.footer) {
     ops.push(lineOp(MARGIN, MARGIN + 12, PAGE_W - MARGIN, MARGIN + 12));
-    ops.push(textOp(MARGIN, MARGIN, 'F1', 8, options.footer.left, MUTED));
+    const credit = options.footer.credit;
+    if (credit) {
+      let x = MARGIN;
+      if (credit.prefix) {
+        ops.push(textOp(x, MARGIN, 'F1', CREDIT.size, credit.prefix, MUTED));
+        x += textWidth(credit.prefix, CREDIT.size) + CREDIT.gap;
+      }
+      if (credit.mark) {
+        ops.push(markOps(credit.mark, x, MARGIN - 1.5, CREDIT.mark, INK));
+        x += CREDIT.mark + CREDIT.gap;
+      }
+      ops.push(textOp(x, MARGIN, 'F2', CREDIT.size, credit.name, INK));
+    } else if (options.footer.left) ops.push(textOp(MARGIN, MARGIN, 'F1', 8, options.footer.left, MUTED));
     const right = options.footer.right?.(page, pages);
     if (right) ops.push(textOp(PAGE_W - MARGIN - textWidth(right, 8), MARGIN, 'F1', 8, right, MUTED));
   }
@@ -317,13 +440,20 @@ export const buildTextPdf = (blocks: readonly PdfBlock[], options: PdfOptions = 
   const regular = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
   const bold = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
   const info = add(`<< /Title (${escapePdf(toWinAnsi(options.title ?? 'TapLens'))}) /Producer (TapLens) >>`);
+  const link = creditLink(options);
   const kids: number[] = [];
   for (const stream of contents) {
     const content = add(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
+    const annots = link
+      ? ` /Annots [${add(
+          `<< /Type /Annot /Subtype /Link /Rect [${link.rect.map(num).join(' ')}] /Border [0 0 0] ` +
+            `/A << /S /URI /URI (${escapePdf(link.url)}) >> >>`,
+        )} 0 R]`
+      : '';
     kids.push(
       add(
         `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_W} ${PAGE_H}] ` +
-          `/Resources << /Font << /F1 ${regular} 0 R /F2 ${bold} 0 R >> >> /Contents ${content} 0 R >>`,
+          `/Resources << /Font << /F1 ${regular} 0 R /F2 ${bold} 0 R >> >> /Contents ${content} 0 R${annots} >>`,
       ),
     );
   }

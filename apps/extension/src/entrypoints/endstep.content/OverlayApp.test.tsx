@@ -12,6 +12,7 @@ import {
   type SizePreference,
 } from './OverlayApp';
 
+const MATCH_ID = '00000000-0000-4000-8000-00000000aa01';
 const catalogue: CataloguePort = { load: async () => seedCatalogue };
 
 const languagePort = (initial = 'auto') => {
@@ -63,6 +64,7 @@ describe('<OverlayApp />', () => {
   it('an odd game state skips the failing step and is reported, never the inert icon', async () => {
     const onError = vi.fn();
     const broken = {
+      matchId: MATCH_ID,
       gameNumber: 1,
       onThePlay: true,
       phase: 'playing',
@@ -202,6 +204,7 @@ describe('<OverlayApp />', () => {
     );
     await screen.findByText('Waiting for a match');
     game.push({
+      matchId: MATCH_ID,
       gameNumber: 2,
       onThePlay: false,
       phase: 'playing',
@@ -215,6 +218,7 @@ describe('<OverlayApp />', () => {
 
   it('between games, looks up the guide for a confident estimate and shows the plan', async () => {
     const game = gameStore({
+      matchId: MATCH_ID,
       gameNumber: 2,
       onThePlay: true,
       phase: 'between',
@@ -254,6 +258,7 @@ describe('<OverlayApp />', () => {
 
   it('asks again when the player comes back to the game tab: a plan edited in the dashboard shows (ADR-0036)', async () => {
     const game = gameStore({
+      matchId: MATCH_ID,
       gameNumber: 2,
       onThePlay: true,
       phase: 'between',
@@ -305,6 +310,7 @@ describe('<OverlayApp />', () => {
 
   it('first time against an archetype: an empty plan between games, then this match’s swaps (ADR-0032)', async () => {
     const between = {
+      matchId: MATCH_ID,
       gameNumber: 2,
       onThePlay: true,
       phase: 'between' as const,
@@ -346,6 +352,7 @@ describe('<OverlayApp />', () => {
       learned: null,
     }));
     const game = gameStore({
+      matchId: MATCH_ID,
       gameNumber: 1,
       onThePlay: true,
       phase: 'playing',
@@ -363,11 +370,19 @@ describe('<OverlayApp />', () => {
       />,
     );
     await screen.findByText('Goblin Guide');
-    game.push({ gameNumber: 2, onThePlay: true, phase: 'between', ownCards: [], opponentCards: ['Island'] });
+    game.push({
+      matchId: MATCH_ID,
+      gameNumber: 2,
+      onThePlay: true,
+      phase: 'between',
+      ownCards: [],
+      opponentCards: ['Island'],
+    });
     await screen.findByText(/Between games/);
     expect(active).not.toHaveBeenCalled();
     active.mockRejectedValueOnce(new Error('background restarting'));
     game.push({
+      matchId: MATCH_ID,
       gameNumber: 2,
       onThePlay: true,
       phase: 'between',
@@ -530,6 +545,7 @@ describe('<OverlayApp />', () => {
   it('estimates nothing without a catalogue, or when it cannot be loaded, and still tracks', async () => {
     for (const port of [undefined, { load: async () => Promise.reject(new Error('gone')) }]) {
       const game = gameStore({
+        matchId: MATCH_ID,
         gameNumber: 1,
         onThePlay: true,
         phase: 'playing',
@@ -575,6 +591,7 @@ describe('<OverlayApp />', () => {
       },
     };
     const game = gameStore({
+      matchId: MATCH_ID,
       gameNumber: 1,
       onThePlay: true,
       phase: 'playing',
@@ -726,6 +743,7 @@ describe('<OverlayApp />', () => {
   it("the player's archetype correction drives the guide, is kept with the match, comes first after it and resets next match", async () => {
     const user = userEvent.setup();
     const game = gameStore({
+      matchId: MATCH_ID,
       gameNumber: 2,
       onThePlay: true,
       phase: 'between',
@@ -781,6 +799,7 @@ describe('<OverlayApp />', () => {
     pendingValue = null;
     act(() => notify?.(null));
     game.push({
+      matchId: MATCH_ID,
       gameNumber: 1,
       onThePlay: true,
       phase: 'playing',
@@ -840,5 +859,128 @@ describe('<OverlayApp />', () => {
     });
     expect(screen.queryByText(/Spectator mode/)).not.toBeInTheDocument();
     expect(screen.getByText('Waiting for a match')).toBeInTheDocument();
+  });
+
+  describe('between games with a plan (ADR-0037)', () => {
+    const between = {
+      matchId: MATCH_ID,
+      gameNumber: 2,
+      onThePlay: true,
+      phase: 'between' as const,
+      ownCards: [],
+      opponentCards: ['Goblin Guide', 'Lava Spike', 'Rift Bolt'],
+      format: 'modern' as const,
+    };
+    const guide = {
+      id: '00000000-0000-4000-8000-0000000000aa',
+      deckId: '00000000-0000-4000-8000-000000000002',
+      opponentArchetypeId: 'modern-burn',
+      plan: { in: [{ name: 'Kor Firewalker', count: 3 }], out: [{ name: 'Opt', count: 3 }] },
+      notes: 'Keep a hand with lifegain.',
+      updatedAt: '2026-12-13T22:00:00.000Z',
+    };
+    const deckStore: OwnDeckStore = {
+      current: {
+        source: 'client',
+        deckId: '00000000-0000-4000-8000-000000000002',
+        name: 'UW Control',
+        format: 'modern',
+        badge: { kind: 'synced' },
+        mainboard: [{ name: 'Opt', count: 4 }],
+      },
+      subscribe(cb) {
+        cb(this.current);
+        return () => undefined;
+      },
+    };
+
+    it('opens a collapsed overlay on the plan, with its notes, and folds it back when the next game starts', async () => {
+      const game = gameStore(between);
+      const collapsed = preference({ getValue: vi.fn(async () => true) });
+      render(
+        <OverlayApp
+          game={game.store}
+          catalogue={catalogue}
+          deck={deckStore}
+          sideboard={{ suggest: vi.fn(async () => ({ guide, learned: null })) }}
+          language={languagePort().port}
+          languages={['en-US']}
+          preference={collapsed}
+        />,
+      );
+      const plan = await screen.findByRole('region', { name: 'Sideboard plan vs Burn' });
+      expect(plan).toHaveTextContent('Your guide');
+      expect(plan).toHaveTextContent('+3Kor Firewalker');
+      expect(plan).toHaveTextContent('Notes');
+      expect(plan).toHaveTextContent('Keep a hand with lifegain.');
+      expect(collapsed.setValue).not.toHaveBeenCalled(); // the saved preference is untouched
+      game.push({ ...between, phase: 'playing' });
+      expect(await screen.findByRole('button', { name: 'Open TapLens' })).toBeInTheDocument();
+    });
+
+    it('never opens by itself during a game, even with remembered swaps', async () => {
+      const learned = { matches: 2, in: [{ name: 'Kor Firewalker', count: 2, matches: 2 }], out: [] };
+      render(
+        <OverlayApp
+          game={gameStore({ ...between, phase: 'playing' }).store}
+          catalogue={catalogue}
+          sideboard={{ suggest: vi.fn(async () => ({ guide: null, learned })) }}
+          language={languagePort().port}
+          languages={['en-US']}
+          preference={preference({ getValue: vi.fn(async () => true) })}
+        />,
+      );
+      expect(await screen.findByRole('button', { name: 'Open TapLens' })).toBeInTheDocument();
+      await new Promise((r) => setTimeout(r, 20));
+      expect(screen.getByRole('button', { name: 'Open TapLens' })).toBeInTheDocument();
+    });
+
+    it('stays collapsed between games without a plan (zero clutter)', async () => {
+      const game = gameStore(between);
+      render(
+        <OverlayApp
+          game={game.store}
+          catalogue={catalogue}
+          sideboard={{ suggest: vi.fn(async () => ({ guide: null, learned: null })) }}
+          language={languagePort().port}
+          languages={['en-US']}
+          preference={preference({ getValue: vi.fn(async () => true) })}
+        />,
+      );
+      expect(await screen.findByRole('button', { name: 'Open TapLens' })).toBeInTheDocument();
+      await new Promise((r) => setTimeout(r, 20));
+      expect(screen.queryByRole('region', { name: /Sideboard plan/ })).not.toBeInTheDocument();
+    });
+
+    it('reports a confirmed sideboarding once for its matchup, never a kept deck', async () => {
+      const observe = vi.fn(async () => undefined);
+      const game = gameStore(between);
+      render(
+        <OverlayApp
+          game={game.store}
+          catalogue={catalogue}
+          deck={deckStore}
+          sideboard={{ suggest: vi.fn(async () => ({ guide: null, learned: null })), observe }}
+          language={languagePort().port}
+          languages={['en-US']}
+          preference={preference()}
+        />,
+      );
+      await screen.findByRole('region', { name: 'Sideboard plan vs Burn' });
+      game.push({ ...between, swaps: { game: 2, in: [], out: [] } });
+      const swaps = { game: 2, in: [{ name: 'Kor Firewalker', count: 2 }], out: [{ name: 'Opt', count: 2 }] };
+      game.push({ ...between, swaps });
+      game.push({ ...between, swaps: { ...swaps } }); // the same choice again: not reported twice
+      await waitFor(() => expect(observe).toHaveBeenCalledTimes(1));
+      expect(observe).toHaveBeenCalledWith({
+        matchId: MATCH_ID,
+        deckId: '00000000-0000-4000-8000-000000000002',
+        format: 'modern',
+        opponentArchetypeId: 'modern-burn',
+        game: 2,
+        in: swaps.in,
+        out: swaps.out,
+      });
+    });
   });
 });

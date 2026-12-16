@@ -46,6 +46,86 @@ const LiveSchema = z.strictObject({
   format: FormatSchema,
   cards: z.array(CardEntrySchema).check(z.minLength(1), z.maxLength(250)),
 });
+/**
+ * A sideboard choice the player just made between games (ADR-0037), from the overlay: the match it
+ * belongs to, the matchup (deck, format, opponent archetype) and the swaps from game 1's main deck.
+ */
+export const LiveSwapSchema = z.strictObject({
+  matchId: z.uuid(),
+  deckId: z.uuid(),
+  format: FormatSchema,
+  opponentArchetypeId: z.string().check(z.minLength(1), z.maxLength(80)),
+  game: z.number().check(z.int(), z.gte(2), z.lte(5)),
+  in: z.array(CardEntrySchema).check(z.maxLength(30)),
+  out: z.array(CardEntrySchema).check(z.maxLength(30)),
+});
+export type LiveSwap = z.infer<typeof LiveSwapSchema>;
+const StoredLiveSwapsSchema = z.array(z.extend(LiveSwapSchema, { at: z.iso.datetime() }));
+export type StoredLiveSwap = z.infer<typeof StoredLiveSwapsSchema>[number];
+/** Matches in progress remembered at once (the newest win). */
+export const MAX_LIVE_SWAPS = 8;
+
+export interface LiveSwapStorage {
+  getValue(): Promise<unknown>;
+  setValue(value: StoredLiveSwap[]): Promise<void>;
+}
+
+const readLive = async (storage: LiveSwapStorage): Promise<StoredLiveSwap[]> => {
+  const parsed = StoredLiveSwapsSchema.safeParse(await storage.getValue().catch(() => null));
+  return parsed.success ? parsed.data : [];
+};
+
+/**
+ * Remembers the player's sideboarding the moment they confirm it, before the match is over: the
+ * dashboard's plans and the PDF show it at once. Kept for the browser session only (session
+ * storage, on this device), one entry per match, replaced by the saved match (`forgetLiveSwap`).
+ * A choice that keeps game 1's deck, an unknown format or an invalid entry is ignored.
+ */
+export const recordLiveSwap = async (
+  raw: unknown,
+  deps: { storage: LiveSwapStorage; now: () => Date },
+): Promise<boolean> => {
+  const parsed = LiveSwapSchema.safeParse(raw);
+  if (!parsed.success || parsed.data.format === 'other') return false;
+  if (parsed.data.in.length + parsed.data.out.length === 0) return false;
+  const entry = { ...parsed.data, at: deps.now().toISOString() };
+  const kept = (await readLive(deps.storage)).filter((e) => e.matchId !== entry.matchId);
+  await deps.storage.setValue([entry, ...kept].slice(0, MAX_LIVE_SWAPS));
+  return true;
+};
+
+/** The match is saved with its sideboarding: its live entry has nothing left to add. */
+export const forgetLiveSwap = async (matchId: string, storage: LiveSwapStorage): Promise<void> => {
+  const kept = await readLive(storage);
+  if (kept.some((e) => e.matchId === matchId))
+    await storage.setValue(kept.filter((e) => e.matchId !== matchId));
+};
+
+/** A live entry as the match in progress it stands for (until that match is saved under its id). */
+export const liveSwapMatch = (entry: StoredLiveSwap): Match => ({
+  id: entry.matchId,
+  startedAt: entry.at,
+  format: entry.format,
+  deckId: entry.deckId,
+  opponentArchetypeId: entry.opponentArchetypeId,
+  games: [
+    { number: 1, onThePlay: false, opponentCardsSeen: [] },
+    {
+      number: entry.game,
+      onThePlay: false,
+      opponentCardsSeen: [],
+      sideboardPlan: { in: entry.in, out: entry.out },
+    },
+  ],
+});
+
+/** Saved matches, plus the matches in progress whose sideboarding is only live so far. */
+const withLive = async (matches: Match[], storage: LiveSwapStorage | undefined): Promise<Match[]> => {
+  if (!storage) return matches;
+  const saved = new Set(matches.map((m) => m.id));
+  return [...matches, ...(await readLive(storage)).filter((e) => !saved.has(e.matchId)).map(liveSwapMatch)];
+};
+
 const SuggestSchema = z.strictObject({
   deckId: z.nullable(z.string().check(z.maxLength(64))),
   opponentArchetypeId: z.string().check(z.minLength(1), z.maxLength(80)),
@@ -220,7 +300,7 @@ export const suggestSideboard = async (
  * The dashboard's view of one deck's sideboard plans (ADR-0036): for every matchup in the deck's
  * format, the player's saved guide and their latest recorded swaps (the same memory the overlay
  * shows between games), plus the archetypes faced with it. Guides for archetypes of other formats
- * are left out.
+ * are left out. A sideboarding confirmed in a match still in progress counts at once (ADR-0037).
  */
 export const listDeckMatchups = async (
   raw: unknown,
@@ -230,6 +310,8 @@ export const listDeckMatchups = async (
     matches: Pick<MatchRepository, 'list'>;
     classifier: MetagameClassifier;
     formatOf: (archetypeId: string) => Format | undefined;
+    /** Sideboarding of matches in progress (`recordLiveSwap`). */
+    live?: LiveSwapStorage;
   },
 ): Promise<DeckMatchups> => {
   const parsed = z.string().check(z.minLength(1), z.maxLength(64)).safeParse(raw);
@@ -239,7 +321,7 @@ export const listDeckMatchups = async (
   if (!deck) return { faced: [], plans: [] };
   const deckIds = sameDeckIds(decks, deck.id);
   const guides = (await Promise.all([...deckIds].map((id) => deps.guides.listForDeck(id)))).flat();
-  return deckMatchups(await deps.matches.list(), guides, {
+  return deckMatchups(await withLive(await deps.matches.list(), deps.live), guides, {
     deckIds,
     deckIdOrder: [...deckIds],
     deck: { mainboard: currentList(deck), sideboard: deck.sideboard },

@@ -59,6 +59,8 @@ export const fr: OverlayLabels = {
   badgeRevisionHint: '{added} cartes entrées et {removed} sorties par rapport à votre deck enregistré',
   signatureCard: 'Carte emblématique de {archetype}, l’archétype probable',
   revealedCard: 'révélée',
+  guideTitle: 'Votre guide',
+  guideNotes: 'Notes',
   learnedTitle: 'Vos derniers changements contre {archetype}',
   learnedFrom: 'Matchs enregistrés : {n}',
   noPlanYet:

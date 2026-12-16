@@ -41,6 +41,19 @@ export interface CataloguePort {
 /** Port for the sideboard plan of a matchup: guide + learnt swaps (background message in production). */
 export interface SideboardPort {
   suggest(input: { deckId: string | null; opponentArchetypeId: string }): Promise<SideboardSuggestion>;
+  /**
+   * The player just confirmed their sideboarding for the next game (ADR-0037): remembered at once for
+   * the matchup, so the dashboard and the PDF have it before the match is over.
+   */
+  observe?(input: {
+    matchId: string;
+    deckId: string;
+    format: string;
+    opponentArchetypeId: string;
+    game: number;
+    in: Array<{ name: string; count: number }>;
+    out: Array<{ name: string; count: number }>;
+  }): Promise<void>;
 }
 
 /**
@@ -322,6 +335,33 @@ export const OverlayApp = ({
     };
   }, [archetypeId, archetypeName, sideboard, deckId, planAsk]);
 
+  // This match's sideboarding, reported once per choice for its matchup (ADR-0037).
+  const observed = useRef('');
+  useEffect(() => {
+    const swaps = current?.swaps;
+    const format = current?.format;
+    if (!current || !swaps || swaps.game < 2 || !archetypeId || !deckId || !sideboard?.observe) return;
+    if (!format || format === 'other' || swaps.in.length + swaps.out.length === 0) return;
+    const key = JSON.stringify([current.matchId, swaps, archetypeId, deckId]);
+    if (observed.current === key) return;
+    observed.current = key;
+    const entries = (list: readonly { name: string; count: number }[]) =>
+      list.map(({ name, count }) => ({ name, count }));
+    Promise.resolve()
+      .then(() =>
+        sideboard.observe?.({
+          matchId: current.matchId,
+          deckId,
+          format,
+          opponentArchetypeId: archetypeId,
+          game: swaps.game,
+          in: entries(swaps.in),
+          out: entries(swaps.out),
+        }),
+      )
+      .catch(() => undefined); // best effort: the saved match keeps the choice anyway
+  }, [current, archetypeId, deckId, sideboard]);
+
   const [pending, setPending] = useState<PendingConfirmation | null>(confirmation?.store.current ?? null);
   useEffect(() => confirmation?.store.subscribe(setPending), [confirmation]);
   // The post-match answer just saved: shown briefly in place of the question (ADR-0035).
@@ -388,18 +428,28 @@ export const OverlayApp = ({
     : model.confirmed
       ? (saved?.matchId ?? null)
       : null;
+  // Between games with a plan for the matchup (a saved guide or notes, or the swaps the player made
+  // last time): the overlay opens the same way to show it, and folds back when the next game starts
+  // (ADR-0037). Without a plan it stays as the player left it (zero clutter).
+  const hasPlan = model.sideboard?.guide !== undefined || model.sideboard?.learned !== undefined;
+  const planShown =
+    current !== null && current.phase === 'between' && hasPlan
+      ? `plan:${current.matchId}:${current.gameNumber}`
+      : null;
+  const opening = asking ?? planShown;
   const opened = useRef<{ id: string; restore: boolean } | null>(null);
   useEffect(() => {
-    if (asking) {
-      if (collapsed === undefined || opened.current?.id === asking) return;
-      opened.current = { id: asking, restore: collapsed };
+    if (opening) {
+      if (collapsed === undefined || opened.current?.id === opening) return;
+      // From one reason to the next (plan → question), the player's own state is what comes back.
+      opened.current = { id: opening, restore: opened.current?.restore ?? collapsed };
       if (collapsed) setCollapsed(false);
     } else if (opened.current) {
       const { restore } = opened.current;
       opened.current = null;
       if (restore) setCollapsed(true);
     }
-  }, [asking, collapsed]);
+  }, [opening, collapsed]);
 
   // Avoid a flash of the expanded panel before the persisted preference is read.
   if (collapsed === undefined || stored === undefined || storedSize === undefined) return null;

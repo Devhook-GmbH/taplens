@@ -68,6 +68,8 @@ describe('EndstepMatchTracker on the recorded Bo3 (viewer seat 0, conceded 0–2
     t.handle({ kind: 'card-public', seat: '1', card: 'Counterspell' });
     t.handle({ kind: 'card-public', seat: '0', card: 'Island' });
     expect(t.game).toEqual({
+      // The match's own id: live sideboarding is keyed by it (ADR-0037).
+      matchId: '00000000-0000-4000-8000-000000000001',
       gameNumber: 1,
       onThePlay: true,
       phase: 'playing',
@@ -78,6 +80,7 @@ describe('EndstepMatchTracker on the recorded Bo3 (viewer seat 0, conceded 0–2
     t.handle({ kind: 'game-outcome', winnerSeat: '0' });
     // Between games the match stays visible (next game, cards of the whole match so far).
     expect(t.game).toEqual({
+      matchId: '00000000-0000-4000-8000-000000000001',
       gameNumber: 2,
       onThePlay: true,
       phase: 'between',
@@ -89,6 +92,7 @@ describe('EndstepMatchTracker on the recorded Bo3 (viewer seat 0, conceded 0–2
     t.handle({ kind: 'card-public', seat: '1', card: 'Brainstorm' });
     t.handle({ kind: 'card-public', seat: '1', card: 'Counterspell' });
     expect(t.game).toEqual({
+      matchId: '00000000-0000-4000-8000-000000000001',
       gameNumber: 2,
       onThePlay: false,
       phase: 'playing',

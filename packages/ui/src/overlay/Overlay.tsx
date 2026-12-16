@@ -774,8 +774,14 @@ const SideboardPanel = ({
       key: 'guide',
       node: (
         <>
+          <p className="mb-1 text-xs font-semibold text-lens-300">{labels.guideTitle}</p>
           <Plan plan={guide} labels={labels} />
-          {guide.notes && <p className="mt-2 text-xs leading-relaxed text-ink-200">{guide.notes}</p>}
+          {guide.notes && (
+            <div className="mt-2">
+              <p className="text-xs font-semibold text-ink-100">{labels.guideNotes}</p>
+              <p className="text-xs leading-relaxed text-ink-200">{guide.notes}</p>
+            </div>
+          )}
         </>
       ),
     });
@@ -806,7 +812,7 @@ const SideboardPanel = ({
           aria-controls={id}
           onClick={() => setOpen(!open)}
           className={cx(
-            'flex min-h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-1.5 text-left text-xs font-semibold text-lens-300',
+            'flex min-h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-1.5 text-left text-xs font-semibold text-lens-300 pointer-coarse:min-h-11',
             ring,
           )}
         >

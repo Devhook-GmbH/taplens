@@ -7,6 +7,7 @@ import { estimateScope, toOverlayViewModel, toSpectatorViewModel } from './view-
 
 const estimator = new MetagameClassifier(seedCatalogue);
 const game = (over: Partial<GameSnapshot> = {}): GameSnapshot => ({
+  matchId: '00000000-0000-4000-8000-00000000aa01',
   gameNumber: 1,
   onThePlay: true,
   phase: 'playing',

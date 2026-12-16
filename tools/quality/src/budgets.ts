@@ -31,6 +31,14 @@ import { gzipSize, kb, listFiles } from './fs-utils.ts';
  * (21 strings in five dictionaries, matchup plans), the on-demand PDF writer +1.25 KB (columns,
  * tables, header with the vector mark, footer), +0.9 KB from a chunk re-split. In-game content script
  * +59 B (plan asked again on return to the tab), per-file cap unchanged. No new dependency.
+ * Extension JS total raised 289 → 297 KB on 2026-12-16 (owner brief "check bundle budgets", ADR-0037):
+ * measured by `pnpm quality` 294.6 KB Firefox / 294.3 KB Chrome (was 287.7 / 287.5 KB) with the
+ * Decks page (format pills, search, deck cards, detail with win-rate trend, matchups, decklist and
+ * actions) and the publisher's vector mark: dashboard +3.8 KB; the shared chunk +1.4 KB (strings in
+ * five dictionaries); the PDF writer +0.7 KB (SVG path marks, footer credit, link annotation); the
+ * background +0.4 KB and the consent chunk +0.4 KB (build id, live sideboarding); in-game content
+ * script +0.3 KB (114 208 B: swaps reported at once, overlay opening for the plan), ~0.5 KB under
+ * its per-file cap. No new dependency.
  * Extension CSS raised on 2026-12-15 (owner decision): total 16 → 18 KB, per file 8 → 9 KB. Measured
  * 15.9 KB (two sheets of ~8.1 KB) with three themes; the overlay sheet now scans only its own sources
  * (≈ 5.9 KB), and the headroom keeps the dashboard sheet free to grow with the Settings view.
@@ -53,7 +61,7 @@ const extension = (target: 'chrome-mv3' | 'firefox-mv3'): FileBudget[] => [
     root: `apps/extension/.output/${target}`,
     include: /\.js$/,
     maxFile: 112 * KB,
-    maxTotal: 289 * KB,
+    maxTotal: 297 * KB,
   },
   {
     label: `extension ${target} CSS`,

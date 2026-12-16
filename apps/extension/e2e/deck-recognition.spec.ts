@@ -68,14 +68,24 @@ test.describe('own-deck recognition and card-diff revisions (ADR-0019)', () => {
 
     const dashboard = await context.newPage();
     await dashboard.goto(`chrome-extension://${extensionId}/dashboard.html#decks`);
-    const decks = dashboard.getByRole('region', { name: 'Decks and card changes' });
-    await decks.getByText('Mono Red').click();
-    await expect(decks.getByRole('row', { name: /\+2 Searing Blaze/ })).toBeVisible();
-    await decks.getByText('Cards taken out').click();
-    await decks.getByRole('textbox', { name: /Play only shows/ }).fill('2 Rift Bolt');
-    await decks.getByRole('button', { name: 'Save' }).click();
-    await expect(decks.getByText('+2 Searing Blaze · −2 Rift Bolt')).toBeVisible();
+    const list = dashboard.getByRole('region', { name: 'Your decks' });
+    await expect(list.getByRole('button', { name: 'Modern', exact: true, pressed: false })).toBeVisible();
     await axe(dashboard);
+    // The deck's card opens its detail (ADR-0037): stats, trend, decklist, card changes.
+    await list.getByRole('button', { name: /^Mono Red/ }).click();
+    await expect(dashboard.getByRole('heading', { level: 2, name: 'Mono Red' })).toBeFocused();
+    await expect(dashboard.getByRole('region', { name: 'Decklist' })).toBeVisible();
+    await dashboard.getByText('Card changes and their win rate').click();
+    await expect(dashboard.getByRole('row', { name: /\+2 Searing Blaze/ })).toBeVisible();
+    await dashboard.getByText('Cards taken out').click();
+    await dashboard.getByRole('textbox', { name: /Play only shows/ }).fill('2 Rift Bolt');
+    await dashboard.getByRole('button', { name: 'Save' }).click();
+    await expect(dashboard.getByText('+2 Searing Blaze · −2 Rift Bolt')).toBeVisible();
+    await axe(dashboard);
+    // Quick action: the Sideboard view opens on this deck, in its format.
+    await dashboard.getByRole('button', { name: 'Edit sideboard guide' }).click();
+    await expect(dashboard.getByRole('heading', { level: 1, name: 'Sideboard' })).toBeVisible();
+    await expect(dashboard.getByRole('combobox', { name: 'Deck' })).toHaveText(/Mono Red/);
   });
 
   test('an unknown deck is catalogued from the cards seen, named after its archetype, and renamable', async ({
@@ -88,13 +98,13 @@ test.describe('own-deck recognition and card-diff revisions (ADR-0019)', () => {
     expect(saved.err).toBeUndefined();
     await dashboard.reload();
 
-    const decks = dashboard.getByRole('region', { name: 'Decks and card changes' });
+    const decks = dashboard.getByRole('region', { name: 'Your decks' });
     await expect(decks.getByText('Detected')).toBeVisible();
-    await decks.getByText('Burn', { exact: true }).click();
-    await decks.getByRole('button', { name: 'Rename' }).click();
-    await decks.getByRole('textbox', { name: 'Deck name' }).fill('My Burn');
-    await decks.getByRole('button', { name: 'Save' }).click();
-    await expect(decks.getByText('My Burn')).toBeVisible();
+    await decks.getByRole('button', { name: /^Burn/ }).click();
+    await dashboard.getByRole('button', { name: 'Rename' }).click();
+    await dashboard.getByRole('textbox', { name: 'Deck name' }).fill('My Burn');
+    await dashboard.getByRole('button', { name: 'Save' }).click();
+    await expect(dashboard.getByRole('heading', { level: 2, name: 'My Burn' })).toBeVisible();
 
     // The format was inferred from card legality; the player can correct it.
     await dashboard

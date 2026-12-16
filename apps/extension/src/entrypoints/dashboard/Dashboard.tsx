@@ -14,6 +14,7 @@ import { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useStat
 import { DeckImportDialog } from '../../components/DeckImportDialog';
 import { Select } from '../../components/Select';
 import { TelemetrySwitch } from '../../components/TelemetrySwitch';
+import type { BuildState } from '../../lib/build-check';
 import type { DeckImportInput, DeckImportResult } from '../../lib/decks/deck-service';
 import { type LanguagePreference, useLocale } from '../../lib/i18n';
 import type { BackupImportResult } from '../../lib/messaging';
@@ -71,6 +72,7 @@ export const Dashboard = ({
   about,
   theme: themePort,
   account,
+  build,
 }: {
   api: DashboardApi;
   language: LanguagePreference;
@@ -86,6 +88,15 @@ export const Dashboard = ({
    * flag, so builds with the flag off carry none of its code.
    */
   account?: (locale: Locale, title: string) => ReactNode;
+  /**
+   * Is the background the same build as this page (ADR-0037)? Without it, nothing is checked. On a
+   * mismatch a banner asks to reload TapLens (or this page) before anything else goes wrong.
+   */
+  build?: {
+    check: () => Promise<BuildState>;
+    reloadExtension: () => void;
+    reloadPage: () => void;
+  };
 }) => {
   const { locale, preference, setPreference } = useLocale(language, languages);
   const { theme, setTheme } = useDocumentTheme(themePort);
@@ -102,6 +113,20 @@ export const Dashboard = ({
   );
 
   const [load, setLoad] = useState<Load>({ status: 'loading' });
+  const [buildState, setBuildState] = useState<BuildState>('same');
+  useEffect(() => {
+    if (!build) return;
+    let live = true;
+    build
+      .check()
+      .then((state) => live && setBuildState(state))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [build]);
+  /** The deck the Sideboard view opens on (from a deck's detail in Decks). */
+  const [sideboardDeck, setSideboardDeck] = useState<string | undefined>(undefined);
   const [filter, setFilter] = useState<HistoryFilter>({});
   const [view, setView] = useState<View>(() => viewFromHash(globalThis.location?.hash ?? ''));
   const [importing, setImporting] = useState(false);
@@ -413,9 +438,20 @@ export const Dashboard = ({
               strings={s}
               decks={decks}
               matches={all}
+              archetypes={archetypes}
               percent={percent}
               api={api}
               onChanged={refresh}
+              formatDate={(d) => new Intl.DateTimeFormat(tag, { dateStyle: 'medium' }).format(d)}
+              pdf={{
+                publisher: about.companyName,
+                publisherUrl: about.companyUrl,
+                formatDate: (d) => new Intl.DateTimeFormat(tag, { dateStyle: 'long' }).format(d),
+              }}
+              onOpenGuide={(deckId) => {
+                setSideboardDeck(deckId);
+                navigate('sideboard');
+              }}
             />
           </>
         );
@@ -427,6 +463,8 @@ export const Dashboard = ({
             matches={all}
             archetypes={archetypes}
             publisher={about.companyName}
+            publisherUrl={about.companyUrl}
+            {...(sideboardDeck ? { initialDeckId: sideboardDeck } : {})}
             api={api}
             formatDate={(d) => new Intl.DateTimeFormat(tag, { dateStyle: 'long' }).format(d)}
           />
@@ -447,6 +485,23 @@ export const Dashboard = ({
       status={status}
       headingRef={headingRef}
     >
+      {buildState === 'background-stale' || buildState === 'page-stale' ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-warn-400/40 bg-warn-400/10 p-4 text-sm text-ink-50"
+        >
+          <p className="max-w-prose">{buildState === 'background-stale' ? s.staleBackground : s.stalePage}</p>
+          <button
+            type="button"
+            className={button}
+            onClick={() =>
+              buildState === 'background-stale' ? build?.reloadExtension() : build?.reloadPage()
+            }
+          >
+            {buildState === 'background-stale' ? s.reloadExtension : s.reloadPage}
+          </button>
+        </div>
+      ) : null}
       {content()}
       {importing && (
         <DeckImportDialog
