@@ -24,7 +24,7 @@ const dict = t(locale);
     <span class="sr-only">— {dict.langSwitch.label}: {LOCALE_NAMES[locale]}</span>
   </summary>
   <ul
-    class="absolute right-0 z-50 mt-2 w-44 rounded-2xl border border-white/10 bg-ink-900 p-1.5 shadow-float"
+    class="absolute right-0 z-50 mt-2 hidden w-44 rounded-2xl border border-white/10 bg-ink-900 p-1.5 shadow-float group-open:block"
     aria-label={dict.langSwitch.label}
   >
     {locales.map((l) => (

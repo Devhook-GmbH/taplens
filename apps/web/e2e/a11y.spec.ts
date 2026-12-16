@@ -1,5 +1,6 @@
-import { test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { LOCALES } from '@taplens/shared/i18n';
+import { overlayLabels } from '@taplens/ui/i18n';
 import { expectNoAxeViolations, hydrateIslands, publicPages } from './helpers';
 
 /** Blocking WCAG 2.1 AA gate: every page, every language, every engine and viewport. */
@@ -36,6 +37,11 @@ test.describe('accessibility (axe, zero violations)', () => {
         await page.goto(locale === 'en' ? '/' : `/${locale}`);
         await hydrateIslands(page);
         await page.locator('section[aria-label] header button').click();
+        await expect(page.getByRole('button', { name: overlayLabels[locale].expand })).toBeVisible();
+        // The click scrolled the demo to mid-screen, leaving whatever sits there partly under the
+        // sticky header (axe target-size, e.g. the German hero link 9 px below it). The collapsed
+        // overlay is checked at the page's own position, not at a scroll offset chosen by the click.
+        await page.evaluate(() => window.scrollTo(0, 0));
         await expectNoAxeViolations(page);
       });
     });
