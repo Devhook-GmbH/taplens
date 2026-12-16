@@ -108,8 +108,11 @@ jobs:
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
         run: supabase link --project-ref "$SUPABASE_PROJECT_REF"
       # Pulse silences this deploy's monitors (ends on its own after 15 min); fails open when unset.
+      # workflow_run runs this file from main but checks out the commit CI passed: a commit older
+      # than the action has no action.yml, and that must skip the step, never fail the deploy.
       - name: Pulse — open a maintenance window
         id: pulse
+        if: hashFiles('.github/actions/pulse-maintenance/action.yml') != ''
         uses: ./.github/actions/pulse-maintenance
         with:
           mode: start
