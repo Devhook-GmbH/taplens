@@ -48,9 +48,28 @@ test.describe('landing page', () => {
     await expect(panel).not.toContainText('Signature card:');
   });
 
+  test('scrolling a demo control into view never shifts the hero sideways (clipped, not scrollable)', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await hydrateIslands(page);
+    const frame = page.locator('[data-demo-frame]');
+    const x = async () => (await frame.boundingBox())?.x;
+    const before = await x();
+    // What find-in-page, focus moves or a test runner's click retries do: centre a control near the frame's edge.
+    await page.getByRole('button', { name: 'Collapse TapLens' }).click();
+    await page
+      .getByRole('button', { name: 'Open TapLens' })
+      .evaluate((pill) => pill.scrollIntoView({ block: 'center', inline: 'center' }));
+    expect(await frame.evaluate((f) => [f.scrollLeft, f.closest('section')?.scrollLeft])).toEqual([0, 0]);
+    expect(await x()).toBeCloseTo(before ?? Number.NaN, 0);
+  });
+
   test('the live overlay demo resizes by edges and corners, stays inside its frame, and shrinks to the lens', async ({
     page,
   }) => {
+    // Six real pointer gestures with scrolls in between: WebKit mobile under full parallel load needs > 30 s.
+    test.slow();
     await page.goto('/');
     await hydrateIslands(page);
     const frame = page.locator('[data-demo-frame]');

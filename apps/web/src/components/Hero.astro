@@ -18,7 +18,9 @@ const board = [
 ];
 ---
 
-<section class="relative isolate overflow-hidden">
+<!-- overflow-clip, not -hidden: a clipped box that is still a scroll container can be scrolled
+     sideways by scrollIntoView (find in page, focus, assistive tech), shifting the whole hero. -->
+<section class="relative isolate overflow-clip">
   <!-- Aperture rings: the brand's lens, blown up to frame the hero. -->
   <svg aria-hidden="true" viewBox="0 0 800 800" class="pointer-events-none absolute -top-64 text-lens-400 left-1/2 -z-10 w-[64rem] max-w-none -translate-x-1/4 opacity-60">
     <defs>
@@ -80,7 +82,7 @@ const board = [
         <!-- The positioned box the demo is clamped to (drag, resize, collapse): a fixed height per
              breakpoint fits the demo's default size (one column up to sm and from lg, two between),
              so the page never reflows while it is resized. -->
-        <div data-demo-frame class="relative h-[60rem] overflow-hidden rounded-[1.25rem] bg-[radial-gradient(120%_80%_at_30%_10%,var(--color-ink-800)_0%,var(--color-ink-900)_60%)] p-5 sm:h-[44rem] lg:h-[60rem]">
+        <div data-demo-frame class="relative h-[60rem] overflow-clip rounded-[1.25rem] bg-[radial-gradient(120%_80%_at_30%_10%,var(--color-ink-800)_0%,var(--color-ink-900)_60%)] p-5 sm:h-[44rem] lg:h-[60rem]">
           <div aria-hidden="true" class="space-y-6 [transform:perspective(900px)_rotateX(18deg)] origin-top opacity-70">
             {board.map((row, r) => (
               <div class="flex justify-center gap-2 sm:gap-3">
