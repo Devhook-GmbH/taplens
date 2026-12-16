@@ -1,7 +1,12 @@
-import { cardKey } from '../metagame/card-key.ts';
 import type { CardEntry, Format } from '../schemas/card.ts';
 import { type Deck, type DeckRevision, MAX_DECK_REVISIONS } from '../schemas/deck.ts';
-import { revisionList } from './deck-lists.ts';
+import {
+  commandZoneOmission,
+  sameDeckList,
+  withCommandZone,
+  withoutCommandZoneRevisions,
+} from './command-zone.ts';
+import { listDiff, revisionList } from './deck-lists.ts';
 
 /**
  * Read-only sync of the player's own saved decks from the game client (ADR-0022). Pure: the
@@ -17,6 +22,9 @@ import { revisionList } from './deck-lists.ts';
  *   sideboard memory carries over, but only the new one follows the client from now on.
  * - Name, format, folder and sideboard follow the client.
  * - A deck missing from the client is never deleted here: its matches and guides stay.
+ * - Command zone (command-zone.ts): a list that differs only by the commander(s) is the same list.
+ *   A deck whose list played lacks the commanders the client lists gets them back (withCommandZone),
+ *   without a revision; phantom command-zone revisions recorded before are dropped.
  */
 
 export const MAX_REVISION_ENTRIES = 30;
@@ -40,40 +48,6 @@ export interface DeckSyncResult {
   readonly updated: number;
   readonly unchanged: number;
 }
-
-type Counts = Map<string, { name: string; count: number }>;
-
-const counts = (entries: readonly CardEntry[]): Counts => {
-  const map: Counts = new Map();
-  for (const { name, count } of entries) {
-    const key = cardKey(name);
-    const current = map.get(key);
-    map.set(key, { name: current?.name ?? name, count: (current?.count ?? 0) + count });
-  }
-  return map;
-};
-
-const byName = (a: CardEntry, b: CardEntry) => a.name.localeCompare(b.name);
-
-/** Copies in `next` but not in `base` (added), and the reverse (removed). */
-export const listDiff = (
-  base: readonly CardEntry[],
-  next: readonly CardEntry[],
-): { added: CardEntry[]; removed: CardEntry[] } => {
-  const a = counts(base);
-  const b = counts(next);
-  const added: CardEntry[] = [];
-  const removed: CardEntry[] = [];
-  for (const [key, { name, count }] of b) {
-    const have = a.get(key)?.count ?? 0;
-    if (count > have) added.push({ name, count: count - have });
-  }
-  for (const [key, { name, count }] of a) {
-    const have = b.get(key)?.count ?? 0;
-    if (count > have) removed.push({ name, count: count - have });
-  }
-  return { added: added.sort(byName), removed: removed.sort(byName) };
-};
 
 const sameList = (a: readonly CardEntry[], b: readonly CardEntry[]) => {
   const { added, removed } = listDiff(a, b);
@@ -124,12 +98,18 @@ export const syncExternalDecks = (
   for (const source of incoming) {
     if (seen.has(source.id)) continue;
     seen.add(source.id);
-    const deck = linkedDeck(existing, source.id);
-    if (!deck) {
+    const linked = linkedDeck(existing, source.id);
+    if (!linked) {
       saves.push(create(source));
       created++;
       continue;
     }
+    const { deck: healed, changed: healedChanged } = withoutCommandZoneRevisions(linked);
+    const formats = [healed.format, source.format];
+    // A list without its command zone (saved from a match's list): completed, never revised.
+    const playing = healed.revisions?.find((r) => r.id === healed.currentRevisionId);
+    const missing = commandZoneOmission(source.mainboard, revisionList(healed, playing), formats);
+    const deck = missing ? withCommandZone(healed, missing) : healed;
 
     // Metadata that simply follows the client.
     let next: Deck = { ...deck, name: source.name, format: source.format };
@@ -141,10 +121,10 @@ export const syncExternalDecks = (
     const revisions = deck.revisions ?? [];
     const current = revisions.find((r) => r.id === deck.currentRevisionId);
     let listChanged = false;
-    if (!sameList(revisionList(deck, current), source.mainboard)) {
+    if (!sameDeckList(revisionList(deck, current), source.mainboard, formats)) {
       listChanged = true;
-      const known = revisions.find((r) => sameList(revisionList(deck, r), source.mainboard));
-      if (sameList(deck.mainboard, source.mainboard)) next = withoutCurrent(next);
+      const known = revisions.find((r) => sameDeckList(revisionList(deck, r), source.mainboard, formats));
+      if (sameDeckList(deck.mainboard, source.mainboard, formats)) next = withoutCurrent(next);
       else if (known) next.currentRevisionId = known.id;
       else {
         const { added, removed } = listDiff(deck.mainboard, source.mainboard);
@@ -168,6 +148,8 @@ export const syncExternalDecks = (
     }
 
     const metadataChanged =
+      healedChanged ||
+      missing !== null ||
       next.name !== deck.name ||
       next.format !== deck.format ||
       next.folder !== deck.folder ||

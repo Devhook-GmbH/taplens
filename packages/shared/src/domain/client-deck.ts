@@ -1,10 +1,11 @@
 import type { CardEntry, Format } from '../schemas/card.ts';
 import { type Deck, type DeckRevision, MAX_DECK_REVISIONS } from '../schemas/deck.ts';
 import type { DeckLink } from '../schemas/match.ts';
+import { commandZoneOmission, sameDeckList, withoutCommandZoneRevisions } from './command-zone.ts';
 import { cardsFingerprint } from './deck-fingerprint.ts';
-import { currentList, revisionList } from './deck-lists.ts';
+import { currentList, listDiff, revisionList } from './deck-lists.ts';
 import { detectedDeckName } from './deck-recognition.ts';
-import { linkedDeck, listDiff, MAX_REVISION_ENTRIES } from './deck-sync.ts';
+import { linkedDeck, MAX_REVISION_ENTRIES } from './deck-sync.ts';
 
 /**
  * The deck the game client says the player is playing (ADR-0025), reconciled with the saved decks.
@@ -31,6 +32,11 @@ import { linkedDeck, listDiff, MAX_REVISION_ENTRIES } from './deck-sync.ts';
  * Ties go to the deck with the same sideboard, then the same format, then the most recently updated
  * deck, then the id. The sideboard is filled when the deck has
  * none (match details list the main deck only; the sideboarding prompt tells the sideboard).
+ *
+ * Command zone (command-zone.ts): the client's list of a Commander deck is its library only (99),
+ * a saved deck counts its commander(s) too (100). A saved list that differs from the client's only
+ * by its commander(s) is the same list: never a revision. Revisions recorded that way before (a
+ * phantom "+0/−1") are dropped from the decks on the way.
  */
 export const MAX_CLIENT_CHANGES = 15;
 export const MIN_CLIENT_OVERLAP = 0.75;
@@ -98,7 +104,17 @@ export const reconcileClientDeck = (
     (sidePrint !== null && cardsFingerprint(d.sideboard) === sidePrint ? 0 : 2) +
     (d.format === input.format ? 0 : 1);
   const externalId = input.externalId;
-  const candidates = decks
+  // Phantom command-zone revisions dropped; a deck that lost one is saved when it is the one played.
+  const healed = new Set<string>();
+  const known = decks.map((d) => {
+    const result = withoutCommandZoneRevisions(d);
+    if (result.changed) healed.add(d.id);
+    return result.deck;
+  });
+  /** `list` (one of the deck's lists) is the list played, its command zone aside. */
+  const same = (deck: Deck, list: readonly CardEntry[]) =>
+    sameDeckList(list, mainboard, [deck.format, input.format]);
+  const candidates = known
     .filter(
       (d) =>
         compatible(d, input.format) &&
@@ -120,7 +136,7 @@ export const reconcileClientDeck = (
     follow = false,
   ): ClientDeckResolution => {
     let next = deck;
-    let save = changed;
+    let save = changed || healed.has(deck.id);
     if (
       sideboard.length > 0 &&
       (deck.sideboard.length === 0 || (follow && !sameList(deck.sideboard, sideboard)))
@@ -151,7 +167,7 @@ export const reconcileClientDeck = (
   /** The client's own deck, known by its id: the list played is one of its lists, or continues it. */
   const follow = (deck: Deck): ClientDeckResolution => {
     const current = deck.revisions?.find((r) => r.id === deck.currentRevisionId);
-    if (sameList(currentList(deck), mainboard))
+    if (same(deck, currentList(deck)))
       return finish(
         deck,
         false,
@@ -160,18 +176,18 @@ export const reconcileClientDeck = (
         current?.id,
         true,
       );
-    if (sameList(deck.mainboard, mainboard)) {
+    if (same(deck, deck.mainboard)) {
       const { currentRevisionId: _, ...base } = deck;
       return finish(base, true, 'exact', baseBadge(deck), undefined, true);
     }
-    const known = deck.revisions?.find((r) => sameList(revisionList(deck, r), mainboard));
-    if (known)
+    const revision = deck.revisions?.find((r) => same(deck, revisionList(deck, r)));
+    if (revision)
       return finish(
-        { ...deck, currentRevisionId: known.id },
+        { ...deck, currentRevisionId: revision.id },
         true,
         'variant',
-        revisionBadge(known),
-        known.id,
+        revisionBadge(revision),
+        revision.id,
         true,
       );
     const revisions = deck.revisions ?? [];
@@ -212,35 +228,35 @@ export const reconcileClientDeck = (
     // 1. The same list: current first, then the base list, then any revision.
     for (const deck of candidates) {
       const current = deck.revisions?.find((r) => r.id === deck.currentRevisionId);
-      if (sameList(currentList(deck), mainboard))
+      if (same(deck, currentList(deck)))
         return finish(deck, false, 'exact', current ? revisionBadge(current) : baseBadge(deck), current?.id);
     }
     for (const deck of candidates) {
       if (deck.origin === 'detected') continue;
-      if (sameList(deck.mainboard, mainboard)) {
+      if (same(deck, deck.mainboard)) {
         const { currentRevisionId: _, ...base } = deck;
         return finish(base, true, 'exact', baseBadge(deck));
       }
-      const known = deck.revisions?.find((r) => sameList(revisionList(deck, r), mainboard));
-      if (known)
+      const revision = deck.revisions?.find((r) => same(deck, revisionList(deck, r)));
+      if (revision)
         return finish(
-          { ...deck, currentRevisionId: known.id },
+          { ...deck, currentRevisionId: revision.id },
           true,
           'variant',
-          revisionBadge(known),
-          known.id,
+          revisionBadge(revision),
+          revision.id,
         );
     }
 
-    // 2. A detected (partial) deck the full list contains: completed.
-    const detected = candidates.find(
-      (d) =>
-        d.origin === 'detected' &&
-        copies(d.mainboard) > 0 &&
-        listDiff(d.mainboard, mainboard).removed.length === 0,
-    );
-    if (detected)
-      return finish({ ...detected, mainboard, origin: 'synced' }, true, 'exact', { kind: 'synced' });
+    // 2. A detected (partial) deck the full list contains, its command zone aside (the commander
+    //    seen in play is not in the client's list): completed, command zone included.
+    for (const d of candidates) {
+      if (d.origin !== 'detected' || copies(d.mainboard) === 0) continue;
+      const { removed } = listDiff(d.mainboard, mainboard);
+      const full = [...mainboard, ...removed];
+      if (removed.length === 0 || commandZoneOmission(full, mainboard, [d.format, input.format]))
+        return finish({ ...d, mainboard: full, origin: 'synced' }, true, 'exact', { kind: 'synced' });
+    }
 
     // 3. Close to a saved deck: a revision against its base list.
     const size = copies(mainboard);
@@ -274,7 +290,7 @@ export const reconcileClientDeck = (
   };
 
   if (externalId !== undefined) {
-    const linked = linkedDeck(decks, externalId);
+    const linked = linkedDeck(known, externalId);
     if (linked) return follow(linked);
     // Not linked yet (its saved decks not read): found by its list, then linked to the client's id.
     const found = byList();

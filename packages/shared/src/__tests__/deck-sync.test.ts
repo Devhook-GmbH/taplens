@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { sameDeckIds } from '../domain/deck-identity.ts';
-import { currentList } from '../domain/deck-lists.ts';
-import { type ExternalDeck, listDiff, MAX_REVISION_ENTRIES, syncExternalDecks } from '../domain/deck-sync.ts';
+import { currentList, listDiff } from '../domain/deck-lists.ts';
+import { type ExternalDeck, MAX_REVISION_ENTRIES, syncExternalDecks } from '../domain/deck-sync.ts';
 import { type Deck, DeckSchema, MAX_DECK_REVISIONS } from '../schemas/deck.ts';
 
 const deps = () => {
