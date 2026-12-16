@@ -25,13 +25,16 @@ export interface OverlayProps {
   readonly collapsed?: boolean;
   readonly defaultCollapsed?: boolean;
   readonly onCollapsedChange?: (collapsed: boolean) => void;
-  /** `fixed` floats over the page and can be dragged (extension); `inline` flows in the page (landing demo). */
-  readonly placement?: 'fixed' | 'inline';
-  /** Controlled top-left position (`fixed` only); `null` = default bottom-right anchor. */
+  /**
+   * `fixed` floats over the page and can be dragged (extension); `contained` does the same inside its
+   * positioned parent, clamped to that box (landing demo); `inline` flows in the page, static.
+   */
+  readonly placement?: 'fixed' | 'contained' | 'inline';
+  /** Controlled top-left position (`fixed`, `contained`); `null` = default bottom-right anchor. */
   readonly position?: Point | null;
   /** The player moved the overlay (drag, arrow keys, collapse ⇄ expand) or reset it (`null`). */
   readonly onPositionChange?: (position: Point | null) => void;
-  /** Controlled size of the expanded panel (`fixed` only): the sides the player drew; `null` = default. */
+  /** Controlled size of the expanded panel (`fixed`, `contained`): the sides the player drew; `null` = default. */
   readonly size?: PanelSize | null;
   /** The player resized the panel by an edge or corner, or reset it (`null`). */
   readonly onSizeChange?: (size: PanelSize | null) => void;
@@ -73,7 +76,8 @@ const HANDLES = {
  * on the left (lens), the opponent on the right (flare), stacked in one column under 460 px. With
  * `placement="fixed"` the header and the pill drag it anywhere (4 px threshold, clamped 8 px inside
  * the viewport), arrow keys nudge it, and any edge or corner resizes it; released smaller than
- * 240×150 px it collapses to the pill (and reopens at its last usable size).
+ * 240×150 px it collapses to the pill (and reopens at its last usable size). `contained` behaves the
+ * same within its positioned parent (the landing's browser frame): it never leaves that box.
  */
 export const Overlay = ({
   model,
@@ -105,7 +109,8 @@ export const Overlay = ({
   const setBox = useCallback((element: HTMLElement | null) => {
     box.current = element;
   }, []);
-  const draggable = placement === 'fixed';
+  const draggable = placement !== 'inline';
+  const contained = placement === 'contained';
 
   // Keyboard users must never lose their place: after a toggle, focus lands on the control that
   // replaced the one they used (collapse ⇄ expand). Pointer toggles also keep focus predictable.
@@ -152,6 +157,7 @@ export const Overlay = ({
     onCollapse: () => setCollapsed(true),
     box,
     collapsed,
+    contained,
   });
 
   const onKeyDown = (event: KeyboardEvent) => {
@@ -163,7 +169,11 @@ export const Overlay = ({
 
   const inGame = model.status !== 'idle';
   const placed = draggable
-    ? cx('fixed z-[2147483000]', !position && 'right-4 bottom-4', dragging && 'cursor-grabbing')
+    ? cx(
+        contained ? 'absolute' : 'fixed z-[2147483000]',
+        !position && 'right-4 bottom-4',
+        dragging && 'cursor-grabbing',
+      )
     : 'relative';
   // Inline style only once the player moved it (`fixed`, extension): server-rendered markup (landing,
   // strict CSP) never carries a style attribute.
@@ -226,14 +236,21 @@ export const Overlay = ({
         inGame ? 'w-[36rem]' : 'w-80',
         // Fixed: never wider than the viewport, and grows with its content up to 16 px from the top
         // and bottom edges (8 px once resized: the size the player drew); only the body below the
-        // header scrolls past that. Inline (landing demo): never wider than its box, and always its
-        // natural height (no nested scrollbar on the page).
-        draggable
+        // header scrolls past that. Contained: the same within its parent box (default width 20 px
+        // short of each side, so the landing frame keeps one column). Inline: never wider than its
+        // box, and always its natural height (no nested scrollbar on the page).
+        contained
           ? cx(
-              'flex max-w-[calc(100vw-1rem)] flex-col',
-              size?.height ? 'max-h-[calc(100vh-1rem)]' : 'max-h-[calc(100vh-2rem)]',
+              'flex flex-col',
+              size?.width ? 'max-w-[calc(100%-1rem)]' : 'max-w-[calc(100%-2.5rem)]',
+              size?.height ? 'max-h-[calc(100%-1rem)]' : 'max-h-[calc(100%-2rem)]',
             )
-          : 'max-w-full',
+          : draggable
+            ? cx(
+                'flex max-w-[calc(100vw-1rem)] flex-col',
+                size?.height ? 'max-h-[calc(100vh-1rem)]' : 'max-h-[calc(100vh-2rem)]',
+              )
+            : 'max-w-full',
         shrinking && 'opacity-80 ring-2 ring-lens-400/70',
       )}
     >

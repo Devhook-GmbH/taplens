@@ -510,9 +510,44 @@ describe('<Overlay /> resizing', () => {
     expect(columns.className).not.toMatch(/(^| )grid-cols-2/);
   });
 
-  it('inline (landing demo): no grips', () => {
+  it('inline: no grips', () => {
     render(<Overlay model={demoOverlayModel} placement="inline" />);
     expect(panel().querySelector('[data-resize]')).toBeNull();
+  });
+
+  it('contained (landing demo): resizes and moves clamped inside its positioned parent, not the window', () => {
+    const restore = layout();
+    // The landing frame: a 600×450 box, smaller than the 1024×768 window (the test DOM has no layout).
+    Object.defineProperty(HTMLElement.prototype, 'offsetParent', {
+      configurable: true,
+      get: () => ({ clientWidth: 600, clientHeight: 450 }),
+    });
+    const header = () => panel().querySelector('header') as HTMLElement;
+    const onSize = vi.fn();
+    const onPosition = vi.fn();
+    render(
+      <Overlay
+        model={demoOverlayModel}
+        placement="contained"
+        onSizeChange={onSize}
+        onPositionChange={onPosition}
+      />,
+    );
+    expect(panel().className).toContain('absolute');
+    expect(panel().className).not.toMatch(/(^| )fixed( |$)/);
+    expect(panel().className).toContain('max-h-[calc(100%-2rem)]'); // percentages of the parent box
+    drag('se', 5000, 5000); // the south-east corner stops 8 px inside the parent: 592 × 442
+    expect(onSize).toHaveBeenLastCalledWith({ width: 492, height: 342 });
+    expect(onPosition).toHaveBeenLastCalledWith({ x: 100, y: 100 });
+    expect(panel().className).toContain('max-w-[calc(100%-1rem)]'); // the drawn size, 8 px margins
+
+    fireEvent.pointerDown(header(), { button: 0, pointerId: 8, clientX: 200, clientY: 150 });
+    fireEvent.pointerMove(header(), { pointerId: 8, clientX: 2200, clientY: 2150 });
+    fireEvent.pointerUp(header(), { pointerId: 8, clientX: 2200, clientY: 2150 });
+    // The (mocked) 400×300 layout box parks 8 px from the parent's far edges: 600 − 400 − 8, 450 − 300 − 8.
+    expect(onPosition).toHaveBeenLastCalledWith({ x: 192, y: 142 });
+    Reflect.deleteProperty(HTMLElement.prototype, 'offsetParent');
+    restore();
   });
 });
 

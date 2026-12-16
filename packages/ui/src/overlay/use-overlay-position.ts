@@ -29,12 +29,21 @@ const CONTROLS = 'button:not([data-drag-handle]),select,a,input,textarea,label';
 const isControl = (target: EventTarget | null) =>
   target instanceof Element && target.closest(CONTROLS) !== null;
 
-const viewport = (): Size => ({ width: window.innerWidth, height: window.innerHeight });
+/**
+ * The box the overlay stays inside: the window, or (`contained`) its positioned parent's padding box,
+ * the reference of `position: absolute` coordinates.
+ */
+const areaOf = (element: HTMLElement | null, contained: boolean): Size => {
+  const parent = contained ? element?.offsetParent : null;
+  return parent
+    ? { width: parent.clientWidth, height: parent.clientHeight }
+    : { width: window.innerWidth, height: window.innerHeight };
+};
 
 /**
- * Layout box of the fixed overlay, ignoring transforms: the open animation scales the panel for
- * 420 ms, and a transformed rect would skew every size-based decision (anchoring, clamping).
- * For a `position: fixed` element, offsetLeft/Top are viewport coordinates.
+ * Layout box of the overlay, ignoring transforms: the open animation scales the panel for 420 ms,
+ * and a transformed rect would skew every size-based decision (anchoring, clamping). offsetLeft/Top
+ * are viewport coordinates for `position: fixed`, and parent coordinates for `absolute`.
  */
 const measure = (element: HTMLElement) => ({
   origin: { x: element.offsetLeft, y: element.offsetTop },
@@ -73,6 +82,7 @@ export const useOverlayPosition = ({
   onCollapse,
   box,
   collapsed,
+  contained = false,
 }: {
   enabled: boolean;
   position: Point | null | undefined;
@@ -83,7 +93,10 @@ export const useOverlayPosition = ({
   /** The element that moves (pill wrapper or panel): measured after every render. */
   box: RefObject<HTMLElement | null>;
   collapsed: boolean;
+  /** Clamp to the positioned parent instead of the window (`placement="contained"`). */
+  contained?: boolean;
 }) => {
+  const viewport = () => areaOf(box.current, contained);
   const [pos, setPos] = useState<Point | null>(position ?? null);
   const [sized, setSized] = useState<PanelSize | null>(size ?? null);
   const [dragging, setDragging] = useState(false);
@@ -149,12 +162,13 @@ export const useOverlayPosition = ({
       const current = posRef.current;
       const size = measured.current?.size;
       if (!current || !size) return;
-      const clamped = clampPosition(current, size, viewport());
+      const clamped = clampPosition(current, size, areaOf(box.current, contained));
       if (clamped.x !== current.x || clamped.y !== current.y) setPos(clamped);
     };
+    // A contained overlay's parent only resizes with the window (the landing frame): same listener.
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
-  }, [enabled]);
+  }, [enabled, contained, box]);
 
   const start = (event: PointerEvent<HTMLElement>, edges: Edges | null) => {
     suppressClick.current = false;
