@@ -49,6 +49,7 @@ Cosa ne è emerso:
      che taglia il contenuto in eccesso.
    - Sotto l'elenco compare una riga di legenda («◆ Carta tipica di {archetipo}, l'archetipo
      probabile»), così il significato arriva anche a tastiera e touch.
+     *Rimossa dall'ADR-0038: meno rumore in partita.*
    - Il testo è tradotto in tutte e 5 le lingue.
 3. **Piano tra i game.**
    - Il pannello «Piano di sideboard» compare sempre tra i game, appena l'archetipo è noto (scelto
