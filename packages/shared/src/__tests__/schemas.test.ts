@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { deckSize } from '../schemas/deck.ts';
 import { DiagnosticSnapshotSchema } from '../schemas/diagnostics.ts';
+import { MAX_MATCH_NOTE_LENGTH, MatchSchema } from '../schemas/match.ts';
 import { SideboardTelemetryEventSchema, toIsoWeek } from '../schemas/telemetry.ts';
 
 const validEvent = {
@@ -53,5 +54,27 @@ describe('diagnostic snapshot', () => {
 describe('deckSize', () => {
   it('sums card counts', () => {
     expect(deckSize([{ count: 4 }, { count: 56 }])).toBe(60);
+  });
+});
+
+describe('match note', () => {
+  const stored = {
+    id: '4b5c8a2e-1f3d-4c6e-9a7b-2d8e0f1a3b5c',
+    startedAt: '2026-12-08T10:00:00.000Z',
+    format: 'modern',
+    games: [],
+  };
+
+  it('is optional: matches stored before notes existed stay valid', () => {
+    expect(MatchSchema.safeParse(stored).success).toBe(true);
+    expect(MatchSchema.safeParse({ ...stored, note: 'Kept a 1-lander, punished' }).success).toBe(true);
+  });
+
+  it('is a short, non-empty text', () => {
+    expect(MatchSchema.safeParse({ ...stored, note: '' }).success).toBe(false);
+    expect(MatchSchema.safeParse({ ...stored, note: 'x'.repeat(MAX_MATCH_NOTE_LENGTH + 1) }).success).toBe(
+      false,
+    );
+    expect(MatchSchema.safeParse({ ...stored, note: 42 }).success).toBe(false);
   });
 });

@@ -8,6 +8,16 @@ const deps = {
 };
 
 describe('importDeck', () => {
+  it('names the deck from the pasted list when the name field is left empty', () => {
+    const named = importDeck(
+      { name: '  ', format: 'modern', text: 'About\nName Izzet Prowess\n\nDeck\n4 Opt' },
+      deps,
+    );
+    expect(named.ok && named.deck.name).toBe('Izzet Prowess');
+    const unnamed = importDeck({ name: '', format: 'modern', text: '4 Opt' }, deps);
+    expect(unnamed.ok && unnamed.deck.name).toBe('Deck');
+  });
+
   it('turns a pasted list into a valid deck', () => {
     const result = importDeck(
       { name: '  Mono Red  ', format: 'pauper', text: '4 Lightning Bolt\n20 Mountain\n\n2 Pyroblast' },

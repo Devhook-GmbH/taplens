@@ -20,7 +20,7 @@ const deck = (id: string, name: string): Deck => ({
   updatedAt: '2026-12-13T22:00:00.000Z',
 });
 
-const setup = (initial: Deck[] = [], activeId = '') => {
+const setup = (initial: Deck[] = [], activeId = '', analyze?: DeckApi['analyze']) => {
   let stored = [...initial];
   let active = activeId;
   const api: DeckApi = {
@@ -40,6 +40,7 @@ const setup = (initial: Deck[] = [], activeId = '') => {
     remove: vi.fn(async (id: string) => {
       stored = stored.filter((d) => d.id !== id);
     }),
+    ...(analyze ? { analyze } : {}),
   };
   const port: ActiveDeckPort = {
     getValue: vi.fn(async () => active),
@@ -128,5 +129,64 @@ describe('<DeckPicker />', () => {
     const { api } = setup();
     vi.mocked(api.list).mockRejectedValue(new Error('unreachable'));
     expect(await screen.findByRole('combobox', { name: 'Deck' })).toHaveValue('');
+  });
+
+  it('smart import: a pasted list fills its name and likely format, offers the formats it fits', async () => {
+    const user = userEvent.setup();
+    const analyze = vi.fn(async (text: string) => ({
+      ...(text.includes('Name Burn') ? { name: 'Burn' } : {}),
+      mainboard: 60,
+      sideboard: 15,
+      problems: 0,
+      format: 'modern' as const,
+      source: 'legality' as const,
+      candidates: ['modern', 'legacy', 'other'] as const,
+    }));
+    const { api } = setup([], '', analyze);
+    await user.click(screen.getByRole('button', { name: 'Import from text' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Import from text' });
+    await user.click(within(dialog).getByLabelText('Decklist'));
+    await user.paste('About\nName Burn\n\nDeck\n4 Lightning Bolt');
+    await waitFor(() => expect(within(dialog).getByLabelText('Name')).toHaveValue('Burn'));
+    expect(within(dialog).getByRole('combobox', { name: 'Format' })).toHaveTextContent('Modern');
+    expect(within(dialog).getByText('60 main deck · 15 sideboard')).toBeInTheDocument();
+    const pills = within(dialog).getByRole('group', { name: 'Likely format' });
+    expect(
+      within(pills)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['Modern', 'Legacy']);
+    expect(within(pills).getByRole('button', { name: 'Modern' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(within(pills).getByRole('button', { name: 'Legacy' }));
+    expect(within(pills).getByRole('button', { name: 'Legacy' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(within(dialog).getByRole('button', { name: 'Save deck' }));
+    expect(api.import).toHaveBeenCalledWith({
+      name: 'Burn',
+      format: 'legacy',
+      text: 'About\nName Burn\n\nDeck\n4 Lightning Bolt',
+    });
+  });
+
+  it('smart import never replaces a name or format the player chose, and works without analysis', async () => {
+    const user = userEvent.setup();
+    const analyze = vi.fn(async () => ({
+      name: 'Guessed',
+      mainboard: 4,
+      sideboard: 0,
+      problems: 0,
+      format: 'modern' as const,
+      source: 'legality' as const,
+      candidates: ['modern'] as const,
+    }));
+    const { api } = setup([], '', analyze);
+    await user.click(screen.getByRole('button', { name: 'Import from text' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Import from text' });
+    await user.type(within(dialog).getByLabelText('Name'), 'Mono Red');
+    await pickOption(user, within(dialog).getByRole('combobox', { name: 'Format' }), 'Pauper');
+    await user.type(within(dialog).getByLabelText('Decklist'), '4 Lightning Bolt');
+    await waitFor(() => expect(analyze).toHaveBeenCalled());
+    await screen.findByText('4 main deck · 0 sideboard');
+    await user.click(within(dialog).getByRole('button', { name: 'Save deck' }));
+    expect(api.import).toHaveBeenCalledWith({ name: 'Mono Red', format: 'pauper', text: '4 Lightning Bolt' });
   });
 });

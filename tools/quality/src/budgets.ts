@@ -45,6 +45,14 @@ import { gzipSize, kb, listFiles } from './fs-utils.ts';
  * the post-match archetype picker (strings in five dictionaries, kept short; the picker reuses an
  * existing label and one shared select). It holds no env value, so CI measures the same. Total
  * unchanged (294.8 KB Chrome / 295.0 KB Firefox of 297 KB). No new dependency.
+ * Extension JS total raised 297 → 301 KB on 2026-12-16 (owner decision, ADR-0041): measured by
+ * `pnpm quality` 299.6 KB Chrome / 299.7 KB Firefox (was 294.8 / 295.0 KB) with the dashboard's share
+ * card, play/draw split, match notes and smart deck import: the share-card renderer is a new on-demand
+ * chunk (+1.6 KB, canvas only, no library); shared chunk +1.2 KB (strings in five dictionaries, the
+ * import dialog's detection line and format pills); dashboard +1.2 KB (note editor, play/draw card,
+ * share panel); the decklist parser (Arena "About"/"Name", Moxfield/MTGGoldfish headers, titles) +0.4 KB
+ * in the pages' stats chunk and +0.35 KB in the background with the format analysis. Eight strings
+ * were cut before raising (−0.5 KB). In-game content script unchanged. No new dependency.
  * Extension CSS raised on 2026-12-15 (owner decision): total 16 → 18 KB, per file 8 → 9 KB. Measured
  * 15.9 KB (two sheets of ~8.1 KB) with three themes; the overlay sheet now scans only its own sources
  * (≈ 5.9 KB), and the headroom keeps the dashboard sheet free to grow with the Settings view.
@@ -67,7 +75,7 @@ const extension = (target: 'chrome-mv3' | 'firefox-mv3'): FileBudget[] => [
     root: `apps/extension/.output/${target}`,
     include: /\.js$/,
     maxFile: 113 * KB,
-    maxTotal: 297 * KB,
+    maxTotal: 301 * KB,
   },
   {
     label: `extension ${target} CSS`,

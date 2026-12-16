@@ -10,6 +10,7 @@ import {
   formatDisplayName,
   type Match,
   parseDecklist,
+  playDrawSplit,
   type RevisionStats,
   summarizePerformance,
 } from '@taplens/shared';
@@ -19,6 +20,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ExtensionMessages } from '../../locales';
 import { type DeckRow, deckFormats, deckRows, filterDeckRows, winRateTrend } from './deck-insights';
 import { downloadDeckPdf, type PdfLoader, type PdfPublisher } from './deck-pdf';
+import { type ShareCardLoader, SharePanel } from './SharePanel';
 import { WinRateBars } from './WinRateBars';
 import { WinRateTrend } from './WinRateTrend';
 
@@ -46,6 +48,19 @@ export const diffLabel = (revision: Pick<RevisionStats, 'added' | 'removed'>): s
     ...revision.added.map((e) => `+${e.count} ${e.name}`),
     ...revision.removed.map((e) => `−${e.count} ${e.name}`),
   ].join(' · ');
+
+/** "5–0", or "5–1–1" with draws: the record as players share it. */
+const shortRecord = (r: { wins: number; losses: number; draws: number }) =>
+  r.draws > 0 ? `${r.wins}–${r.losses}–${r.draws}` : `${r.wins}–${r.losses}`;
+const gamesOf = (r: { wins: number; losses: number; draws: number }) => r.wins + r.losses + r.draws;
+/** "devhook.it" from the configured publisher URL (the URL itself when it cannot be read). */
+const hostOf = (url: string) => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return url;
+  }
+};
 
 const Badge = ({ deck, s }: { deck: Deck; s: Strings }) =>
   deck.origin === 'detected' || deck.origin === 'synced' ? (
@@ -164,6 +179,7 @@ const DeckDetail = ({
   onOpenGuide,
   formatDate,
   pdf,
+  loadShareCard,
 }: {
   s: Strings;
   row: DeckRow;
@@ -176,6 +192,7 @@ const DeckDetail = ({
   onOpenGuide?: (deckId: string) => void;
   formatDate: (date: Date) => string;
   pdf: PdfPublisher & { loadPdf?: PdfLoader };
+  loadShareCard?: ShareCardLoader;
 }) => {
   const { deck, record } = row;
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -183,11 +200,13 @@ const DeckDetail = ({
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState(deck.name);
   const [pdfState, setPdfState] = useState<'idle' | 'busy' | 'error'>('idle');
+  const [sharing, setSharing] = useState(false);
   useEffect(() => headingRef.current?.focus(), []);
 
   const own = useMemo(() => matches.filter((m) => m.deckId === deck.id), [matches, deck.id]);
   const trend = useMemo(() => winRateTrend(own), [own]);
   const summary = useMemo(() => summarizePerformance(own.filter((m) => m.result !== undefined)), [own]);
+  const split = useMemo(() => playDrawSplit(own), [own]);
   const archetypeName = (id: string) =>
     id === 'unassigned'
       ? s.unknownArchetype
@@ -286,6 +305,14 @@ const DeckDetail = ({
             <button
               type="button"
               className={button}
+              aria-expanded={sharing}
+              onClick={() => setSharing(!sharing)}
+            >
+              {s.shareImage}
+            </button>
+            <button
+              type="button"
+              className={button}
               onClick={() => {
                 setName(deck.name);
                 setRenaming(true);
@@ -300,6 +327,34 @@ const DeckDetail = ({
             {s.pdfError}
           </p>
         )}
+        {sharing && (
+          <SharePanel
+            s={s}
+            fileName={deck.name}
+            card={{
+              deckName: deck.name,
+              format: formatDisplayName(deck.format),
+              stats: [
+                { label: s.colRecord, value: shortRecord(record) },
+                { label: s.statWinRate, value: percent(record.winRate) },
+                { label: s.onThePlay, value: percent(split.onThePlay.winRate) },
+                { label: s.onTheDraw, value: percent(split.onTheDraw.winRate) },
+              ],
+              mainTitle: interpolate(s.pdfMain, { n: String(deckSize(main)) }),
+              main,
+              sideTitle: interpolate(s.pdfSide, { n: String(deckSize(deck.sideboard)) }),
+              side: deck.sideboard,
+              more: (n) => interpolate(s.shareMore, { n: String(n) }),
+              credit: `${pdf.publisher} · ${hostOf(pdf.publisherUrl)}`,
+            }}
+            alt={interpolate(s.sharePreview, {
+              name: deck.name,
+              record: shortRecord(record),
+              rate: percent(record.winRate),
+            })}
+            {...(loadShareCard ? { load: loadShareCard } : {})}
+          />
+        )}
       </div>
 
       <dl className="grid grid-cols-2 gap-3 @3xl:grid-cols-4">
@@ -313,6 +368,22 @@ const DeckDetail = ({
             <dd className="mt-1 font-display text-2xl font-semibold tabular-nums text-ink-50">{value}</dd>
           </div>
         ))}
+        <div className={card}>
+          <dt className="text-xs tracking-wide text-ink-300 uppercase">{s.statPlayDraw}</dt>
+          <dd className="mt-1 font-display text-2xl font-semibold tabular-nums text-ink-50">
+            {percent(split.onThePlay.winRate)} <span className="text-ink-300">/</span>{' '}
+            {percent(split.onTheDraw.winRate)}
+          </dd>
+          <dd className="mt-1 text-xs text-ink-300">
+            {interpolate(s.playDrawGames, {
+              play: String(gamesOf(split.onThePlay)),
+              draw: String(gamesOf(split.onTheDraw)),
+            })}
+            {split.unrecorded > 0 && (
+              <> · {interpolate(s.playDrawUnrecorded, { n: String(split.unrecorded) })}</>
+            )}
+          </dd>
+        </div>
       </dl>
 
       <div className="grid gap-4 @3xl:grid-cols-2">
@@ -418,6 +489,7 @@ export const DecksPanel = ({
   formatDate,
   pdf,
   onOpenGuide,
+  loadShareCard,
 }: {
   strings: Strings;
   decks: readonly Deck[];
@@ -429,6 +501,8 @@ export const DecksPanel = ({
   formatDate: (date: Date) => string;
   pdf: PdfPublisher & { loadPdf?: PdfLoader };
   onOpenGuide?: (deckId: string) => void;
+  /** The share-card renderer (separate chunk); tests inject a fake. */
+  loadShareCard?: ShareCardLoader;
 }) => {
   const headingId = useId();
   const searchId = useId();
@@ -469,6 +543,7 @@ export const DecksPanel = ({
         formatDate={formatDate}
         pdf={pdf}
         {...(onOpenGuide ? { onOpenGuide } : {})}
+        {...(loadShareCard ? { loadShareCard } : {})}
       />
     );
 

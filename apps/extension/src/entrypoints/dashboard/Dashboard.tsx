@@ -2,6 +2,7 @@ import {
   type Archetype,
   type Backup,
   type Deck,
+  type DeckTextAnalysis,
   filterMatches,
   type HistoryFilter,
   type Match,
@@ -33,6 +34,8 @@ export interface DashboardApi extends GuidesApi, DecksApi, MatchesApi {
   listMatches(): Promise<Match[]>;
   listDecks(): Promise<Deck[]>;
   importDeck(input: DeckImportInput): Promise<DeckImportResult>;
+  /** Smart import (optional): what a pasted list says about itself. */
+  analyzeDeck?(text: string): Promise<DeckTextAnalysis>;
   exportBackup(): Promise<Backup>;
   importBackup(text: string): Promise<BackupImportResult>;
 }
@@ -508,6 +511,7 @@ export const Dashboard = ({
           strings={popupStrings}
           archetypes={archetypes}
           onImport={(input) => api.importDeck(input)}
+          {...(api.analyzeDeck ? { onAnalyze: api.analyzeDeck.bind(api) } : {})}
           onImported={async (deck) => {
             setNotice({ tone: 'ok', text: interpolate(s.deckImported, { name: deck.name }) });
             await refresh();

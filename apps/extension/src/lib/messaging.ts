@@ -4,6 +4,7 @@ import type {
   CardEntry,
   Deck,
   DeckMatchups,
+  DeckTextAnalysis,
   DiagnosticSnapshot,
   Format,
   Match,
@@ -53,6 +54,8 @@ interface ProtocolMap {
   'dashboard:open'(): void;
   'deck:list'(): Deck[];
   'deck:import'(input: DeckImportInput): DeckImportResult;
+  /** Smart import: title, section sizes and likely format of a pasted list, before saving. */
+  'deck:analyze'(text: string): DeckTextAnalysis;
   'deck:delete'(id: string): void;
   /** One deck's plans per matchup in its format: saved guides and latest recorded swaps (ADR-0036). */
   'sideboard:matchups'(deckId: string): DeckMatchups;
@@ -79,6 +82,8 @@ interface ProtocolMap {
   'match:set-format'(input: { id: string; format: Format }): void;
   /** The player corrected the deck of a match ('' = no deck); clears the recognised revision. */
   'match:set-deck'(input: { id: string; deckId: string }): void;
+  /** The player's short note on a match; empty text removes it. */
+  'match:set-note'(input: { id: string; note: string }): void;
   'deck:rename'(input: { id: string; name: string }): void;
   /** The viewer's own saved decks read from the game client (ADR-0022); re-validated here. */
   'deck:sync-library'(decks: unknown[]): DeckLibrarySyncResult;

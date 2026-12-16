@@ -1,4 +1,11 @@
-import { type Deck, type Format, FormatSchema, gameScore, type Match } from '@taplens/shared';
+import {
+  type Deck,
+  type Format,
+  FormatSchema,
+  gameScore,
+  MAX_MATCH_NOTE_LENGTH,
+  type Match,
+} from '@taplens/shared';
 import { interpolate } from '@taplens/shared/i18n';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Select } from '../../components/Select';
@@ -17,7 +24,67 @@ export interface MatchesApi {
   setMatchFormat(input: { id: string; format: Format }): Promise<void>;
   setMatchDeck(input: { id: string; deckId: string }): Promise<void>;
   deleteMatch(id: string): Promise<void>;
+  /** The player's short note on a match; empty text removes it. */
+  setMatchNote(input: { id: string; note: string }): Promise<void>;
 }
+
+const noteButtonId = (matchId: string) => `note-${matchId}`;
+
+/** Inline note editor: Enter saves, Esc cancels; focus returns to the row's note button either way. */
+const NoteEditor = ({
+  s,
+  match,
+  onSave,
+  onDone,
+}: {
+  s: Strings;
+  match: Match;
+  onSave: (note: string) => Promise<void>;
+  onDone: () => void;
+}) => {
+  const id = useId();
+  const [draft, setDraft] = useState(match.note ?? '');
+  const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => inputRef.current?.focus(), []);
+  const finish = () => {
+    onDone();
+    // After the row re-renders without the editor.
+    setTimeout(() => document.getElementById(noteButtonId(match.id))?.focus(), 0);
+  };
+  return (
+    <form
+      className="flex flex-wrap items-end gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void onSave(draft).then(finish);
+      }}
+    >
+      <label htmlFor={id} className="grid min-w-0 flex-1 gap-1 text-xs text-ink-300">
+        {s.noteLabel}
+        <input
+          id={id}
+          ref={inputRef}
+          value={draft}
+          maxLength={MAX_MATCH_NOTE_LENGTH}
+          placeholder={s.notePlaceholder}
+          onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== 'Escape') return;
+            event.preventDefault();
+            finish();
+          }}
+          className="min-h-11 w-full rounded-xl border border-ink-50/12 bg-ink-900 px-3 text-sm text-ink-50"
+        />
+      </label>
+      <button type="submit" className={button}>
+        {s.save}
+      </button>
+      <button type="button" className={button} onClick={finish}>
+        {s.cancel}
+      </button>
+    </form>
+  );
+};
 
 /** Match history: one row per match, details and corrections on demand, delete after confirming. */
 export const MatchesView = ({
@@ -38,6 +105,7 @@ export const MatchesView = ({
 }) => {
   const [limit, setLimit] = useState(PAGE);
   const [open, setOpen] = useState<string | null>(null);
+  const [noting, setNoting] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Match | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const ids = { history: useId(), dialog: useId() };
@@ -106,7 +174,12 @@ export const MatchesView = ({
                 return [
                   <tr key={m.id} className="border-t border-ink-50/6 text-ink-100">
                     <td className="px-3 py-2 whitespace-nowrap">{date.format(new Date(m.startedAt))}</td>
-                    <td className="px-3 py-2">{m.deckId ? (deckName.get(m.deckId) ?? '—') : '—'}</td>
+                    <td className="px-3 py-2">
+                      {m.deckId ? (deckName.get(m.deckId) ?? '—') : '—'}
+                      {m.note && noting !== m.id && (
+                        <p className="mt-0.5 max-w-xs text-xs break-words text-ink-300">“{m.note}”</p>
+                      )}
+                    </td>
                     <td className="px-3 py-2">{formatLabel(m.format)}</td>
                     <td className="px-3 py-2">
                       <span
@@ -138,6 +211,15 @@ export const MatchesView = ({
                         {s.details}
                       </button>
                       <button
+                        id={noteButtonId(m.id)}
+                        type="button"
+                        aria-expanded={noting === m.id}
+                        className={rowButton}
+                        onClick={() => setNoting(noting === m.id ? null : m.id)}
+                      >
+                        {s.note}
+                      </button>
+                      <button
                         type="button"
                         aria-haspopup="dialog"
                         className={rowButton}
@@ -147,6 +229,18 @@ export const MatchesView = ({
                       </button>
                     </td>
                   </tr>,
+                  noting === m.id && (
+                    <tr key={`${m.id}-note`} className="bg-ink-850">
+                      <td colSpan={7} className="px-3 py-3">
+                        <NoteEditor
+                          s={s}
+                          match={m}
+                          onSave={(note) => correct(api.setMatchNote({ id: m.id, note }))}
+                          onDone={() => setNoting(null)}
+                        />
+                      </td>
+                    </tr>
+                  ),
                   open === m.id && (
                     <tr key={`${m.id}-details`} id={detailsId} className="bg-ink-850">
                       <td colSpan={7} className="space-y-3 px-3 py-3">

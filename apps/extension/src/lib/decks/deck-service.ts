@@ -9,6 +9,9 @@ import {
 } from '@taplens/shared';
 import * as z from 'zod/mini';
 
+/** Longest pasted decklist read (the import field's limit). */
+export const MAX_DECKLIST_TEXT = 20_000;
+
 export interface DeckImportInput {
   readonly name: string;
   readonly format: string;
@@ -36,7 +39,7 @@ export const importDeck = (
   const at = deps.now().toISOString();
   const candidate = {
     id: deps.newId(),
-    name: input.name.trim() || 'Deck',
+    name: input.name.trim() || parsed.name || 'Deck',
     format: z.catch(FormatSchema, 'other').parse(input.format),
     ...(input.archetypeId ? { archetypeId: input.archetypeId } : {}),
     mainboard: parsed.mainboard,

@@ -7,6 +7,7 @@ export * from './deck-identity.ts';
 export * from './deck-lists.ts';
 export * from './deck-recognition.ts';
 export * from './deck-sync.ts';
+export * from './deck-text-analysis.ts';
 export * from './decklist.ts';
 export * from './guide.ts';
 export * from './history.ts';

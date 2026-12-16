@@ -45,6 +45,7 @@ const loadCatalogue = () => sendMessage('metagame:catalogue', undefined);
 const deckApi: DeckApi = {
   list: () => sendMessage('deck:list'),
   import: (input) => sendMessage('deck:import', input),
+  analyze: (text) => sendMessage('deck:analyze', text),
   remove: (id) => sendMessage('deck:delete', id),
 };
 

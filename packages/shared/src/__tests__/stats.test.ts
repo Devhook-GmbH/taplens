@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { summarizePerformance } from '../domain/stats.ts';
+import { playDrawSplit, summarizePerformance } from '../domain/stats.ts';
 import type { Match } from '../schemas/match.ts';
 
 const match = (overrides: Partial<Match>): Match => ({
@@ -44,5 +44,38 @@ describe('summarizePerformance', () => {
     expect(summary.byOpponentArchetype.get('burn')?.wins).toBe(1);
     expect(summary.onThePlay).toEqual({ wins: 2, losses: 0, draws: 0, winRate: 1 });
     expect(summary.onTheDraw).toEqual({ wins: 0, losses: 1, draws: 1, winRate: 0 });
+  });
+});
+
+describe('playDrawSplit', () => {
+  it('splits game results by who went first and counts finished matches it cannot place', () => {
+    const split = playDrawSplit([
+      match({
+        result: 'win',
+        games: [
+          { number: 1, onThePlay: true, result: 'win', opponentCardsSeen: [] },
+          { number: 2, onThePlay: false, result: 'loss', opponentCardsSeen: [] },
+          { number: 3, onThePlay: false, result: 'win', opponentCardsSeen: [] },
+        ],
+      }),
+      // A game without a result is never guessed.
+      match({ games: [{ number: 1, onThePlay: true, opponentCardsSeen: [] }] }),
+      match({ result: 'loss', games: [{ number: 1, onThePlay: true, opponentCardsSeen: [] }] }),
+      match({ result: 'draw', games: [] }),
+      match({
+        result: 'loss',
+        games: [{ number: 1, onThePlay: true, result: 'draw', opponentCardsSeen: [] }],
+      }),
+    ]);
+    expect(split.onThePlay).toEqual({ wins: 1, losses: 0, draws: 1, winRate: 1 });
+    expect(split.onTheDraw).toEqual({ wins: 1, losses: 1, draws: 0, winRate: 0.5 });
+    expect(split.unrecorded).toBe(2);
+  });
+
+  it('has no win rate without games', () => {
+    const split = playDrawSplit([]);
+    expect(split.onThePlay.winRate).toBeNull();
+    expect(split.onTheDraw.winRate).toBeNull();
+    expect(split.unrecorded).toBe(0);
   });
 });

@@ -119,3 +119,35 @@ export const deckRevisionStats = (
   };
   return [row(null, [], []), ...revisions.map((r) => row(r.id, r.added, r.removed))];
 };
+
+export interface PlayDrawSplit {
+  /** Games played first, with a result. */
+  readonly onThePlay: Record;
+  /** Games played second, with a result. */
+  readonly onTheDraw: Record;
+  /**
+   * Finished matches that add nothing to the split: no game of theirs has a recorded result (a match
+   * entered after the fact, a client that never reported who played first).
+   */
+  readonly unrecorded: number;
+}
+
+/**
+ * Win rate on the play vs on the draw, game by game (who goes first changes every game). Games without
+ * a result are left out, never guessed; finished matches with none are counted apart.
+ */
+export const playDrawSplit = (matches: readonly Match[]): PlayDrawSplit => {
+  const play = emptyRecord();
+  const draw = emptyRecord();
+  let unrecorded = 0;
+  for (const match of matches) {
+    let counted = false;
+    for (const game of match.games) {
+      if (!game.result) continue;
+      tally(game.onThePlay ? play : draw, game.result);
+      counted = true;
+    }
+    if (!counted && match.result) unrecorded++;
+  }
+  return { onThePlay: finalize(play), onTheDraw: finalize(draw), unrecorded };
+};

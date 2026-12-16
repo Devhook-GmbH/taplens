@@ -29,6 +29,9 @@ export const FormatSourceSchema = z.enum(['protocol', 'deck-size', 'legality', '
 export const DeckLinkSchema = z.enum(['manual', 'exact', 'variant', 'detected', 'user']);
 export type DeckLink = z.infer<typeof DeckLinkSchema>;
 
+/** Longest note kept on a match (a quick takeaway, not a report). */
+export const MAX_MATCH_NOTE_LENGTH = 280;
+
 export const MatchSchema = z.strictObject({
   id: z.uuid(),
   startedAt: z.iso.datetime(),
@@ -43,5 +46,10 @@ export const MatchSchema = z.strictObject({
   deckLink: z.optional(DeckLinkSchema),
   /** The deck revision (card diff) the player was on; absent = the deck as saved. */
   deckRevisionId: z.optional(z.uuid()),
+  /**
+   * The player's own short note on the match ("kept a 1-lander, punished"). Local only: never part
+   * of telemetry, diagnostics or bug reports; travels only in the player's backup and cloud sync.
+   */
+  note: z.optional(z.string().check(z.minLength(1), z.maxLength(MAX_MATCH_NOTE_LENGTH))),
 });
 export type Match = z.infer<typeof MatchSchema>;

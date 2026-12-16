@@ -1,4 +1,4 @@
-import { type Archetype, currentList, type Deck, deckSize } from '@taplens/shared';
+import { type Archetype, currentList, type Deck, type DeckTextAnalysis, deckSize } from '@taplens/shared';
 import { interpolate } from '@taplens/shared/i18n';
 import { useCallback, useEffect, useId, useState } from 'react';
 import { DeckImportDialog, formatLabel } from '../../components/DeckImportDialog';
@@ -8,6 +8,8 @@ import type { ExtensionMessages } from '../../locales';
 export interface DeckApi {
   list(): Promise<Deck[]>;
   import(input: DeckImportInput): Promise<DeckImportResult>;
+  /** Smart import (optional): what a pasted list says about itself. */
+  analyze?(text: string): Promise<DeckTextAnalysis>;
   remove(id: string): Promise<void>;
 }
 
@@ -132,6 +134,7 @@ export const DeckPicker = ({
           strings={strings}
           archetypes={archetypes}
           onImport={(input) => api.import(input)}
+          {...(api.analyze ? { onAnalyze: api.analyze.bind(api) } : {})}
           onImported={async (deck) => {
             await active.setValue(deck.id).catch(() => undefined);
             setNotice(strings.deckSaved);

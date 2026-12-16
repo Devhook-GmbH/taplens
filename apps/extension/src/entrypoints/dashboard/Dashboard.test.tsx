@@ -110,6 +110,13 @@ const setup = (
     deleteGuide: vi.fn(async () => undefined),
     setMatchFormat: vi.fn(async () => undefined),
     setMatchDeck: vi.fn(async () => undefined),
+    setMatchNote: vi.fn(async ({ id: matchId, note }: { id: string; note: string }) => {
+      stored = stored.map((m) => {
+        if (m.id !== matchId) return m;
+        const { note: _old, ...rest } = m;
+        return note.trim() ? { ...rest, note: note.trim() } : rest;
+      });
+    }),
     renameDeck: vi.fn(async () => undefined),
     setRevisionRemoved: vi.fn(async () => undefined),
     importBackup: vi.fn(async (text: string) =>
@@ -427,6 +434,40 @@ describe('<Dashboard /> overview and history', () => {
     await waitFor(() => expect(api.setMatchFormat).toHaveBeenCalledWith({ id: id(1), format: 'pauper' }));
     await pickOption(user, screen.getByRole('combobox', { name: 'Deck of this match' }), 'No deck');
     await waitFor(() => expect(api.setMatchDeck).toHaveBeenCalledWith({ id: id(1), deckId: '' }));
+  });
+});
+
+describe('<Dashboard /> match notes', () => {
+  it('adds, edits and clears a note inline; Esc cancels and focus returns to the row', async () => {
+    const user = userEvent.setup();
+    const { api } = setup([match(1)], { view: 'matches' });
+    await screen.findByRole('heading', { name: 'History' });
+    const add = screen.getByRole('button', { name: 'Note' });
+    await user.click(add);
+    expect(add).toHaveAttribute('aria-expanded', 'true');
+    const input = screen.getByRole('textbox', { name: 'Note on this match' });
+    expect(input).toHaveFocus();
+    expect(input).toHaveAttribute('maxlength', '280');
+    await user.type(input, 'Kept a 1-lander, punished{Enter}');
+    await waitFor(() =>
+      expect(api.setMatchNote).toHaveBeenCalledWith({ id: id(1), note: 'Kept a 1-lander, punished' }),
+    );
+    expect(await screen.findByText('“Kept a 1-lander, punished”')).toBeInTheDocument();
+    const edit = screen.getByRole('button', { name: 'Note' });
+    await waitFor(() => expect(edit).toHaveFocus());
+
+    await user.click(edit);
+    await user.type(screen.getByRole('textbox', { name: 'Note on this match' }), ' twice{Escape}');
+    expect(screen.queryByRole('textbox', { name: 'Note on this match' })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Note' })).toHaveFocus());
+    expect(api.setMatchNote).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole('button', { name: 'Note' }));
+    await user.clear(screen.getByRole('textbox', { name: 'Note on this match' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(api.setMatchNote).toHaveBeenLastCalledWith({ id: id(1), note: '' }));
+    expect(await screen.findByRole('button', { name: 'Note' })).toBeInTheDocument();
+    expect(screen.queryByText(/Kept a 1-lander/)).not.toBeInTheDocument();
   });
 });
 

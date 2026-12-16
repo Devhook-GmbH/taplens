@@ -1,5 +1,6 @@
 import '../lib/zod-jitless';
 import {
+  analyzeDecklist,
   archetypeFormat,
   CardEntrySchema,
   createBackup,
@@ -40,13 +41,14 @@ import {
 } from '../lib/decks/client-deck-service';
 import { decksToRead, markDecksRead } from '../lib/decks/deck-index';
 import { syncDeckLibrary } from '../lib/decks/deck-library-sync';
-import { importDeck } from '../lib/decks/deck-service';
+import { importDeck, MAX_DECKLIST_TEXT } from '../lib/decks/deck-service';
 import { buildGuide } from '../lib/decks/guide-service';
 import { liveSideboardSwaps } from '../lib/decks/live-swaps-storage';
 import { enrichCompletedMatch } from '../lib/decks/match-enrichment';
 import { buildSnapshot, DiagnosticLogger } from '../lib/diagnostics/logger';
 import { ACCOUNT_SYNC, BUILD_ID, env } from '../lib/env';
 import { StorageFullError } from '../lib/errors';
+import { normalizeMatchNote } from '../lib/match-note';
 import { onMessage } from '../lib/messaging';
 import { CatalogueSync, loadBundledCatalogue } from '../lib/metagame/catalogue-sync';
 import { EndstepMetagameSync } from '../lib/metagame/endstep-metagame-sync';
@@ -199,7 +201,9 @@ export default defineBackground({
           await decks.save(enriched.deck);
           changed('decks', [enriched.deck.id]);
         }
-        await matches.save(enriched.match);
+        // A note the player wrote meanwhile survives a later save of the same match (reconnect replay).
+        const note = (await matches.get(data.id))?.note;
+        await matches.save(note && !enriched.match.note ? { ...enriched.match, note } : enriched.match);
         changed('matches', [data.id]);
         // Saved with its sideboarding: the live stand-in (ADR-0037) is no longer needed.
         await forgetLiveSwap(data.id, liveSwaps).catch(() => undefined);
@@ -246,6 +250,14 @@ export default defineBackground({
       await matches.save(deck ? { ...rest, deckId: deck.id, deckLink: 'user' } : rest);
       changed('matches', [match.id]);
     });
+    onMessage('match:set-note', async ({ data }) => {
+      const match = await matches.get(data.id);
+      if (!match) return;
+      const { note: _old, ...rest } = match;
+      const note = normalizeMatchNote(data.note);
+      await matches.save(note ? { ...rest, note } : rest);
+      changed('matches', [match.id]);
+    });
     onMessage('deck:rename', async ({ data }) => {
       const deck = await decks.get(data.id);
       const name = data.name.trim();
@@ -290,6 +302,9 @@ export default defineBackground({
     });
     onMessage('stats:summary', () => computeStatsSummary(matches));
     onMessage('deck:list', () => decks.list());
+    onMessage('deck:analyze', async ({ data }) =>
+      analyzeDecklist(String(data).slice(0, MAX_DECKLIST_TEXT), (await catalogueInUse()).catalogue.legality),
+    );
     onMessage('deck:import', async ({ data }) => {
       const result = importDeck(data, { now: () => new Date(), newId: () => crypto.randomUUID() });
       if (result.ok) {

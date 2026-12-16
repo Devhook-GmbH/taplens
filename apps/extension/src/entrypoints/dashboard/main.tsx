@@ -19,6 +19,7 @@ const api: DashboardApi = {
   listMatches: () => sendMessage('matches:list'),
   listDecks: () => sendMessage('deck:list'),
   importDeck: (input) => sendMessage('deck:import', input),
+  analyzeDeck: (text) => sendMessage('deck:analyze', text),
   deleteMatch: (id) => sendMessage('match:delete', id),
   exportBackup: () => sendMessage('backup:export'),
   importBackup: (text) => sendMessage('backup:import', text),
@@ -27,6 +28,7 @@ const api: DashboardApi = {
   deleteGuide: (id) => sendMessage('guide:delete', id),
   setMatchFormat: (input) => sendMessage('match:set-format', input),
   setMatchDeck: (input) => sendMessage('match:set-deck', input),
+  setMatchNote: (input) => sendMessage('match:set-note', input),
   renameDeck: (input) => sendMessage('deck:rename', input),
   setRevisionRemoved: (input) => sendMessage('deck:revision-set-removed', input),
 };

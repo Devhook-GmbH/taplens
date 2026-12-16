@@ -5,6 +5,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { seedArchetypes } from '../../lib/metagame/seed';
 import { extensionMessages } from '../../locales';
 import { DecksPanel, diffLabel } from './DecksPanel';
+import type { ShareCardLoader } from './SharePanel';
+import type { ShareCardInput } from './share-card';
 
 const s = extensionMessages.en.dashboard;
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -44,7 +46,13 @@ const match = (n: number, result: 'win' | 'loss', deckRevisionId?: string): Matc
 });
 const percent = (rate: number | null) => (rate === null ? '—' : `${Math.round(rate * 100)}%`);
 
-const renderPanel = (decks: Deck[] = [deck, faeries], extra: { onOpenGuide?: (id: string) => void } = {}) => {
+const renderPanel = (
+  decks: Deck[] = [deck, faeries],
+  {
+    matches = [match(1, 'win'), match(2, 'loss'), match(3, 'win', revision.id)],
+    ...extra
+  }: { onOpenGuide?: (id: string) => void; loadShareCard?: ShareCardLoader; matches?: Match[] } = {},
+) => {
   const matchups: DeckMatchups = { faced: [], plans: [] };
   const api = {
     renameDeck: vi.fn(async () => undefined),
@@ -58,7 +66,7 @@ const renderPanel = (decks: Deck[] = [deck, faeries], extra: { onOpenGuide?: (id
     <DecksPanel
       strings={s}
       decks={decks}
-      matches={[match(1, 'win'), match(2, 'loss'), match(3, 'win', revision.id)]}
+      matches={matches}
       archetypes={seedArchetypes}
       percent={percent}
       api={api}
@@ -238,5 +246,94 @@ describe('<DecksPanel /> deck detail (ADR-0037)', () => {
     await user.click(deckCard('Burn'));
     await user.click(screen.getByRole('button', { name: 'Export PDF (2 pages)' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(s.pdfError);
+  });
+
+  it('splits the win rate on the play and on the draw, game by game, and counts matches it cannot place', async () => {
+    const user = userEvent.setup();
+    const game = (number: number, onThePlay: boolean, result?: 'win' | 'loss') => ({
+      number,
+      onThePlay,
+      opponentCardsSeen: [],
+      ...(result ? { result } : {}),
+    });
+    renderPanel(undefined, {
+      matches: [
+        { ...match(1, 'win'), games: [game(1, true, 'win'), game(2, false, 'loss'), game(3, false, 'win')] },
+        { ...match(2, 'loss'), games: [game(1, true, 'loss'), game(2, false, 'loss')] },
+        { ...match(3, 'win'), games: [game(1, true)] },
+      ],
+    });
+    await user.click(deckCard('Burn'));
+    const value = screen.getByText('On the play / on the draw', { selector: 'dt' }).nextSibling;
+    expect(value).toHaveTextContent('50% / 33%');
+    expect(value?.nextSibling).toHaveTextContent(
+      '2 games on the play · 3 on the draw · 1 matches without game results',
+    );
+  });
+
+  it('shows dashes on the play and on the draw before any game result', async () => {
+    const user = userEvent.setup();
+    renderPanel();
+    await user.click(deckCard('Burn'));
+    const value = screen.getByText('On the play / on the draw', { selector: 'dt' }).nextSibling;
+    expect(value).toHaveTextContent('— / —');
+  });
+
+  it('shares the deck as an image: preview, download and copy, built from the deck and its record', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:card');
+    const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    const png = new Blob(['png'], { type: 'image/png' });
+    const renderShareCard = vi.fn(async (_input: ShareCardInput) => png);
+    const copyImage = vi.fn(async () => undefined);
+    const loadShareCard = vi.fn(async () => ({ renderShareCard, canCopyImage: () => true, copyImage }));
+    renderPanel(undefined, { loadShareCard });
+    await user.click(deckCard('Burn'));
+    const share = screen.getByRole('button', { name: 'Share image' });
+    await user.click(share);
+    expect(share).toHaveAttribute('aria-expanded', 'true');
+    const preview = await screen.findByRole('img', { name: 'Share card of Burn: 2–1, 67% win rate' });
+    expect(preview).toHaveAttribute('src', 'blob:card');
+    const input = renderShareCard.mock.calls[0]?.[0] as ShareCardInput;
+    expect(input).toMatchObject({
+      deckName: 'Burn',
+      format: 'Modern',
+      mainTitle: 'Main deck (4)',
+      sideTitle: 'Sideboard (3)',
+      credit: 'Example S.r.l. · company.example.test',
+    });
+    expect(input.stats.map((stat) => stat.value)).toEqual(['2–1', '67%', '—', '—']);
+    expect(input.more(12)).toBe('+12 more');
+
+    await user.click(screen.getByRole('button', { name: 'Download PNG' }));
+    expect(click).toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Copy image' }));
+    expect(copyImage).toHaveBeenCalledWith(png);
+    expect(screen.getByRole('status')).toHaveTextContent('Image copied: paste it in Discord or X.');
+
+    await user.click(share);
+    expect(screen.queryByRole('img', { name: /Share card/ })).not.toBeInTheDocument();
+    expect(revoke).toHaveBeenCalledWith('blob:card');
+  });
+
+  it('offers no copy where the clipboard takes no images, and reports a card that could not be drawn', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:card');
+    const copyImage = vi.fn(async () => Promise.reject(new Error('denied')));
+    const renderShareCard = vi
+      .fn<(input: ShareCardInput) => Promise<Blob>>()
+      .mockResolvedValueOnce(new Blob(['png']))
+      .mockRejectedValueOnce(new Error('canvas unavailable'));
+    renderPanel(undefined, {
+      loadShareCard: async () => ({ renderShareCard, canCopyImage: () => false, copyImage }),
+    });
+    await user.click(deckCard('Burn'));
+    await user.click(screen.getByRole('button', { name: 'Share image' }));
+    await screen.findByRole('button', { name: 'Download PNG' });
+    expect(screen.queryByRole('button', { name: 'Copy image' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Share image' }));
+    await user.click(screen.getByRole('button', { name: 'Share image' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(s.shareError);
   });
 });
