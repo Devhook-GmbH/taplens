@@ -35,7 +35,7 @@ era una lunga lista con intestazioni di formato ripetute e senza analisi.
 4. **Overlay tra i game.** Con una guida (anche solo note) o scambi ricordati per il matchup,
    l'overlay chiuso si apre da solo tra i game e si richiude all'inizio del game successivo, senza
    toccare la preferenza salvata (stesso meccanismo dell'ADR-0033); se il giocatore lo apre o chiude
-   nel frattempo, vale la sua scelta. Senza piano resta com'è. La guida ha un titolo e le note
+   nel frattempo, vale la sua scelta. Senza piano resta com’è (superato da ADR-0040: si apre sempre). La guida ha un titolo e le note
    un'etichetta «Note».
 5. **Pagina Mazzi.** Filtri di formato (solo i formati con mazzi, nell'ordine Pauper, Premodern,
    Modern, Standard, Pioneer, Commander, poi gli altri) e ricerca per nome, cartella o carta; una
