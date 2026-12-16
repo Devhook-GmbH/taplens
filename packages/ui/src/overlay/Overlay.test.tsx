@@ -65,9 +65,9 @@ describe('<Overlay />', () => {
       name: 'Carta tipica di Mono-Red Aggro, l’archetipo probabile',
     });
     expect(marks).toHaveLength(4);
-    // The ◆ explains itself: a native tooltip on the mark, and one caption under the list.
+    // The ◆ explains itself: a native tooltip and an accessible name on the mark, no caption under the list.
     expect(marks[0]).toHaveAttribute('title', 'Carta tipica di Mono-Red Aggro, l’archetipo probabile');
-    expect(within(opponent).getByText('Carta tipica di Mono-Red Aggro, l’archetipo probabile')).toBeVisible();
+    expect(within(opponent).queryByText(/Carta tipica di/)).toBeNull();
     // Columns take their natural height: no nested scroll region, no extra tab stop.
     expect(deck).not.toHaveAttribute('tabindex');
     expect(opponent).not.toHaveAttribute('tabindex');

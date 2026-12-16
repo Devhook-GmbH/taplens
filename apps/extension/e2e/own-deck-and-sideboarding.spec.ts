@@ -217,9 +217,9 @@ test.describe('own deck from the game client, Pauper classification, learnt side
     await expect(opponent.getByRole('listitem')).toHaveCount(OPPONENT.length);
     const signature = 'Signature card: typical of Azorius Ephemerate, the likely archetype';
     await expect(opponent.getByRole('img', { name: signature }).first()).toBeVisible();
-    // The ◆ explains itself: a tooltip on the mark and a caption under the list (ADR-0032).
+    // The ◆ explains itself with a tooltip on the mark; no caption under the list (ADR-0038).
     await expect(opponent.getByRole('img', { name: signature }).first()).toHaveAttribute('title', signature);
-    await expect(opponent.getByText(signature)).toBeVisible();
+    await expect(opponent.getByText(signature)).toHaveCount(0);
 
     // Two earlier matches with this deck against the archetype, sideboarded the same way.
     const popup = await context.newPage();

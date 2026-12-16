@@ -909,13 +909,6 @@ const OpponentColumn = ({
       <div className="mt-2.5">
         <SectionTitle>{labels.cardsSeen}</SectionTitle>
         <CardRows cards={model.opponentCards} labels={labels} tone="flare" archetype={likely} />
-        {likely && model.opponentCards.some((c) => c.signature) && (
-          // The ◆'s meaning for everyone (its name already says it to assistive tech).
-          <p aria-hidden="true" className="mt-1 text-[0.6875rem] leading-snug text-ink-300">
-            <span className="text-flare-400">◆</span>{' '}
-            {interpolate(labels.signatureCard, { archetype: likely })}
-          </p>
-        )}
       </div>
     </>
   );
@@ -923,7 +916,7 @@ const OpponentColumn = ({
 
 /**
  * Cards seen, one per row: copies, name, and a mark on the likely archetype's signature cards (its
- * meaning in a tooltip and in a caption under the list). A card only revealed so far (not played) is set in
+ * meaning in its tooltip and its accessible name). A card only revealed so far (not played) is set in
  * muted italics; a card of earlier games only (not seen this game) is muted and tagged with those
  * games. Both are said in words to assistive tech.
  */
@@ -994,7 +987,7 @@ const CardRows = ({
 
 /**
  * The ◆ on a signature card. Its meaning is its name (assistive tech), its native tooltip on hover
- * (drawn by the browser, so never clipped by the row) and the caption under the list (keyboard, touch).
+ * (drawn by the browser, so never clipped by the row). No caption under the list: zero clutter in game.
  */
 const SignatureMark = ({ label }: { label: string }) => (
   <span
