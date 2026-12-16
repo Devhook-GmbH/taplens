@@ -12,7 +12,9 @@ impostazioni erano sparse in tre punti.
 
 **Decisione.**
 1. **Tre tavolozze + sistema**, solo CSS: `dark` (predefinito, i valori di `tokens.css` invariati),
-   `light`, `endstep` (ardesia/blu notte, segnale smeraldo, flare ambra/oro) e `system` (chiaro o
+   `light`, `endstep` ("Tavolo": antracite calda `#181510`/`#221d15`, bordi bronzo `#3a3224`, testo
+   pergamena `#d8c9a6`, segnale oro antico `#d4a84f`, flare rame — dal 2026-12-16; prima ardesia/blu
+   notte) e `system` (chiaro o
    scuro con `prefers-color-scheme`). `data-theme` su `<html>` nelle pagine; nell'overlay, su un
    wrapper `display: contents` dentro lo Shadow DOM (non cambia il layout né il trascinamento).
    Nessun asset né script in più: il blocco `endstep` sovrascrive le variabili `--color-*`.

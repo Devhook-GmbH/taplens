@@ -34,6 +34,14 @@ c'era un modo rapido per aprire lo storico e le statistiche.
    puntatore va sulla maniglia premuta e non sull'header: il browser manda il `click` all'antenato
    comune tra pressione e rilascio, e con la cattura sull'header il logo non lo riceverebbe. L'icona
    ridotta non cambia (clic = espandi, trascinamento = sposta).
+   *Aggiornamento (2026-12-16).* Il doppio clic si riconosce dal numero di clic **e** da un'apertura
+   del logo meno di 1 s prima: un clic rapido "pillola, poi logo" (il logo si apre sotto il puntatore)
+   il browser lo conta come doppio, ma è il primo clic sul logo e deve aprire la dashboard. Se la
+   scheda della partita non accetta schede accanto (finestra di un'app installata o popup), la
+   dashboard si apre in una finestra normale portata in primo piano, o in una nuova finestra; ogni
+   fallimento finisce nel log diagnostico (`dashboard.open-failed`) invece di sparire, e uno script
+   orfano si ritira. E2E: clic nell'attesa e durante la partita, posizione e opener, trascinamento
+   che non apre nulla.
 6. **Dashboard → sito pubblico.** Nella sidebar, il logo TapLens è un link a `WXT_SITE_URL` (nuova
    scheda, `noopener`), accanto al link "Sito di TapLens" che già c'era nel piè di pagina. L'URL non è
    scritto nel codice.
