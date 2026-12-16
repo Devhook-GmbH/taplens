@@ -1,6 +1,6 @@
 # ADR-0025 — Mazzo proprio dal client di gioco, formato affidabile, sideboard appreso
 
-**Stato:** accettata · 2026-12-15 (implementata: `packages/shared/src/endstep/{protocol,match-details-projection,tracker}.ts`,
+**Stato:** accettata · 2026-12-15 (punto 5 modificato da ADR-0030; implementata: `packages/shared/src/endstep/{protocol,match-details-projection,tracker}.ts`,
 `domain/{client-deck,sideboard-learning}.ts`, `metagame/{classifier,format-detection,live-scope}.ts`,
 `apps/extension/src/lib/tap/fetch-tap.ts`, `lib/decks/client-deck-service.ts`, overlay in `packages/ui`)
 
@@ -48,7 +48,7 @@ client, che mappa le forme usate qui sotto. Nessun codice copiato.
    pescata con barra proporzionale; righe esaurite al loro posto e attenuate con il colore
    `ink-400` (non con `opacity`, che farebbe fallire il contrasto WCAG di axe). Contatore libreria
    (`47/60`). Avversario: copie, nome, segno sulle carte tipiche dell'archetipo stimato.
-5. **Sideboard tra le gare.** Pannello OUT / IN: la guida salvata per (mazzo, archetipo) e/o "i tuoi
+5. **Sideboard tra le gare** (sostituito da ADR-0030: chiave stretta, ultima scelta). Pannello OUT / IN: la guida salvata per (mazzo, archetipo) e/o "i tuoi
    ultimi cambi" (`learnSideboardPlan`): i cambi fatti in almeno metà delle ultime 5 partite
    registrate con quel mazzo (o la sua famiglia: stesso archetipo) contro quell'archetipo
    (confermato, o stimato con fiducia ≥ 0,5). I cambi reali di ogni gara vengono registrati in
