@@ -202,8 +202,9 @@ describe('endstep.cc tracking (bridge → detector → tracker → local history
     await flush();
     const pending = tracking.confirmation.current;
     expect(pending).toMatchObject({ opponentCards: ['Thoughtcast'] });
-    await tracking.confirm('pauper-affinity');
+    await expect(tracking.confirm('pauper-affinity')).resolves.toBe(true); // saved
     expect(setArchetype).toHaveBeenCalledWith(pending?.matchId, 'pauper-affinity');
+    await expect(tracking.confirm('pauper-affinity')).resolves.toBe(false); // nothing pending anymore
     expect(tracking.confirmation.current).toBeNull();
 
     bo1();
@@ -326,7 +327,7 @@ describe('endstep.cc tracking (bridge → detector → tracker → local history
       messages: [{ kind: 'game-outcome', winnerSeat: '0' }],
     });
     await flush();
-    await tracking.confirm('pauper-affinity');
+    await expect(tracking.confirm('pauper-affinity')).resolves.toBe(false); // not saved: no "Saved" notice
     expect(report).toHaveBeenCalledWith('error', 'match.archetype-failed', expect.any(String));
   });
 });

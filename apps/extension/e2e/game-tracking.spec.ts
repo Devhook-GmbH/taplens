@@ -380,7 +380,10 @@ test.describe('match tracking on the game client (ADR-0015)', () => {
 
       await question.getByRole('button', { name: answer === 'Skip' ? 'Skip' : /^Other/ }).click();
       await expect(question).toBeHidden();
-      // Answered: it folds back to the icon the player left it as.
+      if (answer === 'Skip') await expect(overlay.getByRole('status')).toHaveCount(0);
+      // Saved for real (the background answered): said so in the still-open overlay (ADR-0035).
+      else await expect(overlay.getByRole('status')).toHaveText('Saved: Other');
+      // Then it folds back to the icon the player left it as.
       await expect(game.getByRole('button', { name: 'Open TapLens' })).toBeVisible();
 
       const expected = answer === 'Skip' ? 'modern-burn' : 'other';

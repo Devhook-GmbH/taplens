@@ -773,6 +773,31 @@ describe('<Overlay /> post-match archetype question (Step 5)', () => {
     expect(question).toHaveTextContent('70%');
   });
 
+  it('confirms the saved answer with a check, in every language, and keeps focus on it (ADR-0035)', () => {
+    const model = (id: string, name: string) => ({
+      status: 'idle' as const,
+      opponentCards: [],
+      archetypes: [],
+      confirmed: { id, name },
+    });
+    const { rerender } = render(<Overlay placement="inline" model={model('pauper-affinity', 'Affinity')} />);
+    const status = screen.getByRole('status');
+    expect(status).toHaveTextContent('Saved: Affinity');
+    expect(status).toHaveFocus(); // the answer clicked is gone: focus stays in the overlay
+    expect(status.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.queryByText('TapLens starts tracking as soon as a game begins.')).not.toBeInTheDocument();
+    for (const [locale, text] of [
+      ['en', 'Saved: Other'],
+      ['it', 'Salvato: Altro'],
+      ['de', 'Gespeichert: Anderes'],
+      ['es', 'Guardado: Otro'],
+      ['fr', 'Enregistré : Autre'],
+    ] as const) {
+      rerender(<Overlay placement="inline" locale={locale} model={model('other', '')} />);
+      expect(screen.getByRole('status')).toHaveTextContent(text);
+    }
+  });
+
   it('always offers "Other" as the last choice, for an off-meta deck, in every language (ADR-0033)', async () => {
     const user = userEvent.setup();
     const onConfirm = vi.fn();

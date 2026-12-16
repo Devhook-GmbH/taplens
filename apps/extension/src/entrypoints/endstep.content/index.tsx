@@ -120,7 +120,7 @@ export default defineContentScript({
               catalogue={catalogue}
               confirmation={{
                 store: tracking.confirmation,
-                confirm: (id) => void tracking.confirm(id),
+                confirm: (id) => tracking.confirm(id),
                 dismiss: () => tracking.dismiss(),
                 choose: (id) => tracking.choose(id),
               }}

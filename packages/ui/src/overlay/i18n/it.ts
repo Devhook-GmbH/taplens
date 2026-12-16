@@ -30,6 +30,7 @@ export const it: OverlayLabels = {
   confirmSkip: 'Salta',
   otherArchetype: 'Altro',
   otherArchetypeHint: 'Fuori meta o non in elenco',
+  confirmSaved: 'Salvato: {archetype}',
   deckColumn: 'Mio mazzo',
   opponentColumn: 'Avversario',
   formatOther: 'Altro formato',

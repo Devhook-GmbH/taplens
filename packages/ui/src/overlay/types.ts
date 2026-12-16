@@ -80,6 +80,11 @@ export interface OverlayViewModel {
     }>;
   };
   /**
+   * The post-match answer was just saved: a short confirmation replaces the question before the
+   * overlay folds back. `id` = the archetype chosen (`other` for "Other"), `name` = its display name.
+   */
+  readonly confirmed?: { readonly id: string; readonly name: string };
+  /**
    * Spectator mode: the viewer is watching someone else's game. It is never recorded and there are
    * no draw odds (no library of their own): only the public cards of each player, for this game.
    */

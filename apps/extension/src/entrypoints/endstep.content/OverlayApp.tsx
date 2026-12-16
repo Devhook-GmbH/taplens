@@ -76,6 +76,8 @@ const safely = <T,>(run: () => T, fallback: T, report?: (error: unknown) => void
 
 /** A plan is looked up only for a confident estimate (avoids flashing the wrong plan). */
 const GUIDE_CONFIDENCE = 0.5;
+/** How long "Saved: …" stays after the post-match answer, before the overlay folds back (ADR-0035). */
+export const SAVED_NOTICE_MS = 1300;
 
 /** Port for a persisted overlay geometry value (chrome.storage in production). Values are untrusted. */
 export interface StoredPreference<T> {
@@ -146,7 +148,8 @@ export const OverlayApp = ({
   /** Post-match archetype question (Step 5); optional. */
   confirmation?: {
     readonly store: Store<PendingConfirmation | null>;
-    confirm(archetypeId: string): void;
+    /** Saves the answer; false (resolved) = not saved, so no "Saved" notice stays on screen. */
+    confirm(archetypeId: string): Promise<boolean> | undefined;
     dismiss(): void;
     /** The archetype the player set during the match, kept with the match (ADR-0030); optional. */
     choose?(archetypeId: string | null): void;
@@ -310,6 +313,13 @@ export const OverlayApp = ({
 
   const [pending, setPending] = useState<PendingConfirmation | null>(confirmation?.store.current ?? null);
   useEffect(() => confirmation?.store.subscribe(setPending), [confirmation]);
+  // The post-match answer just saved: shown briefly in place of the question (ADR-0035).
+  const [saved, setSaved] = useState<{ matchId: string; id: string; name: string } | null>(null);
+  useEffect(() => {
+    if (!saved) return;
+    const timer = setTimeout(() => setSaved(null), SAVED_NOTICE_MS);
+    return () => clearTimeout(timer);
+  }, [saved]);
 
   const model = useMemo(() => {
     if (spectated) return safely(() => toSpectatorViewModel(spectated), IDLE, fail('spectator'));
@@ -326,7 +336,8 @@ export const OverlayApp = ({
       safely(() => toOverlayViewModel(current, NO_ESTIMATES), IDLE),
       fail('view-model'),
     );
-    if (current || !pending) return base;
+    if (current) return base;
+    if (!pending) return saved ? { ...base, confirmed: { id: saved.id, name: saved.name } } : base;
     // Ranked within the match format, as the default saved with the match (ADR-0033).
     const within = pending.format ? { format: pending.format } : {};
     const estimates = safely(
@@ -342,12 +353,30 @@ export const OverlayApp = ({
         ].slice(0, 3)
       : estimates;
     return choices.length > 0 ? { ...base, confirm: { options: choices } } : base;
-  }, [spectated, current, estimator, plan, libraryView, pending, deckState, scope, chosen, options, fail]);
+  }, [
+    spectated,
+    current,
+    estimator,
+    plan,
+    libraryView,
+    pending,
+    saved,
+    deckState,
+    scope,
+    chosen,
+    options,
+    fail,
+  ]);
 
   // The match is over and its question is on screen: a collapsed overlay opens to ask it, without
   // touching the saved preference, and folds back once it is answered, skipped or expired — unless the
   // player toggled it meanwhile (their choice then stays). ADR-0033.
-  const asking = model.confirm ? (pending?.matchId ?? null) : null;
+  // The "Saved" notice keeps it open a moment longer: the player sees their answer was recorded.
+  const asking = model.confirm
+    ? (pending?.matchId ?? null)
+    : model.confirmed
+      ? (saved?.matchId ?? null)
+      : null;
   const opened = useRef<{ id: string; restore: boolean } | null>(null);
   useEffect(() => {
     if (asking) {
@@ -370,7 +399,20 @@ export const OverlayApp = ({
       <Overlay
         model={model}
         locale={locale}
-        onConfirmArchetype={(id) => confirmation?.confirm(id)}
+        onConfirmArchetype={(id) => {
+          const answer = pending && {
+            matchId: pending.matchId,
+            id,
+            name: model.confirm?.options.find((o) => o.id === id)?.name ?? '',
+          };
+          // Shown at once (the local save takes milliseconds); withdrawn if the save failed.
+          if (answer) setSaved(answer);
+          Promise.resolve(confirmation?.confirm(id))
+            .then((ok) => {
+              if (ok === false) setSaved((now) => (now === answer ? null : now));
+            })
+            .catch(() => setSaved((now) => (now === answer ? null : now)));
+        }}
         onDismissConfirm={() => confirmation?.dismiss()}
         onOverrideArchetype={(id) => {
           setOverride(id);
@@ -384,6 +426,7 @@ export const OverlayApp = ({
         collapsed={collapsed}
         onCollapsedChange={(next) => {
           if (opened.current) opened.current = { ...opened.current, restore: false };
+          if (next) setSaved(null); // collapsed by hand: the notice has nothing left to wait for
           setCollapsed(next);
           preference.setValue(next).catch(() => undefined);
         }}

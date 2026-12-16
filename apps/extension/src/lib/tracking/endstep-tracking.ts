@@ -148,7 +148,8 @@ export interface EndstepTracking {
   readonly spectator: SpectatorStore;
   readonly confirmation: Store<PendingConfirmation | null>;
   /** Confirms the opponent archetype of the pending match, then closes the question. */
-  confirm(opponentArchetypeId: string): Promise<void>;
+  /** Resolves true once the answer is saved with the match; false if it could not be. */
+  confirm(opponentArchetypeId: string): Promise<boolean>;
   /** Closes the question without an answer. */
   dismiss(): void;
   /**
@@ -445,10 +446,14 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
     async confirm(opponentArchetypeId) {
       const pending = confirmation.store.current;
       confirmation.set(null);
-      if (!pending || !deps.setArchetype) return;
-      await deps
-        .setArchetype(pending.matchId, opponentArchetypeId)
-        .catch(() => deps.report('error', 'match.archetype-failed', 'opponent archetype could not be saved'));
+      if (!pending || !deps.setArchetype) return false;
+      return deps.setArchetype(pending.matchId, opponentArchetypeId).then(
+        () => true,
+        () => {
+          deps.report('error', 'match.archetype-failed', 'opponent archetype could not be saved');
+          return false;
+        },
+      );
     },
     dismiss() {
       confirmation.set(null);

@@ -112,6 +112,11 @@ export const Overlay = ({
   const expandRef = useRef<HTMLButtonElement>(null);
   const collapseRef = useRef<HTMLButtonElement>(null);
   const pendingFocus = useRef(false);
+  /** The answer the player clicked is gone: focus stays in the overlay, on its confirmation (Esc works). */
+  const focusOnMount = useCallback(
+    (element: HTMLElement | null) => element?.focus({ preventScroll: true }),
+    [],
+  );
   /** When the header logo last opened the dashboard (event time): a double-click opens one, not two. */
   const openedAt = useRef(Number.NEGATIVE_INFINITY);
   useEffect(() => {
@@ -419,6 +424,20 @@ export const Overlay = ({
                 </button>
               </div>
             </section>
+          ) : model.confirmed ? (
+            // The answer is saved: say so, briefly, before the overlay folds back (ADR-0035).
+            <p
+              ref={focusOnMount}
+              tabIndex={-1}
+              role="status"
+              className="mx-3 mb-3 flex items-center gap-2 rounded-xl border border-lens-400/30 bg-lens-400/10 px-3 py-2.5 text-sm font-medium text-ink-50 outline-none animate-lens-in"
+            >
+              <CheckIcon className="size-4 shrink-0 text-lens-400" />
+              {interpolate(labels.confirmSaved, {
+                archetype:
+                  model.confirmed.id === OTHER_ARCHETYPE_ID ? labels.otherArchetype : model.confirmed.name,
+              })}
+            </p>
           ) : (
             <p className="px-4 pb-5 text-sm leading-relaxed text-ink-300">{labels.idleHint}</p>
           )
@@ -982,6 +1001,20 @@ const SignatureMark = ({ label }: { label: string }) => (
       <path d="M6 1 11 6 6 11 1 6Z" fill="currentColor" />
     </svg>
   </span>
+);
+
+/** Saved answer marker (decorative: the text next to it says it in words). */
+const CheckIcon = ({ className }: { className: string }) => (
+  <svg viewBox="0 0 16 16" className={className} aria-hidden="true">
+    <path
+      d="M3.5 8.5 6.5 11.5 12.5 4.5"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
 );
 
 /** Spectator mode marker (decorative: the notice next to it says it in words). */

@@ -362,8 +362,8 @@ describe('<OverlayApp />', () => {
     current = null;
   });
 
-  it('opens a collapsed overlay for the post-match question, then folds it back (ADR-0033)', async () => {
-    const user = userEvent.setup();
+  /** A post-match question store the test drives, and the overlay around it (collapsed by default). */
+  const postMatch = (opts: { confirm?: (id: string) => Promise<boolean>; language?: string } = {}) => {
     type Pending = { matchId: string; opponentCards: string[]; format?: 'modern' } | null;
     let current: Pending = null;
     const listeners = new Set<(v: Pending) => void>();
@@ -382,29 +382,54 @@ describe('<OverlayApp />', () => {
         current = next;
         for (const cb of listeners) cb(next);
       });
-    const confirm = vi.fn();
+    // Like the real tracking: answering closes the question at once, the save resolves after.
+    const confirm = vi.fn((id: string) => {
+      push(null);
+      return opts.confirm?.(id) ?? Promise.resolve(true);
+    });
     const collapsedPreference = preference({ getValue: vi.fn(async () => true) });
     render(
       <OverlayApp
         game={gameStore().store}
         catalogue={catalogue}
         confirmation={{ store, confirm, dismiss: vi.fn() }}
-        language={languagePort().port}
+        language={languagePort(opts.language).port}
         languages={['en-US']}
         preference={collapsedPreference}
       />,
     );
+    return { push, confirm, collapsedPreference };
+  };
+  const flush = () => act(async () => undefined);
+
+  it('opens a collapsed overlay for the post-match question, confirms the answer, then folds it back (ADR-0033, ADR-0035)', async () => {
+    const user = userEvent.setup();
+    const { push, confirm, collapsedPreference } = postMatch();
     await screen.findByRole('button', { name: 'Open TapLens' });
 
     // The match is over: the question opens the overlay by itself, the saved preference untouched.
     push({ matchId: 'm1', opponentCards: ['Goblin Guide', 'Lava Spike'], format: 'modern' });
     const question = await screen.findByRole('region', { name: 'Who was your opponent?' });
     expect(within(question).getAllByRole('button').at(-2)).toHaveTextContent('Other');
-    await user.click(within(question).getByRole('button', { name: /^Other/ }));
-    expect(confirm).toHaveBeenCalledWith('other');
-    // Answered: the question closes and the overlay folds back as the player left it.
-    push(null);
-    expect(await screen.findByRole('button', { name: 'Open TapLens' })).toBeInTheDocument();
+    const burn = within(question).getByRole('button', { name: /^Burn/ });
+
+    vi.useFakeTimers();
+    try {
+      fireEvent.click(burn);
+      expect(confirm).toHaveBeenCalledWith('modern-burn');
+      await flush();
+      // Answered: the question gives way to a short confirmation, the overlay still open.
+      expect(screen.queryByRole('region', { name: 'Who was your opponent?' })).not.toBeInTheDocument();
+      expect(screen.getByRole('status')).toHaveTextContent('Saved: Burn');
+      act(() => vi.advanceTimersByTime(1299));
+      expect(screen.getByRole('status')).toHaveTextContent('Saved: Burn');
+      // Then it folds back as the player left it.
+      act(() => vi.advanceTimersByTime(1));
+      expect(screen.getByRole('button', { name: 'Open TapLens' })).toBeInTheDocument();
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
     expect(collapsedPreference.setValue).not.toHaveBeenCalled();
 
     // Opened again for the next match; the player collapses it themselves: their choice stays.
@@ -416,6 +441,41 @@ describe('<OverlayApp />', () => {
     expect(screen.getByRole('button', { name: 'Open TapLens' })).toBeInTheDocument();
   });
 
+  it('confirms "Other" in the player’s language', async () => {
+    const user = userEvent.setup();
+    const { push, confirm } = postMatch({ language: 'it' });
+    await screen.findByRole('button', { name: 'Apri TapLens' });
+    push({ matchId: 'm1', opponentCards: ['Goblin Guide'], format: 'modern' });
+    const question = await screen.findByRole('region', { name: 'Contro quale archetipo hai giocato?' });
+    await user.click(within(question).getByRole('button', { name: /^Altro/ }));
+    expect(confirm).toHaveBeenCalledWith('other');
+    expect(await screen.findByRole('status')).toHaveTextContent('Salvato: Altro');
+  });
+
+  it('collapsing by hand during the confirmation folds it at once, and the notice does not come back', async () => {
+    const user = userEvent.setup();
+    const { push, collapsedPreference } = postMatch();
+    await screen.findByRole('button', { name: 'Open TapLens' });
+    push({ matchId: 'm1', opponentCards: ['Goblin Guide', 'Lava Spike'], format: 'modern' });
+    await user.click(await screen.findByRole('button', { name: /^Burn/ }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Saved: Burn');
+    await user.keyboard('{Escape}'); // Esc, like the collapse button, wins over the timer
+    expect(screen.getByRole('button', { name: 'Open TapLens' })).toBeInTheDocument();
+    expect(collapsedPreference.setValue).toHaveBeenLastCalledWith(true);
+    await user.click(screen.getByRole('button', { name: 'Open TapLens' }));
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.getByText(/starts tracking as soon as a game begins/)).toBeInTheDocument();
+  });
+
+  it('a save that fails withdraws the notice: never "Saved" for an answer that was not', async () => {
+    const user = userEvent.setup();
+    const { push } = postMatch({ confirm: async () => false });
+    await screen.findByRole('button', { name: 'Open TapLens' });
+    push({ matchId: 'm1', opponentCards: ['Goblin Guide', 'Lava Spike'], format: 'modern' });
+    await user.click(await screen.findByRole('button', { name: /^Burn/ }));
+    await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
+    expect(await screen.findByRole('button', { name: 'Open TapLens' })).toBeInTheDocument();
+  });
   it('estimates nothing without a catalogue, or when it cannot be loaded, and still tracks', async () => {
     for (const port of [undefined, { load: async () => Promise.reject(new Error('gone')) }]) {
       const game = gameStore({
