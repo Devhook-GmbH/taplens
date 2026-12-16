@@ -26,12 +26,12 @@ const memory = (initial: unknown = null) => {
 const response = (status: number, body = '', headers: Record<string, string> = {}) =>
   new Response(status === 304 ? null : body, { status, headers });
 
-const setup = (opts: { cache?: unknown; fetch?: typeof fetch; now?: number } = {}) => {
+const setup = (opts: { cache?: unknown; fetch?: typeof fetch; now?: number; url?: string | null } = {}) => {
   const storage = memory(opts.cache);
   let now = opts.now ?? 1_000_000;
   const fetchImpl = vi.fn(opts.fetch ?? (async () => response(200, JSON.stringify(newer), { etag: '"v2"' })));
   const sync = new CatalogueSync({
-    url: URL_,
+    url: opts.url === undefined ? URL_ : opts.url,
     storage,
     bundled: async () => seedCatalogue,
     fetch: fetchImpl as unknown as typeof fetch,
@@ -45,6 +45,15 @@ describe('CatalogueSync (ADR-0019)', () => {
     const cors = async () => Promise.reject(new TypeError('Failed to fetch'));
     const { sync } = setup({ fetch: cors as unknown as typeof fetch });
     await expect(sync.refresh({ force: true })).resolves.toEqual({ status: 'failed', reason: 'network' });
+    expect((await sync.current()).catalogue).toBe(seedCatalogue);
+  });
+
+  it('without a site to ask (a local dev site) never makes a request and uses the bundled seed', async () => {
+    const { sync, fetchImpl, storage } = setup({ url: null });
+    await expect(sync.refresh({ force: true })).resolves.toEqual({ status: 'skipped', reason: 'no-site' });
+    await expect(sync.refresh()).resolves.toEqual({ status: 'skipped', reason: 'no-site' });
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(storage.setValue).not.toHaveBeenCalled();
     expect((await sync.current()).catalogue).toBe(seedCatalogue);
   });
 

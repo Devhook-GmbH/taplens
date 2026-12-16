@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ExtensionEnvSchema } from '../env/extension.ts';
 import { EnvValidationError, parseEnv } from '../env/parse.ts';
-import { booleanFlag, italianVatId, optionalText } from '../env/primitives.ts';
+import { booleanFlag, isLoopbackUrl, italianVatId, optionalText } from '../env/primitives.ts';
 import { ReleaseEmailEnvSchema } from '../env/release.ts';
 import { WebEnvSchema } from '../env/web.ts';
 
@@ -152,5 +152,12 @@ describe('CI-shaped values', () => {
     for (const bad of ['1234567890', 'DE123456789', 'IT1234567890A', '']) {
       expect(italianVatId.safeParse(bad).success, bad).toBe(false);
     }
+  });
+
+  it('tells a local dev site (loopback) from a real one', () => {
+    for (const local of ['http://localhost:4321', 'http://127.0.0.1:4321/x', 'http://[::1]:4321'])
+      expect(isLoopbackUrl(local), local).toBe(true);
+    for (const remote of ['https://example.test', 'https://localhost.example.test', 'not a url', ''])
+      expect(isLoopbackUrl(remote), remote).toBe(false);
   });
 });

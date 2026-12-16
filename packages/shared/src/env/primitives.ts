@@ -2,6 +2,12 @@ import * as z from 'zod/mini';
 
 const isLocalHost = (url: URL): boolean => ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
 
+/**
+ * True for a validated URL on this machine (localhost, 127.0.0.1, [::1]): a local dev server, which a
+ * build may point at but must never depend on being up. False for anything else, malformed included.
+ */
+export const isLoopbackUrl = (value: string): boolean => URL.canParse(value) && isLocalHost(new URL(value));
+
 /** Absolute URL; HTTPS is mandatory except for localhost (local dev / E2E). No trailing slash. */
 export const secureUrl = z.pipe(
   z

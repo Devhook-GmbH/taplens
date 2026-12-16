@@ -12,6 +12,7 @@ import {
   telemetryEventsFor,
 } from '@taplens/shared';
 import { CONTRACT_VERSION } from '@taplens/shared/endstep';
+import { isLoopbackUrl } from '@taplens/shared/env';
 import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
 import * as z from 'zod/mini';
@@ -120,10 +121,12 @@ export default defineBackground({
     });
 
     // Metagame catalogue (ADR-0019): bundled seed, refreshed from our site at most once a day,
-    // never during a match.
+    // never during a match. A build pointed at a local dev site never asks it: the seed comes from
+    // the same repository as the local copy, and a dev server that is down (or answers without CORS)
+    // must not leave network errors in the service worker.
     let bundled: ReturnType<typeof loadBundledCatalogue> | null = null;
     const metagame = new CatalogueSync({
-      url: `${env.WXT_SITE_URL}/meta/archetypes.json`,
+      url: isLoopbackUrl(env.WXT_SITE_URL) ? null : `${env.WXT_SITE_URL}/meta/archetypes.json`,
       storage: metagameCache,
       bundled: () => {
         bundled ??= loadBundledCatalogue(getUrl(BUNDLED_CATALOGUE_PATH)).catch((error: unknown) => {

@@ -259,6 +259,15 @@ gh variable set SITE_DOMAIN --body "taplens.it"
 Copia `apps/web/.env.example` → `apps/web/.env` e `apps/extension/.env.example` → `apps/extension/.env`
 (file ignorati da git). Usa valori locali/fittizi; non copiare mai valori di produzione riservati.
 
+L'estensione carica la configurazione con WXT: prima `.env`, poi sopra i file della modalità
+(`.env.production[.local]` per `pnpm build`, `.env.development[.local]` per `pnpm dev:extension`). Le
+variabili già impostate nella shell vincono sempre. Una build con `WXT_SITE_URL` locale funziona
+(verify, E2E): la build lo segnala con un avviso, e il background non chiede il catalogo al sito
+locale (usa il seed incluso, ADR-0038). Per caricare in Chrome o Firefox una build contro il sito
+pubblico, copia i valori **pubblici** (`WXT_*`, le stesse GitHub Variables della CI) in
+`apps/extension/.env.production.local`, ignorato da git. Poi `pnpm --filter @taplens/extension build`
+produce `.output/chrome-mv3` e `.output/firefox-mv3`.
+
 Il typecheck (`pnpm typecheck`, hook pre-push) **non** richiede alcun `.env`: la validazione della
 configurazione scatta solo in `dev`, `build` e `preview`. Se dopo un `git pull` la build locale segnala
 una variabile `missing`, confronta il tuo `.env` con il `.env.example` aggiornato (si stampano solo i nomi):

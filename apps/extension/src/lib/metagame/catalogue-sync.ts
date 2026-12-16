@@ -40,7 +40,7 @@ export interface CatalogueStorage {
 }
 
 export type RefreshResult =
-  | { readonly status: 'skipped'; readonly reason: 'not-due' }
+  | { readonly status: 'skipped'; readonly reason: 'not-due' | 'no-site' }
   | { readonly status: 'not-modified' }
   | { readonly status: 'updated'; readonly version: string }
   | { readonly status: 'kept'; readonly reason: 'older' | 'invalid' }
@@ -52,8 +52,12 @@ export type RefreshResult =
     };
 
 export interface CatalogueSyncDeps {
-  /** Published copy on our own site, `${WXT_SITE_URL}/meta/archetypes.json` (validated env). */
-  readonly url: string;
+  /**
+   * Published copy on our own site, `${WXT_SITE_URL}/meta/archetypes.json` (validated env), or `null`
+   * when this build has no site to ask (a local dev site): the bundled seed is then the catalogue and
+   * no request is ever made, so a dev server that is down can never log a network/CORS error.
+   */
+  readonly url: string | null;
   readonly storage: CatalogueStorage;
   /** The catalogue bundled with this build (offline seed). */
   readonly bundled: () => Promise<MetagameCatalogue>;
@@ -95,6 +99,8 @@ export class CatalogueSync {
   }
 
   private async doRefresh(force: boolean): Promise<RefreshResult> {
+    const url = this.deps.url;
+    if (url === null) return { status: 'skipped', reason: 'no-site' };
     const cached = await this.readCache();
     const now = this.now();
     if (!force && cached && now - cached.checkedAt < CHECK_INTERVAL_MS && now >= cached.checkedAt)
@@ -109,7 +115,7 @@ export class CatalogueSync {
 
     let response: Response;
     try {
-      response = await this.fetchImpl(this.deps.url, {
+      response = await this.fetchImpl(url, {
         method: 'GET',
         credentials: 'omit',
         cache: 'no-cache',

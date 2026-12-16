@@ -1,9 +1,9 @@
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import { ENDSTEP_MATCH_PATTERNS } from '@taplens/shared/endstep';
-import { ExtensionEnvSchema, parseEnv } from '@taplens/shared/env';
+import { ExtensionEnvSchema, isLoopbackUrl, parseEnv } from '@taplens/shared/env';
 import { DEFAULT_LOCALE, LOCALES } from '@taplens/shared/i18n';
 import { assertCompleteTranslations } from '@taplens/shared/i18n/schema';
 import { MetagameCatalogueSchema } from '@taplens/shared/metagame';
@@ -21,8 +21,11 @@ import {
 import { extensionMessages, storeMessagesJson } from './src/locales';
 import { accountMessages } from './src/locales/account';
 
-// Local dev reads an untracked .env; CI injects GitHub `vars.*` (already-set variables win).
-if (existsSync('.env')) process.loadEnvFile('.env');
+// Configuration comes from WXT's own loader, which fills process.env before any hook runs: the
+// untracked .env, then the mode's files on top (.env.production[.local] for `wxt build`,
+// .env.development[.local] for `wxt` dev); variables already set in the shell or CI (`vars.*`) win
+// over every file. Never preload .env here: it would beat the mode's files, so a local production
+// build could not leave the local dev site.
 
 /** Firefox ≥ 140 (desktop) / ≥ 142 (Android): built-in data-consent API (`data_collection_permissions`). */
 const FIREFOX_MIN_VERSION = '140.0';
@@ -49,8 +52,14 @@ export default defineConfig({
   vite: () => ({ plugins: [tailwindcss()], define: { __TAPLENS_BUILD_ID__: JSON.stringify(buildId()) } }),
   hooks: {
     // Fail fast before bundling (dev and build). `wxt prepare` (postinstall) needs no configuration.
-    'build:before': () => {
-      parseEnv(ExtensionEnvSchema, process.env, 'extension');
+    'build:before': (wxt) => {
+      const env = parseEnv(ExtensionEnvSchema, process.env, 'extension');
+      // Allowed (local verify, E2E), but never silent: such a build only links to a local dev site.
+      if (wxt.config.mode === 'production' && isLoopbackUrl(env.WXT_SITE_URL))
+        wxt.logger.warn(
+          '[env] WXT_SITE_URL is a local dev site: links point there and the published catalogue is never checked. ' +
+            'For a build to load in a browser against the live site, set the public values in .env.production.local (docs/setup-secrets.md §7).',
+        );
       assertCompleteTranslations('extension', extensionMessages);
       assertCompleteTranslations('account', accountMessages);
       assertCompleteTranslations('overlay', overlayLabels);
