@@ -107,6 +107,17 @@ jobs:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
         run: supabase link --project-ref "$SUPABASE_PROJECT_REF"
+      # Pulse silences this deploy's monitors (ends on its own after 15 min); fails open when unset.
+      - name: Pulse — open a maintenance window
+        id: pulse
+        uses: ./.github/actions/pulse-maintenance
+        with:
+          mode: start
+          api-key: ${{ secrets.PULSE_API_KEY }}
+          mcp-url: ${{ vars.PULSE_MCP_URL }}
+          monitor-ids: ${{ vars.PULSE_BACKEND_MONITOR_IDS }}
+          minutes: "15"
+          title: taplens prod · backend deploy ${{ github.event.workflow_run.head_sha || github.sha }} · run ${{ github.run_id }}.${{ github.run_attempt }}
       - name: Migrations
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
@@ -147,3 +158,11 @@ jobs:
         # `../../../packages/shared` imports failed with "failed to create the graph". Also skips
         # pulling the edge-runtime image on every deploy.
         run: supabase functions deploy --remote="$SUPABASE_PROJECT_REF" --yes --use-api
+      - name: Pulse — close the maintenance window
+        if: always() && steps.pulse.outputs.window-id != ''
+        uses: ./.github/actions/pulse-maintenance
+        with:
+          mode: stop
+          api-key: ${{ secrets.PULSE_API_KEY }}
+          mcp-url: ${{ vars.PULSE_MCP_URL }}
+          window-id: ${{ steps.pulse.outputs.window-id }}

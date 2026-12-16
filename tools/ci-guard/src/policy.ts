@@ -21,6 +21,12 @@ export const OPTIONAL_KEYS: ReadonlySet<string> = new Set([
   'SELF_HOSTED_RUNNERS',
   // Licensed metagame feed (update-metagame.yml, ADR-0019): unset means the curated source in Git.
   'METAGAME_SOURCE_URL',
+  // Devhook Pulse maintenance window around deploys (.github/actions/pulse-maintenance): fails open,
+  // unset means the deploy runs without a window.
+  'PULSE_API_KEY',
+  'PULSE_MCP_URL',
+  'PULSE_WEB_MONITOR_IDS',
+  'PULSE_BACKEND_MONITOR_IDS',
 ]);
 
 /**

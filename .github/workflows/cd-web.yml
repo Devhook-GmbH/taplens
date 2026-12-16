@@ -123,6 +123,17 @@ jobs:
       - uses: ./.github/actions/setup
       - name: Build (configuration validated by Zod at build start)
         run: pnpm turbo run build --filter=@taplens/web
+      # Pulse silences this deploy's monitors (ends on its own after 15 min); fails open when unset.
+      - name: Pulse — open a maintenance window
+        id: pulse
+        uses: ./.github/actions/pulse-maintenance
+        with:
+          mode: start
+          api-key: ${{ secrets.PULSE_API_KEY }}
+          mcp-url: ${{ vars.PULSE_MCP_URL }}
+          monitor-ids: ${{ vars.PULSE_WEB_MONITOR_IDS }}
+          minutes: "15"
+          title: taplens prod · landing deploy ${{ github.event.workflow_run.head_sha || github.sha }} · run ${{ github.run_id }}.${{ github.run_attempt }}
       - name: Deploy to Cloudflare Pages
         # wrangler is an exact devDependency of @taplens/web: lockfile integrity hashes, the 7-day
         # cooldown and trust policy apply (ADR-0010), and no third-party action sees the token.
@@ -161,3 +172,11 @@ jobs:
           [[ $(grep -c . <<<"$admin_csp") == "1" ]] || { echo "::error::/admin must send exactly one CSP header"; exit 1; }
           grep -q "connect-src 'self' $supabase_origin" <<<"$admin_csp" || { echo "::error::/admin CSP does not allow the Supabase origin"; exit 1; }
           curl -sI "$PUBLIC_SITE_URL/" | grep -i '^content-security-policy:' | grep -q "connect-src 'self';" || { echo "::error::landing CSP must stay first-party only"; exit 1; }
+      - name: Pulse — close the maintenance window
+        if: always() && steps.pulse.outputs.window-id != ''
+        uses: ./.github/actions/pulse-maintenance
+        with:
+          mode: stop
+          api-key: ${{ secrets.PULSE_API_KEY }}
+          mcp-url: ${{ vars.PULSE_MCP_URL }}
+          window-id: ${{ steps.pulse.outputs.window-id }}

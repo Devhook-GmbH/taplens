@@ -63,6 +63,7 @@ Definiscili a livello di **repository** (servono anche ai job di plan/CI che non
 | `AMO_JWT_ISSUER`                  | `release.yml` (Firefox Add-ons) | addons.mozilla.org → Developer Hub → Tools → Manage API Keys → _JWT issuer_ (`user:<id>:<n>`). Serve solo con `ENABLE_AMO_SUBMIT=true`: definiscilo nell'environment `firefox-add-ons`. |
 | `AMO_JWT_SECRET`                  | `release.yml` (Firefox Add-ons) | Stessa pagina, _JWT secret_ (64 caratteri esadecimali). Solo nell'environment `firefox-add-ons`. |
 | `CONFIG_AUDIT_TOKEN`              | `config-audit.yml`              | Fine-grained PAT (o token di una GitHub App) limitato a **questo** repository, permessi **solo lettura**: _Secrets_, _Variables_, _Environments_, _Metadata_. Serve allo smoke test della configurazione (§8) per leggere i **nomi** di Secrets/Variables: l'API non restituisce mai i valori dei Secrets. Scadenza consigliata ≤ 1 anno, con promemoria di rinnovo. |
+| `PULSE_API_KEY`                   | `cd-web.yml`, `cd-backend.yml` (finestra di manutenzione Devhook Pulse durante il deploy) | **Opzionale.** Devhook Pulse → Developer settings → API key di workspace (`dp_live_…`, piano Pro o Business) con il solo scope `maintenance:trigger`; scadenza consigliata ≤ 365 giorni. Non impostata = il deploy procede senza finestra (notice nel log). |
 
 I tre `CWS_*` vanno a livello di **repository**: il gate fail-fast che li controlla gira nel job
 `release-please`, che non usa environment. Il job di pubblicazione resta comunque protetto
@@ -154,6 +155,20 @@ Tutte a livello di **repository**.
 | Nome                  | Esempio / formato                         | Note |
 | --------------------- | ----------------------------------------- | ---- |
 | `METAGAME_SOURCE_URL` | `https://feed.example/archetypes.json` / non impostata | opzionale. Feed **con licenza** che pubblica le firme degli archetipi nello stesso formato di `scripts/metagame/archetypes.source.json` (schema `MetagameSourceSchema`). Non impostata = sorgente curata nel repository. La legalità delle carte arriva sempre dall'API pubblica di Scryfall. Mai siti senza permesso di uso automatico. |
+
+### Devhook Pulse: manutenzione durante i deploy (`cd-web.yml`, `cd-backend.yml`)
+
+Ogni deploy apre una finestra di manutenzione Pulse sui monitor di ciò che sta pubblicando (si chiude
+alla fine del job, o da sola dopo 15 minuti), così il deploy non genera falsi allarmi di downtime. La
+chiamata va all'endpoint MCP documentato di Pulse (`tools/call` `start_maintenance` /
+`stop_maintenance`) dalla action `.github/actions/pulse-maintenance`. **Fail-open:** con una di queste
+chiavi vuota, o con Pulse irraggiungibile, il deploy procede e il log riporta un notice/warning.
+
+| Nome                        | Esempio / formato                                      | Note |
+| --------------------------- | ------------------------------------------------------ | ---- |
+| `PULSE_MCP_URL`             | `https://<host di Pulse>/api/mcp`                      | opzionale; endpoint MCP di Pulse (https). Non impostata = nessuna finestra. |
+| `PULSE_WEB_MONITOR_IDS`     | `<uuid>,<uuid>`                                        | opzionale; ID dei monitor della landing (sito e redirect www), da `list_monitors` di Pulse. Vuota = nessuna finestra per `cd-web.yml`. |
+| `PULSE_BACKEND_MONITOR_IDS` | `<uuid>,<uuid>,<uuid>`                                 | opzionale; ID dei monitor delle Edge Functions Supabase. Vuota = nessuna finestra per `cd-backend.yml`. |
 
 ### Email changelog (Resend)
 

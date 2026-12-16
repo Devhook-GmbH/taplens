@@ -1,0 +1,103 @@
+name: Devhook Pulse maintenance window
+description: >-
+  Opens (start) or closes (stop) a Devhook Pulse maintenance window around a deploy, so the uptime
+  monitors of what is being deployed never page anyone for the deploy itself. Fails open: with the
+  key, endpoint or monitor ids unset, or with Pulse unreachable, it prints a notice/warning and the
+  deploy goes on. The window also ends on its own after `minutes`, so a cancelled job never leaves
+  monitoring off. Talks to the documented Pulse MCP endpoint (Streamable HTTP, stateless JSON):
+  tools `start_maintenance` / `stop_maintenance`; the API key needs the `maintenance:trigger` scope.
+inputs:
+  mode:
+    description: "`start` opens a window, `stop` closes the one `start` returned."
+    required: true
+  api-key:
+    description: Pulse workspace API key (`dp_live_…`, GitHub Secret). Empty = skip.
+    default: ""
+  mcp-url:
+    description: Pulse MCP endpoint (GitHub Variable). Empty = skip.
+    default: ""
+  monitor-ids:
+    description: "`start`: monitor ids (UUIDs) separated by commas or spaces (GitHub Variable). Empty = skip."
+    default: ""
+  minutes:
+    description: "`start`: the window ends on its own after this many minutes (1-60)."
+    default: "15"
+  title:
+    description: "`start`: internal window title (never shown publicly), at most 120 characters."
+    default: "deploy"
+  window-id:
+    description: "`stop`: the `window-id` output of the `start` step."
+    default: ""
+outputs:
+  window-id:
+    description: "`start`: id of the window opened, empty when skipped or failed."
+    value: ${{ steps.call.outputs.window-id }}
+runs:
+  using: composite
+  steps:
+    - id: call
+      shell: bash
+      env:
+        MODE: ${{ inputs.mode }}
+        PULSE_API_KEY: ${{ inputs.api-key }}
+        PULSE_MCP_URL: ${{ inputs.mcp-url }}
+        MONITOR_IDS: ${{ inputs.monitor-ids }}
+        MINUTES: ${{ inputs.minutes }}
+        TITLE: ${{ inputs.title }}
+        WINDOW_ID: ${{ inputs.window-id }}
+      run: |
+        set -uo pipefail
+        # Never fails the job: every exit below is 0. Logs carry no key, header or response body.
+        skip() { echo "::notice title=Pulse maintenance::$1"; exit 0; }
+        warn() { echo "::warning title=Pulse maintenance::$1. The deploy goes on; Pulse may alert during it."; exit 0; }
+        uuid='^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+
+        [[ -n "$PULSE_API_KEY" && -n "$PULSE_MCP_URL" ]] || skip "not configured (PULSE_API_KEY / PULSE_MCP_URL), skipped"
+        [[ "$PULSE_MCP_URL" == https://* ]] || warn "PULSE_MCP_URL must be an https URL"
+
+        case "$MODE" in
+          start)
+            read -r -a ids <<<"${MONITOR_IDS//,/ }"
+            ((${#ids[@]} > 0)) || skip "no monitor ids for this deploy, skipped"
+            for id in "${ids[@]}"; do [[ "$id" =~ $uuid ]] || warn "a monitor id is not a UUID"; done
+            [[ "$MINUTES" =~ ^[0-9]+$ ]] && ((MINUTES >= 1 && MINUTES <= 60)) || warn "minutes must be 1-60"
+            args=$(jq -cn --arg title "${TITLE:0:120}" --argjson minutes "$MINUTES" '{monitorIds: $ARGS.positional, durationMinutes: $minutes, title: $title}' --args "${ids[@]}")
+            tool=start_maintenance
+            ;;
+          stop)
+            [[ -n "$WINDOW_ID" ]] || skip "no window to close"
+            [[ "$WINDOW_ID" =~ $uuid ]] || warn "window id is not a UUID"
+            args=$(jq -cn --arg id "$WINDOW_ID" '{windowId: $id}')
+            tool=stop_maintenance
+            ;;
+          *) warn "unknown mode" ;;
+        esac
+
+        # The key goes to curl through a private header file, never on the command line.
+        auth=$(mktemp)
+        trap 'rm -f "$auth"' EXIT
+        chmod 600 "$auth"
+        printf 'Authorization: Bearer %s\n' "$PULSE_API_KEY" >"$auth"
+        body=$(jq -cn --arg tool "$tool" --argjson args "$args" \
+          '{jsonrpc: "2.0", id: 1, method: "tools/call", params: {name: $tool, arguments: $args}}')
+        out=$(curl -sS --max-time 20 --retry 2 -o - -w '\n%{http_code}' -X POST "$PULSE_MCP_URL" \
+          -H @"$auth" -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+          -H 'MCP-Protocol-Version: 2025-06-18' --data "$body" 2>/dev/null) || warn "$tool: Pulse unreachable"
+        code=${out##*$'\n'}
+        response=${out%$'\n'*}
+        [[ "$code" == 2?? ]] || warn "$tool: HTTP $code"
+        # Streamable HTTP may answer as an event stream: the JSON-RPC response is the last data line.
+        if grep -q '^data:' <<<"$response"; then response=$(grep '^data:' <<<"$response" | tail -n 1 | sed 's/^data: *//'); fi
+        jq -e 'type == "object"' >/dev/null 2>&1 <<<"$response" || warn "$tool: unreadable response"
+        jq -e '.error == null and (.result.isError // false) == false' >/dev/null <<<"$response" ||
+          warn "$tool refused (JSON-RPC $(jq -r '.error.code // "tool error"' <<<"$response"))"
+
+        if [[ "$MODE" == stop ]]; then
+          echo "Pulse maintenance window closed: monitors resume now."
+          exit 0
+        fi
+        window=$(jq -r '(.result.structuredContent // (.result.content[0].text | fromjson?) // {})
+          | (.windowId // .id // .window.id // .maintenanceWindow.id // empty)' <<<"$response" 2>/dev/null)
+        [[ "$window" =~ $uuid ]] || warn "window opened, but its id was not returned: it ends on its own in $MINUTES min"
+        echo "window-id=$window" >>"$GITHUB_OUTPUT"
+        echo "Pulse maintenance window open for ${#ids[@]} monitor(s), at most $MINUTES min."
