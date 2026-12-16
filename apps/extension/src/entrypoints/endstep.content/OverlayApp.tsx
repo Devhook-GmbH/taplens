@@ -74,6 +74,15 @@ const archetypesOf = (catalogue: MetagameCatalogue, scope: EstimateOptions = {})
   );
 };
 
+/** The archetypes a player can pick in a scope, by name; the format is named when there are several. */
+const pickList = (catalogue: MetagameCatalogue, scope: EstimateOptions) =>
+  archetypesOf(catalogue, scope)
+    .map(({ id, name, format }) => ({
+      id,
+      name: scope.format ? name : `${name} · ${formatDisplayName(format)}`,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+
 /**
  * Runs one domain step of the overlay; if it throws (an odd game state, unexpected data), the overlay
  * keeps going without that step instead of falling back to the inert icon, and the error is reported.
@@ -281,20 +290,11 @@ export const OverlayApp = ({
         : undefined,
     [current, estimator, scope, fail],
   );
-  const single = scope.format;
   const scopeKey = JSON.stringify(scope);
   // biome-ignore lint/correctness/useExhaustiveDependencies: scopeKey stands for the scope's content.
   const options = useMemo(
-    () =>
-      loadedCatalogue
-        ? archetypesOf(loadedCatalogue, scope)
-            .map(({ id, name, format }) => ({
-              id,
-              name: single ? name : `${name} · ${formatDisplayName(format)}`,
-            }))
-            .sort((a, b) => a.name.localeCompare(b.name))
-        : [],
-    [loadedCatalogue, scopeKey, single],
+    () => (loadedCatalogue ? pickList(loadedCatalogue, scope) : []),
+    [loadedCatalogue, scopeKey],
   );
   const chosen = useMemo(() => {
     if (!override || !loadedCatalogue) return null;
@@ -387,7 +387,12 @@ export const OverlayApp = ({
       safely(() => toOverlayViewModel(current, NO_ESTIMATES), IDLE),
       fail('view-model'),
     );
-    if (current) return base;
+    if (current) {
+      // Between games without an archetype to look a plan up for: say how to get one (ADR-0040).
+      const unsure =
+        current.phase === 'between' && !archetypeId && sideboard !== undefined && options.length > 0;
+      return unsure && !base.sideboard ? { ...base, pickArchetype: true } : base;
+    }
     if (!pending) return saved ? { ...base, confirmed: { id: saved.id, name: saved.name } } : base;
     // Ranked within the match format, as the default saved with the match (ADR-0033).
     const within = pending.format ? { format: pending.format } : {};
@@ -403,10 +408,17 @@ export const OverlayApp = ({
           ...estimates.filter((e) => e.id !== chosen.id),
         ].slice(0, 3)
       : estimates;
-    return choices.length > 0 ? { ...base, confirm: { options: choices } } : base;
+    // The rest of the format for a picker: the question is asked even when nothing was recognised.
+    const offered = new Set(choices.map((c) => c.id));
+    const more = loadedCatalogue ? pickList(loadedCatalogue, within).filter((a) => !offered.has(a.id)) : [];
+    if (choices.length === 0 && more.length === 0) return base; // no catalogue: nothing to ask
+    return { ...base, confirm: { options: choices, ...(more.length > 0 ? { more } : {}) } };
   }, [
     spectated,
     current,
+    archetypeId,
+    sideboard,
+    loadedCatalogue,
     estimator,
     plan,
     libraryView,
@@ -428,15 +440,14 @@ export const OverlayApp = ({
     : model.confirmed
       ? (saved?.matchId ?? null)
       : null;
-  // Between games with a plan for the matchup (a saved guide or notes, or the swaps the player made
-  // last time): the overlay opens the same way to show it, and folds back when the next game starts
-  // (ADR-0037). Without a plan it stays as the player left it (zero clutter).
-  const hasPlan = model.sideboard?.guide !== undefined || model.sideboard?.learned !== undefined;
-  const planShown =
-    current !== null && current.phase === 'between' && hasPlan
-      ? `plan:${current.matchId}:${current.gameNumber}`
+  // Between games — sideboarding — the overlay opens the same way, plan or not (a saved guide, the
+  // swaps of last time, an empty plan that tracks this match's swaps, or how to get one), and folds
+  // back when the next game starts (ADR-0037, ADR-0040).
+  const sideboarding =
+    current !== null && current.phase === 'between'
+      ? `between:${current.matchId}:${current.gameNumber}`
       : null;
-  const opening = asking ?? planShown;
+  const opening = asking ?? sideboarding;
   const opened = useRef<{ id: string; restore: boolean } | null>(null);
   useEffect(() => {
     if (opening) {
@@ -464,7 +475,9 @@ export const OverlayApp = ({
           const answer = pending && {
             matchId: pending.matchId,
             id,
-            name: model.confirm?.options.find((o) => o.id === id)?.name ?? '',
+            name:
+              [...(model.confirm?.options ?? []), ...(model.confirm?.more ?? [])].find((o) => o.id === id)
+                ?.name ?? '',
           };
           // Shown at once (the local save takes milliseconds); withdrawn if the save failed.
           if (answer) setSaved(answer);

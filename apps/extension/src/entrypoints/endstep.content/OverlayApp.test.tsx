@@ -507,6 +507,56 @@ describe('<OverlayApp />', () => {
     expect(screen.getByRole('button', { name: 'Open TapLens' })).toBeInTheDocument();
   });
 
+  it('opens for the post-match question even when no card was recognised: any archetype of the format can be picked', async () => {
+    const { push, confirm } = postMatch();
+    await screen.findByRole('button', { name: 'Open TapLens' });
+    push({ matchId: 'm1', opponentCards: ['Mountain'], format: 'modern' });
+    const question = await screen.findByRole('region', { name: 'Who was your opponent?' });
+    // No estimate to offer: the picker, "Other" and "Skip".
+    expect(
+      within(question)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual([expect.stringMatching(/^Other/), 'Skip']);
+    const picker = within(question).getByRole('combobox', { name: 'Set the archetype' });
+    expect(within(picker).queryByRole('option', { name: /·/ })).not.toBeInTheDocument(); // one format
+    await userEvent.selectOptions(picker, 'modern-burn');
+    expect(confirm).toHaveBeenCalledWith('modern-burn');
+    expect(await screen.findByRole('status')).toHaveTextContent('Saved: Burn');
+  });
+
+  it('the picker under the estimates offers only the archetypes not already listed', async () => {
+    const { push } = postMatch();
+    await screen.findByRole('button', { name: 'Open TapLens' });
+    push({ matchId: 'm1', opponentCards: ['Goblin Guide', 'Lava Spike'], format: 'modern' });
+    const question = await screen.findByRole('region', { name: 'Who was your opponent?' });
+    const picker = within(question).getByRole('combobox', { name: 'Set the archetype' });
+    expect(within(picker).queryByRole('option', { name: 'Burn' })).not.toBeInTheDocument();
+    expect(within(question).getByRole('button', { name: /^Burn/ })).toBeInTheDocument();
+  });
+
+  it('asks nothing after a match without a catalogue: nothing to choose from', async () => {
+    const store = {
+      current: { matchId: 'm1', opponentCards: ['Goblin Guide'] },
+      subscribe(cb: (v: { matchId: string; opponentCards: string[] }) => void) {
+        cb(this.current);
+        return () => undefined;
+      },
+    };
+    render(
+      <OverlayApp
+        game={gameStore().store}
+        confirmation={{ store, confirm: vi.fn(), dismiss: vi.fn() }}
+        language={languagePort().port}
+        languages={['en-US']}
+        preference={preference({ getValue: vi.fn(async () => true) })}
+      />,
+    );
+    expect(await screen.findByRole('button', { name: 'Open TapLens' })).toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.getByRole('button', { name: 'Open TapLens' })).toBeInTheDocument();
+  });
+
   it('confirms "Other" in the player’s language', async () => {
     const user = userEvent.setup();
     const { push, confirm } = postMatch({ language: 'it' });
@@ -935,8 +985,9 @@ describe('<OverlayApp />', () => {
       expect(screen.getByRole('button', { name: 'Open TapLens' })).toBeInTheDocument();
     });
 
-    it('stays collapsed between games without a plan (zero clutter)', async () => {
+    it('opens a collapsed overlay between games without a saved plan, then folds back when the next game starts (ADR-0040)', async () => {
       const game = gameStore(between);
+      const collapsed = preference({ getValue: vi.fn(async () => true) });
       render(
         <OverlayApp
           game={game.store}
@@ -944,12 +995,63 @@ describe('<OverlayApp />', () => {
           sideboard={{ suggest: vi.fn(async () => ({ guide: null, learned: null })) }}
           language={languagePort().port}
           languages={['en-US']}
+          preference={collapsed}
+        />,
+      );
+      const plan = await screen.findByRole('region', { name: 'Sideboard plan vs Burn' });
+      expect(plan).toHaveTextContent('No saved plan vs Burn yet');
+      expect(collapsed.setValue).not.toHaveBeenCalled();
+      game.push({ ...between, phase: 'playing' });
+      expect(await screen.findByRole('button', { name: 'Open TapLens' })).toBeInTheDocument();
+      // Game 2 over, sideboarding again for game 3: it opens again.
+      game.push({ ...between, gameNumber: 3 });
+      expect(await screen.findByRole('region', { name: 'Sideboard plan vs Burn' })).toBeInTheDocument();
+    });
+
+    it('opens between games for an unsure estimate too, says how to get the plan, and shows it once set', async () => {
+      const suggest = vi.fn(async () => ({ guide, learned: null }));
+      const game = gameStore({ ...between, opponentCards: ['Mountain', 'Lightning Bolt'] });
+      render(
+        <OverlayApp
+          game={game.store}
+          catalogue={catalogue}
+          deck={deckStore}
+          sideboard={{ suggest }}
+          language={languagePort().port}
+          languages={['en-US']}
           preference={preference({ getValue: vi.fn(async () => true) })}
         />,
       );
-      expect(await screen.findByRole('button', { name: 'Open TapLens' })).toBeInTheDocument();
-      await new Promise((r) => setTimeout(r, 20));
-      expect(screen.queryByRole('region', { name: /Sideboard plan/ })).not.toBeInTheDocument();
+      expect(await screen.findByText(/Pick the archetype to see your plan/)).toBeInTheDocument();
+      expect(suggest).not.toHaveBeenCalled();
+      await userEvent.selectOptions(
+        screen.getByRole('combobox', { name: 'Set the archetype' }),
+        'modern-burn',
+      );
+      const plan = await screen.findByRole('region', { name: 'Sideboard plan vs Burn' });
+      expect(plan).toHaveTextContent('+3Kor Firewalker');
+      expect(screen.queryByText(/Pick the archetype to see your plan/)).not.toBeInTheDocument();
+    });
+
+    it('opens between games even without a sideboard port, and toggling by hand keeps the player’s choice', async () => {
+      const user = userEvent.setup();
+      const game = gameStore(between);
+      const collapsed = preference({ getValue: vi.fn(async () => true) });
+      render(
+        <OverlayApp
+          game={game.store}
+          catalogue={catalogue}
+          language={languagePort().port}
+          languages={['en-US']}
+          preference={collapsed}
+        />,
+      );
+      await user.click(await screen.findByRole('button', { name: 'Collapse TapLens' }));
+      expect(collapsed.setValue).toHaveBeenLastCalledWith(true);
+      // Collapsed by hand while sideboarding: it stays so for the rest of this break.
+      game.push({ ...between, swaps: { game: 2, in: [], out: [] } });
+      expect(screen.getByRole('button', { name: 'Open TapLens' })).toBeInTheDocument();
+      expect(screen.queryByText(/Pick the archetype to see your plan/)).not.toBeInTheDocument();
     });
 
     it('reports a confirmed sideboarding once for its matchup, never a kept deck', async () => {

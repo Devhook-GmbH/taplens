@@ -65,6 +65,7 @@ export const it: OverlayLabels = {
   learnedFrom: 'Partite registrate: {n}',
   noPlanYet:
     'Ancora nessun piano salvato contro {archetype}: i cambi fatti qui vengono salvati in automatico.',
+  pickArchetype: 'Scegli l’archetipo per vedere il piano.',
   swapsHint: 'I tuoi cambi compaiono qui appena li confermi nel client di gioco.',
   thisMatchSwaps: 'Questo match · game {n}',
   noSwaps: 'Nessun cambio: il mazzo del game 1.',

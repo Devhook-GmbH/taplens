@@ -334,6 +334,78 @@ test.describe('own deck from the game client, Pauper classification, learnt side
     expect(errors).toEqual([]);
   });
 
+  test('a collapsed overlay opens by itself to sideboard (no saved plan yet), folds back for game 2, and opens again to ask at match end (ADR-0040)', async ({
+    context,
+    extensionId,
+  }) => {
+    test.setTimeout(90_000);
+    let socket: WebSocketRoute | undefined;
+    await context.routeWebSocket(/wss:\/\/c1\.endstep\.cc\/play\/.*\/ws/, (ws) => {
+      socket = ws;
+    });
+    // The player collapsed the overlay to its icon, and has never played this matchup.
+    const popup = await context.newPage();
+    await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+    await popup.evaluate(() =>
+      (
+        globalThis as unknown as { chrome: { storage: { local: { set: (v: object) => Promise<void> } } } }
+      ).chrome.storage.local.set({ 'overlay.collapsed.v1': true }),
+    );
+    const { page: game, errors } = await openGame(context, {
+      id: MATCH_ID,
+      format: 'constructed',
+      formatId: 'Pauper',
+      participants: [{ username: 'me' }, { username: 'opponent' }],
+      myDeck: expand(MAIN),
+    });
+    await expect.poll(() => socket !== undefined).toBe(true);
+    const ws = socket as WebSocketRoute;
+    const icon = game.getByRole('button', { name: 'Open TapLens' });
+
+    // Game 1, collapsed: it stays an icon while the game is played.
+    await send(ws, gameStart(1, [0, 0]));
+    await send(
+      ws,
+      OPPONENT.map(([type, cardName]) => event({ type, playerIndex: '1', cardName })),
+    );
+    await expect(icon).toBeVisible({ timeout: 10_000 });
+
+    // Lost game 1 (the running score says so): sideboarding opens the overlay on the matchup's plan.
+    await send(ws, [event({ type: 'GAME_OUTCOME', playerIndex: '1' }), state(2, [0, 1])]);
+    const overlay = game.getByRole('region', { name: 'TapLens' });
+    const plan = overlay.getByRole('region', { name: 'Sideboard plan vs Azorius Ephemerate' });
+    await expect(plan).toBeVisible({ timeout: 10_000 });
+    await expect(plan).toContainText('No saved plan vs Azorius Ephemerate yet');
+    await expect(overlay).toContainText('Between games');
+    expect(await axe(game)).toEqual([]);
+
+    // Game 2 begins: back to the icon the player left.
+    await send(ws, gameStart(2, [0, 1]));
+    await expect(icon).toBeVisible({ timeout: 10_000 });
+
+    // Lost 0–2: the match is over, the overlay opens to ask; the format's other archetypes are a pick away.
+    await send(ws, [event({ type: 'GAME_OUTCOME', playerIndex: '1' })]);
+    const question = overlay.getByRole('region', { name: 'Who was your opponent?' });
+    await expect(question).toBeVisible({ timeout: 10_000 });
+    await expect(question.getByRole('button').first()).toContainText('Azorius Ephemerate');
+    const picker = question.getByRole('combobox', { name: 'Set the archetype' });
+    await expect(picker.getByRole('option', { name: 'Azorius Ephemerate' })).toHaveCount(0);
+    expect(await axe(game)).toEqual([]);
+    // Not among the estimates: the first archetype the picker offers (Pauper only, by name).
+    const [pickedId, pickedName] = await picker
+      .locator('option')
+      .nth(1)
+      .evaluate((o) => [(o as HTMLOptionElement).value, o.textContent ?? ''] as const);
+    expect(pickedId).toMatch(/^pauper-/);
+    await picker.selectOption(pickedId);
+    await expect(overlay.getByRole('status')).toHaveText(`Saved: ${pickedName}`);
+    await expect(icon).toBeVisible({ timeout: 10_000 });
+    await expect
+      .poll(async () => (await rpc<Array<{ opponentArchetypeId?: string }>>(popup, 'matches:list')) ?? [])
+      .toEqual([expect.objectContaining({ opponentArchetypeId: pickedId, result: 'loss' })]);
+    expect(errors).toEqual([]);
+  });
+
   test('Premodern from the match status; without a deck list, the cards drawn and played', async ({
     context,
   }) => {

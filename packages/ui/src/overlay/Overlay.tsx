@@ -396,7 +396,7 @@ export const Overlay = ({
             </div>
           )
         ) : !inGame ? (
-          model.confirm && model.confirm.options.length > 0 ? (
+          model.confirm && (model.confirm.options.length > 0 || (model.confirm.more?.length ?? 0) > 0) ? (
             <section aria-label={labels.confirmTitle} className="space-y-2 px-4 pb-4">
               <p className="text-sm font-semibold text-ink-50">{labels.confirmTitle}</p>
               <p className="text-xs text-ink-300">{labels.confirmHint}</p>
@@ -417,6 +417,17 @@ export const Overlay = ({
                     </span>
                   </button>
                 ))}
+                {/* The archetype is not among the estimates (or nothing was recognised): pick it. */}
+                {model.confirm.more && model.confirm.more.length > 0 && (
+                  <ArchetypeSelect
+                    value=""
+                    options={model.confirm.more}
+                    label={labels.overrideLabel}
+                    placeholder={labels.overrideLabel}
+                    className="min-h-11 w-full rounded-xl px-2.5 text-sm text-ink-100"
+                    onChange={(id) => id && onConfirmArchetype?.(id)}
+                  />
+                )}
                 {/* Always the last choice: an off-meta or unlisted deck (ADR-0033). */}
                 <button
                   type="button"
@@ -460,7 +471,11 @@ export const Overlay = ({
           )
         ) : (
           <>
-            {model.sideboard && <SideboardPanel plan={model.sideboard} labels={labels} />}
+            {model.sideboard ? (
+              <SideboardPanel plan={model.sideboard} labels={labels} />
+            ) : model.pickArchetype ? (
+              <p className="px-4 pb-2 text-xs text-ink-300">{labels.pickArchetype}</p>
+            ) : null}
             <div className="grid gap-2 px-3 pb-3 @min-[460px]:grid-cols-2">
               <Column title={labels.deckColumn} aside={<LibraryCount model={model} labels={labels} />}>
                 <DeckColumn model={model} labels={labels} percent={percent} />
@@ -862,6 +877,45 @@ const SideboardPanel = ({
   );
 };
 
+/** A labelled archetype picker: the first entry (value '') is `placeholder`. */
+const ArchetypeSelect = ({
+  value,
+  options,
+  label,
+  placeholder,
+  className,
+  onChange,
+}: {
+  value: string;
+  options: ReadonlyArray<{ readonly id: string; readonly name: string }>;
+  label: string;
+  placeholder: string;
+  className: string;
+  onChange: (id: string) => void;
+}) => {
+  const id = useId();
+  return (
+    <>
+      <label htmlFor={id} className="sr-only">
+        {label}
+      </label>
+      <select
+        id={id}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className={cx('min-w-0 cursor-pointer truncate border border-ink-50/10 bg-ink-800', className, ring)}
+      >
+        <option value="">{placeholder}</option>
+        {options.map((option) => (
+          <option key={option.id} value={option.id}>
+            {option.name}
+          </option>
+        ))}
+      </select>
+    </>
+  );
+};
+
 const OpponentColumn = ({
   model,
   labels,
@@ -871,7 +925,6 @@ const OpponentColumn = ({
   const [top, ...rest] = model.archetypes;
   const override = model.archetypeOverride;
   const options = model.archetypeOptions ?? [];
-  const selectId = useId();
   const likely = override?.name ?? top?.name;
   return (
     <>
@@ -902,25 +955,14 @@ const OpponentColumn = ({
       )}
       {onOverride && options.length > 0 && (
         <div className="mt-1.5 flex items-center gap-2">
-          <label htmlFor={selectId} className="sr-only">
-            {labels.overrideLabel}
-          </label>
-          <select
-            id={selectId}
+          <ArchetypeSelect
             value={override?.id ?? ''}
-            onChange={(event) => onOverride(event.target.value || null)}
-            className={cx(
-              'h-7 min-w-0 flex-1 cursor-pointer truncate rounded-md border border-ink-50/10 bg-ink-800 px-1.5 text-xs text-ink-50 pointer-coarse:min-h-11',
-              ring,
-            )}
-          >
-            <option value="">{labels.overrideAuto}</option>
-            {options.map((option) => (
-              <option key={option.id} value={option.id}>
-                {option.name}
-              </option>
-            ))}
-          </select>
+            options={options}
+            label={labels.overrideLabel}
+            placeholder={labels.overrideAuto}
+            className="h-7 flex-1 rounded-md px-1.5 text-xs text-ink-50 pointer-coarse:min-h-11"
+            onChange={(id) => onOverride(id || null)}
+          />
         </div>
       )}
       <div className="mt-2.5">

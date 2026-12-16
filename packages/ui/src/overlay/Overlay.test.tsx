@@ -693,6 +693,27 @@ describe('<Overlay /> sideboard plan (Step 4)', () => {
     expect(screen.queryByRole('region', { name: 'Sideboard plan vs Kuldotha Red' })).not.toBeInTheDocument();
   });
 
+  it('between games with an unsure archetype: says how to get the plan, never alongside a plan (ADR-0040)', () => {
+    const { sideboard: _plan, ...unsure } = demoOverlayModel;
+    const { rerender } = render(
+      <Overlay model={{ ...unsure, between: true, pickArchetype: true }} placement="inline" />,
+    );
+    expect(panel()).toHaveTextContent('Pick the archetype to see your plan.');
+    rerender(
+      <Overlay
+        model={{
+          ...unsure,
+          between: true,
+          pickArchetype: true,
+          sideboard: { archetype: 'Elves', empty: true },
+        }}
+        placement="inline"
+      />,
+    );
+    expect(panel()).not.toHaveTextContent('Pick the archetype to see your plan');
+    expect(screen.getByRole('region', { name: 'Sideboard plan vs Elves' })).toBeInTheDocument();
+  });
+
   it('between games without any saved plan: says so, and how this match’s swaps show up (ADR-0032)', () => {
     const between = {
       status: 'in-game' as const,
@@ -807,6 +828,50 @@ describe('<Overlay /> post-match archetype question (Step 5)', () => {
     await user.click(screen.getByRole('button', { name: 'Skip' }));
     expect(onDismiss).toHaveBeenCalled();
     expect(question).toHaveTextContent('70%');
+  });
+
+  it('without estimates, asks with a labelled picker of the format: a pick answers at once (ADR-0040)', async () => {
+    const user = userEvent.setup();
+    const onConfirm = vi.fn();
+    render(
+      <Overlay
+        placement="inline"
+        locale="it"
+        onConfirmArchetype={onConfirm}
+        model={{
+          status: 'idle',
+          opponentCards: [],
+          archetypes: [],
+          confirm: {
+            options: [],
+            more: [
+              { id: 'pauper-affinity', name: 'Affinity' },
+              { id: 'pauper-familiars', name: 'Familiars' },
+            ],
+          },
+        }}
+      />,
+    );
+    const question = screen.getByRole('region', { name: 'Contro quale archetipo hai giocato?' });
+    const picker = within(question).getByRole('combobox', { name: "Imposta l'archetipo" });
+    expect(picker).toHaveValue('');
+    await user.selectOptions(picker, 'pauper-familiars');
+    expect(onConfirm).toHaveBeenCalledWith('pauper-familiars');
+    expect(
+      within(question)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual([expect.stringMatching(/^Altro/), 'Salta']);
+  });
+
+  it('asks nothing when there is neither an estimate nor a picker', () => {
+    render(
+      <Overlay
+        placement="inline"
+        model={{ status: 'idle', opponentCards: [], archetypes: [], confirm: { options: [] } }}
+      />,
+    );
+    expect(screen.queryByRole('region', { name: 'Who was your opponent?' })).not.toBeInTheDocument();
   });
 
   it('confirms the saved answer with a check, in every language, and keeps focus on it (ADR-0035)', () => {

@@ -64,6 +64,7 @@ export const de: OverlayLabels = {
   learnedTitle: 'Deine letzten Wechsel gegen {archetype}',
   learnedFrom: 'Erfasste Matches: {n}',
   noPlanYet: 'Noch kein gespeicherter Plan gegen {archetype}: Wechsel hier werden automatisch gespeichert.',
+  pickArchetype: 'Wähle den Archetyp, um deinen Plan zu sehen.',
   swapsHint: 'Deine Wechsel erscheinen hier, sobald du sie im Spielclient bestätigst.',
   thisMatchSwaps: 'Dieses Match · Game {n}',
   noSwaps: 'Keine Änderungen: dein Deck aus Game 1.',

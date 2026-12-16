@@ -78,6 +78,11 @@ export interface OverlayViewModel {
       /** Absent for an archetype the player set by hand (no estimate to show). */
       readonly confidence?: number;
     }>;
+    /**
+     * Every other archetype of the match format, for a picker under the estimates: the question is
+     * asked (and the collapsed overlay opens) even when no card the opponent showed was recognised.
+     */
+    readonly more?: ReadonlyArray<{ readonly id: string; readonly name: string }>;
   };
   /**
    * The post-match answer was just saved: a short confirmation replaces the question before the
@@ -97,6 +102,11 @@ export interface OverlayViewModel {
   };
   /** Between games of a match (the next game has not started yet). */
   readonly between?: boolean;
+  /**
+   * Between games, the opponent's archetype is not known well enough to look up a plan: the player is
+   * told to set it (the picker in the opponent column), and the plan follows.
+   */
+  readonly pickArchetype?: boolean;
   /**
    * Between games of a match (and during game 2+): the player's sideboard plan for the matchup —
    * their swaps in this match, their saved guide, their latest swaps in the matchup (deck, format,

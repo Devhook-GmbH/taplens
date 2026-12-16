@@ -62,6 +62,7 @@ export const en = {
   learnedTitle: 'Your last swaps vs {archetype}',
   learnedFrom: 'Recorded matches: {n}',
   noPlanYet: 'No saved plan vs {archetype} yet — swaps here are saved automatically.',
+  pickArchetype: 'Pick the archetype to see your plan.',
   swapsHint: 'Your swaps appear here as soon as you confirm them in the game client.',
   thisMatchSwaps: 'This match · game {n}',
   noSwaps: 'No changes: your game 1 deck.',

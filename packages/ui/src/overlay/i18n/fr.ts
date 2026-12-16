@@ -65,6 +65,7 @@ export const fr: OverlayLabels = {
   learnedFrom: 'Matchs enregistrés : {n}',
   noPlanYet:
     'Pas encore de plan enregistré contre {archetype} : les changements faits ici sont enregistrés automatiquement.',
+  pickArchetype: 'Choisissez l’archétype pour voir votre plan.',
   swapsHint: 'Vos changements apparaissent ici dès que vous les confirmez dans le client de jeu.',
   thisMatchSwaps: 'Ce match · game {n}',
   noSwaps: 'Aucun changement : votre deck de la game 1.',
