@@ -7,7 +7,7 @@
  *
  * Trademark note: "Endstep" may appear only in compatibility statements, never in product naming.
  */
-export const CONTRACT_VERSION = '2026.12.15.2';
+export const CONTRACT_VERSION = '2026.12.16.1';
 
 export const ENDSTEP_ORIGIN = 'https://endstep.cc';
 
@@ -72,6 +72,18 @@ export const PROTOCOL_CONTRACT = {
   hosts: /^(?:[\w-]+\.)?endstep\.cc$/,
   supportedVersion: 1,
   messageTypes: ['GAME_EVENT', 'GAME_STATE', 'GAME_OVER'],
+  /**
+   * A reconnected socket's replay bundle (`{ type: 'ATTACH', payload: { frames: [...] } }`), and the
+   * events' position in their game (`sequenceNumber`, restarting with each game; hash-like values
+   * above 1e12 on reveals are no position). Not in our captures (shapes read from an open-source
+   * tracker of the same client, ADR-0031): the canary and a live reconnect must confirm them.
+   */
+  attachType: 'ATTACH',
+  /**
+   * A player's command zone in a full state: only objects flagged `isCommander` are cards (the zone
+   * also holds the client's own effect objects). Deduced like `attachType` (ADR-0031).
+   */
+  commandZoneKey: 'commandZone',
   /** Zones both players can see; a card moving anywhere else is never reported by name. */
   publicZones: ['Battlefield', 'Stack', 'Graveyard', 'Exile'],
   /** A card entering this zone makes the library order non-random (draw odds pause, ADR-0016). */

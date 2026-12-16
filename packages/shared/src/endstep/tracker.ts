@@ -131,6 +131,11 @@ export class EndstepMatchTracker {
   /** This match's opponent cards revealed but not seen played yet (card keys). */
   private revealedOnly = new Set<string>();
   private playedKeys = new Set<string>();
+  /**
+   * The client's number of the last game seen ending (outcome or score): a replayed or late state
+   * of that game never opens it again (ADR-0031). Cleared when a game starts or the viewer leaves.
+   */
+  private settled: number | null = null;
 
   constructor(
     deps: MatchSessionDeps,
@@ -187,6 +192,7 @@ export class EndstepMatchTracker {
     const viewer = this.viewer;
     switch (message.kind) {
       case 'game-started':
+        this.settled = null;
         this.library.enterGame(this.gameNumber, 0);
         this.seenThisGame = new Map();
         this.emit(
@@ -227,6 +233,12 @@ export class EndstepMatchTracker {
       case 'sideboard-submitted':
         this.onSubmitted(message.kept);
         return;
+      case 'board':
+        // A full state's public cards: what a page joined mid-game (or a socket that dropped events)
+        // has not seen played. Recorded once per game like any card seen.
+        if (this.session.gameInProgress)
+          for (const card of message.cards) this.handle({ kind: 'card-public', seat: message.seat, card });
+        return;
       case 'card-public': {
         // The viewer's own reveals say nothing new: their cards are known by name already.
         if (message.revealed && message.seat === viewer) return;
@@ -243,6 +255,7 @@ export class EndstepMatchTracker {
       }
       case 'game-outcome':
         this.seenThisGame = new Map();
+        this.settled = this.gameNumber;
         this.emit(
           this.session.observe({
             type: 'game-ended',
@@ -250,10 +263,20 @@ export class EndstepMatchTracker {
           }),
         );
         return;
-      case 'score':
+      case 'score': {
+        const previous = { game: this.gameNumber, open: this.session.gameInProgress, wins: this.winsSoFar };
         this.gamesPerMatch = message.gamesPerMatch;
         this.gameNumber = message.gameNumber;
-        this.winsSoFar = message.winsBySeat.reduce((t, w) => t + w, 0);
+        const wins = message.winsBySeat.reduce((t, w) => t + w, 0);
+        this.winsSoFar = wins;
+        if (wins < previous.wins) this.settled = null; // another match
+        // The running score settles a game whose outcome event never came (ADR-0031).
+        const mine = message.winsBySeat[Number(viewer)];
+        if (mine !== undefined) {
+          const over = message.isMatchOver;
+          this.emit(this.session.observe({ type: 'score', wins: mine, losses: wins - mine, over }));
+          if (previous.open && !this.session.gameInProgress) this.settled = previous.game;
+        }
         this.library.enterGame(message.gameNumber, message.turnNumber);
         if (
           message.active &&
@@ -263,6 +286,7 @@ export class EndstepMatchTracker {
         )
           this.attachMidGame(message.turnNumber, message.activeSeat, viewer);
         return;
+      }
     }
   }
 
@@ -319,6 +343,7 @@ export class EndstepMatchTracker {
       this.viewer = null;
       return;
     }
+    this.settled = null;
     this.emit(this.session.observe({ type: 'left' }));
   }
 
@@ -433,7 +458,7 @@ export class EndstepMatchTracker {
    * the active player of an odd turn is the one who played first.
    */
   private attachMidGame(turnNumber: number, activeSeat: string, viewer: string): void {
-    if (this.session.gameInProgress || turnNumber < 1) return;
+    if (this.session.gameInProgress || turnNumber < 1 || this.gameNumber === this.settled) return;
     this.seenThisGame = new Map();
     const firstIsActive = turnNumber % 2 === 1;
     const viewerIsActive = activeSeat === viewer;
@@ -466,6 +491,10 @@ export class EndstepMatchTracker {
       case 'card-public':
         if (this.watched?.playing && !message.revealed)
           addSeen(this.watched.seats, message.seat, message.card);
+        return;
+      case 'board':
+        if (this.watched?.playing)
+          for (const card of message.cards) addSeen(this.watched.seats, message.seat, card);
         return;
       case 'game-outcome':
         // The game is over: everything seen in it is dropped.

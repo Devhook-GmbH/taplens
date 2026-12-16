@@ -111,6 +111,53 @@ describe('installWebSocketTap (MAIN world, passive)', () => {
     expect(JSON.stringify(posted)).not.toMatch(/bearer|secret|ticket|matchId|gameId|Hidden card/);
   });
 
+  describe('reconnects (ADR-0031)', () => {
+    const event = (payload: object, sequenceNumber: number) => ({
+      type: 'GAME_EVENT',
+      protocolVersion: 1,
+      payload: { ...payload, sequenceNumber },
+    });
+    const cast = (cardName: string, seq: number) =>
+      event({ type: 'SPELL_CAST', playerIndex: '1', cardName }, seq);
+    const cardsPosted = (posted: Array<{ message: unknown }>) =>
+      posted.flatMap(({ message }) =>
+        ((message as { messages?: { kind: string; card?: string }[] }).messages ?? [])
+          .filter((m) => m.kind === 'card-public')
+          .map((m) => m.card),
+      );
+
+    it('a reconnected socket of the same match posts only what the first one had not', () => {
+      const { open, posted } = setup();
+      const first = open('wss://c1.endstep.cc/play/match-1/ws');
+      first.deliver(JSON.stringify(cast('Ponder', 1)));
+      first.deliver(JSON.stringify(cast('Brainstorm', 2)));
+      const second = open('wss://c2.endstep.cc/play/match-1/ws');
+      second.deliver(
+        JSON.stringify({
+          type: 'ATTACH',
+          payload: { frames: [cast('Ponder', 1), cast('Brainstorm', 2), cast('Preordain', 3)] },
+        }),
+      );
+      expect(cardsPosted(posted)).toEqual(['Ponder', 'Brainstorm', 'Preordain']);
+      // Another match keeps its own numbering.
+      open('wss://c1.endstep.cc/play/match-2/ws').deliver(JSON.stringify(cast('Ponder', 1)));
+      expect(cardsPosted(posted)).toEqual(['Ponder', 'Brainstorm', 'Preordain', 'Ponder']);
+    });
+
+    it('posts a long replay in bridge-valid envelopes of at most 20 messages', () => {
+      const { open, posted } = setup();
+      const frames = Array.from({ length: 47 }, (_, i) => cast(`Card ${i}`, i + 1));
+      open('wss://c1.endstep.cc/play/match-3/ws').deliver(
+        JSON.stringify({ type: 'ATTACH', payload: { frames } }),
+      );
+      expect(posted.map(({ message }) => (message as { messages: unknown[] }).messages.length)).toEqual([
+        20, 20, 7,
+      ]);
+      for (const { message } of posted) expect(BridgeEnvelopeSchema.safeParse(message).success).toBe(true);
+      expect(cardsPosted(posted)).toHaveLength(47);
+    });
+  });
+
   it('does not alter the frames the page receives', () => {
     const { open } = setup();
     const game = open('wss://c1.endstep.cc/play/x/ws');

@@ -194,7 +194,15 @@ describe('projectFrame (strict allow-list before the bridge)', () => {
         ],
         [card(8, 'Lightning Bolt', '0')],
       );
-      expect(out).toEqual([
+      expect(out.filter((m) => m.kind !== 'own-cards')).toEqual([
+        {
+          kind: 'board',
+          seat: '0',
+          cards: ['Mountain', 'Lava Spike', 'Rift Bolt', 'Chain Lightning', 'Lightning Bolt'],
+        },
+        { kind: 'board', seat: '1', cards: ['Goblin Guide'] },
+      ]);
+      expect(out.filter((m) => m.kind === 'own-cards')).toEqual([
         {
           kind: 'own-cards',
           seat: '0',

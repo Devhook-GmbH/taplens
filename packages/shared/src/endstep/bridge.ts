@@ -6,7 +6,7 @@ import {
   MAX_DECK_READS,
   MAX_LIBRARY_DECKS,
 } from './deck-library.ts';
-import { BRIDGE_SOURCE, BRIDGE_VERSION, MAX_OWN_CARDS } from './protocol.ts';
+import { BRIDGE_SOURCE, BRIDGE_VERSION, MAX_BOARD, MAX_BRIDGE_MESSAGES, MAX_OWN_CARDS } from './protocol.ts';
 
 export {
   type BridgeDeckIndexEntry,
@@ -45,6 +45,11 @@ export const PublicGameMessageSchema = z.discriminatedUnion('kind', [
     card: z.string().check(z.trim(), z.minLength(1), z.maxLength(200)),
     revealed: z.optional(z.literal(true)),
   }),
+  z.strictObject({
+    kind: z.literal('board'),
+    seat: Seat,
+    cards: z.array(CardName).check(z.minLength(1), z.maxLength(MAX_BOARD)),
+  }),
   z.strictObject({ kind: z.literal('game-outcome'), winnerSeat: z.nullable(Seat) }),
   z.strictObject({ kind: z.literal('spectator'), reason: z.enum(['flag', 'hidden-hands']) }),
   z.strictObject({ kind: z.literal('match-format'), format: z.enum(FORMATS) }),
@@ -69,7 +74,7 @@ export const PublicGameMessageSchema = z.discriminatedUnion('kind', [
         z.strictObject({
           id: CardId,
           name: z.string().check(z.trim(), z.minLength(1), z.maxLength(200)),
-          zone: z.enum(['hand', 'battlefield', 'graveyard', 'exile', 'stack']),
+          zone: z.enum(['hand', 'battlefield', 'graveyard', 'exile', 'stack', 'command']),
         }),
       )
       .check(z.maxLength(MAX_OWN_CARDS)),
@@ -109,7 +114,7 @@ export const BridgeEnvelopeSchema = z.discriminatedUnion('kind', [
     source: z.literal(BRIDGE_SOURCE),
     version: z.literal(BRIDGE_VERSION),
     kind: z.literal('messages'),
-    messages: z.array(PublicGameMessageSchema).check(z.minLength(1), z.maxLength(20)),
+    messages: z.array(PublicGameMessageSchema).check(z.minLength(1), z.maxLength(MAX_BRIDGE_MESSAGES)),
   }),
   z.strictObject({
     source: z.literal(BRIDGE_SOURCE),

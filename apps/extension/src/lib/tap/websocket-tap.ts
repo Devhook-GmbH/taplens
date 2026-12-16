@@ -2,9 +2,12 @@ import {
   BRIDGE_SOURCE,
   BRIDGE_VERSION,
   isGameSocketUrl,
+  MAX_BRIDGE_MESSAGES,
   type NonCardObjects,
   projectFrame,
   projectOutgoingFrame,
+  type ReplayGuard,
+  replayGuard,
 } from '@taplens/shared/endstep/protocol';
 
 /** The slice of `window` the tap needs (a fake in tests). */
@@ -25,6 +28,8 @@ export interface TapWindow {
  * - Each frame goes through the strict allow-list projection BEFORE the bridge: only public game
  *   facts are posted, to this page's own origin. Each socket remembers its game's tokens and other
  *   non-card objects (ids only, inside the page), so they are never reported as cards.
+ * - Reconnects (ADR-0031): the sockets of one match (same path) share a replay guard, so the events
+ *   a reconnected socket replays are posted once; a long projection is posted in several envelopes.
  * - Outgoing (ADR-0025): on the game socket only, after the native `send` has sent the frame
  *   untouched, the viewer's own answer to the sideboarding prompt is read (option positions only);
  *   every other outgoing frame is dropped by a cheap pattern test, unparsed.
@@ -35,6 +40,9 @@ export const installWebSocketTap = (win: TapWindow): void => {
   const Native = win.WebSocket;
   let disabled = false;
 
+  /** One replay guard per match stream (socket path), across its reconnects. */
+  const guards = new Map<string, ReplayGuard>();
+
   const post = (payload: object) => {
     try {
       win.postMessage({ source: BRIDGE_SOURCE, version: BRIDGE_VERSION, ...payload }, win.location.origin);
@@ -43,16 +51,21 @@ export const installWebSocketTap = (win: TapWindow): void => {
     }
   };
 
-  const listen = (socket: WebSocket) => {
+  const listen = (socket: WebSocket, path: string) => {
     const nonCards: NonCardObjects = new Set();
+    if (guards.size > 50) guards.clear();
+    const guard = guards.get(path) ?? replayGuard();
+    guards.set(path, guard);
     const onMessage = (event: MessageEvent) => {
       if (disabled) {
         socket.removeEventListener('message', onMessage);
         return;
       }
       try {
-        const projection = projectFrame(event.data, nonCards);
-        if (projection.kind === 'messages') post({ kind: 'messages', messages: projection.messages });
+        const projection = projectFrame(event.data, nonCards, guard);
+        if (projection.kind === 'messages')
+          for (let i = 0; i < projection.messages.length; i += MAX_BRIDGE_MESSAGES)
+            post({ kind: 'messages', messages: projection.messages.slice(i, i + MAX_BRIDGE_MESSAGES) });
         else if (projection.kind === 'unsupported-protocol') {
           disabled = true;
           socket.removeEventListener('message', onMessage);
@@ -87,7 +100,8 @@ export const installWebSocketTap = (win: TapWindow): void => {
     construct(target, args, newTarget) {
       const socket = Reflect.construct(target, args, newTarget) as WebSocket;
       try {
-        if (!disabled && isGameSocketUrl(String(args[0]))) listen(socket);
+        const url = String(args[0]);
+        if (!disabled && isGameSocketUrl(url)) listen(socket, new URL(url).pathname);
       } catch {
         // Unusual URL objects: leave the socket alone.
       }

@@ -1,3 +1,4 @@
+import { cardFaceKeys } from '../metagame/card-key.ts';
 import type { PublicGameMessage } from './protocol.ts';
 
 /**
@@ -9,6 +10,11 @@ import type { PublicGameMessage } from './protocol.ts';
  * the client make that fragile): once something made part of the order known — a card put into
  * the library after keeping (London mulligan bottom, scry, Brainstorm…) or one of its cards revealed
  * and not yet seen leaving it — the view is `approximate` (shown as ~X%) for the rest of the game.
+ * Names (ADR-0031): a card shown outside the library is matched with the list's entry by any of its
+ * faces, spelling folded ("Fire // Ice" = "Fire", a transformed card by the face it was first seen
+ * with). Commander: the commanders in the command zone are cards of the deck; a list that leaves
+ * them out gets them added.
+ *
  * Whenever the library itself cannot be proven, the view is `unavailable` and the overlay shows no
  * numbers:
  *
@@ -64,6 +70,10 @@ export class OwnLibraryTracker {
   private latest: Snapshot | null = null;
   /** Last snapshot where every own card was accounted for (known + library = deck). */
   private consistent: Snapshot | null = null;
+  /** The name each own card was first seen under this game (a transformed card keeps its front). */
+  private readonly names = new Map<number, string>();
+  /** Own cards seen in the command zone this game (Commander), by instance id. */
+  private readonly commanders = new Map<number, string>();
 
   /**
    * The game seen in a full state or GAME_STARTED (`turnNumber` 0 = not begun). Starts over on a
@@ -84,6 +94,8 @@ export class OwnLibraryTracker {
     this.revealed.clear();
     this.latest = null;
     this.consistent = null;
+    this.names.clear();
+    this.commanders.clear();
   }
 
   /** The viewer kept their opening hand: a card put back from now on makes the order known. */
@@ -109,7 +121,11 @@ export class OwnLibraryTracker {
 
   /** A full state with the viewer's own cards. */
   observe(own: OwnCards): void {
-    const known = new Map(own.cards.map((c) => [c.id, c.name] as const));
+    for (const { id, name, zone } of own.cards) {
+      if (!this.names.has(id)) this.names.set(id, name);
+      if (zone === 'command') this.commanders.set(id, this.names.get(id) ?? name);
+    }
+    const known = new Map(own.cards.map((c) => [c.id, this.names.get(c.id) ?? c.name] as const));
     const snapshot: Snapshot = { known, librarySize: own.librarySize, complete: own.complete };
 
     if (!this.seenSnapshot) {
@@ -144,7 +160,24 @@ export class OwnLibraryTracker {
     if (!this.latest) return unavailable('waiting');
     if (this.startTotal === null) return unavailable('attached-late');
 
-    const deckSize = [...deck.values()].reduce((sum, n) => sum + n, 0);
+    const library = new Map(deck);
+    const entries = new Map<string, string>();
+    const learn = (name: string) => {
+      for (const key of cardFaceKeys(name)) if (!entries.has(key)) entries.set(key, name);
+    };
+    const entry = (name: string) =>
+      cardFaceKeys(name)
+        .map((key) => entries.get(key))
+        .find(Boolean);
+    // Exact spellings first, then other faces: an entry never loses its own name to another's face.
+    for (const name of deck.keys()) entries.set(cardFaceKeys(name)[0] ?? name, name);
+    for (const name of deck.keys()) learn(name);
+    for (const name of this.commanders.values())
+      if (!entry(name)) {
+        library.set(name, 1);
+        learn(name);
+      }
+    const deckSize = [...library.values()].reduce((sum, n) => sum + n, 0);
     if (deckSize !== this.startTotal) return unavailable('deck-mismatch');
     if (!this.latest.complete) return unavailable('waiting');
     const approximate = this.orderKnown || this.revealed.size > 0;
@@ -160,10 +193,10 @@ export class OwnLibraryTracker {
           : null;
     if (!snap) return unavailable('waiting');
 
-    const library = new Map(deck);
-    for (const name of snap.known.values()) {
-      const left = (library.get(name) ?? 0) - 1;
-      if (left < 0) return unavailable('deck-mismatch');
+    for (const shown of snap.known.values()) {
+      const name = entry(shown);
+      const left = (name === undefined ? 0 : (library.get(name) ?? 0)) - 1;
+      if (name === undefined || left < 0) return unavailable('deck-mismatch');
       library.set(name, left);
     }
     const pool = [...library].filter(([, n]) => n > 0).sort(([a], [b]) => a.localeCompare(b));

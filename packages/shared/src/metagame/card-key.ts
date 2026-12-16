@@ -15,6 +15,23 @@ export const cardKey = (name: string): string => {
   return split > 0 ? ascii.slice(0, split) : ascii;
 };
 
+/**
+ * Every key a card may go by, for matching the player's own cards against their list: the full name
+ * first (front face for "Front // Back"), then each face alone, so "Fire // Ice", "Fire/Ice" and
+ * "Fire" meet, and a double-faced card shown by either face finds its entry. Accents and dashes are
+ * folded too ("Lim-Dûl" = "Lim-Dul"). Never used as a stored key (cardKey is).
+ */
+export const cardFaceKeys = (name: string): string[] => {
+  const fold = (s: string) =>
+    cardKey(
+      s
+        .normalize('NFD')
+        .replace(/\p{M}/gu, '')
+        .replace(/[‐‑–—]/g, '-'),
+    );
+  return [...new Set([name, ...name.split(/\s*\/\/?\s*/)].map(fold).filter((key) => key.length > 0))];
+};
+
 /** Basic lands say nothing about a deck or an archetype: weighted (almost) to zero by every matcher. */
 const BASIC_LANDS = new Set(
   ['plains', 'island', 'swamp', 'mountain', 'forest', 'wastes'].flatMap((b) => [b, `snow-covered ${b}`]),

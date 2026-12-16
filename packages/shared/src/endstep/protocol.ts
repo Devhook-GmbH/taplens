@@ -17,6 +17,13 @@ import { PROTOCOL_CONTRACT } from './contract.ts';
  * player's cards (see `isNonCardObject`). Events carry no token flag, so each socket keeps a
  * `NonCardObjects` memory of the ids the full states flagged, and drops events about them.
  *
+ * Reconnects (ADR-0031): a reconnected socket may replay what the viewer missed bundled in one
+ * `ATTACH` frame; its frames are projected one by one. Events already projected on this match's
+ * stream (same game, `sequenceNumber` not higher than the last one seen) are dropped by a
+ * `ReplayGuard` kept across the match's sockets, so nothing is counted twice. Every full state also
+ * lists the cards in public zones by owner (`board`), so a page joined mid-game, or a socket that
+ * missed casts, still knows what is on the table (Commander: the commanders in the command zone).
+ *
  * Spectator mode: when the viewer is not one of the players (explicit flag in a full state, or every
  * player's hand sent only as hidden placeholders), a `spectator` message tells the tracker that no
  * seat is the viewer's: the match is then shown but never recorded.
@@ -27,7 +34,7 @@ export const BRIDGE_SOURCE = 'taplens:endstep-tap';
 export const BRIDGE_VERSION = 1;
 
 /** Zones of a player's own cards, as they appear in a full state. */
-export type OwnZone = 'hand' | 'battlefield' | 'graveyard' | 'exile' | 'stack';
+export type OwnZone = 'hand' | 'battlefield' | 'graveyard' | 'exile' | 'stack' | 'command';
 
 /** One of the player's own cards: per-game instance id (stable across zones) and name. */
 export interface OwnCard {
@@ -55,6 +62,11 @@ export type PublicGameMessage =
       readonly card: string;
       readonly revealed?: true | undefined;
     }
+  /**
+   * The cards a full state shows in public zones (battlefield, graveyard, exile, the spells on the
+   * stack, the commanders in the command zone), by owner: what a page joining mid-game would miss.
+   */
+  | { readonly kind: 'board'; readonly seat: string; readonly cards: readonly string[] }
   /** The match format, when the client names it (only our format names, never free text). */
   | { readonly kind: 'match-format'; readonly format: FormatName }
   /**
@@ -131,7 +143,7 @@ export type FrameProjection =
   | { readonly kind: 'ignored' };
 
 const IGNORED: FrameProjection = { kind: 'ignored' };
-const GAME_TYPE = /"type"\s*:\s*"GAME_(?:EVENT|STATE|OVER)"/;
+const GAME_TYPE = /"type"\s*:\s*"(?:GAME_(?:EVENT|STATE|OVER)|ATTACH)"/;
 const STATUS_TYPE = /"type"\s*:\s*"MATCH_STATUS"/;
 /** A delta is parsed only when it may carry the sideboarding prompt (deltas are frequent). */
 const SIDEBOARD_DELTA = /"type"\s*:\s*"GAME_DELTA"/;
@@ -145,8 +157,16 @@ const MAX_NAME = 200;
 export const MAX_OWN_CARDS = 250;
 const MAX_CARD_ID = 1_000_000;
 const MAX_IDS = 20;
-/** Names read from one reveal (the bridge envelope carries at most 20 messages). */
+/** Messages one bridge envelope carries at most: the tap posts longer projections in parts. */
+export const MAX_BRIDGE_MESSAGES = 20;
+/** Names read from one reveal (fits in one bridge envelope). */
 const MAX_REVEALED = 15;
+/** Cards of one owner read from one full state's public zones. */
+export const MAX_BOARD = 200;
+/** Frames read from one replay bundle (a reconnect): the most recent ones. */
+const MAX_REPLAYED = 3000;
+/** Above this, a `sequenceNumber` is a hash-like tag (reveals), not a position in the game. */
+const UNSEQUENCED = 1e12;
 
 type Dict = Readonly<Record<string, unknown>>;
 const isDict = (v: unknown): v is Dict => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -196,6 +216,44 @@ const isNonCardObject = (o: Dict, name: unknown): boolean =>
  */
 export type NonCardObjects = Set<number>;
 
+/**
+ * Where one match's event stream stands (ADR-0031), kept across the sockets of that match: game
+ * number and total wins of the last full state, last `sequenceNumber` seen in this game, and whether
+ * its outcome came. Another game number, or fewer wins (a new match), starts the numbering over.
+ */
+export interface ReplayGuard {
+  game: number;
+  wins: number;
+  seq: number;
+  ended: boolean;
+}
+export const replayGuard = (): ReplayGuard => ({ game: 0, wins: 0, seq: 0, ended: false });
+
+/** An event already projected on this stream (replayed after a reconnect)? Advances the guard. */
+const isReplay = (e: Dict, guard: ReplayGuard): boolean => {
+  const seq = e.sequenceNumber;
+  if (typeof seq !== 'number' || !Number.isInteger(seq) || seq < 0 || seq >= UNSEQUENCED) return false;
+  // Numbers restart with each game: once a game is over, the next GAME_STARTED opens another.
+  if (e.type === 'GAME_STARTED' && guard.ended) {
+    guard.seq = 0;
+    guard.ended = false;
+  }
+  if (seq <= guard.seq) return true;
+  guard.seq = seq;
+  if (e.type === 'GAME_OUTCOME') guard.ended = true;
+  return false;
+};
+
+const followState = (score: ScoreMessage, guard: ReplayGuard): void => {
+  const wins = score.winsBySeat.reduce((t, w) => t + w, 0);
+  if ((guard.game !== 0 && score.gameNumber !== guard.game) || wins < guard.wins) {
+    guard.seq = 0;
+    guard.ended = false;
+  }
+  guard.game = score.gameNumber;
+  guard.wins = wins;
+};
+
 const remember = (memory: NonCardObjects, id: number | null): void => {
   if (id === null) return;
   if (memory.size >= MAX_NON_CARDS) memory.clear();
@@ -207,6 +265,18 @@ const isDeckCard = (e: Dict, memory: NonCardObjects): boolean =>
   !isNonCardObject(e, e.cardName) && !cardIds(e.cardId).some((id) => memory.has(id));
 
 const NON_CARD_ZONES = ['battlefield', 'graveyard', 'exile', 'commandZone'] as const;
+
+/**
+ * A card of a public zone, as a full state lists it: a stack entry may wrap its card (`sourceCard`)
+ * and is no card at all when it is an ability; the command zone holds commanders (flagged) but also
+ * the client's own effect objects. Null = not a card of a deck.
+ */
+const zoneCard = (c: unknown, key: string, memory: NonCardObjects): Dict | null => {
+  if (!isDict(c)) return null;
+  const card = isDict(c.sourceCard) ? (c.isAbility === true ? null : c.sourceCard) : c;
+  if (!card || isNonCardObject(card, card.name) || memory.has(cardId(card.id) ?? -1)) return null;
+  return key !== PROTOCOL_CONTRACT.commandZoneKey || card.isCommander === true ? card : null;
+};
 
 /** Remembers every object of a full state flagged as a non-card one. */
 const learnNonCards = (p: Dict, memory: NonCardObjects): void => {
@@ -319,6 +389,7 @@ const OWN_ZONES: ReadonlyArray<readonly [key: string, zone: OwnZone]> = [
   ['battlefield', 'battlefield'],
   ['graveyard', 'graveyard'],
   ['exile', 'exile'],
+  [PROTOCOL_CONTRACT.commandZoneKey, 'command'],
 ];
 
 /** The hand was sent in full: every card named and face up (only ever true for the viewer). */
@@ -328,7 +399,7 @@ const handInFull = (hand: unknown, handSize: number | null): hand is Dict[] =>
   hand.length === handSize &&
   hand.every((c) => isDict(c) && c.faceDown !== true && publicCard(c.name) && cardId(c.id) !== null);
 
-const projectOwnCards = (p: Dict): PublicGameMessage[] => {
+const projectOwnCards = (p: Dict, memory: NonCardObjects): PublicGameMessage[] => {
   if (!Array.isArray(p.players)) return [];
   const players = p.players.filter(isDict);
   const out: PublicGameMessage[] = [];
@@ -340,25 +411,45 @@ const projectOwnCards = (p: Dict): PublicGameMessage[] => {
     if (!handInFull(player.hand, handSize)) continue;
     let complete = true;
     const cards: OwnCard[] = [];
-    const add = (c: unknown, zone: OwnZone) => {
-      if (!isDict(c) || c.ownerId !== s || isNonCardObject(c, c.name)) return;
+    const add = (c: Dict | null, zone: OwnZone) => {
+      if (!c || c.ownerId !== s) return;
       const id = cardId(c.id);
       const name = c.faceDown === true ? null : publicCard(c.name);
       if (id === null || name === null) complete = false;
       else cards.push({ id, name, zone });
     };
-    for (const c of player.hand) add(c, 'hand');
+    for (const c of player.hand) add(zoneCard(c, 'hand', memory), 'hand');
     for (const holder of players)
       for (const [key, zone] of OWN_ZONES)
-        if (Array.isArray(holder[key])) for (const c of holder[key]) add(c, zone);
-    if (Array.isArray(p.stack)) for (const c of p.stack) add(c, 'stack');
+        if (Array.isArray(holder[key])) for (const c of holder[key]) add(zoneCard(c, key, memory), zone);
+    if (Array.isArray(p.stack)) for (const c of p.stack) add(zoneCard(c, 'stack', memory), 'stack');
     if (cards.length > MAX_OWN_CARDS) continue;
     out.push({ kind: 'own-cards', seat: s, librarySize, handSize: handSize ?? 0, complete, cards });
   }
   return out;
 };
 
-const projectScore = (p: Dict): PublicGameMessage | null => {
+/** Cards in public zones by owner (the zone holder when the card names none), face-up cards of decks only. */
+const projectBoard = (p: Dict, memory: NonCardObjects): PublicGameMessage[] => {
+  const bySeat = new Map<string, Set<string>>();
+  const add = (c: unknown, key: string, holder: string | null) => {
+    const card = zoneCard(c, key, memory);
+    const name = card && card.faceDown !== true ? publicCard(card.name) : null;
+    const owner = seat(card?.ownerId) ?? holder;
+    if (!name || !owner) return;
+    const cards = bySeat.get(owner) ?? new Set<string>();
+    if (cards.size < MAX_BOARD) bySeat.set(owner, cards.add(name));
+  };
+  for (const player of Array.isArray(p.players) ? p.players.filter(isDict) : [])
+    for (const key of NON_CARD_ZONES)
+      if (Array.isArray(player[key])) for (const c of player[key]) add(c, key, seat(player.id));
+  if (Array.isArray(p.stack)) for (const c of p.stack) add(c, 'stack', null);
+  return [...bySeat].map(([s, cards]): PublicGameMessage => ({ kind: 'board', seat: s, cards: [...cards] }));
+};
+
+type ScoreMessage = Extract<PublicGameMessage, { kind: 'score' }>;
+
+const projectScore = (p: Dict): ScoreMessage | null => {
   const score = isDict(p.matchScore) ? p.matchScore : null;
   if (!score) return null;
   const gameNumber = count(score.gameNumber);
@@ -468,10 +559,11 @@ export const projectSideboarding = (pa: unknown): PublicGameMessage | null => {
   return mainCount === null ? null : { kind: 'sideboarding', options, mainCount };
 };
 
-const projectState = (p: Dict, memory: NonCardObjects): PublicGameMessage[] => {
+const projectState = (p: Dict, memory: NonCardObjects, guard: ReplayGuard): PublicGameMessage[] => {
   learnNonCards(p, memory);
   const spectator = projectSpectator(p);
   const score = projectScore(p);
+  if (score) followState(score, guard);
   const format = projectFormat(p);
   const sideboarding = spectator ? null : projectSideboarding(p.pendingAction);
   // Spectator first: the tracker must know before it reads anything else of this state.
@@ -479,8 +571,9 @@ const projectState = (p: Dict, memory: NonCardObjects): PublicGameMessage[] => {
     ...(spectator ? [spectator] : []),
     ...(score ? [score] : []),
     ...(format ? [format] : []),
-    ...(spectator ? [] : projectOwnCards(p)),
+    ...(spectator ? [] : projectOwnCards(p, memory)),
     ...(sideboarding ? [sideboarding] : []),
+    ...projectBoard(p, memory),
   ];
 };
 
@@ -489,9 +582,14 @@ const one = (message: PublicGameMessage | null): FrameProjection =>
 
 /**
  * Projects one incoming frame of the game socket. Never throws. `memory` = the socket's non-card
- * objects, kept across its frames (a fresh one only knows what this frame says).
+ * objects, kept across its frames (a fresh one only knows what this frame says); `guard` = where the
+ * match's event stream stands, kept across its sockets (a fresh one drops no replayed event).
  */
-export const projectFrame = (data: unknown, memory: NonCardObjects = new Set()): FrameProjection => {
+export const projectFrame = (
+  data: unknown,
+  memory: NonCardObjects = new Set(),
+  guard: ReplayGuard = replayGuard(),
+): FrameProjection => {
   let frame: unknown = data;
   if (typeof data === 'string') {
     // Cheap pre-filter (key-order independent): skip parsing pings, plain deltas and anything not ours.
@@ -507,6 +605,25 @@ export const projectFrame = (data: unknown, memory: NonCardObjects = new Set()):
     }
   }
   if (!isDict(frame)) return IGNORED;
+  if (frame.type !== PROTOCOL_CONTRACT.attachType) return projectObject(frame, memory, guard);
+  // A replay bundle (reconnect): its frames in order, each as if received alone. A frame without a
+  // protocol version speaks the bundle's (the bundle itself came on a game socket).
+  const frames =
+    isDict(frame.payload) && Array.isArray(frame.payload.frames)
+      ? frame.payload.frames.slice(-MAX_REPLAYED)
+      : [];
+  const messages: PublicGameMessage[] = [];
+  for (const inner of frames) {
+    if (!isDict(inner) || inner.type === PROTOCOL_CONTRACT.attachType) continue;
+    const version = frame.protocolVersion ?? PROTOCOL_CONTRACT.supportedVersion;
+    const p = projectObject({ protocolVersion: version, ...inner }, memory, guard);
+    if (p.kind === 'unsupported-protocol') return p;
+    if (p.kind === 'messages') messages.push(...p.messages);
+  }
+  return messages.length > 0 ? { kind: 'messages', messages } : IGNORED;
+};
+
+const projectObject = (frame: Dict, memory: NonCardObjects, guard: ReplayGuard): FrameProjection => {
   // A match status carries no protocol version: only its format is ever read.
   if (frame.type === PROTOCOL_CONTRACT.statusType)
     return isDict(frame.payload) ? one(projectFormat(frame.payload)) : IGNORED;
@@ -516,8 +633,11 @@ export const projectFrame = (data: unknown, memory: NonCardObjects = new Set()):
   if (!isDict(frame.payload)) return IGNORED;
   // A delta: only the sideboarding prompt it may carry, nothing else of it.
   if (delta) return one(projectSideboarding(frame.payload.pendingAction));
+  if (frame.type === 'GAME_EVENT' && isReplay(frame.payload, guard)) return IGNORED;
   const messages =
-    frame.type === 'GAME_EVENT' ? projectEvent(frame.payload, memory) : projectState(frame.payload, memory);
+    frame.type === 'GAME_EVENT'
+      ? projectEvent(frame.payload, memory)
+      : projectState(frame.payload, memory, guard);
   return messages.length > 0 ? { kind: 'messages', messages } : IGNORED;
 };
 

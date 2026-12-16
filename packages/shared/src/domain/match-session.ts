@@ -37,6 +37,11 @@ export type MatchObservation =
   /** The player's real sideboarding before a game (cards in / out against game 1's main deck). */
   | { readonly type: 'sideboard'; readonly gameNumber: number; readonly plan: SideboardPlan }
   | { readonly type: 'game-ended'; readonly result: GameResult }
+  /**
+   * The client's running match score from the player's side (ADR-0031): games won and lost so far,
+   * and whether the client says the match is over. Settles games whose outcome was never observed.
+   */
+  | { readonly type: 'score'; readonly wins: number; readonly losses: number; readonly over: boolean }
   /** The player left the match screen (navigation, concession, closed tab). */
   | { readonly type: 'left' };
 
@@ -73,6 +78,8 @@ export class MatchSession {
   private pendingDeck: Extract<MatchObservation, { type: 'deck' }> | null = null;
   /** Sideboard plans for games not started yet, by game number. */
   private pendingPlans = new Map<number, SideboardPlan>();
+  /** Client score minus the games seen decided here, when they last agreed (null: no score yet). */
+  private offset: { wins: number; losses: number } | null = null;
 
   constructor(private readonly deps: MatchSessionDeps) {
     this.winsNeeded = deps.winsNeeded ?? 2;
@@ -117,6 +124,8 @@ export class MatchSession {
         return null;
       case 'game-ended':
         return this.endGame(observation.result);
+      case 'score':
+        return this.recordScore(observation.wins, observation.losses, observation.over);
       case 'left':
         return this.leave();
     }
@@ -232,6 +241,34 @@ export class MatchSession {
     return tally.wins >= this.winsNeeded || tally.losses >= this.winsNeeded ? this.finish() : null;
   }
 
+  /**
+   * Games the client's score decided but whose outcome was never observed (a reload, a reconnect, a
+   * dropped event) get the score's result, the oldest undecided game first: a game started after a
+   * missed outcome left the previous one undecided. Fewer games than before (another match), or both
+   * sides at once (order unknown): no guess, the score becomes the new reference. A match the client
+   * says is over ends with the client's score, which also counts games played before attaching.
+   */
+  private recordScore(wins: number, losses: number, over: boolean): SessionEvent | null {
+    const match = this.match;
+    const before = this.tally();
+    const won = this.offset ? wins - this.offset.wins - before.wins : -1;
+    const lost = this.offset ? losses - this.offset.losses - before.losses : -1;
+    if (match && won >= 0 && lost >= 0 && (won === 0 || lost === 0)) {
+      let left = won + lost;
+      for (const game of match.games)
+        if (left > 0 && !game.result) {
+          game.result = won > 0 ? 'win' : 'loss';
+          left--;
+        }
+      if (match.games.at(-1)?.result) this.gameOpen = false;
+    }
+    const after = this.tally();
+    this.offset = { wins: wins - after.wins, losses: losses - after.losses };
+    if (!match) return null;
+    if (after.wins >= this.winsNeeded || after.losses >= this.winsNeeded) return this.finish();
+    return over ? this.finish(wins > losses ? 'win' : losses > wins ? 'loss' : 'draw') : null;
+  }
+
   private leave(): SessionEvent | null {
     if (!this.match) return null;
     return this.tally().decided > 0 ? this.finish() : this.discard();
@@ -245,12 +282,12 @@ export class MatchSession {
     return { wins, losses, draws, decided: wins + losses + draws };
   }
 
-  private finish(): SessionEvent {
+  private finish(result?: GameResult): SessionEvent {
     const { wins, losses } = this.tally();
     const match: Match = {
       ...(this.match as Match),
       endedAt: this.deps.now().toISOString(),
-      result: wins > losses ? 'win' : losses > wins ? 'loss' : 'draw',
+      result: result ?? (wins > losses ? 'win' : losses > wins ? 'loss' : 'draw'),
     };
     this.reset();
     // Valid by construction (guards above); persistence validates again with MatchSchema before any
