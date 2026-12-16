@@ -3,11 +3,11 @@ import type {
   BugReportSubmission,
   CardEntry,
   Deck,
+  DeckMatchups,
   DiagnosticSnapshot,
   Format,
   Match,
   MetagameCatalogue,
-  SideboardGuide,
 } from '@taplens/shared';
 import { defineExtensionMessaging } from '@webext-core/messaging';
 import type {
@@ -52,7 +52,8 @@ interface ProtocolMap {
   'deck:list'(): Deck[];
   'deck:import'(input: DeckImportInput): DeckImportResult;
   'deck:delete'(id: string): void;
-  'guides:list'(deckId: string): SideboardGuide[];
+  /** One deck's plans per matchup in its format: saved guides and latest recorded swaps (ADR-0036). */
+  'sideboard:matchups'(deckId: string): DeckMatchups;
   'guide:save'(input: GuideInput): GuideSaveResult;
   'guide:delete'(id: string): void;
   /** The deck picked in the popup, with its current list (overlay: left column, exact odds); null without one. */

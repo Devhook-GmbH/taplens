@@ -424,7 +424,9 @@ export const Dashboard = ({
           <GuidesPanel
             strings={s}
             decks={decks}
+            matches={all}
             archetypes={archetypes}
+            publisher={about.companyName}
             api={api}
             formatDate={(d) => new Intl.DateTimeFormat(tag, { dateStyle: 'long' }).format(d)}
           />

@@ -221,6 +221,7 @@ test.describe('match tracking on the game client (ADR-0015)', () => {
     await popup.getByRole('button', { name: 'Import from text' }).click();
     const importDialog = popup.getByRole('dialog', { name: 'Import from text' });
     await importDialog.getByLabel('Name').fill('Mono Red');
+    await pick(importDialog, 'Format', 'Modern');
     await importDialog.getByLabel('Decklist').fill('20 Mountain\n4 Lava Spike\n\n3 Kor Firewalker');
     await importDialog.getByRole('button', { name: 'Save deck' }).click();
     await expect(popup.getByRole('status')).toHaveText('Deck saved and selected.');
@@ -228,9 +229,18 @@ test.describe('match tracking on the game client (ADR-0015)', () => {
     const dashboard = await context.newPage();
     await dashboard.goto(`chrome-extension://${extensionId}/dashboard.html#sideboard`);
     const guides = dashboard.getByRole('region', { name: 'Sideboard guides' });
-    await pick(guides, 'Opponent archetype', 'Burn · Modern');
-    await guides.getByLabel('In', { exact: true }).fill('2 Kor Firewalker');
-    await guides.getByLabel('Out', { exact: true }).fill('2 Lava Spike');
+    await pick(guides, 'Opponent archetype', 'Burn');
+    // Picked on the deck's own cards (ADR-0036): two in from the sideboard, two out of the main deck.
+    for (const [side, card] of [
+      ['In — from your sideboard', 'Kor Firewalker'],
+      ['Out — from your main deck', 'Lava Spike'],
+    ] as const)
+      for (let i = 0; i < 2; i++)
+        await guides
+          .getByRole('group', { name: side })
+          .getByRole('button', { name: `Add one ${card}` })
+          .click();
+    await expect(guides.getByText('Balanced')).toBeVisible();
     await guides.getByRole('button', { name: 'Save guide' }).click();
     await expect(guides.getByRole('status')).toHaveText('Guide saved.');
     const { violations } = await new AxeBuilder({ page: dashboard })

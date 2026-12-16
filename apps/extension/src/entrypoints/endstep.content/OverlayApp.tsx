@@ -295,8 +295,19 @@ export const OverlayApp = ({
   const archetypeName = chosen?.name ?? top?.name ?? '';
   const deckId = deckState?.deckId ?? null;
 
+  // A plan edited in the dashboard shows up when the player comes back to the game tab (ADR-0036).
+  const [planAsk, setPlanAsk] = useState(0);
   useEffect(() => {
-    setPlan(null);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') setPlanAsk((n) => n + 1);
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, []);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: clears the plan only when the matchup changes.
+  useEffect(() => setPlan(null), [archetypeId, deckId]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `planAsk` asks again for the same matchup.
+  useEffect(() => {
     if (!archetypeId || !sideboard) return;
     let live = true;
     Promise.resolve()
@@ -309,7 +320,7 @@ export const OverlayApp = ({
     return () => {
       live = false;
     };
-  }, [archetypeId, archetypeName, sideboard, deckId]);
+  }, [archetypeId, archetypeName, sideboard, deckId, planAsk]);
 
   const [pending, setPending] = useState<PendingConfirmation | null>(confirmation?.store.current ?? null);
   useEffect(() => confirmation?.store.subscribe(setPending), [confirmation]);

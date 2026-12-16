@@ -3,6 +3,8 @@ import {
   currentList,
   type Deck,
   type DeckBadge,
+  type DeckMatchups,
+  deckMatchups,
   detectFormat,
   type Format,
   FormatSchema,
@@ -151,6 +153,16 @@ export const recognizeLive = async (
   return null;
 };
 
+/** A past match's opponent archetype: the one the player set, else a confident estimate. */
+const pastArchetype =
+  (classifier: MetagameClassifier) =>
+  (m: Match): string | undefined => {
+    if (m.opponentArchetypeId) return m.opponentArchetypeId;
+    const cards = [...new Set(m.games.flatMap((g) => g.opponentCardsSeen))];
+    const [top] = classifier.estimate(cards, 1, m.format === 'other' ? {} : { format: m.format });
+    return top && top.confidence >= PAST_ARCHETYPE_CONFIDENCE ? top.archetypeId : undefined;
+  };
+
 export interface SideboardSuggestion {
   /** The player's own guide for the matchup (Step 4), if they wrote one. */
   readonly guide: SideboardGuide | null;
@@ -186,12 +198,7 @@ export const suggestSideboard = async (
   const { opponentArchetypeId } = parsed.data;
   const decks = await deps.decks.list();
   const format = deps.formatOf(opponentArchetypeId) ?? decks.find((d) => d.id === deckId)?.format ?? 'other';
-  const archetypeOf = (m: Match) => {
-    if (m.opponentArchetypeId) return m.opponentArchetypeId;
-    const cards = [...new Set(m.games.flatMap((g) => g.opponentCardsSeen))];
-    const [top] = deps.classifier.estimate(cards, 1, m.format === 'other' ? {} : { format: m.format });
-    return top && top.confidence >= PAST_ARCHETYPE_CONFIDENCE ? top.archetypeId : undefined;
-  };
+  const archetypeOf = pastArchetype(deps.classifier);
   const deckIds = sameDeckIds(decks, deckId);
   let guide: SideboardGuide | null = null;
   for (const id of deckIds) {
@@ -207,4 +214,37 @@ export const suggestSideboard = async (
     archetypeOf,
   });
   return { guide, learned };
+};
+
+/**
+ * The dashboard's view of one deck's sideboard plans (ADR-0036): for every matchup in the deck's
+ * format, the player's saved guide and their latest recorded swaps (the same memory the overlay
+ * shows between games), plus the archetypes faced with it. Guides for archetypes of other formats
+ * are left out.
+ */
+export const listDeckMatchups = async (
+  raw: unknown,
+  deps: {
+    decks: Pick<DeckRepository, 'list'>;
+    guides: Pick<DexieGuideRepository, 'listForDeck'>;
+    matches: Pick<MatchRepository, 'list'>;
+    classifier: MetagameClassifier;
+    formatOf: (archetypeId: string) => Format | undefined;
+  },
+): Promise<DeckMatchups> => {
+  const parsed = z.string().check(z.minLength(1), z.maxLength(64)).safeParse(raw);
+  if (!parsed.success) return { faced: [], plans: [] };
+  const decks = await deps.decks.list();
+  const deck = decks.find((d) => d.id === parsed.data);
+  if (!deck) return { faced: [], plans: [] };
+  const deckIds = sameDeckIds(decks, deck.id);
+  const guides = (await Promise.all([...deckIds].map((id) => deps.guides.listForDeck(id)))).flat();
+  return deckMatchups(await deps.matches.list(), guides, {
+    deckIds,
+    deckIdOrder: [...deckIds],
+    deck: { mainboard: currentList(deck), sideboard: deck.sideboard },
+    format: deck.format,
+    archetypeOf: pastArchetype(deps.classifier),
+    formatOf: deps.formatOf,
+  });
 };

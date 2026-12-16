@@ -1,7 +1,13 @@
-import { archetypeFormat, type Deck, type Match, MetagameClassifier } from '@taplens/shared';
+import {
+  archetypeFormat,
+  type Deck,
+  type Match,
+  MetagameClassifier,
+  type SideboardGuide,
+} from '@taplens/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { seedCatalogue } from '../metagame/seed';
-import { captureClientDeck, recognizeLive, suggestSideboard } from './client-deck-service';
+import { captureClientDeck, listDeckMatchups, recognizeLive, suggestSideboard } from './client-deck-service';
 
 const classifier = new MetagameClassifier(seedCatalogue);
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -373,5 +379,85 @@ describe('captureClientDeck with the deck selected on the client (ADR-0030)', ()
       expect(result).toBeNull();
     }
     expect(decks.save).not.toHaveBeenCalled();
+  });
+});
+
+describe('listDeckMatchups (the dashboard Sideboard view, ADR-0036)', () => {
+  const flicker: Deck = {
+    id: id(1),
+    name: 'Flicker',
+    format: 'pauper',
+    mainboard: EPHEMERATE,
+    sideboard: [{ name: 'Prismatic Strands', count: 3 }],
+    createdAt: TS,
+    updatedAt: TS,
+  };
+  const swaps = { in: [{ name: 'Prismatic Strands', count: 2 }], out: [{ name: 'Mulldrifter', count: 2 }] };
+  const match = (i: number, over: Partial<Match> = {}): Match => ({
+    id: id(300 + i),
+    startedAt: `2026-12-0${i}T10:00:00.000Z`,
+    format: 'pauper',
+    deckId: id(1),
+    games: [
+      {
+        number: 1,
+        onThePlay: true,
+        // Kuldotha Red's public cards: the classifier names it when the player did not.
+        opponentCardsSeen: ['Goblin Bushwhacker', 'Fireblast', 'Chain Lightning'],
+      },
+      { number: 2, onThePlay: false, opponentCardsSeen: [], sideboardPlan: swaps },
+    ],
+    ...over,
+  });
+  const guide = (archetype: string, n: number): SideboardGuide => ({
+    id: id(400 + n),
+    deckId: id(1),
+    opponentArchetypeId: archetype,
+    plan: { in: [], out: [] },
+    notes: '',
+    updatedAt: TS,
+  });
+  const deps = (matches: Match[], guides: SideboardGuide[] = []) => ({
+    decks: repo([flicker]),
+    guides: { listForDeck: vi.fn(async (deckId: string) => guides.filter((g) => g.deckId === deckId)) },
+    matches: { list: vi.fn(async () => matches) },
+    classifier,
+    formatOf: (archetypeId: string) => archetypeFormat(seedCatalogue, archetypeId),
+  });
+
+  it('auto-surfaces the latest recorded swaps per matchup, archetypes estimated when not set', async () => {
+    const result = await listDeckMatchups(
+      id(1),
+      deps([match(1), match(2, { opponentArchetypeId: 'pauper-affinity', games: [] })]),
+    );
+    expect(result.faced).toEqual(['pauper-affinity', 'pauper-kuldotha-red']);
+    expect(result.plans).toEqual([
+      {
+        archetypeId: 'pauper-kuldotha-red',
+        guide: null,
+        learned: {
+          matches: 1,
+          in: [{ name: 'Prismatic Strands', count: 2, matches: 1 }],
+          out: [{ name: 'Mulldrifter', count: 2, matches: 1 }],
+        },
+      },
+    ]);
+  });
+
+  it('leaves out guides and matches of another format (no cross-format pollution)', async () => {
+    const result = await listDeckMatchups(
+      id(1),
+      deps(
+        [match(1, { format: 'standard', opponentArchetypeId: 'standard-izzet-prowess' })],
+        [guide('standard-izzet-prowess', 1), guide('pauper-affinity', 2)],
+      ),
+    );
+    expect(result.faced).toEqual([]);
+    expect(result.plans.map((p) => p.archetypeId)).toEqual(['pauper-affinity']);
+  });
+
+  it('answers nothing for an invalid or unknown deck id', async () => {
+    for (const raw of [42, '', 'x'.repeat(65), id(99)])
+      expect(await listDeckMatchups(raw, deps([match(1)]))).toEqual({ faced: [], plans: [] });
   });
 });

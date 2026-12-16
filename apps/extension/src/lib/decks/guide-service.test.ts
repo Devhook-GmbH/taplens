@@ -18,8 +18,7 @@ const deps = {
 const input = {
   deckId: deck.id,
   opponentArchetypeId: 'pauper-affinity',
-  inText: '2 Pyroblast',
-  outText: '2 Lava Spike',
+  plan: { in: [{ name: 'Pyroblast', count: 2 }], out: [{ name: 'Lava Spike', count: 2 }] },
   notes: '  On the draw keep 1 more  ',
 };
 
@@ -39,18 +38,27 @@ describe('buildGuide', () => {
     });
   });
 
-  it('saves with warnings when the plan does not fit, refuses unreadable lists or a missing deck', () => {
-    expect(buildGuide({ ...input, inText: '4 Pyroblast' }, deck, deps)).toMatchObject({
+  it('saves with warnings when the plan does not fit, refuses an invalid plan or a missing deck', () => {
+    expect(
+      buildGuide({ ...input, plan: { ...input.plan, in: [{ name: 'Pyroblast', count: 4 }] } }, deck, deps),
+    ).toMatchObject({
       ok: true,
       warnings: [{ kind: 'not-in-sideboard', card: 'Pyroblast' }, { kind: 'unbalanced' }],
     });
-    expect(buildGuide({ ...input, outText: '0 Lava Spike' }, deck, deps)).toMatchObject({
+    // The input crossed a message boundary: anything off-schema is refused.
+    for (const plan of [
+      { in: [{ name: 'Pyroblast', count: 0 }], out: [] },
+      { in: [], out: [{ name: 'Lava Spike', count: 2, extra: true }] },
+      { in: Array.from({ length: 31 }, (_, i) => ({ name: `Card ${i}`, count: 1 })), out: [] },
+      'garbage',
+    ])
+      expect(buildGuide({ ...input, plan } as never, deck, deps)).toEqual({ ok: false, reason: 'invalid' });
+    expect(buildGuide({ ...input, notes: 42 } as never, deck, deps)).toEqual({
       ok: false,
       reason: 'invalid',
-      side: 'out',
     });
-    expect(buildGuide(input, undefined, deps)).toEqual({ ok: false, reason: 'no-deck', problems: [] });
-    expect(buildGuide({ ...input, opponentArchetypeId: '' }, deck, deps)).toMatchObject({
+    expect(buildGuide(input, undefined, deps)).toEqual({ ok: false, reason: 'no-deck' });
+    expect(buildGuide({ ...input, opponentArchetypeId: '' }, deck, deps)).toEqual({
       ok: false,
       reason: 'invalid',
     });

@@ -252,6 +252,57 @@ describe('<OverlayApp />', () => {
     expect(suggest).toHaveBeenCalledWith({ deckId: null, opponentArchetypeId: 'modern-burn' });
   });
 
+  it('asks again when the player comes back to the game tab: a plan edited in the dashboard shows (ADR-0036)', async () => {
+    const game = gameStore({
+      gameNumber: 2,
+      onThePlay: true,
+      phase: 'between',
+      ownCards: [],
+      opponentCards: ['Goblin Guide', 'Lava Spike', 'Rift Bolt'],
+    });
+    const guide = (count: number) => ({
+      id: '00000000-0000-4000-8000-000000000001',
+      deckId: '00000000-0000-4000-8000-000000000002',
+      opponentArchetypeId: 'modern-burn',
+      plan: { in: [{ name: 'Kor Firewalker', count }], out: [{ name: 'Opt', count }] },
+      notes: '',
+      updatedAt: '2026-12-13T22:00:00.000Z',
+    });
+    const suggest = vi
+      .fn()
+      .mockResolvedValueOnce({ guide: guide(2), learned: null })
+      .mockResolvedValue({ guide: guide(3), learned: null });
+    render(
+      <OverlayApp
+        game={game.store}
+        catalogue={catalogue}
+        sideboard={{ suggest }}
+        language={languagePort().port}
+        languages={['en-US']}
+        preference={preference()}
+      />,
+    );
+    const plan = await screen.findByRole('region', { name: 'Sideboard plan vs Burn' });
+    expect(plan).toHaveTextContent('+2Kor Firewalker');
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(suggest).toHaveBeenCalledTimes(1); // leaving the tab asks nothing
+    visibility.mockReturnValue('visible');
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    // The old plan stays on screen until the new one arrives (no flash of "no plan").
+    expect(screen.getByRole('region', { name: 'Sideboard plan vs Burn' })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByRole('region', { name: 'Sideboard plan vs Burn' })).toHaveTextContent(
+        '+3Kor Firewalker',
+      ),
+    );
+    expect(suggest).toHaveBeenCalledTimes(2);
+  });
+
   it('first time against an archetype: an empty plan between games, then this match’s swaps (ADR-0032)', async () => {
     const between = {
       gameNumber: 2,

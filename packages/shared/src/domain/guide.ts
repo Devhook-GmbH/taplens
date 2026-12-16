@@ -1,27 +1,6 @@
 import type { CardEntry } from '../schemas/card.ts';
 import type { Deck } from '../schemas/deck.ts';
 import type { SideboardPlan } from '../schemas/match.ts';
-import { type DecklistProblem, parseDecklist } from './decklist.ts';
-
-export type PlanParseResult =
-  | { readonly ok: true; readonly plan: SideboardPlan }
-  | { readonly ok: false; readonly side: 'in' | 'out'; readonly problems: readonly DecklistProblem[] };
-
-/** "In" and "Out" lists use the decklist syntax ("2 Pyroblast"); sections are ignored. */
-export const parsePlan = (inText: string, outText: string): PlanParseResult => {
-  const read = (text: string): { entries: CardEntry[]; problems: DecklistProblem[] } => {
-    const parsed = parseDecklist(text);
-    const merged = new Map<string, number>();
-    for (const e of [...parsed.mainboard, ...parsed.sideboard])
-      merged.set(e.name, (merged.get(e.name) ?? 0) + e.count);
-    return { entries: [...merged].map(([name, count]) => ({ name, count })), problems: parsed.problems };
-  };
-  const incoming = read(inText);
-  if (incoming.problems.length > 0) return { ok: false, side: 'in', problems: incoming.problems };
-  const outgoing = read(outText);
-  if (outgoing.problems.length > 0) return { ok: false, side: 'out', problems: outgoing.problems };
-  return { ok: true, plan: { in: incoming.entries.slice(0, 30), out: outgoing.entries.slice(0, 30) } };
-};
 
 export type PlanWarning =
   | {

@@ -25,6 +25,12 @@ import { gzipSize, kb, listFiles } from './fs-utils.ts';
  * in-game content script is 110.3 KB (112 857 B, was 111 614 B) with this match's swaps and the
  * always-on plan between games, earlier-game tags on cards seen, the ◆ caption and their strings in
  * five dictionaries, plus the reveal attribution fix. No new dependency.
+ * Extension JS total raised 285 → 289 KB on 2026-12-16 (owner brief "check bundle budgets", ADR-0036):
+ * measured by `pnpm quality` 287.7 KB Firefox / 287.5 KB Chrome (was 283.0 / 282.8 KB) with the
+ * format-first Sideboard view: dashboard +1.7 KB (matchup table, card picker), shared chunk +1.1 KB
+ * (21 strings in five dictionaries, matchup plans), the on-demand PDF writer +1.25 KB (columns,
+ * tables, header with the vector mark, footer), +0.9 KB from a chunk re-split. In-game content script
+ * +59 B (plan asked again on return to the tab), per-file cap unchanged. No new dependency.
  * Extension CSS raised on 2026-12-15 (owner decision): total 16 → 18 KB, per file 8 → 9 KB. Measured
  * 15.9 KB (two sheets of ~8.1 KB) with three themes; the overlay sheet now scans only its own sources
  * (≈ 5.9 KB), and the headroom keeps the dashboard sheet free to grow with the Settings view.
@@ -47,7 +53,7 @@ const extension = (target: 'chrome-mv3' | 'firefox-mv3'): FileBudget[] => [
     root: `apps/extension/.output/${target}`,
     include: /\.js$/,
     maxFile: 112 * KB,
-    maxTotal: 285 * KB,
+    maxTotal: 289 * KB,
   },
   {
     label: `extension ${target} CSS`,

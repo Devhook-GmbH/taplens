@@ -28,7 +28,12 @@ import {
   idbSnapshotStore,
   PreMigrationSnapshotSchema,
 } from '../lib/db/migration-guard';
-import { captureClientDeck, recognizeLive, suggestSideboard } from '../lib/decks/client-deck-service';
+import {
+  captureClientDeck,
+  listDeckMatchups,
+  recognizeLive,
+  suggestSideboard,
+} from '../lib/decks/client-deck-service';
 import { decksToRead, markDecksRead } from '../lib/decks/deck-index';
 import { syncDeckLibrary } from '../lib/decks/deck-library-sync';
 import { importDeck } from '../lib/decks/deck-service';
@@ -301,7 +306,16 @@ export default defineBackground({
         })
       : () => undefined;
 
-    onMessage('guides:list', ({ data }) => guides.listForDeck(data));
+    onMessage('sideboard:matchups', async ({ data }) => {
+      const { catalogue, classifier } = await catalogueInUse();
+      return listDeckMatchups(data, {
+        decks,
+        guides,
+        matches,
+        classifier,
+        formatOf: (id) => archetypeFormat(catalogue, id),
+      });
+    });
     onMessage('guide:save', async ({ data }) => {
       const result = buildGuide(data, await decks.get(data.deckId), {
         now: () => new Date(),
