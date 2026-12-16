@@ -370,11 +370,12 @@ describe('(c) a page joined mid-game reads the opponent’s public zones', () =>
   it('projects one board per owner: public, face-up cards of decks only', () => {
     const boards = projected([midGame]).filter((m) => m.kind === 'board');
     expect(boards).toEqual([
-      { kind: 'board', seat: '0', cards: ['Island'] },
+      { kind: 'board', seat: '0', cards: ['Island'], ids: [1] },
       {
         kind: 'board',
         seat: '1',
         cards: ['Sol Ring', 'Swords to Plowshares', 'Atraxa, Grand Unifier', 'Counterspell', 'Arcane Signet'],
+        ids: [20, 24, 26, 28, 29], // Sol Ring once: its ability on the stack is not another copy
       },
     ]);
     for (const b of boards) expect(PublicGameMessageSchema.safeParse(b).success).toBe(true);
@@ -389,7 +390,7 @@ describe('(c) a page joined mid-game reads the opponent’s public zones', () =>
       ],
     });
     expect(projected([stolen]).filter((m) => m.kind === 'board')).toEqual([
-      { kind: 'board', seat: '1', cards: ['Thoughtseize'] },
+      { kind: 'board', seat: '1', cards: ['Thoughtseize'], ids: [5] },
     ]);
   });
 

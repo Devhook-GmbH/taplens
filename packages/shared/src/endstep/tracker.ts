@@ -15,6 +15,11 @@ export interface GameSnapshot {
   readonly phase: 'playing' | 'between';
   /** Opponent cards seen across the whole match so far, played or revealed (first seen first). */
   readonly opponentCards: readonly string[];
+  /**
+   * Those of `opponentCards` seen as more than one copy (absent = 1): the most distinct instances seen
+   * in any one game of the match, never a sum across games (ADR-0034).
+   */
+  readonly opponentCopies?: readonly CardEntry[];
   /** Those of `opponentCards` only ever revealed (hand, library), not played yet. */
   readonly opponentRevealed?: readonly string[];
   /**
@@ -102,6 +107,9 @@ export interface SpectatedGame {
 }
 
 const MAX_PENDING = 500;
+/** Opponent cards whose copies are counted per match, and instance ids kept per card and game. */
+const MAX_COUNTED_CARDS = 400;
+const MAX_COPIES = 60;
 const MAX_SPECTATED_CARDS = 200;
 const MAX_SEATS = 8;
 
@@ -145,6 +153,11 @@ export class EndstepMatchTracker {
   /** This match's opponent cards revealed but not seen played yet (card keys). */
   private revealedOnly = new Set<string>();
   private playedKeys = new Set<string>();
+  /**
+   * This match's opponent copies (ADR-0034): per card key, per game, the distinct instance ids seen.
+   * Ids are per game, so games never mix; a sighting without an id is one copy (an empty set).
+   */
+  private copies = new Map<string, Map<number, Set<number>>>();
   /**
    * The client's number of the last game seen ending (outcome or score): a replayed or late state
    * of that game never opens it again (ADR-0031). Cleared when a game starts or the viewer leaves.
@@ -251,7 +264,10 @@ export class EndstepMatchTracker {
         // A full state's public cards: what a page joined mid-game (or a socket that dropped events)
         // has not seen played. Recorded once per game like any card seen.
         if (this.session.gameInProgress)
-          for (const card of message.cards) this.handle({ kind: 'card-public', seat: message.seat, card });
+          message.cards.forEach((card, i) => {
+            const id = message.ids?.[i];
+            this.handle({ kind: 'card-public', seat: message.seat, card, ...(id == null ? {} : { id }) });
+          });
         return;
       case 'card-public': {
         // The viewer's own reveals say nothing new: their cards are known by name already.
@@ -265,6 +281,7 @@ export class EndstepMatchTracker {
           this.revealedOnly.delete(key);
         } else if (!this.playedKeys.has(key)) this.revealedOnly.add(key);
         this.session.observe({ type: 'opponent-card-seen', name: message.card });
+        this.countCopy(key, message.id);
         return;
       }
       case 'game-outcome':
@@ -393,6 +410,11 @@ export class EndstepMatchTracker {
     const earlier = opponentCards
       .map((name) => ({ name, games: seenIn(cardKey(name)) }))
       .filter((c) => c.games.length > 0 && !c.games.includes(last.number));
+    const opponentCopies = opponentCards.flatMap((name) => {
+      const games = [...(this.copies.get(cardKey(name))?.values() ?? [])];
+      const count = Math.max(1, ...games.map((ids) => ids.size));
+      return count > 1 ? [{ name, count }] : [];
+    });
     const gameNumber = playing ? last.number : last.number + 1;
     const swaps = this.swapsUpTo(gameNumber);
     return {
@@ -400,6 +422,7 @@ export class EndstepMatchTracker {
       onThePlay: last.onThePlay,
       phase: playing ? 'playing' : 'between',
       opponentCards,
+      ...(opponentCopies.length > 0 ? { opponentCopies } : {}),
       ...(revealed.length > 0 ? { opponentRevealed: revealed } : {}),
       ...(earlier.length > 0 ? { opponentEarlier: earlier } : {}),
       ...(swaps ? { swaps } : {}),
@@ -463,6 +486,17 @@ export class EndstepMatchTracker {
     this.clientFormat = null;
     this.revealedOnly = new Set();
     this.playedKeys = new Set();
+    this.copies = new Map();
+  }
+
+  /** One opponent card seen in the game in progress: its instance id joins that game's copies. */
+  private countCopy(key: string, id: number | undefined): void {
+    const game = this.session.gameInProgress ? this.session.current?.games.at(-1)?.number : undefined;
+    if (game === undefined || (!this.copies.has(key) && this.copies.size >= MAX_COUNTED_CARDS)) return;
+    const games = this.copies.get(key) ?? new Map<number, Set<number>>();
+    const ids = games.get(game) ?? new Set<number>();
+    if (id !== undefined && ids.size < MAX_COPIES) ids.add(id);
+    this.copies.set(key, games.set(game, ids));
   }
 
   /**

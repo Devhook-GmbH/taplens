@@ -170,6 +170,33 @@ describe('toOverlayViewModel', () => {
     ]);
   });
 
+  it('shows the opponent’s copies as the tracker counts them (ADR-0034); the estimate stays the same', () => {
+    const cards = ['Goblin Guide', 'Lava Spike', 'Mountain'];
+    const scope = { scope: { format: 'modern' } } as const;
+    const single = toOverlayViewModel(game({ opponentCards: cards }), estimator, undefined, scope);
+    const model = toOverlayViewModel(
+      game({
+        opponentCards: cards,
+        // Spelt as the client did: matched by card key, like every other mark.
+        opponentCopies: [
+          { name: 'goblin guide', count: 3 },
+          { name: 'Mountain', count: 2 },
+        ],
+        opponentRevealed: ['Lava Spike'],
+      }),
+      estimator,
+      undefined,
+      scope,
+    );
+    expect(model.opponentCards).toEqual([
+      { name: 'Goblin Guide', count: 3, signature: true },
+      { name: 'Lava Spike', count: 1, signature: true, revealed: true },
+      { name: 'Mountain', count: 2 },
+    ]);
+    // The classifier weighs which cards were seen, not how many copies: more copies never inflate it.
+    expect(model.archetypes).toEqual(single.archetypes);
+  });
+
   it('adds the sideboard plan (guide and learnt swaps) from game 2 or between games only', () => {
     const sideboard = {
       archetype: 'Burn',

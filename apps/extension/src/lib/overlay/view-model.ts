@@ -112,6 +112,8 @@ export const toOverlayViewModel = (
   const signature = new Set((override ? [] : (top?.matchedCards ?? [])).map(cardKey));
   const revealed = new Set((game.opponentRevealed ?? []).map(cardKey));
   const earlier = new Map((game.opponentEarlier ?? []).map((c) => [cardKey(c.name), c.games] as const));
+  // Copies (ADR-0034): the most distinct instances seen in one game of the match; absent = 1.
+  const copies = new Map((game.opponentCopies ?? []).map((c) => [cardKey(c.name), c.count] as const));
   const format = scope.format ?? (game.format && game.format !== 'other' ? game.format : undefined);
   const between = game.phase === 'between' || game.gameNumber >= 2;
   const swaps = game.swaps && game.swaps.game >= 2 ? game.swaps : undefined;
@@ -180,6 +182,7 @@ export const toOverlayViewModel = (
     ...(options && options.length > 0 ? { archetypeOptions: options } : {}),
     opponentCards: countCards(game.opponentCards).map((c) => ({
       ...c,
+      count: copies.get(cardKey(c.name)) ?? c.count,
       ...(signature.has(cardKey(c.name)) ? { signature: true } : {}),
       ...(revealed.has(cardKey(c.name)) ? { revealed: true } : {}),
       ...(earlier.has(cardKey(c.name)) ? { earlier: [...(earlier.get(cardKey(c.name)) ?? [])] } : {}),

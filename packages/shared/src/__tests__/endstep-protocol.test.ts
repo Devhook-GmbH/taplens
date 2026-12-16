@@ -199,8 +199,9 @@ describe('projectFrame (strict allow-list before the bridge)', () => {
           kind: 'board',
           seat: '0',
           cards: ['Mountain', 'Lava Spike', 'Rift Bolt', 'Chain Lightning', 'Lightning Bolt'],
+          ids: [3, 5, 6, 7, 8],
         },
-        { kind: 'board', seat: '1', cards: ['Goblin Guide'] },
+        { kind: 'board', seat: '1', cards: ['Goblin Guide'], ids: [70] },
       ]);
       expect(out.filter((m) => m.kind === 'own-cards')).toEqual([
         {
@@ -301,7 +302,7 @@ describe('projectFrame (strict allow-list before the bridge)', () => {
       // Revealed on its way to a hand: named, and the library's order is untouched.
       expect(
         ev({ type: 'CARD_REVEALED_TO_HAND', cardName: 'Faerie Seer', cardId: 5, playerIndex: '1' }),
-      ).toEqual([{ kind: 'card-public', seat: '1', card: 'Faerie Seer', revealed: true }]);
+      ).toEqual([{ kind: 'card-public', seat: '1', card: 'Faerie Seer', revealed: true, id: 5 }]);
       // An echo (not announced again by the client) still names the revealing player's cards; the
       // tracker drops the viewer's own (ADR-0032).
       expect(
@@ -314,7 +315,7 @@ describe('projectFrame (strict allow-list before the bridge)', () => {
         }),
       ).toEqual([
         { kind: 'library-touched', seat: '0', reason: 'revealed', fromZone: null, cardIds: [8] },
-        { kind: 'card-public', seat: '0', card: 'Lightning Bolt', revealed: true },
+        { kind: 'card-public', seat: '0', card: 'Lightning Bolt', revealed: true, id: 8 },
       ]);
       // No seat, no names.
       expect(ev({ type: 'CARD_REVEALED_TO_HAND', cardName: 'Faerie Seer' })).toEqual([]);
@@ -472,7 +473,7 @@ describe('non-card objects: tokens, copies, emblems are never a player’s cards
         cardIds: [1, 2],
       }),
     );
-    expect(out).toEqual([{ kind: 'card-public', seat: '1', card: 'Counterspell', revealed: true }]);
+    expect(out).toEqual([{ kind: 'card-public', seat: '1', card: 'Counterspell', revealed: true, id: 2 }]);
   });
 
   it('forgets the previous game’s tokens when a new game starts (ids are per game)', () => {
@@ -481,7 +482,7 @@ describe('non-card objects: tokens, copies, emblems are never a player’s cards
     expect(project(moved(60, 'Shock', 'Hand', 'Stack'))).toEqual([]);
     project(event({ type: 'GAME_STARTED', playerIndex: '0' }));
     expect(project(moved(60, 'Shock', 'Hand', 'Stack'))).toEqual([
-      { kind: 'card-public', seat: '1', card: 'Shock' },
+      { kind: 'card-public', seat: '1', card: 'Shock', id: 60 },
     ]);
   });
 

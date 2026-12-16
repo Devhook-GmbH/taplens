@@ -73,7 +73,7 @@ describe('opponent cards revealed from hand (Duress, the client’s Revealed pan
   it('names the revealed card as the opponent’s, even on the echo copy the viewer receives', () => {
     expect(messagesOf(projectFrame(duressReveal()))).toEqual([
       { kind: 'library-touched', seat: '1', reason: 'revealed', fromZone: null, cardIds: [57] },
-      { kind: 'card-public', seat: '1', card: 'City of Brass', revealed: true },
+      { kind: 'card-public', seat: '1', card: 'City of Brass', revealed: true, id: 57 },
     ]);
   });
 
@@ -114,6 +114,7 @@ describe('opponent cards revealed from hand (Duress, the client’s Revealed pan
         seat: '1',
         card: 'City of Brass',
         revealed: true,
+        id: 57,
       });
     }
     expect(at(11, { type: 'LAND_PLAYED', cardName: 'Mountain', playerIndex: '1' })).toEqual({

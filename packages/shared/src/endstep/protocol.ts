@@ -61,12 +61,20 @@ export type PublicGameMessage =
       readonly seat: string;
       readonly card: string;
       readonly revealed?: true | undefined;
+      /** Its per-game instance id (stable across zones), when the event names one: tells copies apart. */
+      readonly id?: number | undefined;
     }
   /**
    * The cards a full state shows in public zones (battlefield, graveyard, exile, the spells on the
    * stack, the commanders in the command zone), by owner: what a page joining mid-game would miss.
+   * One entry per instance (`ids`, aligned, null = none named; a name repeats for several copies).
    */
-  | { readonly kind: 'board'; readonly seat: string; readonly cards: readonly string[] }
+  | {
+      readonly kind: 'board';
+      readonly seat: string;
+      readonly cards: readonly string[];
+      readonly ids?: ReadonlyArray<number | null> | undefined;
+    }
   /** The match format, when the client names it (only our format names, never free text). */
   | { readonly kind: 'match-format'; readonly format: FormatName }
   /**
@@ -187,6 +195,11 @@ const cardIds = (v: unknown): number[] =>
     .map(cardId)
     .filter((id): id is number => id !== null)
     .slice(0, MAX_IDS);
+/** `{ id }` when the event names exactly one valid instance id, else nothing (copies fall back to 1). */
+const withId = (v: unknown): { id?: number } => {
+  const ids = cardIds(v);
+  return ids.length === 1 && ids[0] !== undefined ? { id: ids[0] } : {};
+};
 const isPublicZone = (v: unknown): boolean =>
   typeof v === 'string' && (PROTOCOL_CONTRACT.publicZones as readonly string[]).includes(v);
 
@@ -339,7 +352,9 @@ const projectEvent = (e: Dict, memory: NonCardObjects): PublicGameMessage[] => {
     case 'LAND_PLAYED': {
       const s = seat(e.playerIndex);
       const card = publicCard(e.cardName);
-      return s && card && isDeckCard(e, memory) ? [{ kind: 'card-public', seat: s, card }] : [];
+      return s && card && isDeckCard(e, memory)
+        ? [{ kind: 'card-public', seat: s, card, ...withId(e.cardId) }]
+        : [];
     }
     case 'CARD_ZONE_CHANGE': {
       const s = seat(e.zoneOwnerIndex);
@@ -356,7 +371,7 @@ const projectEvent = (e: Dict, memory: NonCardObjects): PublicGameMessage[] => {
         ];
       const card = publicCard(e.cardName);
       return card && isPublicZone(e.toZone) && isDeckCard(e, memory)
-        ? [{ kind: 'card-public', seat: s, card }]
+        ? [{ kind: 'card-public', seat: s, card, ...withId(e.cardId) }]
         : [];
     }
     case 'CARD_REVEALED':
@@ -383,14 +398,26 @@ const projectEvent = (e: Dict, memory: NonCardObjects): PublicGameMessage[] => {
       // are dropped by the tracker.
       const owner = seat(e.playerIndex);
       if (!owner) return touched;
-      const names = (Array.isArray(e.cardNames) ? e.cardNames : [e.cardName]).map(publicCard);
-      return [
-        ...touched,
-        ...[...new Set(names)]
-          .filter((card): card is string => card !== null && !isTokenName(card))
-          .slice(0, MAX_REVEALED)
-          .map((card): PublicGameMessage => ({ kind: 'card-public', seat: owner, card, revealed: true })),
-      ];
+      // One message per copy: ids pair with names by position when both lists have the same length;
+      // otherwise one per name, without an id (a copy count then falls back to 1).
+      const names = Array.isArray(e.cardNames) ? e.cardNames : [e.cardName];
+      const rawIds: unknown[] = Array.isArray(e.cardIds) ? e.cardIds : [e.cardId];
+      const revealed = new Map<string, PublicGameMessage>();
+      names.forEach((raw, i) => {
+        const card = publicCard(raw);
+        if (card === null || isTokenName(card) || revealed.size >= MAX_REVEALED) return;
+        const id = rawIds.length === names.length ? cardId(rawIds[i]) : null;
+        const key = id === null ? `n${card}` : `#${id}`;
+        if (!revealed.has(key))
+          revealed.set(key, {
+            kind: 'card-public',
+            seat: owner,
+            card,
+            revealed: true,
+            ...(id === null ? {} : { id }),
+          });
+      });
+      return [...touched, ...revealed.values()];
     }
     case 'GAME_OUTCOME':
       return [{ kind: 'game-outcome', winnerSeat: seat(e.playerIndex) }];
@@ -445,20 +472,30 @@ const projectOwnCards = (p: Dict, memory: NonCardObjects): PublicGameMessage[] =
 
 /** Cards in public zones by owner (the zone holder when the card names none), face-up cards of decks only. */
 const projectBoard = (p: Dict, memory: NonCardObjects): PublicGameMessage[] => {
-  const bySeat = new Map<string, Set<string>>();
+  // Per owner, one entry per instance id (per name when the state names none).
+  const bySeat = new Map<string, Map<string, readonly [name: string, id: number | null]>>();
   const add = (c: unknown, key: string, holder: string | null) => {
     const card = zoneCard(c, key, memory);
     const name = card && card.faceDown !== true ? publicCard(card.name) : null;
     const owner = seat(card?.ownerId) ?? holder;
     if (!name || !owner) return;
-    const cards = bySeat.get(owner) ?? new Set<string>();
-    if (cards.size < MAX_BOARD) bySeat.set(owner, cards.add(name));
+    const id = cardId(card?.id);
+    const cards = bySeat.get(owner) ?? new Map<string, readonly [string, number | null]>();
+    if (cards.size < MAX_BOARD) bySeat.set(owner, cards.set(id === null ? `n${name}` : `#${id}`, [name, id]));
   };
   for (const player of Array.isArray(p.players) ? p.players.filter(isDict) : [])
     for (const key of NON_CARD_ZONES)
       if (Array.isArray(player[key])) for (const c of player[key]) add(c, key, seat(player.id));
   if (Array.isArray(p.stack)) for (const c of p.stack) add(c, 'stack', null);
-  return [...bySeat].map(([s, cards]): PublicGameMessage => ({ kind: 'board', seat: s, cards: [...cards] }));
+  return [...bySeat].map(([s, byInstance]): PublicGameMessage => {
+    const cards = [...byInstance.values()];
+    return {
+      kind: 'board',
+      seat: s,
+      cards: cards.map(([name]) => name),
+      ...(cards.some(([, id]) => id !== null) ? { ids: cards.map(([, id]) => id) } : {}),
+    };
+  });
 };
 
 type ScoreMessage = Extract<PublicGameMessage, { kind: 'score' }>;
