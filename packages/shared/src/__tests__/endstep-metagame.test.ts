@@ -5,7 +5,8 @@ import {
   COMMANDER_ONLY_WEIGHT,
   LIVE_ARCHETYPES_PER_FORMAT,
   LIVE_BASIC_WEIGHT,
-  LIVE_COMMANDER_ARCHETYPES,
+  LIVE_KEY_CARD_WEIGHT,
+  LIVE_LISTED_ARCHETYPES,
   LIVE_SIGNATURE_SIZE,
   liveArchetypes,
   liveFormats,
@@ -100,7 +101,7 @@ describe('liveArchetypes', () => {
     });
     expect(livePageSize(page(0, 50))).toBe(50);
     expect(livePageSize(null)).toBe(0);
-    const refs = liveArchetypes([page(0, 50), page(49, 99), 'junk'], LIVE_COMMANDER_ARCHETYPES);
+    const refs = liveArchetypes([page(0, 50), page(49, 99), 'junk'], LIVE_LISTED_ARCHETYPES);
     expect(refs).toHaveLength(99);
     expect(refs[0]?.slug).toBe('d-0');
     expect(new Set(refs.map((r) => r.slug)).size).toBe(99);
@@ -180,7 +181,7 @@ describe('toCatalogueArchetypes', () => {
     ).toEqual([]);
   });
 
-  it('keeps a Commander deck without a usable card list by its commander(s) alone, at next to no weight', () => {
+  it('keeps a deck without a usable card list by its commander(s) (next to no weight), else its key cards', () => {
     const list = toCatalogueArchetypes('commander', [
       {
         slug: 'a-1',
@@ -213,13 +214,27 @@ describe('toCatalogueArchetypes', () => {
           { name: 'Rory Williams', weight: COMMANDER_ONLY_WEIGHT },
         ],
       ],
+      // Three key cards are no commanders: the deck is kept by them, without `commanders` (ADR-0051).
+      [
+        'commander-too-many-keys',
+        undefined,
+        ['P', 'Q', 'R'].map((name) => ({ name, weight: LIVE_KEY_CARD_WEIGHT })),
+      ],
     ]);
-    // Outside a Commander format, no card list means no archetype.
+    // Any format (ADR-0051): a listed deck without a card list is kept by its key cards (no basics);
+    // one with neither is left out.
     expect(
       toCatalogueArchetypes('pauper', [
-        { slug: 'a-1', name: 'A', share: 0.1, keyCards: ['K'], signature: [] },
-      ]),
-    ).toEqual([]);
+        {
+          slug: 'a-1',
+          name: 'Mono Black Sac',
+          share: 0.008,
+          keyCards: ['Nezumi Linkbreaker', 'Swamp'],
+          signature: [],
+        },
+        { slug: 'b-2', name: 'Nothing', share: 0.001, keyCards: ['Forest'], signature: [] },
+      ]).map((a) => [a.id, a.signature]),
+    ).toEqual([['pauper-mono-black-sac', [{ name: 'Nezumi Linkbreaker', weight: LIVE_KEY_CARD_WEIGHT }]]]);
   });
 });
 

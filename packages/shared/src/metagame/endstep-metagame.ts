@@ -24,16 +24,23 @@ import { normalizeFormatName } from './format-detection.ts';
  */
 export const LIVE_ARCHETYPES_PER_FORMAT = 40;
 /**
- * In a Commander format every listed deck is kept, past the first `LIVE_ARCHETYPES_PER_FORMAT` by its
- * commander(s) alone (ADR-0048): the commander names the deck, and costs one list page per 50 decks.
+ * Every deck the client lists for a format is kept (ADR-0048, ADR-0051): past the first
+ * `LIVE_ARCHETYPES_PER_FORMAT`, by its commander(s) in a Commander format, else by its key cards, so
+ * every deck of the last 30 days can be named and picked; one list page per 50 decks.
  */
-export const LIVE_COMMANDER_ARCHETYPES = 500;
+export const LIVE_LISTED_ARCHETYPES = 500;
 /**
  * Weight of a commander-only signature: next to nothing, so such a deck is never guessed from cards
  * (a commander is also a playable card elsewhere); once the opponent's commander is seen it is the
  * only candidate anyway (classifier, ADR-0046).
  */
 export const COMMANDER_ONLY_WEIGHT = 0.001;
+/**
+ * Weight of a key-card-only signature (a deck past the first 40 of a 60-card format): the cards the
+ * client names the deck by. Measured on Premodern 2026-12-17: it names Mono-Black Pox from Charcoal
+ * Diamond + Pox (96 %) and leaves every board of the main decks as it was (ADR-0051).
+ */
+export const LIVE_KEY_CARD_WEIGHT = 0.3;
 /** Cards kept per archetype signature, by play rate (basic lands come on top, see liveSignature). */
 export const LIVE_SIGNATURE_SIZE = 30;
 /**
@@ -229,8 +236,9 @@ export const liveCommanders = (format: FormatName, ref: Pick<LiveArchetypeRef, '
  * One format's archetypes in catalogue shape (validated); unusable ones are left out. In a Commander
  * format the client's card list leaves the command zone out (the 99 only): the commander(s) are put
  * first in the signature, at full weight, and kept as the archetype's `commanders` (ADR-0046). A
- * Commander deck without a usable card list (past the ones read in full, or withheld) is kept by its
- * commander(s) alone, at `COMMANDER_ONLY_WEIGHT` (ADR-0048).
+ * deck without a usable card list (past the ones read in full, or withheld) is kept by its
+ * commander(s) at `COMMANDER_ONLY_WEIGHT`, else its key cards at `LIVE_KEY_CARD_WEIGHT` (ADR-0048,
+ * ADR-0051).
  */
 export const toCatalogueArchetypes = (
   format: FormatName,
@@ -243,10 +251,14 @@ export const toCatalogueArchetypes = (
     const keys = new Set(commanders.map(cardKey));
     const rest = a.signature.filter((c) => !keys.has(cardKey(c.name)));
     const usable = rest.filter((c) => !isBasicLand(c.name)).length >= LIVE_MIN_SIGNATURE;
-    if (!usable && commanders.length === 0) continue;
+    const named = commanders.length > 0 ? commanders : (a.keyCards ?? []).filter((c) => !isBasicLand(c));
+    if (!usable && named.length === 0) continue;
     const signature = usable
       ? [...commanders.map((name) => ({ name, weight: 1 })), ...rest].slice(0, MAX_SIGNATURE_CARDS)
-      : commanders.map((name) => ({ name, weight: COMMANDER_ONLY_WEIGHT }));
+      : named.map((name) => ({
+          name,
+          weight: commanders.length > 0 ? COMMANDER_ONLY_WEIGHT : LIVE_KEY_CARD_WEIGHT,
+        }));
     const id = archetypeId(format, a, taken);
     if (id === null) continue;
     const parsed = CatalogueArchetypeSchema.safeParse({

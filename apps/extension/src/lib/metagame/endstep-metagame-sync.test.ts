@@ -1,5 +1,9 @@
 import { type MetagameCatalogue, MetagameCatalogueSchema, MetagameClassifier } from '@taplens/shared';
-import { COMMANDER_ONLY_WEIGHT, LIVE_ARCHETYPES_PER_FORMAT } from '@taplens/shared/metagame/endstep';
+import {
+  COMMANDER_ONLY_WEIGHT,
+  LIVE_ARCHETYPES_PER_FORMAT,
+  LIVE_KEY_CARD_WEIGHT,
+} from '@taplens/shared/metagame/endstep';
 import seed from '@taplens/shared/metagame/seed-catalogue.json' with { type: 'json' };
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import {
@@ -441,6 +445,58 @@ describe('EndstepMetagameSync — Duel Commander decks named by their commander 
       now: () => later + RUN_INTERVAL_MS,
     }).refresh();
     expect(third.urls).toHaveLength(1); // the formats list only: nothing changed
+  });
+
+  it('lists every deck of a 60-card format too: card lists for the first 40, the rest by their key cards (ADR-0051)', async () => {
+    const total = 120;
+    const urls: string[] = [];
+    const fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      urls.push(url);
+      const page = Number(/[?&]page=(\d+)/.exec(url)?.[1] ?? 1);
+      const body = url.endsWith('/formats')
+        ? { formats: [{ formatId: 'Pauper', derivationVersion: 68, registrations: 582488 }] }
+        : url.includes('/cards')
+          ? {
+              cards: {
+                items: ['Counterspell', 'Snuff Out', 'Cast Down'].map((name) => ({
+                  name,
+                  playRate: { rate: 1 },
+                })),
+              },
+            }
+          : {
+              decks: {
+                items: Array.from({ length: Math.max(0, Math.min(50, total - (page - 1) * 50)) }, (_, i) => {
+                  const n = (page - 1) * 50 + i;
+                  return {
+                    slug: `p-${n}`,
+                    name: `Pauper ${n}`,
+                    share: { rate: 0.5 / (n + 1) },
+                    keyCards: [`Key ${n}`, 'Island'],
+                  };
+                }),
+              },
+            };
+      return new Response(JSON.stringify(body), { status: 200, headers: { 'x-ratelimit-remaining': '290' } });
+    });
+    const storage = memory();
+    const sync = new EndstepMetagameSync({
+      storage,
+      fetch: fetch as unknown as typeof globalThis.fetch,
+      now: () => T0,
+    });
+    expect(await sync.refresh()).toEqual({ status: 'done', updated: ['pauper'], pending: 0 });
+    expect(urls.filter((u) => u.includes('/decks?'))).toHaveLength(3);
+    expect(urls.filter((u) => u.includes('/cards'))).toHaveLength(LIVE_ARCHETYPES_PER_FORMAT);
+    const list = (await sync.apply(catalogue)).formats.pauper ?? [];
+    expect(list).toHaveLength(total);
+    expect(list[100]).toMatchObject({
+      name: 'Pauper 100',
+      signature: [{ name: 'Key 100', weight: LIVE_KEY_CARD_WEIGHT }],
+    });
+    expect(list[100]?.commanders).toBeUndefined();
+    expect(storage.value?.formats.pauper?.revision).toBe(LIVE_REVISION);
   });
 
   it('lists every deck by its commander(s): card lists for the first ones, a page of 50 per request', async () => {

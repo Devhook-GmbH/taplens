@@ -2,9 +2,8 @@ import type { CatalogueArchetype, FormatName, MetagameCatalogue } from '@taplens
 import { CatalogueArchetypeSchema, FormatSchema, MAX_CATALOGUE_ARCHETYPES_PER_FORMAT } from '@taplens/shared';
 import { METAGAME_API } from '@taplens/shared/endstep';
 import {
-  COMMANDER_FORMATS,
   LIVE_ARCHETYPES_PER_FORMAT,
-  LIVE_COMMANDER_ARCHETYPES,
+  LIVE_LISTED_ARCHETYPES,
   type LiveFormat,
   liveArchetypes,
   liveFormats,
@@ -28,8 +27,8 @@ import * as z from 'zod/mini';
  *   rate-limit window (300 a minute, refilled continuously) has fewer than `METAGAME_API.reserve` left,
  *   the run pauses `PAUSE_MS` and goes on, never taking what it leaves the page; after `MAX_PAUSES`, or
  *   on a 429/503, it stops and goes on at the next run.
- * - Card lists for the first `LIVE_ARCHETYPES_PER_FORMAT` archetypes of a format; a Commander format
- *   also lists every other deck by its commander(s), one page of 50 per request (ADR-0048).
+ * - Card lists for the first `LIVE_ARCHETYPES_PER_FORMAT` archetypes of a format; every other deck the
+ *   client lists is kept by its commander(s) or key cards, one page of 50 per request (ADR-0051).
  * - Anonymous: no cookies (`credentials: 'omit'`), no referrer, nothing about the player is sent.
  * - Fail-safe: responses are validated; a format is replaced only by a usable list, never cleared.
  *   Any failure keeps the last good copy, and without one the catalogue alone is used. Never throws.
@@ -45,15 +44,16 @@ export const MAX_PAUSES = 12;
 /**
  * How a format's archetypes are built; an entry read by an older revision is read once more.
  * 2 = basic lands in signatures, every Commander deck by its commander(s) (ADR-0048).
+ * 3 = every listed deck of every format, past the first 40 by its key cards (ADR-0051).
  */
-export const LIVE_REVISION = 2;
+export const LIVE_REVISION = 3;
 /** Card lists of one run that may fail (timeout, 5xx) and be skipped before the run backs off. */
 export const MAX_MISSES = 3;
 const CONCURRENCY = 2;
 /** The client builds an uncached list on demand (4–8 s seen); a worker is stopped past 30 s. */
 const TIMEOUT_MS = 25_000;
-/** List pages read per Commander format at most (`LIVE_COMMANDER_ARCHETYPES` decks). */
-const MAX_PAGES = Math.ceil(LIVE_COMMANDER_ARCHETYPES / METAGAME_API.pageSize);
+/** List pages read per format at most (`LIVE_LISTED_ARCHETYPES` decks). */
+const MAX_PAGES = Math.ceil(LIVE_LISTED_ARCHETYPES / METAGAME_API.pageSize);
 
 const EntrySchema = z.strictObject({
   formatId: z.string().check(z.minLength(1), z.maxLength(40)),
@@ -205,14 +205,13 @@ export class EndstepMetagameSync {
     let index = 0;
     for (; index < stale.length; index++) {
       const format = stale[index] as LiveFormat;
-      const commander = COMMANDER_FORMATS.has(format.format);
       const pages: unknown[] = [];
-      for (let page = 1; page <= (commander ? MAX_PAGES : 1) && budget > 0; page++) {
+      for (let page = 1; page <= MAX_PAGES && budget > 0; page++) {
         pages.push(await this.get(METAGAME_API.archetypes(format.formatId, page)));
         budget--;
         if (livePageSize(pages[pages.length - 1]) < METAGAME_API.pageSize) break; // the last page
       }
-      const refs = liveArchetypes(pages, commander ? LIVE_COMMANDER_ARCHETYPES : LIVE_ARCHETYPES_PER_FORMAT);
+      const refs = liveArchetypes(pages, LIVE_LISTED_ARCHETYPES);
       const listed = refs.slice(0, LIVE_ARCHETYPES_PER_FORMAT);
       if (listed.length > budget) break; // not enough left for this format: next run
       const withCards = await this.pool(listed, async (ref) => ({
@@ -220,7 +219,7 @@ export class EndstepMetagameSync {
         signature: liveSignature(await this.get(METAGAME_API.cards(format.formatId, ref.slug), true)),
       }));
       budget -= listed.length;
-      // Past the ones read in full, a Commander deck is known by its commander(s) alone.
+      // Past the ones read in full, a deck is known by its commander(s) or key cards alone.
       const rest = refs.slice(listed.length).map((ref) => ({ ...ref, signature: [] }));
       const archetypes = toCatalogueArchetypes(format.format, [...withCards, ...rest]);
       if (archetypes.length < 3) continue; // unusable: the last good copy (or the catalogue) stays
