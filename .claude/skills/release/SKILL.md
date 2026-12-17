@@ -7,7 +7,9 @@ description: Use when asked how to release/publish the extension, deploy the lan
 # Releases are automated — don't publish by hand
 
 - **Landing page:** every green CI on `main` deploys `apps/web` to Cloudflare Pages
-  (`cd-web.yml`), followed by a smoke test (status codes + HSTS).
+  (`cd-web.yml`), followed by a smoke test (status codes + HSTS). Only the tip of `main` ships: a
+  commit whose CI ends after a newer one's is skipped (ADR-0043). To re-ship by hand, run the
+  workflow (`workflow_dispatch`) on `main`.
 - **Extension:** release-please (`release.yml`) keeps a release PR updated from Conventional Commits.
   Merging it tags `extension-vX.Y.Z`, then the workflow:
   1. builds and zips the extension (`pnpm --filter @taplens/extension zip`), attaches zip + SHA256SUMS
