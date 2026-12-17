@@ -1,10 +1,12 @@
 import {
   BRIDGE_SOURCE,
+  BRIDGE_VERSION,
   type BridgeDeckIndexEntry,
   BridgeEnvelopeSchema,
   type BridgeExternalDeck,
+  PublicGameMessageSchema,
 } from '@taplens/shared/endstep/bridge';
-import type { PublicGameMessage } from '@taplens/shared/endstep/protocol';
+import { MAX_BRIDGE_MESSAGES, type PublicGameMessage } from '@taplens/shared/endstep/protocol';
 
 export interface TapHandlers {
   onMessages(messages: readonly PublicGameMessage[]): void;
@@ -15,12 +17,16 @@ export interface TapHandlers {
   onDeckIndex?(decks: readonly BridgeDeckIndexEntry[]): void;
   /** The client id of the deck the viewer selected to play (ADR-0030); absent = ignored. */
   onDeckSelected?(id: string): void;
+  /** Messages of a projection the strict schema refused, by kind only (diagnostics); absent = ignored. */
+  onRejected?(kinds: readonly string[]): void;
 }
 
 /**
  * Isolated-world end of the bridge: accepts only messages posted by this very window, to its own
  * origin, tagged by the tap, and re-validated against the strict bridge schema (unknown keys,
- * oversized values or unexpected kinds are dropped without a trace).
+ * oversized values or unexpected kinds are dropped). A message the schema refuses is dropped alone:
+ * the others of its projection still count, each validated on its own (one off-contract message of a
+ * full state must not take the sideboarding prompt that came with it, ADR-0047).
  */
 export const listenToTap = (win: Window, handlers: TapHandlers): (() => void) => {
   const onMessage = (event: MessageEvent) => {
@@ -29,7 +35,22 @@ export const listenToTap = (win: Window, handlers: TapHandlers): (() => void) =>
     if (typeof data !== 'object' || data === null || (data as { source?: unknown }).source !== BRIDGE_SOURCE)
       return;
     const parsed = BridgeEnvelopeSchema.safeParse(data);
-    if (!parsed.success) return;
+    if (!parsed.success) {
+      // Only the messages may be at fault: the envelope itself stays exact (no other key, this version).
+      const { version, kind, messages } = data as { version?: unknown; kind?: unknown; messages?: unknown };
+      if (version !== BRIDGE_VERSION || kind !== 'messages' || !Array.isArray(messages)) return;
+      if (Object.keys(data).length !== 4 || messages.length > MAX_BRIDGE_MESSAGES) return;
+      const valid: PublicGameMessage[] = [];
+      const rejected: string[] = [];
+      for (const message of messages) {
+        const one = PublicGameMessageSchema.safeParse(message);
+        if (one.success) valid.push(one.data);
+        else rejected.push(String((message as { kind?: unknown } | null)?.kind).slice(0, 24));
+      }
+      if (rejected.length > 0) handlers.onRejected?.(rejected);
+      if (valid.length > 0) handlers.onMessages(valid);
+      return;
+    }
     if (parsed.data.kind === 'messages') handlers.onMessages(parsed.data.messages);
     else if (parsed.data.kind === 'deck-library') handlers.onDeckLibrary?.(parsed.data.decks);
     else if (parsed.data.kind === 'deck-index') handlers.onDeckIndex?.(parsed.data.decks);

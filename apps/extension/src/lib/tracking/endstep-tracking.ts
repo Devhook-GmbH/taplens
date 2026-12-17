@@ -385,12 +385,39 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
   refreshDeck();
   const stopWatchingDeck = deps.onActiveDeckChange?.(refreshDeck) ?? (() => undefined);
 
+  /**
+   * Each step of this match's sideboarding, logged once (local diagnostics, no card, no deck): the
+   * prompt seen, the answer seen, the swaps recorded. One real match then tells which step a client
+   * change broke (ADR-0047).
+   */
+  let steps = new Set<string>();
+  let stepsMatch: string | null = null;
+  const step = (code: string, game?: number) => {
+    const key = `${code}${game ?? ''}`;
+    if (steps.has(key)) return;
+    steps.add(key);
+    deps.report('info', `sideboard.${code}`, game === undefined ? code : `game ${game}`);
+  };
+
   const stopListening = listenToTap(deps.win, {
     onMessages(messages) {
       if (disabled) return;
       deps.detector.noteGameActivity();
-      for (const message of messages) tracker.handle(message);
+      for (const message of messages) {
+        if (message.kind === 'sideboarding') step('prompt');
+        else if (message.kind === 'sideboard-submitted') step('answer');
+        tracker.handle(message);
+      }
+      const current = tracker.game;
+      if (current?.matchId !== stepsMatch) {
+        stepsMatch = current?.matchId ?? null;
+        steps = new Set();
+      }
+      if (current?.swaps) step('recorded', current.swaps.game);
       publish();
+    },
+    onRejected(kinds) {
+      deps.report('warn', 'tap.rejected', kinds.join(','));
     },
     onDeckLibrary(decks) {
       // Independent of game tracking: the deck list is read on the client's deck pages too. Never
