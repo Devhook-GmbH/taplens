@@ -87,6 +87,22 @@
 }
 
 /*
+ * Every scrollbar of TapLens (landing, dashboard, popup, overlay): thin, no track, a thumb in the
+ * theme's own ink (slate in dark, bronze in Tabletop, grey in light), never the browser's light-grey
+ * default. Set on each element, not inherited from the root, so the colour follows the `data-theme`
+ * of the element's own scope (the overlay's theme lives on a wrapper inside its shadow root).
+ * Chromium 121+ and Firefox use the standard properties (the extension runs on nothing else); the
+ * landing adds the pseudo-elements for Safari, which lacks `scrollbar-color` (global.css). A region
+ * that needs the stealth look uses `scrollbar-stealth` (wins: utility).
+ */
+@layer base {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklab, var(--color-ink-400) 55%, transparent) transparent;
+  }
+}
+
+/*
  * Branded stealth scrollbar for the rare panel that outgrows its height cap: 4 px, no track, no
  * arrows; the thumb is invisible at rest, a translucent slate while the region is hovered or
  * focused, emerald under the pointer. Theme-aware (reads the ink/lens variables). Chromium 121+
@@ -94,6 +110,9 @@
  * properties apply only where the pseudo-elements do not exist (Firefox: `thin` is its narrowest).
  */
 @utility scrollbar-stealth {
+  /* Back to `auto` (the base rule sets both), or Chromium would ignore the pseudo-elements below. */
+  scrollbar-width: auto;
+  scrollbar-color: auto;
   &::-webkit-scrollbar {
     width: 4px;
     height: 4px;
