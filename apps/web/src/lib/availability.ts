@@ -12,10 +12,9 @@ type Each<T extends readonly unknown[]> = { readonly [K in keyof T]: Availabilit
 
 /**
  * Extension 0.3.0 (detection, overlay with draw odds, archetype check, history, win rates, PDF).
- * Release switch: flip to 'live' in the commit that follows its approval on the stores, so the
- * landing never claims a feature users cannot install yet (docs/store-listing-0.3.0.md, B5).
+ * Live since 2026-12-17: published (public) on the Chrome Web Store (docs/store-listing-0.3.0.md, B5).
  */
-const EXTENSION_0_3_0: Availability = 'soon';
+const EXTENSION_0_3_0: Availability = 'live';
 
 /**
  * The release after 0.3.0: sideboard memory per matchup shown between games (ADR-0030/0032),

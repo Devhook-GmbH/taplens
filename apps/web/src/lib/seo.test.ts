@@ -30,8 +30,10 @@ describe('structured data', () => {
     const app = graph[2] as Record<string, unknown>;
     expect(app.url).toBe('https://example.test');
     expect(app.isAccessibleForFree).toBe(true);
-    // Nothing is advertised as a feature until it ships; the only offer is free.
-    expect(app.featureList).toBeUndefined();
+    // Only shipped features are advertised (the release switches decide); the only offer is free.
+    const live = en.features.items.filter((_, i) => FEATURE_AVAILABILITY[i] === 'live');
+    expect(live.length).toBeGreaterThan(0);
+    expect(app.featureList).toEqual(live.map((f) => `${f.title}: ${f.body}`));
     expect(app.offers).toEqual({ '@type': 'Offer', name: 'Free', price: '0', priceCurrency: 'EUR' });
     expect(app.softwareRequirements).toContain('https://endstep.cc');
     expect(graph[4]).toMatchObject({
