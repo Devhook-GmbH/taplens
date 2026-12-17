@@ -106,6 +106,75 @@ describe('repository workflows', () => {
     expect(tagCheckouts).toEqual(['build']);
   });
 
+  describe.each([
+    ['cd-web.yml', 'cd-web-production'],
+    ['cd-backend.yml', 'cd-backend-production'],
+  ])('%s deploys only the tip of main (ADR-0043)', (file, group) => {
+    // 2026-12-16: CI of 3a9633b ended 58 min after CI of its child ad6e9ae (heavy-runner queue), and
+    // its deploy shipped 3a9633b over ad6e9ae: "reachable from main" let an older commit roll back.
+    type Step = { id?: string; uses?: string; env?: Record<string, string>; with?: { script?: string } };
+    type DeployJob = { needs?: unknown; if?: string; concurrency?: unknown; steps?: Step[] };
+    const doc = workflows.find((w) => w.file === file)?.doc as {
+      concurrency?: unknown;
+      jobs: Record<string, DeployJob & { outputs?: Record<string, string> }>;
+    };
+    const tip = doc.jobs.target?.steps?.find((s) => s.id === 'tip');
+
+    it('decides in a target job outside the deploy queue; the deploy job needs its verdict', () => {
+      expect(tip?.uses).toMatch(/^actions\/github-script@[0-9a-f]{40}$/);
+      expect(tip?.env?.SHA).toBe('${{ github.event.workflow_run.head_sha || github.sha }}');
+      expect(doc.jobs.target?.outputs?.deploy).toBe('${{ steps.tip.outputs.deploy }}');
+      expect(doc.jobs.target?.concurrency).toBeUndefined();
+      // Workflow-level concurrency would queue stale runs too, and a stale pending run replaces a newer one.
+      expect(doc.concurrency).toBeUndefined();
+      expect(doc.jobs.deploy?.concurrency).toEqual({ group, 'cancel-in-progress': false });
+      expect(doc.jobs.deploy?.needs).toBe('target');
+      expect(doc.jobs.deploy?.if).toContain("needs.target.outputs.deploy == 'true'");
+      // The checkout follows the same commit the target job verified.
+      const checkout = doc.jobs.deploy?.steps?.find((s) => s.uses?.startsWith('actions/checkout@')) as
+        | { with?: { ref?: string } }
+        | undefined;
+      expect(checkout?.with?.ref).toBe(tip?.env?.SHA);
+    });
+
+    // Runs the step's own script against a fake GitHub API (no network).
+    const decide = async (status: string) => {
+      const outputs: Record<string, string> = {};
+      const failures: string[] = [];
+      const core = {
+        info: () => {},
+        notice: () => {},
+        setOutput: (k: string, v: string) => {
+          outputs[k] = v;
+        },
+        setFailed: (m: string) => {
+          failures.push(m);
+        },
+      };
+      const github = {
+        rest: { repos: { compareCommitsWithBasehead: async () => ({ data: { status, ahead_by: 1 } }) } },
+      };
+      const run = new Function(
+        'github',
+        'context',
+        'core',
+        'process',
+        `return (async () => {${tip?.with?.script}})();`,
+      );
+      await run(github, { repo: { owner: 'o', repo: 'r' } }, core, { env: { SHA: 'abc1234' } });
+      return { deploy: outputs.deploy, failed: failures.length > 0 };
+    };
+
+    it.each([
+      ['identical', 'the tip of main → deploy', { deploy: 'true', failed: false }],
+      ['ahead', 'an older commit of main → skip, green', { deploy: 'false', failed: false }],
+      ['behind', 'a commit not on main → refuse', { deploy: undefined, failed: true }],
+      ['diverged', 'a branch off main → refuse', { deploy: undefined, failed: true }],
+    ])('%s: %s', async (status, _name, expected) => {
+      expect(await decide(status)).toEqual(expected);
+    });
+  });
+
   it('never points a test origin at a Fetch "bad port" (Firefox/WebKit block it before page.route)', () => {
     // https://fetch.spec.whatwg.org/#port-blocking
     const BAD_PORTS = new Set([

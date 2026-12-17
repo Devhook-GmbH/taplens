@@ -1,6 +1,7 @@
 name: CD · Backend (Supabase)
 
-# Applies database migrations and deploys Edge Functions after CI is green on main.
+# Applies database migrations and deploys Edge Functions once the tip of main is green in CI. An older
+# commit whose CI ends after a newer one's is skipped, never deployed over it (ADR-0043).
 # Disabled until the Supabase project exists: set GitHub Variable ENABLE_BACKEND_DEPLOY=true.
 on:
   workflow_run:
@@ -12,20 +13,55 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: cd-backend-production
-  cancel-in-progress: false
-
 jobs:
-  deploy:
+  target:
+    name: Commit to deploy (the tip of main only)
+    # Only CI runs of a push to main in this repository: a fork PR whose head branch is named "main"
+    # also triggers workflow_run and must never reach production credentials or self-hosted runners.
     if: >-
-      vars.ENABLE_BACKEND_DEPLOY == 'true' &&
-      (github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' &&
-      github.event.workflow_run.head_repository.full_name == github.repository))
+      github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest # GitHub-hosted, like every job of a deploy workflow (ADR-0006)
+    timeout-minutes: 5
+    outputs:
+      deploy: ${{ steps.tip.outputs.deploy }}
+    steps:
+      # Outside the deploy queue on purpose: a stale run is dropped here, before it can take the
+      # queue's single pending slot from a newer commit waiting to deploy (ADR-0043).
+      - name: Deploy only the tip of main (never PR, fork or branch code, never an older commit)
+        id: tip
+        # github-script, not the gh CLI: no repository code (local actions included) runs before this check.
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        with:
+          script: |
+            const sha = process.env.SHA;
+            const { data } = await github.rest.repos.compareCommitsWithBasehead({
+              ...context.repo,
+              basehead: `${sha}...main`,
+              per_page: 1,
+            });
+            if (data.status === 'identical') {
+              core.info(`Deploying ${sha}: the tip of main.`);
+              core.setOutput('deploy', 'true');
+            } else if (data.status === 'ahead') {
+              core.notice(`Skipping ${sha}: main is ${data.ahead_by} commit(s) ahead, and its newer CI run deploys it.`);
+              core.setOutput('deploy', 'false');
+            } else {
+              core.setFailed(`${sha} is not on main (${data.status}) — refusing to deploy.`);
+            }
+
+  deploy:
+    needs: target
+    if: vars.ENABLE_BACKEND_DEPLOY == 'true' && needs.target.outputs.deploy == 'true'
     runs-on: ubuntu-latest # GitHub-hosted: holds production/infrastructure credentials (ADR-0006)
     timeout-minutes: 15
+    concurrency:
+      group: cd-backend-production
+      cancel-in-progress: false
     environment: production
     # Public configuration only; secrets are passed to the Supabase CLI steps that need them.
     env:
@@ -73,27 +109,9 @@ jobs:
             exit 1
           fi
           echo "Configuration gate passed: ${checked} keys present."
-      - name: Verify the commit to deploy is on main (never deploy PR, fork or branch code)
-        # github-script, not the gh CLI: the fleet image has no gh, and no repository code (local
-        # actions included) may run before this check.
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        env:
-          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
-        with:
-          script: |
-            const sha = process.env.SHA;
-            const { data } = await github.rest.repos.compareCommitsWithBasehead({
-              ...context.repo,
-              basehead: `${sha}...main`,
-              per_page: 1,
-            });
-            if (data.status === 'identical' || data.status === 'ahead') {
-              core.info(`Deploying ${sha}: reachable from main (${data.status}).`);
-            } else {
-              core.setFailed(`${sha} is not on main (${data.status}) — refusing to deploy.`);
-            }
-      # The checked-out commit was verified above to be on main of this repository (workflow_run is
-      # also restricted to push events from this repo), so no untrusted PR code runs with secrets.
+      # The checked-out commit was verified by the target job to be the tip of main of this repository
+      # (workflow_run is also restricted to push events from this repo), so no untrusted PR code runs
+      # with secrets.
       # nosemgrep: yaml.github-actions.security.workflow-run-target-code-checkout.workflow-run-target-code-checkout
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
