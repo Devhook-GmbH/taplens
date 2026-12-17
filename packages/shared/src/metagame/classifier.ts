@@ -4,7 +4,7 @@ import type {
   EstimateOptions,
 } from '../domain/archetype-estimator.ts';
 import type { FormatName } from '../schemas/formats.ts';
-import { cardKey, isBasicLand } from './card-key.ts';
+import { cardKey } from './card-key.ts';
 import type { CatalogueArchetype, MetagameCatalogue } from './catalogue.ts';
 import { isLegalIn, LEGALITY_BITS, type LegalityFormat } from './legality.ts';
 
@@ -18,7 +18,8 @@ import { isLegalIn, LEGALITY_BITS, type LegalityFormat } from './legality.ts';
  *   log P(a|S) ∝ log π(a) + Σ_{c ∈ S ∩ V} log θ(c | a)     π = metagame share (uniform if absent)
  *
  * Only distinct cards seen count (presence, not copies); cards outside every signature carry no
- * evidence. Hard evidence first: across several formats, an archetype of a format in which a card
+ * evidence. A basic land counts only where a signature lists it (the client's live lists do, at a
+ * low weight: colours rank a format's decks from the first land, ADR-0048; curated ones do not). Hard evidence first: across several formats, an archetype of a format in which a card
  * seen is not legal (catalogue legality table) is impossible and never scored. Without a known format, the candidates are the
  * formats card legality still allows (`options.formats`), never every format at once when it can be
  * avoided. Posteriors are normalised over every archetype of the scope plus the unknown class, so a
@@ -56,8 +57,7 @@ interface ScopeIndex {
 const buildScope = (entries: ReadonlyArray<readonly [FormatName, CatalogueArchetype]>): ScopeIndex => {
   const df = new Map<string, number>();
   for (const [, a] of entries)
-    for (const key of new Set(a.signature.map((c) => cardKey(c.name))))
-      if (!isBasicLand(key)) df.set(key, (df.get(key) ?? 0) + 1);
+    for (const key of new Set(a.signature.map((c) => cardKey(c.name)))) df.set(key, (df.get(key) ?? 0) + 1);
   const vocabulary = Math.max(df.size, 1);
   const n = entries.length;
   const shares = entries.map(([, a]) => a.share);
@@ -70,7 +70,7 @@ const buildScope = (entries: ReadonlyArray<readonly [FormatName, CatalogueArchet
     for (const c of a.signature) {
       const key = cardKey(c.name);
       const docFreq = df.get(key);
-      if (docFreq === undefined) continue; // basic land
+      if (docFreq === undefined) continue;
       weights.set(key, Math.max(weights.get(key) ?? 0, c.weight * Math.log(1 + n / docFreq)));
     }
     const mass = [...weights.values()].reduce((t, w) => t + w, 0) + SMOOTHING * vocabulary;

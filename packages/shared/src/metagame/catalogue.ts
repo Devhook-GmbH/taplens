@@ -11,7 +11,14 @@ import { LEGALITY_MAX } from './legality.ts';
  * Built by scripts/metagame/refresh.ts; validated at every trust boundary with this schema.
  */
 export const CATALOGUE_SCHEMA_VERSION = 1 as const;
-export const MAX_CATALOGUE_ARCHETYPES_PER_FORMAT = 80;
+/**
+ * 500: a Commander format of the client's live metagame lists every deck by its commander(s)
+ * (ADR-0048, ~480 in Duel Commander on 2026-12-17); every other format keeps far fewer. The catalogue
+ * published on our site stays well under 80 per format while a supported extension checks 80.
+ */
+export const MAX_CATALOGUE_ARCHETYPES_PER_FORMAT = 500;
+/** Cards of one signature at most. */
+export const MAX_SIGNATURE_CARDS = 60;
 export const MAX_CATALOGUE_LEGALITY_ENTRIES = 6_000;
 
 /**
@@ -39,7 +46,7 @@ export const CatalogueArchetypeSchema = z.strictObject({
   /** Characteristic cards; weight ∈ (0, 1] = how strongly a card points to the archetype. */
   signature: z
     .array(z.strictObject({ name: CardNameSchema, weight: z.number().check(z.gt(0), z.lte(1)) }))
-    .check(z.minLength(1), z.maxLength(60)),
+    .check(z.minLength(1), z.maxLength(MAX_SIGNATURE_CARDS)),
   /**
    * Commander, Brawl: the card(s) the deck starts with in the command zone (a partner pair, or a
    * commander and its background) — the deck's identity (ADR-0046). Written only by the extension

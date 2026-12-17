@@ -1,8 +1,10 @@
 import { type MetagameCatalogue, MetagameCatalogueSchema, MetagameClassifier } from '@taplens/shared';
+import { COMMANDER_ONLY_WEIGHT, LIVE_ARCHETYPES_PER_FORMAT } from '@taplens/shared/metagame/endstep';
 import seed from '@taplens/shared/metagame/seed-catalogue.json' with { type: 'json' };
 import { describe, expect, it, vi } from 'vitest';
 import {
   EndstepMetagameSync,
+  LIVE_REVISION,
   type LiveCache,
   MAX_AGE_MS,
   MAX_REQUESTS,
@@ -189,6 +191,15 @@ describe('EndstepMetagameSync', () => {
     const result = await sync.refresh();
     expect(urls.length).toBeLessThanOrEqual(MAX_REQUESTS);
     expect(result).toEqual({ status: 'done', updated: ['pauper', 'premodern'], pending: 1 });
+    // The rest waits for the next run, an hour later at the soonest (the privacy policy's promise).
+    const soon = new EndstepMetagameSync({
+      storage,
+      fetch: api().fetch,
+      now: () => T0 + RUN_INTERVAL_MS - 1,
+    });
+    expect(await soon.refresh()).toEqual({ status: 'skipped' });
+    const next = new EndstepMetagameSync({ storage, fetch: api().fetch, now: () => T0 + RUN_INTERVAL_MS });
+    expect(await next.refresh()).toEqual({ status: 'done', updated: ['modern'], pending: 0 });
   });
 
   it('ignores a corrupt cache and never throws from a failing storage', async () => {
@@ -261,12 +272,16 @@ describe('EndstepMetagameSync — Duel Commander decks named by their commander 
     expect(top?.name).toBe('Sultai Tasigur, the Golden Fang');
   });
 
-  it('reads a Commander format saved before commanders were kept once more, then waits as usual', async () => {
+  it('reads a format saved by an older revision once more (ADR-0048), then waits as usual', async () => {
     const storage = memory();
     await new EndstepMetagameSync({ storage, fetch: commanderApi(false).fetch, now: () => T0 }).refresh();
+    expect(storage.value?.formats.commander?.revision).toBe(LIVE_REVISION);
     expect(storage.value?.formats.commander?.archetypes.some((a) => a.commanders)).toBe(false);
+    // As an older version saved it: no revision.
+    const { revision: _, ...old } = storage.value?.formats.commander ?? ({} as never);
+    await storage.setValue({ checkedAt: T0, formats: { commander: old } });
 
-    // Same derivation version, an hour later: read again only because the commanders are missing.
+    // Same derivation version, an hour later: read again only because of the revision.
     const again = commanderApi();
     const later = T0 + RUN_INTERVAL_MS;
     await new EndstepMetagameSync({ storage, fetch: again.fetch, now: () => later }).refresh();
@@ -280,5 +295,68 @@ describe('EndstepMetagameSync — Duel Commander decks named by their commander 
       now: () => later + RUN_INTERVAL_MS,
     }).refresh();
     expect(third.urls).toHaveLength(1); // the formats list only: nothing changed
+  });
+
+  it('lists every deck by its commander(s): card lists for the first ones, a page of 50 per request', async () => {
+    const total = 120;
+    const urls: string[] = [];
+    const fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      urls.push(url);
+      const page = Number(/[?&]page=(\d+)/.exec(url)?.[1] ?? 1);
+      const body = url.endsWith('/formats')
+        ? { formats: [{ formatId: 'duel-commander', derivationVersion: 78, registrations: 119630 }] }
+        : url.includes('/cards')
+          ? {
+              cards: {
+                items: ['Sol Ring', 'Arcane Signet', 'Command Tower'].map((name) => ({
+                  name,
+                  playRate: { rate: 1 },
+                })),
+              },
+            }
+          : {
+              decks: {
+                items: Array.from({ length: Math.max(0, Math.min(50, total - (page - 1) * 50)) }, (_, i) => {
+                  const n = (page - 1) * 50 + i;
+                  return {
+                    slug: `c-${n}`,
+                    name: `Commander ${n}`,
+                    share: { rate: 0.5 / (n + 1) },
+                    keyCards: [`Leader ${n}`],
+                  };
+                }),
+              },
+            };
+      return new Response(JSON.stringify(body), { status: 200, headers: { 'x-ratelimit-remaining': '290' } });
+    });
+    const storage = memory();
+    const sync = new EndstepMetagameSync({
+      storage,
+      fetch: fetch as unknown as typeof globalThis.fetch,
+      now: () => T0,
+    });
+    expect(await sync.refresh()).toEqual({ status: 'done', updated: ['commander'], pending: 0 });
+    // formats + 3 list pages (50, 50, 20: the short one is the last) + 40 card lists.
+    expect(urls.filter((u) => u.includes('/decks?'))).toHaveLength(3);
+    expect(urls.filter((u) => u.includes('/cards'))).toHaveLength(LIVE_ARCHETYPES_PER_FORMAT);
+    expect(urls).toHaveLength(1 + 3 + LIVE_ARCHETYPES_PER_FORMAT);
+
+    const merged = await sync.apply(catalogue);
+    expect(MetagameCatalogueSchema.safeParse(merged).success).toBe(true); // the dashboard validates it
+    const list = merged.formats.commander ?? [];
+    expect(list).toHaveLength(total);
+    expect(list[0]?.signature.length).toBeGreaterThan(1);
+    expect(list[100]?.signature).toEqual([{ name: 'Leader 100', weight: COMMANDER_ONLY_WEIGHT }]);
+    const classifier = new MetagameClassifier(merged);
+    // The commander seen names the deck, past the first 40 too.
+    expect(classifier.estimate([], 1, { format: 'commander', commanders: ['Leader 100'] })[0]).toMatchObject({
+      name: 'Commander 100',
+      confidence: 1,
+    });
+    // A commander-only deck is never guessed from the card alone, played in another deck.
+    expect(classifier.estimate(['Leader 100', 'Sol Ring'], 1, { format: 'commander' })[0]?.name).not.toBe(
+      'Commander 100',
+    );
   });
 });

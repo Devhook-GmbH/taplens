@@ -185,12 +185,15 @@ export const API_CONTRACT = {
  * and each archetype's cards by play rate (`cards.items[]`: name, playRate.rate). Verified live on
  * 2026-12-15: 300 requests per minute per client (`x-ratelimit-remaining`, `x-ratelimit-reset`,
  * `retry-after` on 429/503), no ETag; each format carries a `derivationVersion` that changes when
- * its data is rebuilt, used as the change marker.
+ * its data is rebuilt, used as the change marker. The window is the last 30 days
+ * (`provenance.window.preset`); archetype lists are paged (`page`, `pageSize` ≤ 50, `total`;
+ * verified 2026-12-17: 477 Duel Commander decks, 212 Pauper).
  */
 export const METAGAME_API = {
   formats: `${ENDSTEP_ORIGIN}/api/metagame/v1/formats`,
-  archetypes: (formatId: string) =>
-    `${ENDSTEP_ORIGIN}/api/metagame/v1/${encodeURIComponent(formatId)}/decks?pageSize=50&page=1`,
+  pageSize: 50,
+  archetypes: (formatId: string, page = 1) =>
+    `${ENDSTEP_ORIGIN}/api/metagame/v1/${encodeURIComponent(formatId)}/decks?pageSize=50&page=${page}`,
   cards: (formatId: string, slug: string) =>
     `${ENDSTEP_ORIGIN}/api/metagame/v1/${encodeURIComponent(formatId)}/decks/${encodeURIComponent(slug)}/cards?pageSize=50`,
   /** Requests per window always left to the client itself (the player may be on the site). */

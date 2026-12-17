@@ -181,6 +181,10 @@ export default defineBackground({
             await logger.log('info', 'metagame.updated', `catalogue ${result.version}`);
         })
         .catch(() => undefined);
+      refreshLive();
+    };
+    /** The client's live metagame only (ADR-0026, ADR-0048): at most once an hour. */
+    const refreshLive = () => {
       void liveMetagame
         .refresh()
         .then(async (result) => {
@@ -249,8 +253,11 @@ export default defineBackground({
       return result.archetype;
     });
     onMessage('metagame:catalogue', async ({ sender }) => {
-      // Extension pages (popup, dashboard) may trigger the daily check; the in-game page never does.
-      if (!sender.tab) refreshCatalogue();
+      // Extension pages (popup, dashboard) may trigger the daily check of our site; the overlay, which
+      // asks at each game, only the background's read of the client's live metagame (ADR-0048, at most
+      // hourly as before), whose result the overlay picks up at its next game.
+      if (sender.tab) refreshLive();
+      else refreshCatalogue();
       return (await catalogueInUse()).catalogue;
     });
     // The overlay's header logo: the dashboard opens right after the game's tab, which stays its opener

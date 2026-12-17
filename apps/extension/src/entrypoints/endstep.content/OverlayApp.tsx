@@ -244,6 +244,9 @@ export const OverlayApp = ({
   const [estimator, setEstimator] = useState<ArchetypeEstimator>(NO_ESTIMATES);
   const [classifier, setClassifier] = useState<MetagameClassifier | null>(null);
   const [loadedCatalogue, setLoadedCatalogue] = useState<MetagameCatalogue | null>(null);
+  // Asked again at each game and between games (ADR-0048): live formats read since the page opened
+  // reach the next one.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new game asks again.
   useEffect(() => {
     if (!catalogue) return;
     let live = true;
@@ -260,7 +263,7 @@ export const OverlayApp = ({
     return () => {
       live = false;
     };
-  }, [catalogue]);
+  }, [catalogue, current?.matchId, current?.gameNumber, current?.phase]);
   // The player's own deck names, read again at each match (one may have been added in another tab).
   const [custom, setCustom] = useState<readonly NamedArchetype[]>([]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a match starting or ending asks again.

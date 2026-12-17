@@ -1,11 +1,14 @@
 import type { CatalogueArchetype, FormatName, MetagameCatalogue } from '@taplens/shared';
-import { CatalogueArchetypeSchema, FormatSchema } from '@taplens/shared';
+import { CatalogueArchetypeSchema, FormatSchema, MAX_CATALOGUE_ARCHETYPES_PER_FORMAT } from '@taplens/shared';
 import { METAGAME_API } from '@taplens/shared/endstep';
 import {
   COMMANDER_FORMATS,
+  LIVE_ARCHETYPES_PER_FORMAT,
+  LIVE_COMMANDER_ARCHETYPES,
   type LiveFormat,
   liveArchetypes,
   liveFormats,
+  livePageSize,
   liveSignature,
   toCatalogueArchetypes,
   withLiveFormats,
@@ -17,11 +20,14 @@ import * as z from 'zod/mini';
  * catalogue (bundled seed or the copy published on our site, ADR-0019), which stays the fallback.
  *
  * - Background only, never from the game page, never more than once an hour (the popup, the
- *   dashboard, browser start and a saved match ask for it), and only formats whose data changed on
- *   the client (`derivationVersion`) or is older than a week are read again.
+ *   dashboard, browser start, a saved match and the overlay at each game ask for it), and only
+ *   formats whose data changed on the client (`derivationVersion`), older than a week, or read before
+ *   the current `LIVE_REVISION` are read again.
  * - Polite: two requests at a time, at most `MAX_REQUESTS` per run; it stops as soon as the client's
  *   rate-limit window has fewer than `METAGAME_API.reserve` requests left, or on a 429/503, and goes
  *   on at the next run. The player's own formats come first.
+ * - Card lists for the first `LIVE_ARCHETYPES_PER_FORMAT` archetypes of a format; a Commander format
+ *   also lists every other deck by its commander(s), one page of 50 per request (ADR-0048).
  * - Anonymous: no cookies (`credentials: 'omit'`), no referrer, nothing about the player is sent.
  * - Fail-safe: responses are validated; a format is replaced only by a usable list, never cleared.
  *   Any failure keeps the last good copy, and without one the catalogue alone is used. Never throws.
@@ -29,14 +35,23 @@ import * as z from 'zod/mini';
 export const RUN_INTERVAL_MS = 60 * 60 * 1000;
 export const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 export const MAX_REQUESTS = 100;
+/**
+ * How a format's archetypes are built; an entry read by an older revision is read once more.
+ * 2 = basic lands in signatures, every Commander deck by its commander(s) (ADR-0048).
+ */
+export const LIVE_REVISION = 2;
 const CONCURRENCY = 2;
 const TIMEOUT_MS = 10_000;
+/** List pages read per Commander format at most (`LIVE_COMMANDER_ARCHETYPES` decks). */
+const MAX_PAGES = Math.ceil(LIVE_COMMANDER_ARCHETYPES / METAGAME_API.pageSize);
 
 const EntrySchema = z.strictObject({
   formatId: z.string().check(z.minLength(1), z.maxLength(40)),
   derivationVersion: z.nullable(z.number()),
   fetchedAt: z.number().check(z.nonnegative()),
-  archetypes: z.array(CatalogueArchetypeSchema).check(z.maxLength(80)),
+  /** Absent = revision 1 (before ADR-0048). */
+  revision: z.optional(z.number().check(z.int(), z.positive())),
+  archetypes: z.array(CatalogueArchetypeSchema).check(z.maxLength(MAX_CATALOGUE_ARCHETYPES_PER_FORMAT)),
 });
 export const LiveCacheSchema = z.strictObject({
   checkedAt: z.number().check(z.nonnegative()),
@@ -130,8 +145,7 @@ export class EndstepMetagameSync {
           entry.formatId !== f.formatId ||
           (f.derivationVersion !== null && entry.derivationVersion !== f.derivationVersion) ||
           now - entry.fetchedAt > MAX_AGE_MS ||
-          // Saved before commanders were read (ADR-0046): read once more, so the deck is named by them.
-          (COMMANDER_FORMATS.has(f.format) && !entry.archetypes.some((a) => a.commanders))
+          (entry.revision ?? 1) < LIVE_REVISION
         );
       })
       .sort((a, b) => Number(priority.has(b.format)) - Number(priority.has(a.format)));
@@ -140,15 +154,24 @@ export class EndstepMetagameSync {
     let index = 0;
     for (; index < stale.length; index++) {
       const format = stale[index] as LiveFormat;
-      const refs = liveArchetypes(await this.get(METAGAME_API.archetypes(format.formatId)));
-      budget--;
-      if (refs.length > budget) break; // not enough left for this format: next run
-      const withCards = await this.pool(refs, async (ref) => ({
+      const commander = COMMANDER_FORMATS.has(format.format);
+      const pages: unknown[] = [];
+      for (let page = 1; page <= (commander ? MAX_PAGES : 1) && budget > 0; page++) {
+        pages.push(await this.get(METAGAME_API.archetypes(format.formatId, page)));
+        budget--;
+        if (livePageSize(pages[pages.length - 1]) < METAGAME_API.pageSize) break; // the last page
+      }
+      const refs = liveArchetypes(pages, commander ? LIVE_COMMANDER_ARCHETYPES : LIVE_ARCHETYPES_PER_FORMAT);
+      const listed = refs.slice(0, LIVE_ARCHETYPES_PER_FORMAT);
+      if (listed.length > budget) break; // not enough left for this format: next run
+      const withCards = await this.pool(listed, async (ref) => ({
         ...ref,
         signature: liveSignature(await this.get(METAGAME_API.cards(format.formatId, ref.slug), true)),
       }));
-      budget -= refs.length;
-      const archetypes = toCatalogueArchetypes(format.format, withCards);
+      budget -= listed.length;
+      // Past the ones read in full, a Commander deck is known by its commander(s) alone.
+      const rest = refs.slice(listed.length).map((ref) => ({ ...ref, signature: [] }));
+      const archetypes = toCatalogueArchetypes(format.format, [...withCards, ...rest]);
       if (archetypes.length < 3) continue; // unusable: the last good copy (or the catalogue) stays
       state = {
         ...state,
@@ -158,6 +181,7 @@ export class EndstepMetagameSync {
             formatId: format.formatId,
             derivationVersion: format.derivationVersion,
             fetchedAt: now,
+            revision: LIVE_REVISION,
             archetypes,
           },
         },
