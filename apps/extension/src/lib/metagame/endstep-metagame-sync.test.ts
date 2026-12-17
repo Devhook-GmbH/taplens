@@ -8,7 +8,6 @@ import {
   type LiveCache,
   MAX_AGE_MS,
   MAX_REQUESTS,
-  RETRY_UNFINISHED_MS,
   RUN_INTERVAL_MS,
 } from './endstep-metagame-sync';
 
@@ -208,28 +207,37 @@ describe('EndstepMetagameSync', () => {
     expect(await next.refresh()).toEqual({ status: 'done', updated: ['modern'], pending: 0 });
   });
 
-  it('retries a run the service worker never finished (extension reloaded mid-run), not an hour later', async () => {
-    // Regression (2026-12-17): installed, then reloaded 1.2 s into the first run; the run had stamped
-    // checkedAt up front, so every later trigger was skipped for an hour with zero formats saved.
+  it('retries a run its service worker never finished (stopped mid-run) at once, in the next worker', async () => {
+    // Regression (2026-12-17, twice): a worker stopped 1–3 s into a run (extension reloaded, then
+    // stopped while idle) left startedAt and no formats; a 2-minute guard then made the next popup do
+    // nothing. One background worker exists at a time and a run of the live one is `inflight`, so a
+    // startedAt the next worker finds is always a dead run.
     const storage = memory();
     const hanging = vi.fn(() => new Promise<Response>(() => undefined)) as unknown as typeof fetch;
     void new EndstepMetagameSync({ storage, fetch: hanging, now: () => T0 }).refresh();
     await vi.waitFor(() => expect(hanging).toHaveBeenCalled());
-    expect(storage.value?.formats).toEqual({});
+    expect(storage.value).toMatchObject({ checkedAt: 0, startedAt: T0, formats: {} });
 
-    // A new service worker (fresh instance), soon after: not a finished run, but give the dead one time.
-    const at = (ms: number) => new EndstepMetagameSync({ storage, fetch: api().fetch, now: () => T0 + ms });
-    expect(await at(RETRY_UNFINISHED_MS - 1).refresh()).toEqual({ status: 'skipped' });
-    expect(await at(RETRY_UNFINISHED_MS).refresh()).toEqual({
+    const next = new EndstepMetagameSync({ storage, fetch: api().fetch, now: () => T0 + 1000 });
+    expect(await next.refresh()).toEqual({
       status: 'done',
       updated: ['pauper', 'premodern'],
       pending: 0,
       unfinished: true,
     });
     expect(storage.value?.startedAt).toBeUndefined();
-    expect(storage.value?.checkedAt).toBe(T0 + RETRY_UNFINISHED_MS);
+    expect(storage.value?.checkedAt).toBe(T0 + 1000);
     // Finished: hourly again.
-    expect(await at(RETRY_UNFINISHED_MS + RUN_INTERVAL_MS - 1).refresh()).toEqual({ status: 'skipped' });
+    expect(await next.refresh()).toEqual({ status: 'skipped' });
+  });
+
+  it('never starts a second run in the same worker while one is in progress', async () => {
+    const storage = memory();
+    const { fetch, urls } = api();
+    const sync = new EndstepMetagameSync({ storage, fetch, now: () => T0 });
+    const [a, b] = await Promise.all([sync.refresh(), sync.refresh()]);
+    expect(a).toEqual(b);
+    expect(urls.filter((u) => u.endsWith('/formats'))).toHaveLength(1);
   });
 
   it('a run that ends in a failure still waits the hour (the client asked us to back off, or is down)', async () => {

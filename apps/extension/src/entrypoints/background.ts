@@ -542,5 +542,8 @@ export default defineBackground({
       refreshCatalogue();
     });
     browser.runtime.onStartup.addListener(() => refreshCatalogue());
+    // Every worker start (ADR-0048): a live run a stopped worker never finished goes on at once; any
+    // other start is skipped by the hourly gate, without a request.
+    refreshLive();
   },
 });
