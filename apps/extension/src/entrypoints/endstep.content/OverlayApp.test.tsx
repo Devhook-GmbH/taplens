@@ -7,6 +7,7 @@ import type { GameStore, OwnDeckStore, SpectatorStore } from '../../lib/tracking
 import {
   type CataloguePort,
   type CollapsedPreference,
+  type CustomArchetypePort,
   OverlayApp,
   type PositionPreference,
   type SizePreference,
@@ -434,8 +435,19 @@ describe('<OverlayApp />', () => {
   });
 
   /** A post-match question store the test drives, and the overlay around it (collapsed by default). */
-  const postMatch = (opts: { confirm?: (id: string) => Promise<boolean>; language?: string } = {}) => {
-    type Pending = { matchId: string; opponentCards: string[]; format?: 'modern' } | null;
+  const postMatch = (
+    opts: {
+      confirm?: (id: string) => Promise<boolean>;
+      language?: string;
+      custom?: CustomArchetypePort;
+    } = {},
+  ) => {
+    type Pending = {
+      matchId: string;
+      opponentCards: string[];
+      format?: 'modern' | 'commander';
+      commanders?: string[];
+    } | null;
     let current: Pending = null;
     const listeners = new Set<(v: Pending) => void>();
     const store = {
@@ -464,6 +476,7 @@ describe('<OverlayApp />', () => {
         game={gameStore().store}
         catalogue={catalogue}
         confirmation={{ store, confirm, dismiss: vi.fn() }}
+        {...(opts.custom ? { customArchetypes: opts.custom } : {})}
         language={languagePort(opts.language).port}
         languages={['en-US']}
         preference={collapsedPreference}
@@ -471,6 +484,101 @@ describe('<OverlayApp />', () => {
     );
     return { push, confirm, collapsedPreference };
   };
+  /** The player's own deck names, kept in memory like the background keeps them in storage. */
+  const customPort = (initial: Array<{ id: string; name: string; format: string }> = []) => {
+    const list = [...initial];
+    const port = {
+      list: vi.fn(async () => [...list]),
+      add: vi.fn(async (name: string, format: string) => {
+        const named = { id: `custom:${format}:n${list.length + 1}0000`, name: name.trim(), format };
+        list.push(named);
+        return named;
+      }),
+    };
+    return port;
+  };
+
+  it('names an unlisted deck after a match: saved on the device, confirmed, offered next time (ADR-0045)', async () => {
+    const user = userEvent.setup();
+    const custom = customPort();
+    const { push, confirm } = postMatch({ custom });
+    await screen.findByRole('button', { name: 'Open TapLens' });
+    push({ matchId: 'm1', opponentCards: ['Mountain'], format: 'modern' });
+    const question = await screen.findByRole('region', { name: 'Who was your opponent?' });
+    await user.type(within(question).getByRole('textbox', { name: 'Or name this deck' }), '  Jund Lands ');
+    await user.click(within(question).getByRole('button', { name: 'Save' }));
+    expect(custom.add).toHaveBeenCalledWith('  Jund Lands ', 'modern', 'm1');
+    expect(confirm).toHaveBeenCalledWith('custom:modern:n10000');
+    expect(await screen.findByRole('status')).toHaveTextContent('Saved: Jund Lands');
+    // The next match of that format offers it in the picker.
+    push({ matchId: 'm2', opponentCards: ['Mountain'], format: 'modern' });
+    const next = await screen.findByRole('region', { name: 'Who was your opponent?' });
+    const picker = within(next).getByRole('combobox', { name: 'Set the archetype' });
+    expect(within(picker).getByRole('option', { name: 'Jund Lands' })).toBeInTheDocument();
+  });
+
+  it('an empty name, or one the background refuses, confirms nothing', async () => {
+    const user = userEvent.setup();
+    const custom = { list: vi.fn(async () => []), add: vi.fn(async () => null) };
+    const { push, confirm } = postMatch({ custom });
+    await screen.findByRole('button', { name: 'Open TapLens' });
+    push({ matchId: 'm1', opponentCards: ['Mountain'], format: 'modern' });
+    const question = await screen.findByRole('region', { name: 'Who was your opponent?' });
+    await user.click(within(question).getByRole('button', { name: 'Save' }));
+    expect(custom.add).not.toHaveBeenCalled();
+    await user.type(within(question).getByRole('textbox', { name: 'Or name this deck' }), 'Something{Enter}');
+    await waitFor(() => expect(custom.add).toHaveBeenCalledWith('Something', 'modern', 'm1'));
+    expect(confirm).not.toHaveBeenCalled();
+    expect(screen.getByRole('region', { name: 'Who was your opponent?' })).toBeInTheDocument();
+  });
+
+  it('an unlisted commander prefills the deck name with the commander (ADR-0046)', async () => {
+    const user = userEvent.setup();
+    const custom = customPort();
+    const { push, confirm } = postMatch({ custom });
+    await screen.findByRole('button', { name: 'Open TapLens' });
+    const commanders = ['Tasigur, the Golden Fang'];
+    push({ matchId: 'm1', opponentCards: commanders, format: 'commander', commanders });
+    const question = await screen.findByRole('region', { name: 'Who was your opponent?' });
+    expect(within(question).getByRole('textbox', { name: 'Or name this deck' })).toHaveValue(
+      'Tasigur, the Golden Fang',
+    );
+    await user.click(within(question).getByRole('button', { name: 'Save' }));
+    expect(custom.add).toHaveBeenCalledWith('Tasigur, the Golden Fang', 'commander', 'm1');
+    expect(confirm).toHaveBeenCalledWith('custom:commander:n10000');
+  });
+
+  it('the in-game opponent picker offers the player’s own names of the format', async () => {
+    const user = userEvent.setup();
+    const custom = customPort([{ id: 'custom:modern:abc123', name: 'Jund Lands', format: 'modern' }]);
+    render(
+      <OverlayApp
+        game={
+          gameStore({
+            matchId: MATCH_ID,
+            gameNumber: 1,
+            onThePlay: true,
+            phase: 'playing',
+            opponentCards: ['Mountain'],
+            format: 'modern',
+            ownCards: [],
+          }).store
+        }
+        catalogue={catalogue}
+        customArchetypes={custom}
+        language={languagePort().port}
+        languages={['en-US']}
+        preference={preference()}
+      />,
+    );
+    const picker = await screen.findByRole('combobox', { name: 'Set the archetype' });
+    await waitFor(() =>
+      expect(within(picker).getByRole('option', { name: 'Jund Lands' })).toBeInTheDocument(),
+    );
+    await user.selectOptions(picker, 'custom:modern:abc123');
+    expect(screen.getByText('Set by you')).toBeInTheDocument();
+    expect(screen.getAllByText('Jund Lands').length).toBeGreaterThan(1);
+  });
   const flush = () => act(async () => undefined);
 
   it('opens a collapsed overlay for the post-match question, confirms the answer, then folds it back (ADR-0033, ADR-0035)', async () => {

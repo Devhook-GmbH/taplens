@@ -20,9 +20,16 @@ const countCards = (names: readonly string[]) => {
   return [...counts].map(([name, count]) => ({ name, count }));
 };
 
-/** Candidates restricted to the detected format; unknown ⇒ every format of the catalogue. */
-export const estimateScope = (game: Pick<GameSnapshot, 'format'> | null): EstimateOptions =>
-  game?.format && game.format !== 'other' ? { format: game.format } : {};
+/**
+ * Candidates restricted to the detected format; unknown ⇒ every format of the catalogue. The
+ * opponent's commanders, once seen, name the deck (ADR-0046).
+ */
+export const estimateScope = (
+  game: Pick<GameSnapshot, 'format' | 'opponentCommanders'> | null,
+): EstimateOptions => ({
+  ...(game?.format && game.format !== 'other' ? { format: game.format } : {}),
+  ...(game?.opponentCommanders ? { commanders: game.opponentCommanders } : {}),
+});
 
 /** What the overlay knows besides the game. */
 export interface OverlayExtras {

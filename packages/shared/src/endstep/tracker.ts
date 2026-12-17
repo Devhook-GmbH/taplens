@@ -40,6 +40,8 @@ export interface GameSnapshot {
   };
   /** The match format when known (client label or deck size); 'other' = not yet known. */
   readonly format?: FormatName;
+  /** The opponent's commander(s), seen in their command zone (ADR-0046); absent = none seen. */
+  readonly opponentCommanders?: readonly string[];
   /** The viewer's own cards outside the library this game (drawn, played…), name → copies. */
   readonly ownCards: readonly CardEntry[];
 }
@@ -155,6 +157,8 @@ export class EndstepMatchTracker {
   /** This match's opponent cards revealed but not seen played yet (card keys). */
   private revealedOnly = new Set<string>();
   private playedKeys = new Set<string>();
+  /** This match's opponent commanders (ADR-0046), as the last full state flagged them. */
+  private opponentCommanders: readonly string[] = [];
   /**
    * This match's opponent copies (ADR-0034): per card key, per game, the distinct instance ids seen.
    * Ids are per game, so games never mix; a sighting without an id is one copy (an empty set).
@@ -265,6 +269,8 @@ export class EndstepMatchTracker {
       case 'board':
         // A full state's public cards: what a page joined mid-game (or a socket that dropped events)
         // has not seen played. Recorded once per game like any card seen.
+        if (this.session.gameInProgress && message.seat !== viewer && message.commanders?.length)
+          this.opponentCommanders = message.commanders;
         if (this.session.gameInProgress)
           message.cards.forEach((card, i) => {
             const id = message.ids?.[i];
@@ -430,6 +436,7 @@ export class EndstepMatchTracker {
       ...(earlier.length > 0 ? { opponentEarlier: earlier } : {}),
       ...(swaps ? { swaps } : {}),
       format: match.format,
+      ...(this.opponentCommanders.length > 0 ? { opponentCommanders: this.opponentCommanders } : {}),
       ownCards: playing ? entries(this.library.outside()) : [],
     };
   }
@@ -489,6 +496,7 @@ export class EndstepMatchTracker {
     this.clientFormat = null;
     this.revealedOnly = new Set();
     this.playedKeys = new Set();
+    this.opponentCommanders = [];
     this.copies = new Map();
   }
 

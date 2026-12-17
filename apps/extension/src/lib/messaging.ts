@@ -2,6 +2,7 @@ import type {
   Backup,
   BugReportSubmission,
   CardEntry,
+  CustomArchetype,
   Deck,
   DeckMatchups,
   DeckTextAnalysis,
@@ -93,6 +94,19 @@ interface ProtocolMap {
   'deck:revision-set-removed'(input: { deckId: string; revisionId: string; removed: CardEntry[] }): void;
   /** The metagame catalogue in use (bundled seed or newer published copy). No network call. */
   'metagame:catalogue'(): MetagameCatalogue;
+  /** The player's own deck names for unlisted opponents (ADR-0045). Device only. */
+  'archetypes:custom'(): CustomArchetype[];
+  /**
+   * Names the opponent's deck (re-validated here): the catalogue archetype or custom name it already
+   * is, else a new custom one of that format — the saved match's, when `matchId` names one whose
+   * format is known (it may be inferred only as the match is saved); null = not a usable name, or the
+   * list is full.
+   */
+  'archetypes:add-custom'(input: { name: string; format: string; matchId?: string }): {
+    id: string;
+    name: string;
+    format: Format;
+  } | null;
   'backup:export'(): Backup;
   'backup:import'(text: string): BackupImportResult;
   'stats:summary'(): StatsSummary;

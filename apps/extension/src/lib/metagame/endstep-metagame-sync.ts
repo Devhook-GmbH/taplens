@@ -2,6 +2,7 @@ import type { CatalogueArchetype, FormatName, MetagameCatalogue } from '@taplens
 import { CatalogueArchetypeSchema, FormatSchema } from '@taplens/shared';
 import { METAGAME_API } from '@taplens/shared/endstep';
 import {
+  COMMANDER_FORMATS,
   type LiveFormat,
   liveArchetypes,
   liveFormats,
@@ -128,7 +129,9 @@ export class EndstepMetagameSync {
           !entry ||
           entry.formatId !== f.formatId ||
           (f.derivationVersion !== null && entry.derivationVersion !== f.derivationVersion) ||
-          now - entry.fetchedAt > MAX_AGE_MS
+          now - entry.fetchedAt > MAX_AGE_MS ||
+          // Saved before commanders were read (ADR-0046): read once more, so the deck is named by them.
+          (COMMANDER_FORMATS.has(f.format) && !entry.archetypes.some((a) => a.commanders))
         );
       })
       .sort((a, b) => Number(priority.has(b.format)) - Number(priority.has(a.format)));

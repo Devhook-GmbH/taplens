@@ -64,6 +64,12 @@ export const endstepDeckIndex = storage.defineItem<unknown>('local:decks.endstep
 export const liveMetagameCache = storage.defineItem<unknown>('local:metagame.endstep.v1', { fallback: null });
 
 /**
+ * Deck names the player typed for unlisted opponents (ADR-0045): device only, validated on read
+ * (custom-archetypes.ts). Never part of telemetry; matches refer to them by an id with no text.
+ */
+export const customArchetypes = storage.defineItem<unknown>('local:archetypes.custom.v1', { fallback: [] });
+
+/**
  * Optional account (ADR-0017): the Supabase session (tokens stay in this extension's local storage,
  * never in sync storage) and the sync bookkeeping. Both are validated on read (account-service.ts).
  */

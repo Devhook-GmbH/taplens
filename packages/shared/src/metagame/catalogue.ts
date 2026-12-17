@@ -40,6 +40,16 @@ export const CatalogueArchetypeSchema = z.strictObject({
   signature: z
     .array(z.strictObject({ name: CardNameSchema, weight: z.number().check(z.gt(0), z.lte(1)) }))
     .check(z.minLength(1), z.maxLength(60)),
+  /**
+   * Commander, Brawl: the card(s) the deck starts with in the command zone (a partner pair, or a
+   * commander and its background) — the deck's identity (ADR-0046). Written only by the extension
+   * from the client's live metagame (its local cache). The catalogue published on our site must not
+   * carry it while a supported extension predates it: this object is strict, so an older client
+   * would reject the whole document.
+   */
+  // 2 = MAX_COMMAND_ZONE_CARDS (domain/command-zone.ts), not imported: it would pull that module and
+  // its deck-list helpers into every bundle that validates a catalogue.
+  commanders: z.optional(z.array(CardNameSchema).check(z.minLength(1), z.maxLength(2))),
 });
 export type CatalogueArchetype = z.infer<typeof CatalogueArchetypeSchema>;
 

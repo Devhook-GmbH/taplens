@@ -83,6 +83,8 @@ export interface OverlayViewModel {
      * asked (and the collapsed overlay opens) even when no card the opponent showed was recognised.
      */
     readonly more?: ReadonlyArray<{ readonly id: string; readonly name: string }>;
+    /** Prefills the deck-name field: the opponent's commander(s) no listed archetype has (ADR-0046). */
+    readonly suggestedName?: string;
   };
   /**
    * The post-match answer was just saved: a short confirmation replaces the question before the

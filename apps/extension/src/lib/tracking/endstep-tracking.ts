@@ -77,6 +77,8 @@ export interface PendingConfirmation {
   readonly opponentCards: readonly string[];
   /** The match format when known: the choices are ranked within it, as the saved default is. */
   readonly format?: Format;
+  /** The opponent's commander(s), when seen (ADR-0046): they name the deck. */
+  readonly commanders?: readonly string[];
 }
 
 const createStore = <T>(initial: T) => {
@@ -354,6 +356,9 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
       if (event.type !== 'match-completed' || spectating()) return;
       const match = chosen ? { ...event.match, opponentArchetypeId: chosen } : event.match;
       chosen = null;
+      // The tracker forgets the match as it ends: its last snapshot still names the commanders.
+      const last = game.store.current;
+      const commanders = last?.matchId === match.id ? last.opponentCommanders : undefined;
       deps
         .saveMatch(match)
         .then(() =>
@@ -361,6 +366,7 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
             matchId: match.id,
             opponentCards: [...new Set(match.games.flatMap((g) => g.opponentCardsSeen))],
             ...(match.format !== 'other' ? { format: match.format } : {}),
+            ...(commanders ? { commanders } : {}),
           }),
         )
         .catch(() => deps.report('error', 'match.save-failed', 'completed match could not be saved'));

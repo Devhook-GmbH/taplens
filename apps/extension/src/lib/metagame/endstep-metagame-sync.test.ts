@@ -1,4 +1,4 @@
-import { type MetagameCatalogue, MetagameCatalogueSchema } from '@taplens/shared';
+import { type MetagameCatalogue, MetagameCatalogueSchema, MetagameClassifier } from '@taplens/shared';
 import seed from '@taplens/shared/metagame/seed-catalogue.json' with { type: 'json' };
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -204,5 +204,81 @@ describe('EndstepMetagameSync', () => {
       priority: () => Promise.reject(new Error('db closed')),
     });
     expect((await priorityFails.refresh()).status).toBe('done');
+  });
+});
+
+describe('EndstepMetagameSync — Duel Commander decks named by their commander (ADR-0046)', () => {
+  const decks = [
+    ['sultai-tasigur-1', 'Sultai Tasigur, the Golden Fang', ['Tasigur, the Golden Fang']],
+    [
+      'jeskai-kraum-yoshimaru-2',
+      'Jeskai Kraum / Yoshimaru',
+      ["Kraum, Ludevic's Opus", 'Yoshimaru, Ever Faithful'],
+    ],
+    ['rakdos-deadpool-3', 'Rakdos Deadpool, Trading Card', ['Deadpool, Trading Card']],
+  ] as const;
+  /** The client's API: the 99 lists shared staples only, the deck list names the commanders. */
+  const commanderApi = (keyCards = true) => {
+    const urls: string[] = [];
+    const fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      urls.push(url);
+      const body = url.endsWith('/formats')
+        ? { formats: [{ formatId: 'duel-commander', derivationVersion: 78, registrations: 119630 }] }
+        : url.includes('/cards')
+          ? {
+              cards: {
+                items: ['Command Tower', 'Polluted Delta', 'Brainstorm'].map((name) => ({
+                  name,
+                  playRate: { rate: 1 },
+                })),
+              },
+            }
+          : {
+              decks: {
+                items: decks.map(([slug, name, commanders], i) => ({
+                  slug,
+                  name,
+                  share: { rate: 0.05 - i / 100 },
+                  ...(keyCards ? { keyCards: commanders } : {}),
+                })),
+              },
+            };
+      return new Response(JSON.stringify(body), { status: 200, headers: { 'x-ratelimit-remaining': '290' } });
+    });
+    return { fetch: fetch as unknown as typeof globalThis.fetch, urls };
+  };
+
+  it('keeps each deck’s commanders, and recognises the opponent by the commander alone', async () => {
+    const storage = memory();
+    const sync = new EndstepMetagameSync({ storage, fetch: commanderApi().fetch, now: () => T0 });
+    await sync.refresh();
+    const merged = await sync.apply(catalogue);
+    expect(merged.formats.commander?.map((a) => a.commanders)).toEqual(decks.map(([, , c]) => c));
+    const [top] = new MetagameClassifier(merged).estimate(['Tasigur, the Golden Fang'], 1, {
+      format: 'commander',
+    });
+    expect(top?.name).toBe('Sultai Tasigur, the Golden Fang');
+  });
+
+  it('reads a Commander format saved before commanders were kept once more, then waits as usual', async () => {
+    const storage = memory();
+    await new EndstepMetagameSync({ storage, fetch: commanderApi(false).fetch, now: () => T0 }).refresh();
+    expect(storage.value?.formats.commander?.archetypes.some((a) => a.commanders)).toBe(false);
+
+    // Same derivation version, an hour later: read again only because the commanders are missing.
+    const again = commanderApi();
+    const later = T0 + RUN_INTERVAL_MS;
+    await new EndstepMetagameSync({ storage, fetch: again.fetch, now: () => later }).refresh();
+    expect(again.urls.some((u) => u.includes('/duel-commander/decks?'))).toBe(true);
+    expect(storage.value?.formats.commander?.archetypes[0]?.commanders).toEqual(['Tasigur, the Golden Fang']);
+
+    const third = commanderApi();
+    await new EndstepMetagameSync({
+      storage,
+      fetch: third.fetch,
+      now: () => later + RUN_INTERVAL_MS,
+    }).refresh();
+    expect(third.urls).toHaveLength(1); // the formats list only: nothing changed
   });
 });

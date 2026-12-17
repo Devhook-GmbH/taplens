@@ -6,7 +6,14 @@ import {
   MAX_DECK_READS,
   MAX_LIBRARY_DECKS,
 } from './deck-library.ts';
-import { BRIDGE_SOURCE, BRIDGE_VERSION, MAX_BOARD, MAX_BRIDGE_MESSAGES, MAX_OWN_CARDS } from './protocol.ts';
+import {
+  BRIDGE_SOURCE,
+  BRIDGE_VERSION,
+  MAX_BOARD,
+  MAX_BRIDGE_MESSAGES,
+  MAX_COMMANDERS,
+  MAX_OWN_CARDS,
+} from './protocol.ts';
 
 export {
   type BridgeDeckIndexEntry,
@@ -51,6 +58,7 @@ export const PublicGameMessageSchema = z.discriminatedUnion('kind', [
     seat: Seat,
     cards: z.array(CardName).check(z.minLength(1), z.maxLength(MAX_BOARD)),
     ids: z.optional(z.array(z.nullable(CardId)).check(z.maxLength(MAX_BOARD))),
+    commanders: z.optional(z.array(CardName).check(z.maxLength(MAX_COMMANDERS))),
   }),
   z.strictObject({ kind: z.literal('game-outcome'), winnerSeat: z.nullable(Seat) }),
   z.strictObject({ kind: z.literal('spectator'), reason: z.enum(['flag', 'hidden-hands']) }),

@@ -1,6 +1,7 @@
 import * as z from 'zod/mini';
+import { MAX_COMMAND_ZONE_CARDS } from '../domain/command-zone.ts';
 import type { FormatName } from '../schemas/formats.ts';
-import { isBasicLand } from './card-key.ts';
+import { cardKey, isBasicLand } from './card-key.ts';
 import {
   type CatalogueArchetype,
   CatalogueArchetypeSchema,
@@ -44,6 +45,8 @@ const LiveArchetypeItemSchema = z.looseObject({
   slug: z.string().check(z.minLength(1), z.maxLength(120)),
   name: z.string().check(z.minLength(1), z.maxLength(120)),
   share: z.optional(z.nullable(z.looseObject({ rate: z.optional(z.nullable(Num)) }))),
+  /** The cards the client names the deck by: in a Commander format, its commander(s). */
+  keyCards: z.optional(z.nullable(z.array(z.unknown()))),
 });
 const LiveCardItemSchema = z.looseObject({
   name: z.string().check(z.minLength(1), z.maxLength(200)),
@@ -94,12 +97,25 @@ export interface LiveArchetypeRef {
   readonly name: string;
   /** Share of the format's registrations in [0, 1]. */
   readonly share: number;
+  /** The cards the client names the deck by (valid names only); absent or empty = none. */
+  readonly keyCards?: readonly string[];
 }
+
+const MAX_KEY_CARDS = 4;
+const keyCardsOf = (raw: readonly unknown[] | null | undefined): string[] =>
+  (raw ?? [])
+    .flatMap((c) => (typeof c === 'string' && c.trim().length > 0 && c.length <= 200 ? [c.trim()] : []))
+    .slice(0, MAX_KEY_CARDS);
 
 /** The format's archetypes by share, the first `LIVE_ARCHETYPES_PER_FORMAT`. */
 export const liveArchetypes = (raw: unknown): LiveArchetypeRef[] => {
   return valid(LiveArchetypeItemSchema, itemsOf(raw, 'decks'))
-    .map((a) => ({ slug: a.slug, name: a.name.trim(), share: Math.min(1, a.share?.rate ?? 0) }))
+    .map((a) => ({
+      slug: a.slug,
+      name: a.name.trim(),
+      share: Math.min(1, a.share?.rate ?? 0),
+      keyCards: keyCardsOf(a.keyCards),
+    }))
     .filter((a) => a.name.length > 0)
     .sort((a, b) => b.share - a.share)
     .slice(0, LIVE_ARCHETYPES_PER_FORMAT);
@@ -150,7 +166,28 @@ const archetypeId = (format: FormatName, ref: LiveArchetypeRef, taken: Set<strin
   return null;
 };
 
-/** One format's archetypes in catalogue shape (validated); unusable ones are left out. */
+/** Formats whose decks are named by their commander(s) (ADR-0046). */
+export const COMMANDER_FORMATS: ReadonlySet<FormatName> = new Set<FormatName>(['commander', 'brawl']);
+
+/**
+ * The commander(s) of a deck of a Commander format: its key cards when there are one or two of them
+ * (a partner pair, a commander and its background); otherwise none — never a guess.
+ */
+export const liveCommanders = (format: FormatName, ref: Pick<LiveArchetypeRef, 'keyCards'>): string[] => {
+  const cards = ref.keyCards ?? [];
+  return COMMANDER_FORMATS.has(format) &&
+    cards.length > 0 &&
+    cards.length <= MAX_COMMAND_ZONE_CARDS &&
+    !cards.some(isBasicLand)
+    ? [...cards]
+    : [];
+};
+
+/**
+ * One format's archetypes in catalogue shape (validated); unusable ones are left out. In a Commander
+ * format the client's card list leaves the command zone out (the 99 only): the commander(s) are put
+ * first in the signature, at full weight, and kept as the archetype's `commanders` (ADR-0046).
+ */
 export const toCatalogueArchetypes = (
   format: FormatName,
   archetypes: ReadonlyArray<LiveArchetypeRef & { readonly signature: CatalogueArchetype['signature'] }>,
@@ -158,14 +195,21 @@ export const toCatalogueArchetypes = (
   const taken = new Set<string>();
   const out: CatalogueArchetype[] = [];
   for (const a of archetypes) {
-    if (a.signature.length < LIVE_MIN_SIGNATURE) continue;
+    const commanders = liveCommanders(format, a);
+    const keys = new Set(commanders.map(cardKey));
+    const signature = [
+      ...commanders.map((name) => ({ name, weight: 1 })),
+      ...a.signature.filter((c) => !keys.has(cardKey(c.name))),
+    ].slice(0, LIVE_SIGNATURE_SIZE + commanders.length);
+    if (signature.length < LIVE_MIN_SIGNATURE) continue;
     const id = archetypeId(format, a, taken);
     if (id === null) continue;
     const parsed = CatalogueArchetypeSchema.safeParse({
       id,
       name: a.name.slice(0, 80),
       ...(a.share > 0 ? { share: a.share } : {}),
-      signature: a.signature,
+      signature,
+      ...(commanders.length > 0 ? { commanders } : {}),
     });
     if (parsed.success) out.push(parsed.data);
     if (out.length === MAX_CATALOGUE_ARCHETYPES_PER_FORMAT) break;

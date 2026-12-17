@@ -376,6 +376,7 @@ describe('(c) a page joined mid-game reads the opponent’s public zones', () =>
         seat: '1',
         cards: ['Sol Ring', 'Swords to Plowshares', 'Atraxa, Grand Unifier', 'Counterspell', 'Arcane Signet'],
         ids: [20, 24, 26, 28, 29], // Sol Ring once: its ability on the stack is not another copy
+        commanders: ['Atraxa, Grand Unifier'], // flagged in the command zone (ADR-0046)
       },
     ]);
     for (const b of boards) expect(PublicGameMessageSchema.safeParse(b).success).toBe(true);
@@ -418,6 +419,35 @@ describe('(c) a page joined mid-game reads the opponent’s public zones', () =>
     t.handle({ kind: 'game-started', firstSeat: '0' });
     t.handle({ kind: 'board', seat: '0', cards: ['Island'] });
     expect(t.game?.opponentCards).toEqual([]);
+  });
+
+  it('keeps the opponent’s commanders for the match, never the viewer’s (ADR-0046)', () => {
+    const { t, feed } = tracker('0');
+    t.handle({ kind: 'game-started', firstSeat: '0' });
+    t.handle({
+      kind: 'board',
+      seat: '0',
+      cards: ['Omnath, Locus of Mana'],
+      commanders: ['Omnath, Locus of Mana'],
+    });
+    expect(t.game?.opponentCommanders).toBeUndefined();
+    feed(projected([midGame]));
+    expect(t.game?.opponentCommanders).toEqual(['Atraxa, Grand Unifier']);
+    // A later state without the flag (the commander moved on) does not forget it.
+    t.handle({ kind: 'board', seat: '1', cards: ['Sol Ring'] });
+    expect(t.game?.opponentCommanders).toEqual(['Atraxa, Grand Unifier']);
+    t.handle({ kind: 'game-outcome', winnerSeat: '1' });
+    t.left();
+    t.handle({ kind: 'game-started', firstSeat: '0' });
+    expect(t.game?.opponentCommanders).toBeUndefined(); // the next match brings its own
+  });
+
+  it('rejects a board naming too many commanders', () => {
+    const board = { kind: 'board', seat: '1', cards: ['A'] };
+    expect(PublicGameMessageSchema.safeParse({ ...board, commanders: ['A', 'B'] }).success).toBe(true);
+    expect(
+      PublicGameMessageSchema.safeParse({ ...board, commanders: ['A', 'B', 'C', 'D', 'E'] }).success,
+    ).toBe(false);
   });
 
   it('a spectator sees the boards of the game being watched', () => {

@@ -30,6 +30,8 @@ export const fr: OverlayLabels = {
   confirmSkip: 'Passer',
   otherArchetype: 'Autre',
   otherArchetypeHint: 'Hors méta ou non listé',
+  nameDeck: 'Ou donnez un nom à ce deck',
+  nameDeckSave: 'Enregistrer',
   confirmSaved: 'Enregistré : {archetype}',
   deckColumn: 'Mon deck',
   opponentColumn: 'Adversaire',

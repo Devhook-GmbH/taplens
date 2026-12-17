@@ -932,6 +932,33 @@ describe('<Overlay /> post-match archetype question (Step 5)', () => {
       expect(screen.getByRole('button', { name: new RegExp(`^${other}`) })).toBeInTheDocument();
     }
   });
+  it('lets the player name an unlisted deck, prefilled when the commander is known (ADR-0045, ADR-0046)', async () => {
+    const user = userEvent.setup();
+    const onName = vi.fn();
+    const model = {
+      status: 'idle' as const,
+      opponentCards: [],
+      archetypes: [],
+      confirm: {
+        options: [],
+        more: [{ id: 'commander-edgar-markov', name: 'Edgar Markov' }],
+        suggestedName: 'Tasigur',
+      },
+    };
+    const { rerender } = render(<Overlay placement="inline" onNameArchetype={onName} model={model} />);
+    const field = screen.getByRole('textbox', { name: 'Or name this deck' });
+    expect(field).toHaveValue('Tasigur');
+    expect(field).toHaveAttribute('maxlength', '60');
+    await user.clear(field);
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onName).not.toHaveBeenCalled(); // nothing typed: nothing to save
+    await user.type(field, 'Sultai Delirium{Enter}');
+    expect(onName).toHaveBeenCalledWith('Sultai Delirium');
+    rerender(<Overlay placement="inline" locale="de" onNameArchetype={onName} model={model} />);
+    expect(screen.getByRole('button', { name: 'Speichern' })).toBeInTheDocument();
+    rerender(<Overlay placement="inline" model={model} />); // no handler: no field
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  });
   it('spectator mode: one status notice, each player’s public cards, no deck panel or odds', () => {
     render(
       <Overlay
