@@ -14,6 +14,7 @@ import {
   HEAVY_LABEL,
   HOSTED_WORKFLOWS,
   isGated,
+  type Job,
   matrixValues,
   OPTIONAL_KEYS,
   parseWorkflow,
@@ -26,6 +27,10 @@ const workflowsDir = path.join(root, '.github/workflows');
 const canonical = readFileSync(path.join(root, '.github/scripts/require-config.sh'), 'utf8');
 const files = readdirSync(workflowsDir).filter((f) => /\.ya?ml$/.test(f));
 const workflows = files.map((f) => parseWorkflow(f, readFileSync(path.join(workflowsDir, f), 'utf8')));
+const gateKeysOf = (job: { steps?: Array<{ name?: string; env?: Record<string, string> }> } | undefined) =>
+  String(job?.steps?.[0]?.name === GATE_STEP_NAME ? job.steps[0].env?.REQUIRED : '')
+    .split(/\s+/)
+    .filter(Boolean);
 
 describe('repository workflows', () => {
   it('exist for CI, deploy, release, canary, infra, backend and the metagame refresh', () => {
@@ -104,6 +109,65 @@ describe('repository workflows', () => {
       )
       .map(([name]) => name);
     expect(tagCheckouts).toEqual(['build']);
+  });
+
+  describe('release.yml ships every store on its own switch, and re-ships one store alone', () => {
+    type ReleaseJob = Job & { if?: string; environment?: string; env?: Record<string, string> };
+    const release = workflows.find((w) => w.file === 'release.yml')?.doc as {
+      on: { workflow_dispatch: { inputs: Record<string, { options?: string[]; default?: unknown }> } };
+      jobs: Record<string, ReleaseJob>;
+    };
+    const jobs = release.jobs;
+    const stepEnv = (job: string, name: RegExp) =>
+      jobs[job]?.steps?.find((s) => name.test(s.name ?? ''))?.env;
+
+    it('offers all, one store at a time, or the e-mail alone', () => {
+      const only = release.on.workflow_dispatch.inputs.only;
+      expect(only?.options).toEqual(['all', 'chrome', 'firefox', 'edge', 'email']);
+      expect(only?.default).toBe('all');
+    });
+
+    it.each([
+      ['publish-chrome', 'chrome', ''],
+      ['publish-firefox', 'firefox', "vars.ENABLE_AMO_SUBMIT == 'true' && "],
+      ['publish-edge', 'edge', "vars.ENABLE_EDGE_SUBMIT == 'true' && "],
+    ])('%s runs on a release, on only=all and on only=%s, never on another store', (job, store, flag) => {
+      expect(jobs[job]?.needs).toEqual(['release-please', 'build']);
+      expect(jobs[job]?.if).toBe(`${flag}contains(fromJSON('["", "all", "${store}"]'), inputs.only || '')`);
+    });
+
+    it('keeps Edge off and behind its own environment and credentials until switched on', () => {
+      const edge = jobs['publish-edge'];
+      expect(edge?.environment).toBe('edge-add-ons');
+      expect(OPTIONAL_KEYS.has('ENABLE_EDGE_SUBMIT')).toBe(true);
+      expect(gateKeysOf(edge)).toEqual(['EDGE_PRODUCT_ID', 'EDGE_CLIENT_ID', 'EDGE_API_KEY']);
+      const publish = edge?.steps?.at(-1);
+      expect(publish?.run).toContain('wxt-publish-extension');
+      expect(publish?.run).toContain('EDGE_ZIP=');
+      expect(publish?.run).not.toMatch(/CHROME_ZIP|FIREFOX_ZIP/);
+    });
+
+    it('a one-store re-ship reuses the released packages, checksum-verified, instead of rebuilding', () => {
+      expect(jobs.build?.env?.RESHIP_ONE).toBe(
+        `\${{ contains(fromJSON('["chrome", "firefox", "edge"]'), inputs.only || '') }}`,
+      );
+      const steps = jobs.build?.steps ?? [];
+      const fetch = steps.find((s) => /^Re-ship one store/.test(s.name ?? ''));
+      expect(fetch?.if).toBe("env.RESHIP_ONE == 'true'");
+      expect(fetch?.run).toContain('gh release download');
+      expect(fetch?.run).toContain('sha256sum --check --strict SHA256SUMS');
+      // Nothing is rebuilt or re-attached to the release in a one-store re-ship.
+      for (const step of steps.filter((s) => /zip|lint:firefox|release upload/.test(String(s.run ?? '')))) {
+        if (step === fetch) continue;
+        expect(step.if, String(step.run)).toBe("env.RESHIP_ONE != 'true'");
+      }
+    });
+
+    it('lists AMO versions for Firefox desktop only (regression: untested Android compatibility)', () => {
+      expect(stepEnv('publish-firefox', /AMO/)?.FIREFOX_COMPATIBILITY).toBe('firefox');
+      const config = readFileSync(path.join(root, 'apps/extension/wxt.config.ts'), 'utf8');
+      expect(config).not.toMatch(/^\s*gecko_android\s*:/m);
+    });
   });
 
   describe.each([

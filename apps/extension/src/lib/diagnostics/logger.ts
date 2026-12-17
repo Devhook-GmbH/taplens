@@ -1,4 +1,9 @@
-import { type DiagnosticEvent, DiagnosticSnapshotSchema, redactText } from '@taplens/shared';
+import {
+  type DiagnosticEvent,
+  type DiagnosticSnapshot,
+  DiagnosticSnapshotSchema,
+  redactText,
+} from '@taplens/shared';
 import type { TapLensDatabase } from '../db/database';
 import { isQuotaError } from '../errors';
 
@@ -50,7 +55,7 @@ export class DiagnosticLogger {
   }
 }
 
-export type BrowserFamily = 'chrome' | 'edge' | 'brave' | 'opera' | 'other';
+export type BrowserFamily = DiagnosticSnapshot['browser'];
 
 export const detectBrowser = (
   userAgent: string,
@@ -66,6 +71,8 @@ export const detectBrowser = (
   if (/OPR\//.test(userAgent)) return withMajor('opera', match(/OPR\/(\d+)/));
   if (isBrave) return withMajor('brave', match(/Chrome\/(\d+)/));
   if (/Chrome\//.test(userAgent)) return withMajor('chrome', match(/Chrome\/(\d+)/));
+  // Desktop and Android Firefox both carry "Firefox/<major>"; Chromium user agents never do.
+  if (/Firefox\//.test(userAgent)) return withMajor('firefox', match(/Firefox\/(\d+)/));
   return { family: 'other' };
 };
 

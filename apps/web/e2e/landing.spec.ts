@@ -18,6 +18,34 @@ test.describe('landing page', () => {
     await expect(page.getByTestId('company-legal')).toContainText(/P\.IVA IT\d{11}/);
   });
 
+  test('store CTAs carry campaign attribution in plain links: no script, no cookie', async ({ page }) => {
+    await page.goto('/es');
+    for (const placement of ['header', 'hero', 'pricing-free']) {
+      const href = await page.locator(`[data-cta="${placement}"]`).getAttribute('href');
+      const url = new URL(href ?? '');
+      expect(url.protocol, placement).toBe('https:');
+      expect(url.searchParams.get('utm_medium'), placement).toBe('landing');
+      expect(url.searchParams.get('utm_campaign'), placement).toBe(placement);
+      expect(url.searchParams.get('utm_content'), placement).toBe('es');
+    }
+    expect(await page.context().cookies()).toEqual([]);
+  });
+
+  test('support page: steps, e-mail fallback and the way back, in every language', async ({ page }) => {
+    await page.goto('/fr/support');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Assistance');
+    await expect(page.getByTestId('support-email')).toHaveAttribute(
+      'href',
+      /^mailto:[^?]+\?subject=Assistance%20TapLens$/,
+    );
+    await page.goto('/support');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Support');
+    await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Support' })).toHaveAttribute(
+      'href',
+      '/support',
+    );
+  });
+
   test('ships SEO metadata and valid, localized JSON-LD', async ({ page }) => {
     await page.goto('/de');
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/de$/);
@@ -142,8 +170,10 @@ test.describe('landing page', () => {
     const pricing = page.locator('#pricing');
     await expect(pricing.locator('article')).toHaveCount(1);
     await expect(pricing).not.toContainText(/\bPro\b|1,99|Lifetime/);
-    await expect(pricing.locator('[data-soon]').first()).toHaveText('Próximamente');
-    await expect(page.locator('#features [data-soon]').first()).toBeVisible();
+    // Only the optional account + sync is unreleased; every feature of the grid ships in 0.4.0.
+    await expect(pricing.locator('[data-soon]')).toHaveCount(1);
+    await expect(pricing.locator('[data-soon]')).toHaveText('Próximamente');
+    await expect(page.locator('#features [data-soon]')).toHaveCount(0);
   });
 
   test('FAQ works without JavaScript semantics (native details)', async ({ page }) => {

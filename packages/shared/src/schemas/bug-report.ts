@@ -14,6 +14,13 @@ export const BugReportSubmissionSchema = z.strictObject({
 });
 export type BugReportSubmission = z.infer<typeof BugReportSubmissionSchema>;
 
+/**
+ * What bug-report-ingest answers when it stores a report: the report's random id, shown to the user
+ * as a reference for follow-ups. Not strict: older or newer servers may add fields.
+ */
+export const BugReportReceiptSchema = z.object({ id: z.uuid() });
+export type BugReportReceipt = z.infer<typeof BugReportReceiptSchema>;
+
 export const BugReportStatusSchema = z.enum(['open', 'resolved']);
 export type BugReportStatus = z.infer<typeof BugReportStatusSchema>;
 

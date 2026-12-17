@@ -49,7 +49,18 @@ describe('detectBrowser', () => {
     [`${chrome} Edg/142.0.0.0`, false, { family: 'edge', major: 142 }],
     [`${chrome} OPR/120.0.0.0`, false, { family: 'opera', major: 120 }],
     [chrome, true, { family: 'brave', major: 142 }],
-    ['Mozilla/5.0 Firefox/140.0', false, { family: 'other' }],
+    // Regression: Firefox was reported as "other" (cross-browser audit 2026-12-17).
+    [
+      'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0',
+      false,
+      { family: 'firefox', major: 140 },
+    ],
+    [
+      'Mozilla/5.0 (Android 15; Mobile; rv:142.0) Gecko/142.0 Firefox/142.0',
+      false,
+      { family: 'firefox', major: 142 },
+    ],
+    ['Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15', false, { family: 'other' }],
     ['Mozilla/5.0 Edg/', false, { family: 'edge' }],
   ])('%s (brave=%s)', (ua, brave, expected) => {
     expect(detectBrowser(ua, brave)).toEqual(expected);

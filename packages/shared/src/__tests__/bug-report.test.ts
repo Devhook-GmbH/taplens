@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { sanitizeBugReportSubmission, toBugReport } from '../domain/bug-report.ts';
-import { BugReportSchema, BugReportSubmissionSchema } from '../schemas/bug-report.ts';
+import { BugReportReceiptSchema, BugReportSchema, BugReportSubmissionSchema } from '../schemas/bug-report.ts';
 
 const snapshot = {
   extensionVersion: '0.1.0',
@@ -36,6 +36,23 @@ describe('bug report submission contract', () => {
 
   it.each(['userId', 'email', 'ip', 'url', 'username'])('rejects identifying top-level field "%s"', (key) => {
     expect(BugReportSubmissionSchema.safeParse({ snapshot, [key]: 'x' }).success).toBe(false);
+  });
+
+  it('names Firefox instead of "other", and still rejects browsers outside the list', () => {
+    const firefox = { ...snapshot, browser: 'firefox', browserMajorVersion: 140 };
+    expect(BugReportSubmissionSchema.safeParse({ snapshot: firefox }).success).toBe(true);
+    expect(BugReportSubmissionSchema.safeParse({ snapshot: { ...snapshot, browser: 'other' } }).success).toBe(
+      true,
+    );
+    expect(
+      BugReportSubmissionSchema.safeParse({ snapshot: { ...snapshot, browser: 'Firefox/140' } }).success,
+    ).toBe(false);
+  });
+
+  it('reads the ingest receipt: a UUID reference, extra fields tolerated', () => {
+    expect(BugReportReceiptSchema.parse({ accepted: true, id: row.id })).toEqual({ id: row.id });
+    expect(BugReportReceiptSchema.safeParse({ accepted: true }).success).toBe(false);
+    expect(BugReportReceiptSchema.safeParse({ id: 'not-a-uuid' }).success).toBe(false);
   });
 
   it('rejects extra keys inside the snapshot and oversized descriptions', () => {

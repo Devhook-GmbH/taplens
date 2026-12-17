@@ -14,7 +14,7 @@ export type DiagnosticEvent = z.infer<typeof DiagnosticEventSchema>;
 /** Bug-report snapshot. Allow-list by construction: only these keys can ever leave the device. */
 export const DiagnosticSnapshotSchema = z.strictObject({
   extensionVersion: z.string().check(z.maxLength(32)),
-  browser: z.enum(['chrome', 'edge', 'brave', 'opera', 'other']),
+  browser: z.enum(['chrome', 'edge', 'brave', 'opera', 'firefox', 'other']),
   browserMajorVersion: z.optional(z.number().check(z.int(), z.nonnegative())),
   contractVersion: z.string().check(z.maxLength(32)),
   overlayCollapsed: z.boolean(),

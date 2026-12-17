@@ -17,12 +17,11 @@ type Each<T extends readonly unknown[]> = { readonly [K in keyof T]: Availabilit
 const EXTENSION_0_3_0: Availability = 'live';
 
 /**
- * The release after 0.3.0: sideboard memory per matchup shown between games (ADR-0030/0032),
- * opponent copies and hand reveals (ADR-0028/0032/0034), warm Tabletop palette (ADR-0023), Decks
- * page, 2-page PDF (ADR-0036). Release switch: flip to 'live' once that version is approved on the
- * stores (after EXTENSION_0_3_0), so the copy describing these features is never claimed early.
+ * Extension 0.4.0: sideboard memory per matchup shown between games (ADR-0030/0032), opponent
+ * copies and hand reveals (ADR-0028/0032/0034), warm Tabletop palette (ADR-0023), Decks page, 2-page
+ * PDF (ADR-0036). Live since 2026-12-17: version 0.4.0 is the public Chrome Web Store listing.
  */
-const EXTENSION_NEXT: Availability = 'soon';
+const EXTENSION_NEXT: Availability = 'live';
 
 /**
  * Feature grid, in order: detection, overlay (copies, reveals, Tabletop), sideboard memory, Decks

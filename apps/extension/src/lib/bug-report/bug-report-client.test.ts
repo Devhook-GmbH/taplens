@@ -34,6 +34,27 @@ describe('BugReportClient', () => {
     expect(JSON.parse(String(init?.body))).toEqual({ snapshot, description: 'Crashed, reach me at [email]' });
   });
 
+  it('returns the reference from the receipt, and still succeeds without one (older server)', async () => {
+    const id = '3f2b8c1e-9a7d-4e21-b0c4-5d6e7f8a9b0c';
+    const withId = client(
+      vi.fn(async () => new Response(JSON.stringify({ accepted: true, id }), { status: 202 })),
+    );
+    await expect(withId.reports.send({ snapshot })).resolves.toEqual({ status: 'sent', reportId: id });
+    const legacy = client(vi.fn(async () => new Response('{"accepted":true}', { status: 202 })));
+    await expect(legacy.reports.send({ snapshot })).resolves.toEqual({ status: 'sent' });
+    const garbled = client(vi.fn(async () => new Response('not json', { status: 202 })));
+    await expect(garbled.reports.send({ snapshot })).resolves.toEqual({ status: 'sent' });
+  });
+
+  it('reports the database quota (429) as an HTTP failure', async () => {
+    const { reports } = client(vi.fn(async () => new Response('{"error":"rate_limited"}', { status: 429 })));
+    await expect(reports.send({ snapshot })).resolves.toEqual({
+      status: 'failed',
+      reason: 'http',
+      httpStatus: 429,
+    });
+  });
+
   it('rejects payloads outside the privacy contract without any network call', async () => {
     const { reports, fetchMock } = client();
     await expect(reports.send({ snapshot: { ...snapshot, url: 'https://x' } })).resolves.toEqual({

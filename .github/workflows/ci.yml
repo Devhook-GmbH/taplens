@@ -37,7 +37,6 @@ env:
   WXT_API_BASE_URL: ${{ vars.WXT_API_BASE_URL }}
   WXT_SUPABASE_URL: ${{ vars.WXT_SUPABASE_URL }}
   WXT_SUPABASE_PUBLISHABLE_KEY: ${{ vars.WXT_SUPABASE_PUBLISHABLE_KEY }}
-  WXT_BUG_REPORT_URL: ${{ vars.WXT_BUG_REPORT_URL }}
   WXT_COMPANY_NAME: ${{ vars.PUBLIC_COMPANY_LEGAL_NAME }} # dashboard footer: same publisher as the landing
   WXT_COMPANY_URL: ${{ vars.PUBLIC_COMPANY_URL }}
   WXT_ACCOUNT_SYNC: ${{ vars.ENABLE_ACCOUNT_SYNC }} # optional account + sync (ADR-0017): build-time flag, off when unset
@@ -57,7 +56,7 @@ jobs:
             PUBLIC_SITE_URL PUBLIC_CHROME_WEB_STORE_URL PUBLIC_COMPANY_LEGAL_NAME PUBLIC_COMPANY_VAT_ID
             PUBLIC_COMPANY_ADDRESS PUBLIC_COMPANY_URL PUBLIC_CONTACT_EMAIL PUBLIC_PRIVACY_EMAIL
             WXT_SITE_URL WXT_API_BASE_URL WXT_SUPABASE_URL WXT_SUPABASE_PUBLISHABLE_KEY
-            WXT_BUG_REPORT_URL WXT_FIREFOX_ADDON_ID
+            WXT_FIREFOX_ADDON_ID
         run: |
           set -euo pipefail
           # Fail-fast configuration gate (canonical copy). Inlined verbatim as the FIRST step of every

@@ -12,7 +12,6 @@ const TEST_ENV = {
   WXT_API_BASE_URL: 'https://api.example.test',
   WXT_SUPABASE_URL: 'https://db.example.test',
   WXT_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test',
-  WXT_BUG_REPORT_URL: 'https://example.test/support',
   WXT_COMPANY_NAME: 'Example Company S.r.l.',
   WXT_COMPANY_URL: 'https://company.example.test',
 };

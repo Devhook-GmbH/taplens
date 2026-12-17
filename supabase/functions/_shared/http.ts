@@ -10,11 +10,45 @@ export const parseOrigins = (raw: string | undefined): ReadonlySet<string> =>
       .filter(Boolean),
   );
 
+/**
+ * Allow-list entry for every Firefox install. Firefox gives each install of an add-on its own random
+ * internal UUID (`moz-extension://<uuid>`), so no exact origin can be listed for it. The Origin check
+ * is a browser CORS gate, not authentication (anyone can send any Origin from outside a browser):
+ * abuse is bounded by validation, body size and the database quota (ADR-0044), never by the origin.
+ */
+export const FIREFOX_EXTENSION_ORIGINS = 'moz-extension://*';
+const FIREFOX_EXTENSION_ORIGIN =
+  /^moz-extension:\/\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
 /** The request's Origin when it is allow-listed, otherwise null (never reflects an unknown origin). */
 export const allowedOrigin = (req: Request, origins: ReadonlySet<string>): string | null => {
   const origin = req.headers.get('origin');
-  return origin !== null && origins.has(origin) ? origin : null;
+  if (origin === null) return null;
+  // The wildcard entry is a pattern, never an origin to echo (a client can send it verbatim).
+  if (origin !== FIREFOX_EXTENSION_ORIGINS && origins.has(origin)) return origin;
+  return origins.has(FIREFOX_EXTENSION_ORIGINS) && FIREFOX_EXTENSION_ORIGIN.test(origin) ? origin : null;
 };
+
+/**
+ * A browser tab that opens an ingest URL (GET/HEAD, e.g. the "report form" link of extension builds
+ * up to 0.4.0, which pointed at the ingest function) is sent to the landing's support page instead
+ * of a JSON error. Null for every other request, or when the site URL is not configured.
+ */
+export const supportRedirect = (req: Request, siteUrl: string | undefined): Response | null => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return null;
+  if (!siteUrl || !URL.canParse(siteUrl)) return null;
+  const site = new URL(siteUrl);
+  if (site.protocol !== 'https:' && site.protocol !== 'http:') return null;
+  const target = new URL('/support', site);
+  // The landing redirects unprefixed URLs to the visitor's language on its own (locale-redirect.ts).
+  return new Response(null, {
+    status: 303,
+    headers: { location: target.toString(), 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' },
+  });
+};
+
+/** PostgREST maps a `raise … using errcode = 'PT429'` to this code: the database ingest quota (ADR-0044). */
+export const QUOTA_EXCEEDED_CODE = 'PT429';
 
 export interface JsonResponderOptions {
   /** Value of access-control-allow-headers for preflight requests. */

@@ -12,12 +12,14 @@
 | Tutti i propri mazzi salvati su endstep.cc, cartelle comprese (ADR-0026) | IndexedDB (estensione) + indice `decks.endstep-index.v1` | No: letti dalla pagina con i soli cookie del browser (mai header o token), nuovi o cambiati soltanto; restano sul dispositivo |
 | Metagame pubblico di endstep.cc (ADR-0026) | `chrome.storage.local` (`metagame.endstep.v1`) | Nessun dato esce: `GET` all'API pubblica di endstep.cc dal background, senza cookie né referrer, max 1 volta l'ora, entro i limiti di frequenza del client |
 | Telemetria sidate                   | inviata all'Edge Function | Sì, anonima, solo con opt-in esplicito; cancellata 12 mesi dopo la settimana ISO — schema `SideboardTelemetryEventSchema` |
-| Snapshot diagnostico / bug report   | generato su richiesta     | Solo se l'utente lo invia (dopo averlo visto); allow-list + redazione su dispositivo e server; nessun id utente né IP; cancellato 12 mesi dopo la chiusura |
+| Snapshot diagnostico / bug report   | generato su richiesta     | Solo se l'utente lo invia (dopo averlo visto); allow-list + redazione su dispositivo e server; nessun id utente né IP; cancellato 12 mesi dopo la chiusura. L'utente riceve un riferimento casuale (UUID del report); gli admin ricevono un'e-mail con il solo riferimento, mai il contenuto (ADR-0044) |
+| Log tecnici delle Edge Functions (Supabase) | Supabase (log della piattaforma) | IP e user agent di ogni richiesta all'ingest, conservati da Supabase al massimo 7 giorni (1 sul piano Free); mai copiati nel nostro database né collegati ai dati inviati; dichiarati nella privacy policy (ADR-0044) |
+| Contatori della quota dell'ingest (ADR-0044) | Supabase (`ingest_quota`) | Solo conteggi per tabella e ora, nessun identificativo; cancellati dopo 2 giorni |
 | Email (account facoltativo / newsletter) | Supabase Auth / Resend    | Sì, con base giuridica contratto/consenso                     |
 | Iscrizione alle e-mail di aggiornamento (ADR-0027) | Resend (contatto nel segment) + Supabase (registro pseudonimo) | Sì, solo con double opt-in: l'indirizzo entra in Resend dopo la conferma; in Supabase solo un HMAC con chiave e le date (mai l'indirizzo né l'IP); richieste non confermate cancellate dopo 30 giorni |
 
 Garanzie tecniche: schemi `strictObject` (chiavi extra rifiutate), test che verificano il rifiuto di
-campi identificativi, `redactText` su ogni testo libero, nessun IP registrato dall'ingest, RLS su
+campi identificativi, `redactText` su ogni testo libero, nessun IP salvato nel database dall'ingest (solo nei log della piattaforma, sopra), RLS su
 ogni tabella, regione EU, sito senza cookie né richieste a terze parti (font self-hosted).
 
 **Dashboard admin (ADR-0007).** Gli amministratori vedono solo aggregati (conteggi di account,

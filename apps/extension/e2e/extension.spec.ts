@@ -71,6 +71,6 @@ test.describe('TapLens extension', () => {
     await page.getByRole('button', { name: 'Send report' }).click();
     await expect(page.getByRole('alert')).toContainText('Sending failed');
     await expect(page.getByRole('button', { name: 'Send report' })).toBeEnabled();
-    await expect(page.getByRole('button', { name: 'Copy & open report form' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Copy & open the support page' })).toBeVisible();
   });
 });

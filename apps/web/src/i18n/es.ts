@@ -149,6 +149,7 @@ export const es: Dictionary = {
     legal: 'Aviso legal',
     privacy: 'Política de privacidad',
     cookies: 'Política de cookies',
+    support: 'Soporte',
     vat: 'NIF-IVA',
     rea: 'REA',
     capital: 'Capital social',
@@ -204,6 +205,26 @@ export const es: Dictionary = {
       },
     },
   },
+  support: {
+    title: 'Soporte · TapLens',
+    description: 'Ayuda con TapLens: informa de un error desde la extensión o escríbenos.',
+    heading: 'Soporte',
+    intro: '¿Algo no funciona, o tienes una idea? Esta es la forma más rápida de contactarnos.',
+    reportHeading: 'Informar de un error desde la extensión',
+    reportSteps: [
+      'Abre la ventana de TapLens y elige «Informar de un error».',
+      'Revisa el snapshot de diagnóstico: no contiene datos personales y no se envía nada hasta que pulses «Enviar informe».',
+      'Tras el envío verás una referencia: guárdala si quieres hacer un seguimiento.',
+    ],
+    emailHeading: 'Escríbenos',
+    emailBody:
+      'Si el envío desde la extensión falla, o prefieres el correo: en la ventana del informe elige «Copiar y abrir la página de soporte» y pega el snapshot copiado en un correo para nosotros, con lo que ocurrió y tu referencia si la tienes. Las ideas y sugerencias son bienvenidas en la misma dirección.',
+    emailButton: 'Escribir un correo',
+    emailSubject: 'Soporte de TapLens',
+    privacy: 'Usamos tu dirección y tu mensaje solo para responderte.',
+    privacyLink: 'Política de privacidad',
+    back: 'Volver a TapLens',
+  },
   langSwitch: { label: 'Idioma' },
   notFound: {
     meta: 'Página no encontrada.',
@@ -237,8 +258,9 @@ export const es: Dictionary = {
           heading: '3. Datos tratados, finalidades y bases jurídicas',
           paragraphs: [],
           items: [
-            '**Estadísticas anónimas de sideboard** (desactivadas por defecto: solo se envían si las activas en la extensión): cartas que entran y salen del sideboard, arquetipos (el tuyo y el del rival), formato, número de game, si empiezas o robas, resultado y semana ISO. No contienen nombre de usuario, dirección IP ni identificadores de dispositivo o de sesión y solo sirven para calcular las sugerencias agregadas de la comunidad; la dirección IP necesaria para transportar la solicitud no se registra. Base jurídica: tu consentimiento (art. 6.1.a RGPD y art. 122 del Código de privacidad italiano, que transpone el art. 5.3 de la Directiva ePrivacy), que puedes retirar en cualquier momento con el mismo interruptor, sin que ello afecte a los envíos anteriores. En Firefox, además, solo se envían si concedes el permiso de recopilación de datos del navegador.',
-            '**Informes de errores** (solo por iniciativa tuya): versión de la extensión, tipo y versión del navegador, eventos de diagnóstico depurados de direcciones de correo electrónico, URL con parámetros, IP y tokens, y la descripción que escribas. Puedes revisar el snapshot antes de enviarlo. Base jurídica: tu solicitud de asistencia (art. 6.1.b) RGPD).',
+            '**Estadísticas anónimas de sideboard** (desactivadas por defecto: solo se envían si las activas en la extensión): cartas que entran y salen del sideboard, arquetipos (el tuyo y el del rival), formato, número de game, si empiezas o robas, resultado y semana ISO. No contienen nombre de usuario, dirección IP ni identificadores de dispositivo o de sesión y solo sirven para calcular las sugerencias agregadas de la comunidad; no guardamos la dirección IP junto con ellas (ver «Registros técnicos de las solicitudes al servidor» más abajo). Base jurídica: tu consentimiento (art. 6.1.a RGPD y art. 122 del Código de privacidad italiano, que transpone el art. 5.3 de la Directiva ePrivacy), que puedes retirar en cualquier momento con el mismo interruptor, sin que ello afecte a los envíos anteriores. En Firefox, además, solo se envían si concedes el permiso de recopilación de datos del navegador.',
+            '**Informes de errores** (solo por iniciativa tuya): versión de la extensión, tipo y versión del navegador, eventos de diagnóstico depurados de direcciones de correo electrónico, URL con parámetros, IP y tokens, y la descripción que escribas. Puedes revisar el snapshot antes de enviarlo. Base jurídica: tu solicitud de asistencia (art. 6.1.b) RGPD). Tras el envío ves una referencia aleatoria que identifica el informe, no a ti. Si en cambio nos escribes por correo electrónico (por ejemplo desde la página de soporte), usamos tu dirección y tu mensaje solo para responderte.',
+            '**Registros técnicos de las solicitudes al servidor**: las solicitudes a nuestro backend (estadísticas anónimas, informes de errores, suscripciones a las novedades) las gestionan las Edge Functions de Supabase. Como cualquier servidor web, Supabase registra automáticamente datos técnicos de cada solicitud, incluidas la dirección IP y el user agent, que solo consultamos por seguridad, prevención de abusos y diagnóstico de fallos; se eliminan automáticamente en un plazo de 7 días. Nunca copiamos la dirección IP en nuestra base de datos ni la vinculamos con lo que envías. Base jurídica: art. 6.1.f) RGPD, interés legítimo en la seguridad y el funcionamiento del servicio.',
             '**Correos electrónicos de actualizaciones**: dirección de correo electrónico, solo con tu consentimiento, que das al confirmar el enlace del correo que te enviamos tras la suscripción (doble opt-in) y que puedes retirar en cualquier momento mediante el enlace incluido en cada correo (art. 6.1.a) RGPD). Como prueba del consentimiento y para limitar abusos conservamos un registro seudonimizado: un hash con clave de la dirección (nunca la dirección en sí) con las fechas de los correos de confirmación y de tu confirmación.',
             '**Sitio web**: el sitio es estático y no utiliza cookies de elaboración de perfiles ni herramientas de analítica. El proveedor de alojamiento puede tratar registros técnicos de seguridad (dirección IP, user agent) durante el tiempo estrictamente necesario (art. 6.1.f) RGPD, interés legítimo en la seguridad del servicio).',
             '**Actualización del catálogo de arquetipos**: como máximo una vez al día y nunca durante una partida, la extensión descarga de nuestro sitio el catálogo público de arquetipos, para reconocer mazos y formatos sin conexión. La solicitud no contiene datos personales, cookies, identificadores ni datos de juego; como en cualquier visita al sitio, el proveedor de alojamiento puede tratar la dirección IP en registros técnicos de seguridad durante el tiempo estrictamente necesario (art. 6.1.f) RGPD, interés legítimo en mantener la función actualizada y el servicio seguro).',
@@ -255,7 +277,7 @@ export const es: Dictionary = {
         {
           heading: '5. Conservación',
           paragraphs: [
-            'Los datos locales permanecen en tu dispositivo hasta que desinstalas la extensión o los eliminas en los ajustes. Las estadísticas anónimas de sideboard se eliminan automáticamente 12 meses después de la semana a la que se refieren. La dirección de correo para las novedades se conserva hasta que te das de baja o nos pides que la eliminemos; el registro de una solicitud nunca confirmada se elimina a los 30 días. Los informes de errores se eliminan en un plazo de 12 meses desde su cierre.',
+            'Los datos locales permanecen en tu dispositivo hasta que desinstalas la extensión o los eliminas en los ajustes. Las estadísticas anónimas de sideboard se eliminan automáticamente 12 meses después de la semana a la que se refieren. La dirección de correo para las novedades se conserva hasta que te das de baja o nos pides que la eliminemos; el registro de una solicitud nunca confirmada se elimina a los 30 días. Los informes de errores se eliminan en un plazo de 12 meses desde su cierre. Los registros técnicos de las solicitudes al servidor de Supabase se eliminan en un plazo de 7 días. Los correos de soporte se conservan solo el tiempo necesario para atender tu solicitud.',
           ],
           items: [],
         },

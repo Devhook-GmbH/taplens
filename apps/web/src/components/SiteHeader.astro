@@ -1,6 +1,7 @@
 ---
 import { env } from '../config/env';
 import { type Locale, localePath, t } from '../i18n';
+import { storeCampaignUrl } from '../lib/campaign';
 import LanguageSwitcher from './LanguageSwitcher.astro';
 import Wordmark from './Wordmark.astro';
 
@@ -12,6 +13,7 @@ const { locale, path = '/' } = Astro.props;
 const dict = t(locale);
 const home = localePath(locale);
 const anchor = (id: string) => `${home === '/' ? '' : home}/#${id}`;
+const storeUrl = storeCampaignUrl(env.PUBLIC_CHROME_WEB_STORE_URL, env.PUBLIC_SITE_URL, 'header', locale);
 ---
 
 <header class="sticky top-0 z-40 border-b border-white/5 bg-ink-950/70 backdrop-blur-xl">
@@ -26,7 +28,7 @@ const anchor = (id: string) => `${home === '/' ? '' : home}/#${id}`;
     <div class="flex items-center gap-1.5 sm:gap-3">
       <LanguageSwitcher locale={locale} path={path} />
       <a
-        href={env.PUBLIC_CHROME_WEB_STORE_URL}
+        href={storeUrl}
         rel="noopener"
         data-cta="header"
         class="inline-flex min-h-11 items-center rounded-full bg-lens-400 px-3.5 text-xs font-semibold whitespace-nowrap sm:px-4 sm:text-sm text-ink-950 transition duration-300 ease-lens hover:bg-lens-300 hover:shadow-glow active:scale-[0.97]"
