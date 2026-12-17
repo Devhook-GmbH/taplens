@@ -529,7 +529,8 @@ const projectScore = (p: Dict): ScoreMessage | null => {
     gamesPerMatch,
     winsBySeat: wins as number[],
     isMatchOver: score.isMatchOver === true,
-    active: p.status === 'ACTIVE',
+    // Between games the state stays ACTIVE with the last turn set: sideboarding is no game in progress.
+    active: p.status === 'ACTIVE' && p.sideboarding !== true,
     turnNumber: Number.isInteger(turn) && turn >= 0 && turn <= 999 ? turn : null,
     activeSeat: seat(p.activePlayerId),
   };

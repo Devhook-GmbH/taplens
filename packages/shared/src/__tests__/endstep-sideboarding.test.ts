@@ -138,6 +138,32 @@ describe('the viewer’s deck as the client shows it (ADR-0025)', () => {
     expect(t.libraryView(null)).toEqual({ status: 'unavailable', reason: 'no-deck' }); // no invented list
   });
 
+  it('game 2 plays the submitted deck when the score names game 2 before the prompt (active, last turn set)', () => {
+    // Live Bo3 2026-12-17 (BW Control vs Aluren): game 2 showed game 1's list, game 3 the sided one. A state
+    // between games that already named game 2 (ACTIVE, turn 5) opened game 2 early; the prompt then read as
+    // game 2's and the answer was filed under game 3.
+    const { t, play, score } = setup();
+    play({ kind: 'own-decklist', mainboard: [{ name: 'Island', count: 2 }] });
+    play(score(1, [0, 0]), started, won('1'));
+    play({
+      kind: 'score',
+      gameNumber: 2,
+      gamesPerMatch: 3,
+      winsBySeat: [0, 1],
+      isMatchOver: false,
+      active: true,
+      turnNumber: 5,
+      activeSeat: '0',
+    });
+    play({ kind: 'sideboarding', options: ['Island', 'Island', 'Duress'], mainCount: 2 });
+    expect(t.sideboardingFor).toBe(2);
+    play({ kind: 'sideboard-submitted', kept: [0, 2] }, score(2, [0, 1]), started);
+    expect(t.currentMain).toEqual([
+      { name: 'Island', count: 1 },
+      { name: 'Duress', count: 1 },
+    ]);
+  });
+
   it('forgets the client deck in spectator mode', () => {
     const { t, play } = setup();
     play({ kind: 'own-decklist', mainboard: [{ name: 'Island', count: 1 }] });

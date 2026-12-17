@@ -23,6 +23,13 @@ mentre noi all'ultimo prompt visto, che restava aperto per sempre. Due difetti n
    difetto da cercare) o `sideboard.unpaired-decline` (di solito una scelta di gioco). Nessuna carta,
    nessun mazzo nel log.
 3. `sideboard.recorded game N` resta quando il game N è in corso con le sue modifiche.
+4. **Game 2 con la lista del game 1** (aggiunta 2026-12-17, Bo3 reale Premodern: il game 2 mostrava
+   la lista pre-sideboard, il game 3 quella giusta). Tra i game lo stato del client resta `ACTIVE`
+   con l'ultimo turno del game 1 e il flag `sideboarding: true`, e il punteggio può già nominare il
+   game 2: lo leggevamo come un game 2 già in corso, la sessione contava 2 game, il prompt veniva
+   attribuito al game 2 (la lista del game 1 salvata come lista del game 2) e la risposta al game 3.
+   Ora uno stato con `sideboarding: true` non è mai un game attivo, e il prompt conta solo i game
+   finiti (mai uno in corso). Content script di gioco +12 B (115 677 / 115 712 B).
 
 **Da confermare.** Nessuna cattura reale di un ciclo di sideboard esiste ancora: il prossimo Bo3 reale
 dirà, con i nuovi passi, se il prompt arriva prima della risposta (`answer game 2`) o va perso

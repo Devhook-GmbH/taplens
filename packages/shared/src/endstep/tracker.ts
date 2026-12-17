@@ -449,7 +449,9 @@ export class EndstepMatchTracker {
    * details did not; a later prompt tells the main deck of a game whose answer was not seen.
    */
   private onPrompt(options: readonly string[], mainCount: number): void {
-    const played = Math.max(this.session.current?.games.length ?? 0, this.winsSoFar, 1);
+    // Games finished: one in progress (opened early by a state that already named the next game) is not.
+    const games = (this.session.current?.games.length ?? 0) - Number(this.session.gameInProgress);
+    const played = Math.max(games, this.winsSoFar, 1);
     const shown = countNames(options.slice(0, mainCount));
     const side = entries(countNames(options.slice(mainCount))).slice(0, 30);
     if (played === 1) {
