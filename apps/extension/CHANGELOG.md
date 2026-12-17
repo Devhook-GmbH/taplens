@@ -25,6 +25,7 @@
 * **extension:** count the opponent's copies in cards seen ([3ea9c5b](https://github.com/Devhook-GmbH/taplens/commit/3ea9c5b92009273d7a2d0e1332d90634bff9e7e4))
 * **extension:** make the overlay logo open the dashboard reliably ([12325f4](https://github.com/Devhook-GmbH/taplens/commit/12325f43e59241695f496c1bd33755fe8430ff17))
 * **extension:** mode-aware env files, never fetch the catalogue from a local site ([511ca16](https://github.com/Devhook-GmbH/taplens/commit/511ca1692b22fd321e29d1b71ace67de2e12e595))
+* **shared:** an unchanged Commander deck is never a revision ([9576d7c](https://github.com/Devhook-GmbH/taplens/commit/9576d7cb49488024856092c4b0c3ec5c39b40d0e))
 * **shared:** never count tokens, copies or emblems as opponent cards ([5c292f3](https://github.com/Devhook-GmbH/taplens/commit/5c292f36fa970db074c69195748a1b83ed4a280c))
 * **ui:** drop the signature-card caption under the overlay's cards seen ([2a0bff4](https://github.com/Devhook-GmbH/taplens/commit/2a0bff485c497e51cce367908063e5e2f56e68f1))
 * **ui:** no revision badge in the in-game overlay ([0868910](https://github.com/Devhook-GmbH/taplens/commit/0868910a8be089c4af1071af3fd2e684a31b1478))
