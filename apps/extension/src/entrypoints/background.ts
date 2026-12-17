@@ -153,6 +153,7 @@ export default defineBackground({
     // The game client's own public metagame (ADR-0026) on top of it: the player's formats first.
     const liveMetagame = new EndstepMetagameSync({
       storage: liveMetagameCache,
+      keepAlive: () => browser.runtime.getPlatformInfo().catch(() => undefined),
       priority: async () => [...new Set((await decks.list()).map((d): FormatName => d.format))],
     });
     let liveInUse: { catalogue: MetagameCatalogue; classifier: MetagameClassifier } | null = null;

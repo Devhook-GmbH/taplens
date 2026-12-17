@@ -3,7 +3,7 @@
 **Stato:** accettata · 2026-12-15 (implementata: `packages/shared/src/metagame/endstep-metagame.ts`,
 `packages/shared/src/endstep/{contract,deck-library-projection,deck-library,bridge}.ts`,
 `apps/extension/src/lib/metagame/endstep-metagame-sync.ts`, `lib/decks/deck-index.ts`,
-`lib/tap/fetch-tap.ts`, `packages/ui/src/overlay/OverlayErrorBoundary.tsx`). Estende ADR-0019 e ADR-0025; estesa da ADR-0048 (catalogo aggiornato in partita, terre base, tutti i comandanti).
+`lib/tap/fetch-tap.ts`, `packages/ui/src/overlay/OverlayErrorBoundary.tsx`). Estende ADR-0019 e ADR-0025; estesa da ADR-0048 (catalogo aggiornato in partita, terre base, tutti i comandanti); limite di 100 richieste e stop sotto la riserva sostituiti da ADR-0049.
 
 **Contesto.** Segnalazione da una partita Premodern reale: il cerchietto in basso a destra resta
 grigio ("temporaneamente non disponibile", cioè il fallback dell'error boundary: l'overlay era

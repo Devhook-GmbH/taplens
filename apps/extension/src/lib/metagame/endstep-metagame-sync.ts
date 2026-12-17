@@ -23,9 +23,11 @@ import * as z from 'zod/mini';
  *   dashboard, browser start, a saved match and the overlay at each game ask for it), and only
  *   formats whose data changed on the client (`derivationVersion`), older than a week, or read before
  *   the current `LIVE_REVISION` are read again.
- * - Polite: two requests at a time, at most `MAX_REQUESTS` per run; it stops as soon as the client's
- *   rate-limit window has fewer than `METAGAME_API.reserve` requests left, or on a 429/503, and goes
- *   on at the next run. The player's own formats come first.
+ * - Complete and polite (ADR-0049): one run reads every changed format the client publishes (the
+ *   player's own first), two requests at a time, at most `MAX_REQUESTS`. When the client's sliding
+ *   rate-limit window (300 a minute, refilled continuously) has fewer than `METAGAME_API.reserve` left,
+ *   the run pauses `PAUSE_MS` and goes on, never taking what it leaves the page; after `MAX_PAUSES`, or
+ *   on a 429/503, it stops and goes on at the next run.
  * - Card lists for the first `LIVE_ARCHETYPES_PER_FORMAT` archetypes of a format; a Commander format
  *   also lists every other deck by its commander(s), one page of 50 per request (ADR-0048).
  * - Anonymous: no cookies (`credentials: 'omit'`), no referrer, nothing about the player is sent.
@@ -34,14 +36,22 @@ import * as z from 'zod/mini';
  */
 export const RUN_INTERVAL_MS = 60 * 60 * 1000;
 export const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
-export const MAX_REQUESTS = 100;
+/** Every format the client publishes in one run: ~260 requests on 2026-12-17 (ADR-0049). */
+export const MAX_REQUESTS = 400;
+/** The client's window refills ~5 requests a second: a short pause, well under a worker's idle stop. */
+export const PAUSE_MS = 10_000;
+/** Pauses per run at most (~2 minutes): past them the client is busier than its window says. */
+export const MAX_PAUSES = 12;
 /**
  * How a format's archetypes are built; an entry read by an older revision is read once more.
  * 2 = basic lands in signatures, every Commander deck by its commander(s) (ADR-0048).
  */
 export const LIVE_REVISION = 2;
+/** Card lists of one run that may fail (timeout, 5xx) and be skipped before the run backs off. */
+export const MAX_MISSES = 3;
 const CONCURRENCY = 2;
-const TIMEOUT_MS = 10_000;
+/** The client builds an uncached list on demand (4–8 s seen); a worker is stopped past 30 s. */
+const TIMEOUT_MS = 25_000;
 /** List pages read per Commander format at most (`LIVE_COMMANDER_ARCHETYPES` decks). */
 const MAX_PAGES = Math.ceil(LIVE_COMMANDER_ARCHETYPES / METAGAME_API.pageSize);
 
@@ -84,6 +94,12 @@ export interface EndstepMetagameDeps {
   readonly priority?: () => Promise<readonly FormatName[]>;
   readonly fetch?: typeof fetch;
   readonly now?: () => number;
+  readonly sleep?: (ms: number) => Promise<void>;
+  /**
+   * A cheap extension API call: a worker with only fetches in flight is stopped after 30 s idle, so
+   * one is made around each request (slow lists, pauses) to keep a run alive to its end.
+   */
+  readonly keepAlive?: () => unknown;
 }
 
 class Stop extends Error {
@@ -97,6 +113,8 @@ export class EndstepMetagameSync {
   private readonly now: () => number;
   private cache: LiveCache | null | undefined;
   private inflight: Promise<LiveRefreshResult> | null = null;
+  private pauses = 0;
+  private misses = 0;
   private merged: { base: MetagameCatalogue; at: LiveCache | null; result: MetagameCatalogue } | null = null;
 
   constructor(private readonly deps: EndstepMetagameDeps) {
@@ -164,6 +182,8 @@ export class EndstepMetagameSync {
     save: (next: (state: LiveCache) => LiveCache) => Promise<void>,
   ): Promise<Extract<LiveRefreshResult, { status: 'done' }>> {
     let budget = MAX_REQUESTS;
+    this.pauses = 0;
+    this.misses = 0;
     const formats = liveFormats(await this.get(METAGAME_API.formats));
     budget--;
     if (formats.length === 0) throw new Stop('invalid');
@@ -237,9 +257,14 @@ export class EndstepMetagameSync {
     return out;
   }
 
-  /** GET JSON from the public API; `optional`: a 4xx (an archetype the client withholds) is null. */
+  /**
+   * GET JSON from the public API; `optional` (a card list): a 4xx (an archetype the client withholds)
+   * is null, and so is a timeout or 5xx up to `MAX_MISSES` per run (that archetype is skipped).
+   */
   private async get(url: string, optional = false): Promise<unknown> {
     let response: Response;
+    const miss = () => optional && ++this.misses <= MAX_MISSES;
+    this.deps.keepAlive?.();
     try {
       response = await this.fetchImpl(url, {
         method: 'GET',
@@ -249,16 +274,23 @@ export class EndstepMetagameSync {
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
     } catch {
+      if (miss()) return null;
       throw new Stop('network');
+    } finally {
+      this.deps.keepAlive?.();
     }
     if (response.status === 429 || response.status === 503) throw new Stop('rate-limited');
     if (!response.ok) {
-      if (optional && response.status >= 400 && response.status < 500) return null;
+      if (optional && response.status < 500) return null;
+      if (miss()) return null;
       throw new Stop('http');
     }
     const left = Number(response.headers.get('x-ratelimit-remaining') ?? Number.NaN);
     const json: unknown = await response.json().catch(() => null);
-    if (Number.isFinite(left) && left < METAGAME_API.reserve) throw new Stop('rate-limited');
+    if (Number.isFinite(left) && left < METAGAME_API.reserve) {
+      if (++this.pauses > MAX_PAUSES) throw new Stop('rate-limited');
+      await (this.deps.sleep ?? ((ms) => new Promise((done) => setTimeout(done, ms))))(PAUSE_MS);
+    }
     return json;
   }
 

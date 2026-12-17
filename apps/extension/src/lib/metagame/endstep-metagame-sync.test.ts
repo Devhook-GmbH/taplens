@@ -7,7 +7,10 @@ import {
   LIVE_REVISION,
   type LiveCache,
   MAX_AGE_MS,
+  MAX_MISSES,
+  MAX_PAUSES,
   MAX_REQUESTS,
+  PAUSE_MS,
   RUN_INTERVAL_MS,
 } from './endstep-metagame-sync';
 
@@ -134,14 +137,40 @@ describe('EndstepMetagameSync', () => {
     expect(await later.refresh({ force: true })).toMatchObject({ updated: ['pauper'] }); // a week old
   });
 
-  it('stops politely when the client’s rate-limit window runs low, and goes on next time', async () => {
+  it('pauses while the client’s rate-limit window is low, then goes on: one complete run (ADR-0049)', async () => {
     const storage = memory();
-    const { fetch, urls } = api({ remaining: (n) => (n >= 4 ? 100 : 290) });
-    const sync = new EndstepMetagameSync({ storage, fetch, now: () => T0 });
-    expect(await sync.refresh()).toEqual({ status: 'failed', reason: 'rate-limited' });
-    expect(urls.length).toBeLessThanOrEqual(6);
-    expect(storage.value?.formats).toEqual({}); // nothing half-written
-    expect(storage.value?.checkedAt).toBe(T0);
+    const sleep = vi.fn(async (_ms: number) => undefined);
+    // Low for three responses, then refilled (the window slides: ~5 requests a second come back).
+    const { fetch } = api({ remaining: (n) => (n >= 3 && n <= 5 ? 100 : 290) });
+    const sync = new EndstepMetagameSync({ storage, fetch, now: () => T0, sleep });
+    expect(await sync.refresh()).toEqual({ status: 'done', updated: ['pauper', 'premodern'], pending: 0 });
+    expect(sleep).toHaveBeenCalledTimes(3);
+    expect(sleep).toHaveBeenCalledWith(PAUSE_MS);
+  });
+
+  it('stops after MAX_PAUSES when the window never refills, keeps what it read, and waits the hour', async () => {
+    const storage = memory();
+    const sleep = vi.fn(async (_ms: number) => undefined);
+    const { fetch, urls } = api({ remaining: () => 100 });
+    const sync = new EndstepMetagameSync({ storage, fetch, now: () => T0, sleep });
+    // The small fake needs 10 requests: every one of them pauses, none past MAX_PAUSES.
+    expect(await sync.refresh()).toMatchObject({ status: 'done' });
+    expect(sleep).toHaveBeenCalledTimes(urls.length);
+
+    const tight = memory();
+    const fewer = api({ remaining: () => 100 });
+    const many = Array.from({ length: 40 }, (_, i) => [`a${i}-${i}`, ['X', 'Y', 'Z']] as [string, string[]]);
+    const original = { ...ARCH };
+    onTestFinished(() => {
+      for (const key of Object.keys(ARCH)) delete ARCH[key];
+      Object.assign(ARCH, original);
+    });
+    ARCH.Pauper = many;
+    const stopped = new EndstepMetagameSync({ storage: tight, fetch: fewer.fetch, now: () => T0, sleep });
+    expect(await stopped.refresh()).toEqual({ status: 'failed', reason: 'rate-limited' });
+    expect(fewer.urls.length).toBeLessThanOrEqual(MAX_PAUSES + 1 + 1); // + the second worker's request
+    expect(tight.value).toMatchObject({ checkedAt: T0, formats: {} });
+    expect(tight.value?.startedAt).toBeUndefined();
   });
 
   it('keeps the last good copy on a 429, a server error, a network error or garbage', async () => {
@@ -180,31 +209,93 @@ describe('EndstepMetagameSync', () => {
     expect((await sync.apply(catalogue)).formats.pauper).toEqual(catalogue.formats.pauper);
   });
 
-  it('leaves the rest for the next run when the request budget is spent', async () => {
+  it('skips a card list that times out or fails (an uncached list the client builds slowly), up to MAX_MISSES', async () => {
+    // Live 2026-12-17: one card list over the 10 s timeout ended the whole run, zero formats for an hour.
+    const original = { ...ARCH };
+    onTestFinished(() => {
+      for (const key of Object.keys(ARCH)) delete ARCH[key];
+      Object.assign(ARCH, original);
+    });
+    ARCH.Premodern = [
+      ...(ARCH.Premodern ?? []),
+      ['burn-4', ['Ball Lightning', 'Fireblast', 'Cursed Scroll']],
+    ];
+    const storage = memory();
+    const { fetch } = api({ throwOn: (u) => u.includes('/Premodern/decks/goblins-2/') });
+    expect(await new EndstepMetagameSync({ storage, fetch, now: () => T0 }).refresh()).toEqual({
+      status: 'done',
+      updated: ['pauper', 'premodern'],
+      pending: 0,
+    });
+    expect(storage.value?.formats.premodern?.archetypes.map((a) => a.name)).toEqual([
+      'UW Control',
+      'Elves',
+      'Burn',
+    ]);
+
+    // A 5xx counts the same; past MAX_MISSES the client is struggling: the run backs off (the hour).
+    const failing = memory();
+    const all = api({ status: (u) => (u.includes('/cards') ? 500 : 200) });
+    expect(
+      await new EndstepMetagameSync({ storage: failing, fetch: all.fetch, now: () => T0 }).refresh(),
+    ).toEqual({
+      status: 'failed',
+      reason: 'http',
+    });
+    expect(all.urls.filter((u) => u.includes('/cards')).length).toBeLessThanOrEqual(MAX_MISSES + 2);
+    expect(failing.value).toMatchObject({ checkedAt: T0 });
+  });
+
+  it('makes a keep-alive call around each request, so a slow run outlives the worker’s idle stop', async () => {
+    const keepAlive = vi.fn();
+    const { fetch, urls } = api();
+    await new EndstepMetagameSync({ storage: memory(), fetch, now: () => T0, keepAlive }).refresh();
+    expect(keepAlive).toHaveBeenCalledTimes(2 * urls.length);
+  });
+
+  it('reads every format in one run; only past MAX_REQUESTS does the rest wait for the next', async () => {
+    const ids = [
+      'Pauper',
+      'Premodern',
+      'Modern',
+      'Legacy',
+      'Vintage',
+      'Standard',
+      'Pioneer',
+      'Historic',
+      'Timeless',
+      'Alchemy',
+    ];
     const many = Array.from({ length: 40 }, (_, i) => [`a${i}-${i}`, ['X', 'Y', 'Z']] as [string, string[]]);
     const original = { ...ARCH };
     onTestFinished(() => {
       for (const key of Object.keys(ARCH)) delete ARCH[key];
       Object.assign(ARCH, original);
     });
-    ARCH.Premodern = many;
-    ARCH.Pauper = many;
-    ARCH.Modern = many;
+    for (const id of ids) ARCH[id] = many;
+    const base = api();
+    const fetch = (async (input: RequestInfo | URL, init?: RequestInit) =>
+      String(input).endsWith('/formats')
+        ? new Response(
+            JSON.stringify({
+              formats: ids.map((formatId, i) => ({
+                formatId,
+                derivationVersion: 1,
+                registrations: 1000 - i,
+              })),
+            }),
+            { status: 200, headers: { 'x-ratelimit-remaining': '290' } },
+          )
+        : base.fetch(input, init)) as typeof globalThis.fetch;
     const storage = memory();
-    const { fetch, urls } = api();
-    const sync = new EndstepMetagameSync({ storage, fetch, now: () => T0 });
-    const result = await sync.refresh();
-    expect(urls.length).toBeLessThanOrEqual(MAX_REQUESTS);
-    expect(result).toEqual({ status: 'done', updated: ['pauper', 'premodern'], pending: 1 });
+    const result = await new EndstepMetagameSync({ storage, fetch, now: () => T0 }).refresh();
+    // 1 + 10 × (1 + 40) = 411 > MAX_REQUESTS: nine formats now, the tenth at the next run.
+    expect(base.urls.length + 1).toBeLessThanOrEqual(MAX_REQUESTS);
+    expect(result).toMatchObject({ status: 'done', pending: 1 });
+    expect(result.status === 'done' && result.updated).toHaveLength(9);
     // The rest waits for the next run, an hour later at the soonest (the privacy policy's promise).
-    const soon = new EndstepMetagameSync({
-      storage,
-      fetch: api().fetch,
-      now: () => T0 + RUN_INTERVAL_MS - 1,
-    });
+    const soon = new EndstepMetagameSync({ storage, fetch, now: () => T0 + RUN_INTERVAL_MS - 1 });
     expect(await soon.refresh()).toEqual({ status: 'skipped' });
-    const next = new EndstepMetagameSync({ storage, fetch: api().fetch, now: () => T0 + RUN_INTERVAL_MS });
-    expect(await next.refresh()).toEqual({ status: 'done', updated: ['modern'], pending: 0 });
   });
 
   it('retries a run its service worker never finished (stopped mid-run) at once, in the next worker', async () => {
