@@ -226,6 +226,8 @@ export class EndstepMatchTracker {
     switch (message.kind) {
       case 'game-started':
         this.settled = null;
+        // A game under way closes the sideboarding prompt: a DECLINE now is another choice's.
+        this.prompt = null;
         this.library.enterGame(this.gameNumber, 0);
         this.seenThisGame = new Map();
         this.emit(
@@ -458,6 +460,11 @@ export class EndstepMatchTracker {
       this.clientSideboard ??= side;
     } else if (!this.mains.has(played)) this.recordMain(played, shown);
     this.prompt = { options, mainCount, nextGame: played + 1 };
+  }
+
+  /** The game the open sideboarding prompt prepares, or null when none is open (diagnostics). */
+  get sideboardingFor(): number | null {
+    return this.prompt?.nextGame ?? null;
   }
 
   /** The viewer's answer: the next game's main deck (DECLINE keeps the one shown). */

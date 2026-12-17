@@ -125,6 +125,19 @@ describe('the viewer’s deck as the client shows it (ADR-0025)', () => {
     expect(t.libraryView(null)).toEqual({ status: 'unavailable', reason: 'no-deck' }); // no list for game 2
   });
 
+  it('closes the prompt when the next game starts: a later DECLINE is another choice, never sideboarding', () => {
+    const { t, play, score } = setup();
+    play({ kind: 'own-decklist', mainboard: [{ name: 'Island', count: 1 }] });
+    play(score(1, [0, 0]), started, won('1'));
+    play({ kind: 'sideboarding', options: ['Island', 'Duress'], mainCount: 1 });
+    expect(t.sideboardingFor).toBe(2);
+    // The answer was missed; game 2 starts, and an in-game choice is declined.
+    play(score(2, [0, 1]), started);
+    expect(t.sideboardingFor).toBeNull();
+    play({ kind: 'sideboard-submitted', kept: null });
+    expect(t.libraryView(null)).toEqual({ status: 'unavailable', reason: 'no-deck' }); // no invented list
+  });
+
   it('forgets the client deck in spectator mode', () => {
     const { t, play } = setup();
     play({ kind: 'own-decklist', mainboard: [{ name: 'Island', count: 1 }] });

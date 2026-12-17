@@ -392,9 +392,9 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
   const stopWatchingDeck = deps.onActiveDeckChange?.(refreshDeck) ?? (() => undefined);
 
   /**
-   * Each step of this match's sideboarding, logged once (local diagnostics, no card, no deck): the
-   * prompt seen, the answer seen, the swaps recorded. One real match then tells which step a client
-   * change broke (ADR-0047).
+   * Each step of this match's sideboarding, logged once per game (local diagnostics, no card, no
+   * deck): the prompt seen, the answer paired with it (or unpaired: no prompt open), the swaps
+   * recorded. One real match then tells which step a client change broke (ADR-0047, ADR-0050).
    */
   let steps = new Set<string>();
   let stepsMatch: string | null = null;
@@ -410,9 +410,12 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
       if (disabled) return;
       deps.detector.noteGameActivity();
       for (const message of messages) {
-        if (message.kind === 'sideboarding') step('prompt');
-        else if (message.kind === 'sideboard-submitted') step('answer');
+        const open = tracker.sideboardingFor ?? undefined;
         tracker.handle(message);
+        if (message.kind === 'sideboarding') step('prompt', tracker.sideboardingFor ?? undefined);
+        // An answer with no prompt open: a DECLINE of an in-game choice, or a prompt that was missed.
+        else if (message.kind === 'sideboard-submitted')
+          step(open ? 'answer' : message.kept ? 'unpaired-submit' : 'unpaired-decline', open);
       }
       const current = tracker.game;
       if (current?.matchId !== stepsMatch) {
