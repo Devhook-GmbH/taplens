@@ -187,6 +187,7 @@ describe('learnSideboardPlan (the player’s sideboard memory for one matchup)',
     );
     expect(plan).toEqual({
       matches: 2,
+      at: '2026-12-02T10:00:00.000Z',
       in: [
         { name: 'Prismatic Strands', count: 3, matches: 2 },
         { name: 'Weather the Storm', count: 1, matches: 1 },
@@ -204,6 +205,7 @@ describe('learnSideboardPlan (the player’s sideboard memory for one matchup)',
     const after = learnSideboardPlan([...before, match(3, { games: games(PYRO) })], scope);
     expect(after).toEqual({
       matches: 3,
+      at: '2026-12-03T10:00:00.000Z',
       in: [{ name: 'Pyroblast', count: 2, matches: 1 }],
       out: [{ name: 'Ponder', count: 2, matches: 1 }],
     });
@@ -223,6 +225,7 @@ describe('learnSideboardPlan (the player’s sideboard memory for one matchup)',
     ];
     expect(learnSideboardPlan([mine, ...others], scope)).toEqual({
       matches: 1,
+      at: '2026-12-01T10:00:00.000Z',
       in: [{ name: 'Prismatic Strands', count: 3, matches: 1 }],
       out: [{ name: 'Preordain', count: 3, matches: 1 }],
     });

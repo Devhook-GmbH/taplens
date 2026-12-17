@@ -273,7 +273,12 @@ describe('sideboard memory across edits of one client deck', () => {
       ],
     };
     const plan = learnSideboardPlan([match(1, ID(1))], { ...scope, deckIds: new Set([ID(1)]), deck: now });
-    expect(plan).toEqual({ matches: 1, in: [{ name: 'Hydroblast', count: 2, matches: 1 }], out: [] });
+    expect(plan).toEqual({
+      matches: 1,
+      at: '2026-12-01T10:00:00.000Z',
+      in: [{ name: 'Hydroblast', count: 2, matches: 1 }],
+      out: [],
+    });
 
     const allGone = { mainboard: EDITED, sideboard: [{ name: 'Weather the Storm', count: 4 }] };
     expect(

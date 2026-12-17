@@ -135,12 +135,20 @@ export const pickedEntries = (rows: readonly PickedCard[]): CardEntry[] =>
 
 export const pickedTotal = (rows: readonly PickedCard[]): number => rows.reduce((n, r) => n + r.count, 0);
 
-/** The plan a matchup shows: the saved guide, else the latest recorded swaps. */
+/**
+ * The matchup shows the player's latest choice: their real sideboarding in a match when it is newer
+ * than the saved guide (or there is no guide), else the guide. The guide's notes stay with the matchup
+ * either way (the editor shows them), and nothing is overwritten: saving in the editor makes the guide
+ * the latest again.
+ */
+export const showsLearned = (m: MatchupPlan): boolean =>
+  m.learned !== null && (m.guide === null || m.learned.at > m.guide.updatedAt);
+
+/** The plan a matchup shows (`showsLearned`): the latest of the saved guide and the recorded swaps. */
 export const matchupPlan = (m: MatchupPlan): SideboardPlan | null =>
-  m.guide?.plan ??
-  (m.learned
+  m.learned && showsLearned(m)
     ? {
         in: m.learned.in.map(({ name, count }) => ({ name, count })),
         out: m.learned.out.map(({ name, count }) => ({ name, count })),
       }
-    : null);
+    : (m.guide?.plan ?? null);

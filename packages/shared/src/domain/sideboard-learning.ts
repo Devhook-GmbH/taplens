@@ -34,6 +34,8 @@ export interface LearnedSwap {
 export interface LearnedPlan {
   /** Recorded matches in the matchup (with real sideboarding). */
   readonly matches: number;
+  /** When the plan's choice was made: its match's end (a match in progress: the choice itself). */
+  readonly at: string;
   readonly in: readonly LearnedSwap[];
   readonly out: readonly LearnedSwap[];
 }
@@ -81,7 +83,7 @@ export const learnSideboardPlan = (matches: readonly Match[], scope: LearningSco
     .sort((a, b) => b.startedAt.localeCompare(a.startedAt) || a.id.localeCompare(b.id));
   const latest = relevant[0];
   const plan = latest && lastChoice(latest);
-  if (!plan) return null;
+  if (!latest || !plan) return null;
 
   const swaps = (entries: readonly CardEntry[], side: 'in' | 'out'): LearnedSwap[] => {
     const pool = side === 'in' ? scope.deck?.sideboard : scope.deck?.mainboard;
@@ -101,5 +103,5 @@ export const learnSideboardPlan = (matches: readonly Match[], scope: LearningSco
   const plannedIn = swaps(plan.in, 'in');
   const plannedOut = swaps(plan.out, 'out');
   if (plannedIn.length + plannedOut.length === 0) return null;
-  return { matches: relevant.length, in: plannedIn, out: plannedOut };
+  return { matches: relevant.length, at: latest.endedAt ?? latest.startedAt, in: plannedIn, out: plannedOut };
 };

@@ -6,6 +6,7 @@ import {
   pickedEntries,
   pickedTotal,
   pickerFor,
+  showsLearned,
   stepPick,
 } from '../domain/matchup-plans.ts';
 import type { Format } from '../schemas/card.ts';
@@ -73,6 +74,7 @@ describe('deckMatchups (the Sideboard view of one deck, ADR-0036)', () => {
         guide: null,
         learned: {
           matches: 2,
+          at: '2026-12-03T10:00:00.000Z',
           in: [{ name: 'Pyroblast', count: 2, matches: 2 }],
           out: [{ name: 'Lava Dart', count: 2, matches: 2 }],
         },
@@ -176,16 +178,43 @@ describe('the card picker', () => {
     expect(pickedEntries(stepPick(rows, 'Fire // Ice', -1))).toEqual([{ name: 'Fire // Ice', count: 1 }]);
   });
 
-  it('shows the saved guide over the recorded swaps, and the swaps without one', () => {
-    const learned = {
+  it('shows the latest of the saved guide and the recorded swaps, and either one alone', () => {
+    const learned = (at: string) => ({
       matches: 3,
+      at,
       in: [{ name: 'Pyroblast', count: 2, matches: 3 }],
       out: [{ name: 'Lava Dart', count: 2, matches: 3 }],
-    };
-    expect(matchupPlan({ archetypeId: 'pauper-burn', guide: null, learned })).toEqual(PYRO);
-    expect(matchupPlan({ archetypeId: 'pauper-burn', guide: guide('pauper-burn'), learned })).toEqual(
-      guide('pauper-burn').plan,
-    );
+    });
+    const saved = guide('pauper-burn', { notes: 'Side out Lava Dart on the draw' }); // 2026-12-10
+    const older = { archetypeId: 'pauper-burn', guide: saved, learned: learned('2026-12-09T22:00:00.000Z') };
+    const newer = { archetypeId: 'pauper-burn', guide: saved, learned: learned('2026-12-11T22:00:00.000Z') };
+    expect(matchupPlan(older)).toEqual(saved.plan);
+    expect(showsLearned(older)).toBe(false);
+    // Sideboarded in a match after the guide was saved: that choice is the plan now.
+    expect(matchupPlan(newer)).toEqual(PYRO);
+    expect(showsLearned(newer)).toBe(true);
+    expect(newer.guide.notes).toBe('Side out Lava Dart on the draw'); // kept, never overwritten
+    expect(
+      matchupPlan({ archetypeId: 'pauper-burn', guide: null, learned: learned('2026-12-01T00:00:00.000Z') }),
+    ).toEqual(PYRO);
+    expect(matchupPlan({ archetypeId: 'pauper-burn', guide: saved, learned: null })).toEqual(saved.plan);
     expect(matchupPlan({ archetypeId: 'pauper-burn', guide: null, learned: null })).toBeNull();
+  });
+
+  it('dates the recorded swaps by their match: a match sideboarded after the guide wins', () => {
+    const { plans } = deckMatchups(
+      [
+        match(9, { opponentArchetypeId: 'pauper-burn', plan: PYRO, endedAt: '2026-12-11T11:00:00.000Z' }),
+        match(8, { opponentArchetypeId: 'pauper-affinity', plan: PYRO, endedAt: '2026-12-08T11:00:00.000Z' }),
+      ],
+      [guide('pauper-burn', { notes: 'notes' }), guide('pauper-affinity')],
+      scope(),
+    );
+    const burn = plans.find((p) => p.archetypeId === 'pauper-burn');
+    const affinity = plans.find((p) => p.archetypeId === 'pauper-affinity');
+    expect(burn?.learned?.at).toBe('2026-12-11T11:00:00.000Z');
+    expect(burn && matchupPlan(burn)).toEqual(PYRO);
+    expect(burn?.guide?.notes).toBe('notes');
+    expect(affinity && matchupPlan(affinity)).toEqual(guide('pauper-affinity').plan);
   });
 });

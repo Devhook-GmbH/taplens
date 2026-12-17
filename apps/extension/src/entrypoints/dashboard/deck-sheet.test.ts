@@ -22,6 +22,7 @@ const plans: MatchupPlan[] = [
     guide: null,
     learned: {
       matches: 1,
+      at: '2026-12-12T10:00:00.000Z',
       in: [{ name: 'Kor Firewalker', count: 1, matches: 1 }],
       out: [{ name: 'Card 00', count: 1, matches: 1 }],
     },

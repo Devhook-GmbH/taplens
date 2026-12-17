@@ -237,7 +237,12 @@ describe('<OverlayApp />', () => {
               updatedAt: '2026-12-13T22:00:00.000Z',
             }
           : null,
-      learned: { matches: 2, in: [{ name: 'Timely Reinforcements', count: 1, matches: 2 }], out: [] },
+      learned: {
+        matches: 2,
+        at: '2026-12-12T10:00:00.000Z',
+        in: [{ name: 'Timely Reinforcements', count: 1, matches: 2 }],
+        out: [],
+      },
     }));
     render(
       <OverlayApp
@@ -969,7 +974,12 @@ describe('<OverlayApp />', () => {
     });
 
     it('never opens by itself during a game, even with remembered swaps', async () => {
-      const learned = { matches: 2, in: [{ name: 'Kor Firewalker', count: 2, matches: 2 }], out: [] };
+      const learned = {
+        matches: 2,
+        at: '2026-12-12T10:00:00.000Z',
+        in: [{ name: 'Kor Firewalker', count: 2, matches: 2 }],
+        out: [],
+      };
       render(
         <OverlayApp
           game={gameStore({ ...between, phase: 'playing' }).store}
