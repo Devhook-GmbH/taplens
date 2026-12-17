@@ -1,5 +1,37 @@
 # Changelog
 
+## [0.4.0](https://github.com/Devhook-GmbH/taplens/compare/extension-v0.3.0...extension-v0.4.0) (2026-12-17)
+
+
+### Features
+
+* **extension:** anchor sideboard memory to the client's persistent deck ([c18bdad](https://github.com/Devhook-GmbH/taplens/commit/c18bdadac0c878bca57568c62aec2f772de39457))
+* **extension:** confirm the post-match answer before the overlay folds back ([88684b5](https://github.com/Devhook-GmbH/taplens/commit/88684b588aa1db7ae41a15f8d902d76ea2e2bd9a))
+* **extension:** deck share card, play/draw win rate, match notes, smart deck import ([ac591b5](https://github.com/Devhook-GmbH/taplens/commit/ac591b5fc0a2415a570ffa0e185ab118fdda870c))
+* **extension:** format-first sideboard view, card picker and 2-page PDF ([a59c080](https://github.com/Devhook-GmbH/taplens/commit/a59c080e30914668843f6c2d5922a1f805454cef))
+* **extension:** harden the endstep.cc parser for reconnects, missed outcomes, Commander ([dbdb970](https://github.com/Devhook-GmbH/taplens/commit/dbdb9702adf24f3852b315601dca83e660144a30))
+* **extension:** open the overlay at every sideboarding; post-match question always asked ([77fc11e](https://github.com/Devhook-GmbH/taplens/commit/77fc11ecf3e65f34605dafea098bb983f0de07a8))
+* **extension:** open the overlay for the post-match question, add "Other", default to the estimate ([82355c1](https://github.com/Devhook-GmbH/taplens/commit/82355c159af0c6a520ac476bf2be5b8a3a2ccdd4))
+* **extension:** opponent's revealed cards, draw odds that never disappear ([ccc7b64](https://github.com/Devhook-GmbH/taplens/commit/ccc7b647d69e4b38d6cc791d5dfbabc60474f997))
+* **extension:** resizable in-game overlay, header logo opens the dashboard ([9783f0a](https://github.com/Devhook-GmbH/taplens/commit/9783f0ad1ab057dcc4b0c6cb79151bf577f03703))
+* **extension:** same-build check, live sideboard memory, Decks page, publisher mark ([2c38006](https://github.com/Devhook-GmbH/taplens/commit/2c3800626eed116b5549c662abeb11e8ab29bd45))
+* **extension:** strict matchup sideboard memory, last real choice wins ([a54b29c](https://github.com/Devhook-GmbH/taplens/commit/a54b29c900da8c6fe7d08e200dceff4a55dbf249))
+* **extension:** track hand reveals, tag earlier-game cards, always show the plan between games ([fb3fe87](https://github.com/Devhook-GmbH/taplens/commit/fb3fe87a30b4e19750b34346eae0fe040357ef39))
+* **ui:** warm charcoal and antique gold palette for the Tabletop theme ([f3605cd](https://github.com/Devhook-GmbH/taplens/commit/f3605cd371989d3bd9a152985950d248a567a5dc))
+
+
+### Bug Fixes
+
+* **extension:** count the opponent's copies in cards seen ([3ea9c5b](https://github.com/Devhook-GmbH/taplens/commit/3ea9c5b92009273d7a2d0e1332d90634bff9e7e4))
+* **extension:** make the overlay logo open the dashboard reliably ([12325f4](https://github.com/Devhook-GmbH/taplens/commit/12325f43e59241695f496c1bd33755fe8430ff17))
+* **extension:** mode-aware env files, never fetch the catalogue from a local site ([511ca16](https://github.com/Devhook-GmbH/taplens/commit/511ca1692b22fd321e29d1b71ace67de2e12e595))
+* **shared:** an unchanged Commander deck is never a revision ([9576d7c](https://github.com/Devhook-GmbH/taplens/commit/9576d7cb49488024856092c4b0c3ec5c39b40d0e))
+* **shared:** never count tokens, copies or emblems as opponent cards ([5c292f3](https://github.com/Devhook-GmbH/taplens/commit/5c292f36fa970db074c69195748a1b83ed4a280c))
+* **ui:** drop the signature-card caption under the overlay's cards seen ([2a0bff4](https://github.com/Devhook-GmbH/taplens/commit/2a0bff485c497e51cce367908063e5e2f56e68f1))
+* **ui:** no revision badge in the in-game overlay ([0868910](https://github.com/Devhook-GmbH/taplens/commit/0868910a8be089c4af1071af3fd2e684a31b1478))
+* **ui:** overlay grows with its content, no nested scrollbars ([baec692](https://github.com/Devhook-GmbH/taplens/commit/baec69286c3c35684fafb3ca239cc89cd67b605f))
+* **ui:** overlay scroll fade in CSS, back under the extension JS budget ([2c3bab0](https://github.com/Devhook-GmbH/taplens/commit/2c3bab0a932086267f364e32553d4c5054ad16f0))
+
 ## [0.3.0](https://github.com/Devhook-GmbH/taplens/compare/extension-v0.2.0...extension-v0.3.0) (2026-12-15)
 
 
