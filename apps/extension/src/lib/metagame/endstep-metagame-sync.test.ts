@@ -1,13 +1,14 @@
 import { type MetagameCatalogue, MetagameCatalogueSchema, MetagameClassifier } from '@taplens/shared';
 import { COMMANDER_ONLY_WEIGHT, LIVE_ARCHETYPES_PER_FORMAT } from '@taplens/shared/metagame/endstep';
 import seed from '@taplens/shared/metagame/seed-catalogue.json' with { type: 'json' };
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import {
   EndstepMetagameSync,
   LIVE_REVISION,
   type LiveCache,
   MAX_AGE_MS,
   MAX_REQUESTS,
+  RETRY_UNFINISHED_MS,
   RUN_INTERVAL_MS,
 } from './endstep-metagame-sync';
 
@@ -182,6 +183,11 @@ describe('EndstepMetagameSync', () => {
 
   it('leaves the rest for the next run when the request budget is spent', async () => {
     const many = Array.from({ length: 40 }, (_, i) => [`a${i}-${i}`, ['X', 'Y', 'Z']] as [string, string[]]);
+    const original = { ...ARCH };
+    onTestFinished(() => {
+      for (const key of Object.keys(ARCH)) delete ARCH[key];
+      Object.assign(ARCH, original);
+    });
     ARCH.Premodern = many;
     ARCH.Pauper = many;
     ARCH.Modern = many;
@@ -200,6 +206,47 @@ describe('EndstepMetagameSync', () => {
     expect(await soon.refresh()).toEqual({ status: 'skipped' });
     const next = new EndstepMetagameSync({ storage, fetch: api().fetch, now: () => T0 + RUN_INTERVAL_MS });
     expect(await next.refresh()).toEqual({ status: 'done', updated: ['modern'], pending: 0 });
+  });
+
+  it('retries a run the service worker never finished (extension reloaded mid-run), not an hour later', async () => {
+    // Regression (2026-12-17): installed, then reloaded 1.2 s into the first run; the run had stamped
+    // checkedAt up front, so every later trigger was skipped for an hour with zero formats saved.
+    const storage = memory();
+    const hanging = vi.fn(() => new Promise<Response>(() => undefined)) as unknown as typeof fetch;
+    void new EndstepMetagameSync({ storage, fetch: hanging, now: () => T0 }).refresh();
+    await vi.waitFor(() => expect(hanging).toHaveBeenCalled());
+    expect(storage.value?.formats).toEqual({});
+
+    // A new service worker (fresh instance), soon after: not a finished run, but give the dead one time.
+    const at = (ms: number) => new EndstepMetagameSync({ storage, fetch: api().fetch, now: () => T0 + ms });
+    expect(await at(RETRY_UNFINISHED_MS - 1).refresh()).toEqual({ status: 'skipped' });
+    expect(await at(RETRY_UNFINISHED_MS).refresh()).toEqual({
+      status: 'done',
+      updated: ['pauper', 'premodern'],
+      pending: 0,
+      unfinished: true,
+    });
+    expect(storage.value?.startedAt).toBeUndefined();
+    expect(storage.value?.checkedAt).toBe(T0 + RETRY_UNFINISHED_MS);
+    // Finished: hourly again.
+    expect(await at(RETRY_UNFINISHED_MS + RUN_INTERVAL_MS - 1).refresh()).toEqual({ status: 'skipped' });
+  });
+
+  it('a run that ends in a failure still waits the hour (the client asked us to back off, or is down)', async () => {
+    const storage = memory();
+    await new EndstepMetagameSync({
+      storage,
+      fetch: api({ status: () => 503 }).fetch,
+      now: () => T0,
+    }).refresh();
+    expect(storage.value?.checkedAt).toBe(T0);
+    expect(storage.value?.startedAt).toBeUndefined();
+    const soon = new EndstepMetagameSync({
+      storage,
+      fetch: api().fetch,
+      now: () => T0 + RUN_INTERVAL_MS - 1,
+    });
+    expect(await soon.refresh()).toEqual({ status: 'skipped' });
   });
 
   it('ignores a corrupt cache and never throws from a failing storage', async () => {

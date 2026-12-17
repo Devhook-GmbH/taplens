@@ -47,6 +47,14 @@ Spy Combo. Riprodotto al 100 % (stessa percentuale) sul catalogo curato incluso 
    catalogo pubblicato sul nostro sito resta sotto 80 finché un'estensione supportata controlla 80).
 4. **Revisione della cache live** (`revision`, ora 2): un formato salvato da una revisione precedente
    viene riletto una volta; nel frattempo la copia salvata resta in uso.
+5. **Esecuzione interrotta** (aggiunta 2026-12-17, dopo la prima prova reale: cache vuota per un'ora).
+   Il limite orario era timbrato all'inizio dell'esecuzione (`checkedAt`): un service worker fermato a
+   metà (estensione ricaricata o aggiornata 1,2 s dopo l'installazione, browser chiuso) lasciava zero
+   formati e ogni richiesta successiva veniva saltata in silenzio per un'ora. Ora l'inizio è segnato
+   a parte (`startedAt`) e `checkedAt` solo quando l'esecuzione finisce, bene o con un errore (sito
+   giù, 429/503: il limite orario resta). Un'esecuzione mai finita si riprova al primo stimolo dopo
+   2 minuti (popup, game, fine match) e lo dice nel log (`metagame.live-updated … unfinished`). È l'unico caso
+   in cui le stesse richieste possono ripetersi entro l'ora: una lettura che non è mai arrivata.
 
 **Alternative scartate.**
 - **MTGGoldfish come fonte.** Esclusa da ADR-0019 (Terms of Use: uso "personal, non-commercial",

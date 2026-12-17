@@ -36,6 +36,11 @@ export const RUN_INTERVAL_MS = 60 * 60 * 1000;
 export const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 export const MAX_REQUESTS = 100;
 /**
+ * A run started this long ago and never finished (its service worker was stopped) may be tried again;
+ * long enough for a live run to end (two requests at a time, 10 s timeout each).
+ */
+export const RETRY_UNFINISHED_MS = 2 * 60 * 1000;
+/**
  * How a format's archetypes are built; an entry read by an older revision is read once more.
  * 2 = basic lands in signatures, every Commander deck by its commander(s) (ADR-0048).
  */
@@ -54,7 +59,10 @@ const EntrySchema = z.strictObject({
   archetypes: z.array(CatalogueArchetypeSchema).check(z.maxLength(MAX_CATALOGUE_ARCHETYPES_PER_FORMAT)),
 });
 export const LiveCacheSchema = z.strictObject({
+  /** When the last run that ended (well or in a failure) started: the hourly gate. */
   checkedAt: z.number().check(z.nonnegative()),
+  /** Set while a run is in progress; still there after a run that never ended. */
+  startedAt: z.optional(z.number().check(z.nonnegative())),
   formats: z.partialRecord(FormatSchema, EntrySchema),
 });
 export type LiveCache = z.infer<typeof LiveCacheSchema>;
@@ -66,7 +74,13 @@ export interface LiveStorage {
 
 export type LiveRefreshResult =
   | { readonly status: 'skipped' }
-  | { readonly status: 'done'; readonly updated: readonly FormatName[]; readonly pending: number }
+  | {
+      readonly status: 'done';
+      readonly updated: readonly FormatName[];
+      readonly pending: number;
+      /** The previous run never ended (its service worker was stopped): this one took over. */
+      readonly unfinished?: true;
+    }
   | { readonly status: 'failed'; readonly reason: 'network' | 'http' | 'rate-limited' | 'invalid' };
 
 export interface EndstepMetagameDeps {
@@ -125,13 +139,34 @@ export class EndstepMetagameSync {
   }
 
   private async run(force: boolean): Promise<LiveRefreshResult> {
-    const cache = (await this.read()) ?? { checkedAt: 0, formats: {} };
+    const { startedAt, ...cache } = (await this.read()) ?? { checkedAt: 0, formats: {} };
     const now = this.now();
-    if (!force && now - cache.checkedAt < RUN_INTERVAL_MS && now >= cache.checkedAt)
+    const within = (at: number | undefined, ms: number) => at !== undefined && now - at < ms && now >= at;
+    if (!force && (within(cache.checkedAt, RUN_INTERVAL_MS) || within(startedAt, RETRY_UNFINISHED_MS)))
       return { status: 'skipped' };
-    let state: LiveCache = { ...cache, checkedAt: now };
-    await this.write(state); // a failing site is asked again in an hour, not at every wake-up
+    // Marked started, not checked: a run that ends, well or in a failure (the site down or asking us to
+    // back off), waits the hour; one the service worker never finishes (extension reloaded or updated,
+    // browser closed) is tried again after RETRY_UNFINISHED_MS instead of leaving nothing for an hour.
+    let state: LiveCache = { ...cache, startedAt: now };
+    await this.write(state);
+    try {
+      const result = await this.fetchStale(now, cache, (next) => {
+        state = next(state);
+        return this.write(state); // progress survives the service worker going to sleep
+      });
+      return startedAt === undefined ? result : { ...result, unfinished: true };
+    } finally {
+      const { startedAt: _started, ...finished } = state;
+      await this.write({ ...finished, checkedAt: now });
+    }
+  }
 
+  /** Reads the formats changed on the client (or old, or of an older revision) into the cache. */
+  private async fetchStale(
+    now: number,
+    cache: Pick<LiveCache, 'formats'>,
+    save: (next: (state: LiveCache) => LiveCache) => Promise<void>,
+  ): Promise<Extract<LiveRefreshResult, { status: 'done' }>> {
     let budget = MAX_REQUESTS;
     const formats = liveFormats(await this.get(METAGAME_API.formats));
     budget--;
@@ -173,7 +208,7 @@ export class EndstepMetagameSync {
       const rest = refs.slice(listed.length).map((ref) => ({ ...ref, signature: [] }));
       const archetypes = toCatalogueArchetypes(format.format, [...withCards, ...rest]);
       if (archetypes.length < 3) continue; // unusable: the last good copy (or the catalogue) stays
-      state = {
+      await save((state) => ({
         ...state,
         formats: {
           ...state.formats,
@@ -185,8 +220,7 @@ export class EndstepMetagameSync {
             archetypes,
           },
         },
-      };
-      await this.write(state); // progress survives the service worker going to sleep
+      }));
       updated.push(format.format);
     }
     return { status: 'done', updated, pending: stale.length - index };

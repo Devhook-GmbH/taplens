@@ -194,7 +194,8 @@ export default defineBackground({
             await logger.log(
               'info',
               'metagame.live-updated',
-              `formats=${result.updated.join(',')} pending=${result.pending}`,
+              // unfinished: the previous run was interrupted (its service worker stopped) and read again.
+              `formats=${result.updated.join(',')} pending=${result.pending}${result.unfinished ? ' unfinished' : ''}`,
             );
         })
         .catch(() => undefined);
