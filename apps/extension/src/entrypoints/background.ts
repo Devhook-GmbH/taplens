@@ -13,6 +13,8 @@ import {
   MetagameClassifier,
   parseBackup,
   parseCustomArchetypes,
+  removeCustomArchetype,
+  renameCustomArchetype,
   telemetryEventsFor,
 } from '@taplens/shared';
 import { CONTRACT_VERSION } from '@taplens/shared/endstep';
@@ -56,6 +58,7 @@ import { StorageFullError } from '../lib/errors';
 import { normalizeMatchNote } from '../lib/match-note';
 import { onMessage } from '../lib/messaging';
 import { CatalogueSync, loadBundledCatalogue } from '../lib/metagame/catalogue-sync';
+import { releaseCustomArchetype } from '../lib/metagame/custom-archetype-service';
 import { EndstepMetagameSync } from '../lib/metagame/endstep-metagame-sync';
 import { isFirefox } from '../lib/platform';
 import {
@@ -254,6 +257,28 @@ export default defineBackground({
       if (!result.ok) return null;
       if (result.list.length > current.length) await customArchetypes.setValue(result.list);
       return result.archetype;
+    });
+    onMessage('archetypes:rename-custom', async ({ data }) => {
+      const current = await readCustom();
+      const format = current.find((a) => a.id === data?.id)?.format;
+      if (typeof data?.id !== 'string' || typeof data.name !== 'string' || !format)
+        return { ok: false, reason: 'missing' as const };
+      const result = renameCustomArchetype(
+        current,
+        { id: data.id, name: data.name.slice(0, 500) },
+        { catalogue: catalogueArchetypes((await catalogueInUse()).catalogue, format) },
+      );
+      if (!result.ok) return result;
+      await customArchetypes.setValue(result.list);
+      return { ok: true };
+    });
+    onMessage('archetypes:delete-custom', async ({ data }) => {
+      if (typeof data !== 'string') return;
+      // Matches and guides first: the name goes last, so no match is ever left with an unnamed id.
+      const released = await releaseCustomArchetype(data, { matches, guides, live: liveSwaps });
+      if (released.matches.length > 0) changed('matches', released.matches);
+      if (released.guides.length > 0) changed('guides', released.guides);
+      await customArchetypes.setValue(removeCustomArchetype(await readCustom(), data));
     });
     onMessage('metagame:catalogue', async ({ sender }) => {
       // Extension pages (popup, dashboard) may trigger the daily check of our site; the overlay, which

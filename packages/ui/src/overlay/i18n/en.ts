@@ -31,6 +31,7 @@ export const en = {
   otherArchetypeHint: 'Off-meta or not listed',
   nameDeck: 'Or name this deck',
   nameDeckSave: 'Save',
+  deckName: 'Deck name',
   confirmSaved: 'Saved: {archetype}',
   deckColumn: 'My deck',
   opponentColumn: 'Opponent',

@@ -83,6 +83,12 @@ export const it: ExtensionMessages = {
     byArchetype: 'Winrate per archetipo avversario',
     unknownArchetype: 'Non confermato',
     otherArchetype: 'Altro (fuori meta)',
+    customTitle: 'Nomi dei mazzi avversari',
+    customHint: 'I nomi dati ai mazzi avversari non in elenco. Solo su questo dispositivo.',
+    customEmpty: 'Ancora nessuno: durante un match scegli «Altro…» come avversario.',
+    customTaken: 'Un altro mazzo di questo formato ha già questo nome.',
+    customDeleteAsk:
+      'Eliminare «{name}»? Le sue {n} partite passano ad Altro; le sue guide vengono eliminate.',
     showTable: 'Mostra come tabella',
     record: '{wins}–{losses}–{draws}',
     matchesCount: '{n} partite',

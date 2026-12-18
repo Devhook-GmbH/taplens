@@ -10,7 +10,7 @@ import {
   summarizePerformance,
 } from '@taplens/shared';
 import { interpolate, LOCALE_NAMES, LOCALE_TAGS, LOCALES, type Locale } from '@taplens/shared/i18n';
-import { isOtherArchetype } from '@taplens/shared/other-archetype';
+import { isCustomArchetype, isOtherArchetype } from '@taplens/shared/other-archetype';
 import { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { DeckImportDialog } from '../../components/DeckImportDialog';
 import { Select } from '../../components/Select';
@@ -19,8 +19,10 @@ import type { BuildState } from '../../lib/build-check';
 import type { DeckImportInput, DeckImportResult } from '../../lib/decks/deck-service';
 import { type LanguagePreference, useLocale } from '../../lib/i18n';
 import type { BackupImportResult } from '../../lib/messaging';
+import { customArchetypesOf } from '../../lib/metagame/use-archetypes';
 import { type ThemePort, useDocumentTheme } from '../../lib/theme';
 import { extensionMessages } from '../../locales';
+import { type CustomArchetypesApi, CustomArchetypesSection } from './CustomArchetypesSection';
 import { type DecksApi, DecksPanel } from './DecksPanel';
 import { FilterBar, formatLabel } from './FilterBar';
 import { type GuidesApi, GuidesPanel } from './GuidesPanel';
@@ -38,6 +40,11 @@ export interface DashboardApi extends GuidesApi, DecksApi, MatchesApi {
   analyzeDeck?(text: string): Promise<DeckTextAnalysis>;
   exportBackup(): Promise<Backup>;
   importBackup(text: string): Promise<BackupImportResult>;
+  /**
+   * The player's own opponent deck names (ADR-0055), managed in Settings; optional: without them,
+   * no section. Read again after a change, so every name on the page follows.
+   */
+  customArchetypes?: CustomArchetypesApi & { list(): Promise<unknown> };
 }
 
 type Load =
@@ -71,7 +78,7 @@ export const Dashboard = ({
   api,
   language,
   languages,
-  archetypes = [],
+  archetypes: loaded = [],
   about,
   theme: themePort,
   account,
@@ -122,6 +129,12 @@ export const Dashboard = ({
   );
 
   const [load, setLoad] = useState<Load>({ status: 'loading' });
+  // The deck names as read again after a change in Settings (ADR-0055); null = as loaded.
+  const [custom, setCustom] = useState<readonly Archetype[] | null>(null);
+  const archetypes = useMemo(
+    () => (custom ? [...loaded.filter((a) => !isCustomArchetype(a.id)), ...custom] : loaded),
+    [loaded, custom],
+  );
   const [buildState, setBuildState] = useState<BuildState>('same');
   useEffect(() => {
     if (!build) return;
@@ -149,6 +162,7 @@ export const Dashboard = ({
     appearance: useId(),
     language: useId(),
     privacy: useId(),
+    custom: useId(),
   };
 
   const refresh = useCallback(async () => {
@@ -311,6 +325,20 @@ export const Dashboard = ({
         </h2>
         <TelemetrySwitch label={popupStrings.telemetry} hint={popupStrings.telemetryHint} />
       </section>
+      {api.customArchetypes && (
+        <CustomArchetypesSection
+          s={s}
+          headingId={ids.custom}
+          archetypes={archetypes}
+          matches={all}
+          api={api.customArchetypes}
+          onChanged={async () => {
+            const list = await api.customArchetypes?.list().catch(() => null);
+            if (list) setCustom(customArchetypesOf(list));
+            await refresh();
+          }}
+        />
+      )}
       {account?.(locale, popupStrings.account)}
       <section aria-labelledby={ids.data} className={`${card} space-y-3`}>
         <h2 id={ids.data} className="font-display text-base font-semibold text-ink-50">

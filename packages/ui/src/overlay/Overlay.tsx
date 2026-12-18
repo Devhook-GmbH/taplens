@@ -4,6 +4,7 @@ import { MAX_CUSTOM_ARCHETYPE_NAME, OTHER_ARCHETYPE_ID } from '@taplens/shared/o
 import {
   type KeyboardEvent,
   type ReactNode,
+  type RefObject,
   useCallback,
   useEffect,
   useId,
@@ -48,6 +49,8 @@ export interface OverlayProps {
   readonly onNameArchetype?: (name: string) => void;
   /** The player corrected the archetype during the match (`null` = back to the estimate). */
   readonly onOverrideArchetype?: (archetypeId: string | null) => void;
+  /** The player named an unlisted opponent deck during the match ("Other…", ADR-0055). */
+  readonly onNameOverride?: (name: string) => void;
 }
 
 const cx = (...classes: Array<string | false | undefined>) => classes.filter(Boolean).join(' ');
@@ -98,6 +101,7 @@ export const Overlay = ({
   onDismissConfirm,
   onNameArchetype,
   onOverrideArchetype,
+  onNameOverride,
 }: OverlayProps) => {
   const [collapsedState, setCollapsedState] = useState(defaultCollapsed);
   const collapsed = collapsedProp ?? collapsedState;
@@ -507,6 +511,7 @@ export const Overlay = ({
                   labels={labels}
                   percent={percent}
                   onOverride={onOverrideArchetype}
+                  onName={onNameOverride}
                 />
               </Column>
             </div>
@@ -893,6 +898,7 @@ const ArchetypeSelect = ({
   placeholder,
   className,
   onChange,
+  selectRef,
 }: {
   value: string;
   options: ReadonlyArray<{ readonly id: string; readonly name: string }>;
@@ -900,6 +906,7 @@ const ArchetypeSelect = ({
   placeholder: string;
   className: string;
   onChange: (id: string) => void;
+  selectRef?: RefObject<HTMLSelectElement | null>;
 }) => {
   const id = useId();
   return (
@@ -908,6 +915,7 @@ const ArchetypeSelect = ({
         {label}
       </label>
       <select
+        ref={selectRef}
         id={id}
         value={value}
         onChange={(event) => onChange(event.target.value)}
@@ -924,18 +932,26 @@ const ArchetypeSelect = ({
   );
 };
 
+const focusField = (element: HTMLElement | null) => element?.focus({ preventScroll: true });
+
 /** Names an unlisted deck after a match (ADR-0045): kept on the device, offered again in that format. */
 const NameDeckForm = ({
   labels,
   suggested,
   onName,
+  label = labels.nameDeck,
+  field = 'min-h-11 rounded-xl border border-ink-50/10 bg-ink-800 px-3 text-sm',
+  onCancel,
 }: {
   labels: OverlayLabels;
   suggested: string | undefined;
   onName: (name: string) => void;
+  label?: string;
+  field?: string;
+  /** In game: the field takes the focus, and Escape gives the picker back. */
+  onCancel?: () => void;
 }) => {
   const id = useId();
-  const field = 'min-h-11 rounded-xl border border-ink-50/10 bg-ink-800 px-3 text-sm';
   return (
     <form
       className="flex gap-1.5"
@@ -946,14 +962,21 @@ const NameDeckForm = ({
       }}
     >
       <label htmlFor={id} className="sr-only">
-        {labels.nameDeck}
+        {label}
       </label>
       <input
         id={id}
         name="name"
         defaultValue={suggested}
         maxLength={MAX_CUSTOM_ARCHETYPE_NAME}
-        placeholder={labels.nameDeck}
+        placeholder={label}
+        ref={onCancel && focusField}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape' && onCancel) {
+            event.stopPropagation();
+            onCancel();
+          }
+        }}
         autoComplete="off"
         className={cx(field, 'min-w-0 flex-1 text-ink-100 placeholder:text-ink-300', ring)}
       />
@@ -972,10 +995,25 @@ const OpponentColumn = ({
   labels,
   percent,
   onOverride,
-}: PanelProps & { onOverride: ((id: string | null) => void) | undefined }) => {
+  onName,
+}: PanelProps & {
+  onOverride: ((id: string | null) => void) | undefined;
+  onName: ((name: string) => void) | undefined;
+}) => {
   const [top, ...rest] = model.archetypes;
   const override = model.archetypeOverride;
-  const options = model.archetypeOptions ?? [];
+  // "Other…" (ADR-0055) is always the last choice; '+' is never an archetype id.
+  const [naming, setNaming] = useState(false);
+  const picker = useRef<HTMLSelectElement>(null);
+  // The field goes (saved or Esc): the focus lands back on the picker.
+  const stopNaming = () => {
+    setNaming(false);
+    picker.current?.focus();
+  };
+  const options = [
+    ...(model.archetypeOptions ?? []),
+    ...(onName ? [{ id: '+', name: `${labels.otherArchetype}…` }] : []),
+  ];
   const likely = override?.name ?? top?.name;
   return (
     <>
@@ -1007,12 +1045,31 @@ const OpponentColumn = ({
       {onOverride && options.length > 0 && (
         <div className="mt-1.5 flex items-center gap-2">
           <ArchetypeSelect
-            value={override?.id ?? ''}
+            selectRef={picker}
+            value={naming ? '+' : (override?.id ?? '')}
             options={options}
             label={labels.overrideLabel}
             placeholder={labels.overrideAuto}
             className="h-7 flex-1 rounded-md px-1.5 text-xs text-ink-50 pointer-coarse:min-h-11"
-            onChange={(id) => onOverride(id || null)}
+            onChange={(id) => {
+              setNaming(id === '+');
+              if (id !== '+') onOverride(id || null);
+            }}
+          />
+        </div>
+      )}
+      {naming && onName && (
+        <div className="mt-1.5">
+          <NameDeckForm
+            labels={labels}
+            suggested={undefined}
+            label={labels.deckName}
+            field="h-7 rounded-md border border-ink-50/10 bg-ink-800 px-1.5 text-xs pointer-coarse:min-h-11"
+            onName={(name) => {
+              stopNaming();
+              onName(name);
+            }}
+            onCancel={stopNaming}
           />
         </div>
       )}

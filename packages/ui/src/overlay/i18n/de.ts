@@ -32,6 +32,7 @@ export const de: OverlayLabels = {
   otherArchetypeHint: 'Off-Meta oder nicht gelistet',
   nameDeck: 'Oder dem Deck einen Namen geben',
   nameDeckSave: 'Speichern',
+  deckName: 'Deckname',
   confirmSaved: 'Gespeichert: {archetype}',
   deckColumn: 'Mein Deck',
   opponentColumn: 'Gegner',

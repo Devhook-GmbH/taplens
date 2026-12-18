@@ -76,12 +76,14 @@ const setup = (
     theme = themePort(),
     lang = language,
     update,
+    custom,
   }: {
     failFirstLoad?: boolean;
     view?: string;
     theme?: ReturnType<typeof themePort>;
     lang?: LanguagePreference;
     update?: { version: string; url: string };
+    custom?: Array<{ id: string; name: string; format: string }>;
   } = {},
 ) => {
   if (view) history.replaceState(null, '', `#${view}`);
@@ -92,6 +94,7 @@ const setup = (
     return copy;
   });
   let decks = [deck];
+  let names = custom ?? [];
   const api: DashboardApi = {
     listMatches: vi.fn(async () => {
       if (failNext) {
@@ -138,6 +141,26 @@ const setup = (
         ? ({ ok: true, matches: 3, decks: 1, skipped: 1 } as const)
         : ({ ok: false, reason: 'not-a-backup' } as const),
     ),
+    ...(custom
+      ? {
+          // Like the background (ADR-0055): rename in place, delete moves the matches to "Other".
+          customArchetypes: {
+            list: vi.fn(async () => names),
+            renameCustomArchetype: vi.fn(async ({ id: target, name }: { id: string; name: string }) => {
+              if (names.some((a) => a.id !== target && a.name.toLowerCase() === name.trim().toLowerCase()))
+                return { ok: false, reason: 'taken' };
+              names = names.map((a) => (a.id === target ? { ...a, name: name.trim() } : a));
+              return { ok: true };
+            }),
+            deleteCustomArchetype: vi.fn(async (target: string) => {
+              names = names.filter((a) => a.id !== target);
+              stored = stored.map((m) =>
+                m.opponentArchetypeId === target ? { ...m, opponentArchetypeId: 'other' } : m,
+              );
+            }),
+          },
+        }
+      : {}),
   };
   render(
     <Dashboard
@@ -150,6 +173,7 @@ const setup = (
       archetypes={[
         { id: 'pauper-affinity', name: 'Affinity', format: 'pauper', signature: [] },
         { id: 'pauper-dimir-terror', name: 'Dimir Terror', format: 'pauper', signature: [] },
+        ...(custom ?? []).map((a) => ({ ...a, format: a.format as 'pauper', signature: [] })),
       ]}
     />,
   );
@@ -536,5 +560,65 @@ describe('<Dashboard /> data and settings', () => {
     );
     await user.upload(input, new File(['{"hello":1}'], 'other.json', { type: 'application/json' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('This file is not a TapLens backup.');
+  });
+});
+
+describe('opponent deck names in Settings (ADR-0055)', () => {
+  const RAMP = 'custom:pauper:ramp0001';
+  const custom = () => [
+    { id: RAMP, name: 'Wildfire Ramp', format: 'pauper' },
+    { id: 'custom:pauper:poxx0001', name: 'Pox', format: 'pauper' },
+  ];
+  const section = () => screen.getByRole('region', { name: 'Opponent deck names' });
+
+  it('renames a name everywhere; a name another deck of the format has is refused', async () => {
+    const user = userEvent.setup();
+    const { api } = setup([match(1, { opponentArchetypeId: RAMP })], { view: 'settings', custom: custom() });
+    await within(section()).findByText('Wildfire Ramp');
+    expect(within(section()).getByText('Pauper · 1 matches')).toBeInTheDocument();
+    await user.click(within(section()).getByRole('button', { name: 'Rename: Wildfire Ramp' }));
+    const field = within(section()).getByRole('textbox', { name: 'Deck name' });
+    expect(field).toHaveFocus();
+    await user.clear(field);
+    await user.type(field, 'pox{Enter}');
+    expect(await within(section()).findByRole('alert')).toHaveTextContent(
+      'Another deck of this format already has this name.',
+    );
+    await user.clear(field);
+    await user.type(field, 'Ugin Ramp{Enter}');
+    expect(await within(section()).findByText('Ugin Ramp')).toBeInTheDocument();
+    expect(api.customArchetypes?.renameCustomArchetype).toHaveBeenLastCalledWith({
+      id: RAMP,
+      name: 'Ugin Ramp',
+    });
+    await waitFor(() =>
+      expect(within(section()).getByRole('button', { name: 'Rename: Ugin Ramp' })).toHaveFocus(),
+    );
+  });
+
+  it('deletes a name only after confirming; Cancel keeps it', async () => {
+    const user = userEvent.setup();
+    const { api } = setup([match(1, { opponentArchetypeId: RAMP })], { view: 'settings', custom: custom() });
+    await within(section()).findByText('Wildfire Ramp');
+    await user.click(within(section()).getByRole('button', { name: 'Delete: Wildfire Ramp' }));
+    const ask = within(section()).getByRole('group', { name: 'Delete: Wildfire Ramp' });
+    expect(ask).toHaveTextContent('Its 1 matches move to Other');
+    await user.click(within(ask).getByRole('button', { name: 'Cancel' }));
+    expect(api.customArchetypes?.deleteCustomArchetype).not.toHaveBeenCalled();
+    await user.click(within(section()).getByRole('button', { name: 'Delete: Wildfire Ramp' }));
+    await user.click(
+      within(within(section()).getByRole('group', { name: 'Delete: Wildfire Ramp' })).getByRole('button', {
+        name: 'Delete',
+      }),
+    );
+    await waitFor(() => expect(within(section()).queryByText('Wildfire Ramp')).not.toBeInTheDocument());
+    expect(api.customArchetypes?.deleteCustomArchetype).toHaveBeenCalledWith(RAMP);
+    expect(screen.getByRole('heading', { name: 'Opponent deck names' })).toHaveFocus();
+    expect(within(section()).getByText('Pox')).toBeInTheDocument();
+  });
+
+  it('says how to add one when there is none', async () => {
+    setup(undefined, { view: 'settings', custom: [] });
+    expect(await within(section()).findByText(/pick “Other…” as the opponent/)).toBeInTheDocument();
   });
 });

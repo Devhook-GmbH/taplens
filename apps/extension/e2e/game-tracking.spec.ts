@@ -435,6 +435,27 @@ test.describe('match tracking on the game client (ADR-0015)', () => {
         const named = await rpc<Array<{ id: string; name: string }>>(popup, 'archetypes:custom');
         expect(named.res).toEqual([expect.objectContaining({ name: 'Jund Burn Tribal', format: 'modern' })]);
         expect(named.res?.[0]?.id).not.toMatch(/jund|burn|tribal/i);
+        // Managed in Settings (ADR-0055): renamed in place, then deleted, its match going to "Other".
+        await dashboard.goto(`chrome-extension://${extensionId}/dashboard.html#settings`);
+        const names = dashboard.getByRole('region', { name: 'Opponent deck names' });
+        await expect(names).toContainText('Modern · 1 matches');
+        await names.getByRole('button', { name: 'Rename: Jund Burn Tribal' }).click();
+        await names.getByRole('textbox', { name: 'Deck name' }).fill('Jund Burn');
+        await names.getByRole('button', { name: 'Save' }).click();
+        await expect(names.getByRole('button', { name: 'Rename: Jund Burn' })).toBeFocused();
+        expect((await rpc<Array<{ name: string }>>(popup, 'archetypes:custom')).res).toEqual([
+          expect.objectContaining({ id: named.res?.[0]?.id, name: 'Jund Burn' }),
+        ]);
+        await names.getByRole('button', { name: 'Delete: Jund Burn' }).click();
+        await names
+          .getByRole('group', { name: 'Delete: Jund Burn' })
+          .getByRole('button', { name: 'Delete' })
+          .click();
+        await expect(names).toContainText('None yet');
+        expect((await rpc<unknown[]>(popup, 'archetypes:custom')).res).toEqual([]);
+        await expect
+          .poll(async () => (await rpc<Array<{ opponentArchetypeId?: string }>>(popup, 'matches:list')).res)
+          .toEqual([expect.objectContaining({ opponentArchetypeId: 'other' })]);
       }
       // Only a real answer naming a known archetype feeds the community data (opted in above).
       await dashboard.waitForTimeout(1_000);

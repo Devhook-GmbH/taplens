@@ -101,6 +101,13 @@ export const forgetLiveSwap = async (matchId: string, storage: LiveSwapStorage):
     await storage.setValue(kept.filter((e) => e.matchId !== matchId));
 };
 
+/** A deck name was deleted (ADR-0055): its live entries would name an archetype that is gone. */
+export const forgetLiveSwapsOf = async (archetypeId: string, storage: LiveSwapStorage): Promise<void> => {
+  const kept = await readLive(storage);
+  if (kept.some((e) => e.opponentArchetypeId === archetypeId))
+    await storage.setValue(kept.filter((e) => e.opponentArchetypeId !== archetypeId));
+};
+
 /** A live entry as the match in progress it stands for (until that match is saved under its id). */
 export const liveSwapMatch = (entry: StoredLiveSwap): Match => ({
   id: entry.matchId,

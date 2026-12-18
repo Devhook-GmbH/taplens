@@ -107,6 +107,13 @@ interface ProtocolMap {
     name: string;
     format: Format;
   } | null;
+  /** Renames one of them (ADR-0055); never into a name another archetype of its format has. */
+  'archetypes:rename-custom'(input: { id: string; name: string }): {
+    ok: boolean;
+    reason?: 'empty' | 'missing' | 'taken';
+  };
+  /** Deletes one of them (ADR-0055): its matches move to "Other", its guides are deleted. */
+  'archetypes:delete-custom'(id: string): void;
   'backup:export'(): Backup;
   'backup:import'(text: string): BackupImportResult;
   'stats:summary'(): StatsSummary;

@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react';
  * background validates the list on read; this only keeps well-formed entries, without Zod (pages'
  * bundle budget).
  */
-const customArchetypesOf = (raw: unknown): Archetype[] =>
+export const customArchetypesOf = (raw: unknown): Archetype[] =>
   (Array.isArray(raw) ? raw : []).flatMap((a: { id?: unknown; name?: unknown; format?: unknown } | null) =>
     typeof a?.id === 'string' && isCustomArchetype(a.id) && typeof a.name === 'string' && isFormat(a.format)
       ? [{ id: a.id, name: a.name.slice(0, 80), format: a.format, signature: [] }]

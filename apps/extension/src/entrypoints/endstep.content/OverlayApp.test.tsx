@@ -579,6 +579,73 @@ describe('<OverlayApp />', () => {
     expect(screen.getByText('Set by you')).toBeInTheDocument();
     expect(screen.getAllByText('Jund Lands').length).toBeGreaterThan(1);
   });
+  it('"Other…" in game names an unlisted deck and sets it as this match’s archetype (ADR-0055)', async () => {
+    const user = userEvent.setup();
+    const custom = customPort();
+    const choose = vi.fn();
+    const store = { current: null, subscribe: () => () => undefined };
+    render(
+      <OverlayApp
+        game={
+          gameStore({
+            matchId: MATCH_ID,
+            gameNumber: 1,
+            onThePlay: true,
+            phase: 'playing',
+            opponentCards: ['Mountain'],
+            format: 'modern',
+            ownCards: [],
+          }).store
+        }
+        catalogue={catalogue}
+        customArchetypes={custom}
+        confirmation={{ store, confirm: vi.fn(), dismiss: vi.fn(), choose }}
+        language={languagePort().port}
+        languages={['en-US']}
+        preference={preference()}
+      />,
+    );
+    const picker = await screen.findByRole('combobox', { name: 'Set the archetype' });
+    await user.selectOptions(picker, 'Other…');
+    // Escape gives the picker back, nothing saved.
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('textbox', { name: 'Deck name' })).not.toBeInTheDocument();
+    await user.selectOptions(picker, 'Other…');
+    const field = screen.getByRole('textbox', { name: 'Deck name' });
+    expect(field).toHaveFocus();
+    await user.type(field, 'Wildfire Ramp{Enter}');
+    expect(custom.add).toHaveBeenCalledWith('Wildfire Ramp', 'modern', undefined);
+    await waitFor(() => expect(choose).toHaveBeenCalledWith('custom:modern:n10000'));
+    expect(screen.getByText('Set by you')).toBeInTheDocument();
+    expect(picker).toHaveValue('custom:modern:n10000');
+    expect(within(picker).getByRole('option', { name: 'Wildfire Ramp' })).toBeInTheDocument();
+  });
+
+  it('"Other…" is offered even when the catalogue lists nothing for the format', async () => {
+    render(
+      <OverlayApp
+        game={
+          gameStore({
+            matchId: MATCH_ID,
+            gameNumber: 1,
+            onThePlay: true,
+            phase: 'playing',
+            opponentCards: ['Mountain'],
+            format: 'modern',
+            ownCards: [],
+          }).store
+        }
+        catalogue={{ load: async () => ({ ...(await catalogue.load()), formats: {} }) }}
+        customArchetypes={customPort()}
+        language={languagePort().port}
+        languages={['en-US']}
+        preference={preference()}
+      />,
+    );
+    const picker = await screen.findByRole('combobox', { name: 'Set the archetype' });
+    expect(within(picker).getByRole('option', { name: 'Other…' })).toBeInTheDocument();
+  });
+
   const flush = () => act(async () => undefined);
 
   it('opens a collapsed overlay for the post-match question, confirms the answer, then folds it back (ADR-0033, ADR-0035)', async () => {

@@ -7,7 +7,7 @@ import {
   MetagameClassifier,
 } from '@taplens/shared';
 import { formatDisplayName } from '@taplens/shared/formats';
-import { commanderDeckName } from '@taplens/shared/other-archetype';
+import { commanderDeckName, isCustomArchetype } from '@taplens/shared/other-archetype';
 import {
   Overlay,
   type OverlayPosition,
@@ -521,6 +521,19 @@ export const OverlayApp = ({
     }
   }, [opening, collapsed]);
 
+  /**
+   * A deck name the player typed (ADR-0045, ADR-0055): the archetype it stands for, a new name added
+   * to this format's list here at once (the catalogue's are already there), or null = not saved.
+   */
+  const nameDeck = (name: string, format: string, matchId?: string) =>
+    Promise.resolve()
+      .then(() => customArchetypes?.add(name, format, matchId) ?? null)
+      .then((named) => {
+        if (named && isCustomArchetype(named.id))
+          setCustom((list) => [...list.filter((a) => a.id !== named.id), named]);
+        return named;
+      });
+
   /** Saves the post-match answer; "Saved" is shown at once and withdrawn if the save failed. */
   const answer = (id: string, name: string) => {
     const saving = pending && { matchId: pending.matchId, id, name };
@@ -552,14 +565,22 @@ export const OverlayApp = ({
         {...(customArchetypes
           ? {
               onNameArchetype: (name: string) =>
-                void Promise.resolve()
-                  .then(() => customArchetypes.add(name, pending?.format ?? 'other', pending?.matchId))
+                void nameDeck(name, pending?.format ?? 'other', pending?.matchId)
+                  .then((named) => named && answer(named.id, named.name))
+                  .catch(fail('name-archetype')),
+              // "Other…" in game (ADR-0055): named in the match's format, then set as its archetype,
+              // so this match's sideboarding is remembered under that name.
+              onNameOverride: (name: string) =>
+                void nameDeck(
+                  name,
+                  (current?.format !== 'other' && current?.format) || scope.format || 'other',
+                )
                   .then((named) => {
                     if (!named) return;
-                    setCustom((list) => [...list.filter((a) => a.id !== named.id), named]);
-                    answer(named.id, named.name);
+                    setOverride(named.id);
+                    confirmation?.choose?.(named.id);
                   })
-                  .catch(fail('name-archetype')),
+                  .catch(fail('name-override')),
             }
           : {})}
         onOverrideArchetype={(id) => {

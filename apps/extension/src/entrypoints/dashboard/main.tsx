@@ -34,6 +34,11 @@ const api: DashboardApi = {
   setMatchDeck: (input) => sendMessage('match:set-deck', input),
   setMatchNote: (input) => sendMessage('match:set-note', input),
   renameDeck: (input) => sendMessage('deck:rename', input),
+  customArchetypes: {
+    list: () => sendMessage('archetypes:custom', undefined),
+    renameCustomArchetype: (input) => sendMessage('archetypes:rename-custom', input),
+    deleteCustomArchetype: (id) => sendMessage('archetypes:delete-custom', id),
+  },
   setRevisionRemoved: (input) => sendMessage('deck:revision-set-removed', input),
 };
 

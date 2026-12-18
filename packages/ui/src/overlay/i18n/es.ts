@@ -32,6 +32,7 @@ export const es: OverlayLabels = {
   otherArchetypeHint: 'Fuera del meta o no listado',
   nameDeck: 'O ponle nombre al mazo',
   nameDeckSave: 'Guardar',
+  deckName: 'Nombre del mazo',
   confirmSaved: 'Guardado: {archetype}',
   deckColumn: 'Mi mazo',
   opponentColumn: 'Rival',
