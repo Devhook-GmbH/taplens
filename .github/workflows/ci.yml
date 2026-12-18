@@ -184,8 +184,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # commitlint needs the PR base commit; full history is small for this repository.
-          fetch-depth: ${{ github.event_name == 'pull_request' && 0 || 1 }}
+          # commitlint needs the PR base commit; full history is small for this repository. Quoted:
+          # a bare 0 is falsy in expressions, so `&& 0 || 1` always gave a shallow clone.
+          fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
       - uses: ./.github/actions/setup
       - run: pnpm exec biome ci --error-on-warnings .
       - name: Conventional commits (PR range)
