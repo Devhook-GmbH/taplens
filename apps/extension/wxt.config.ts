@@ -88,7 +88,11 @@ export default defineConfig({
     // (WXT_* are compiled into the bundle anyway, so they are public by design), then audit the
     // archive: every file a reviewer needs, nothing local or unrelated.
     'zip:sources:start': () => {
-      const env = Object.keys(ExtensionEnvSchema.shape).map((key) => `${key}=${process.env[key] ?? ''}`);
+      // Single-quoted: `set -a; . amo-build.env` (BUILD-FROM-SOURCE.md) must survive spaces (company name).
+      const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
+      const env = Object.keys(ExtensionEnvSchema.shape).map(
+        (key) => `${key}=${quote(process.env[key] ?? '')}`,
+      );
       writeFileSync(
         buildEnvPath,
         `# Public build values of this release (compiled into the bundle). Load into the environment to rebuild.\n${env.join('\n')}\n`,

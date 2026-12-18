@@ -25,7 +25,7 @@ The output is in `apps/extension/.output/firefox-mv3/`. It is the content of the
 package `taplens-<version>-firefox.zip`.
 
 `apps/extension/amo-build.env` holds the public build values of this exact release: site URL, API
-base URL, Supabase URL and publishable key, bug-report URL, add-on id and feature flag. They are
+base URL, Supabase URL and publishable key, publisher name and URL, add-on id and feature flag. They are
 compiled into the bundle by design and none of them is a secret. The build reads them from the
 environment, as the release workflow does.
 

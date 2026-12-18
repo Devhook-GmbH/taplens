@@ -6,6 +6,10 @@
 @import "@taplens/ui/adaptive-theme.css";
 @source "../";
 @source "../../../../packages/ui/src";
+/* Never tests: WXT leaves them out of the AMO source archive, so a class-like word in a test
+   (`const { container } = render(…)`) would make the CI build differ from the reviewer's rebuild. */
+@source not "../**/*.test.{ts,tsx}";
+@source not "../../../../packages/ui/src/**/*.test.{ts,tsx}";
 
 @layer base {
   html {
