@@ -1,6 +1,6 @@
 import { formatDisplayName } from '@taplens/shared/formats';
 import { interpolate, LOCALE_TAGS, type Locale } from '@taplens/shared/i18n';
-import { OTHER_ARCHETYPE_ID } from '@taplens/shared/other-archetype';
+import { MAX_CUSTOM_ARCHETYPE_NAME, OTHER_ARCHETYPE_ID } from '@taplens/shared/other-archetype';
 import {
   type KeyboardEvent,
   type ReactNode,
@@ -44,6 +44,8 @@ export interface OverlayProps {
   readonly onConfirmArchetype?: (archetypeId: string) => void;
   /** The player skipped the post-match question. */
   readonly onDismissConfirm?: () => void;
+  /** The player named the opponent's unlisted deck in the post-match question (ADR-0045). */
+  readonly onNameArchetype?: (name: string) => void;
   /** The player corrected the archetype during the match (`null` = back to the estimate). */
   readonly onOverrideArchetype?: (archetypeId: string | null) => void;
 }
@@ -94,6 +96,7 @@ export const Overlay = ({
   onOpenDashboard,
   onConfirmArchetype,
   onDismissConfirm,
+  onNameArchetype,
   onOverrideArchetype,
 }: OverlayProps) => {
   const [collapsedState, setCollapsedState] = useState(defaultCollapsed);
@@ -440,6 +443,13 @@ export const Overlay = ({
                   <span>{labels.otherArchetype}</span>
                   <span className="text-xs text-ink-300">{labels.otherArchetypeHint}</span>
                 </button>
+                {onNameArchetype && (
+                  <NameDeckForm
+                    labels={labels}
+                    suggested={model.confirm.suggestedName}
+                    onName={onNameArchetype}
+                  />
+                )}
                 <button
                   type="button"
                   onClick={() => onDismissConfirm?.()}
@@ -911,6 +921,49 @@ const ArchetypeSelect = ({
         ))}
       </select>
     </>
+  );
+};
+
+/** Names an unlisted deck after a match (ADR-0045): kept on the device, offered again in that format. */
+const NameDeckForm = ({
+  labels,
+  suggested,
+  onName,
+}: {
+  labels: OverlayLabels;
+  suggested: string | undefined;
+  onName: (name: string) => void;
+}) => {
+  const id = useId();
+  const field = 'min-h-11 rounded-xl border border-ink-50/10 bg-ink-800 px-3 text-sm';
+  return (
+    <form
+      className="flex gap-1.5"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const name = new FormData(event.currentTarget).get('name');
+        if (typeof name === 'string' && name.trim()) onName(name);
+      }}
+    >
+      <label htmlFor={id} className="sr-only">
+        {labels.nameDeck}
+      </label>
+      <input
+        id={id}
+        name="name"
+        defaultValue={suggested}
+        maxLength={MAX_CUSTOM_ARCHETYPE_NAME}
+        placeholder={labels.nameDeck}
+        autoComplete="off"
+        className={cx(field, 'min-w-0 flex-1 text-ink-100 placeholder:text-ink-300', ring)}
+      />
+      <button
+        type="submit"
+        className={cx(field, 'cursor-pointer text-ink-100 hover:border-flare-400/40', ring)}
+      >
+        {labels.nameDeckSave}
+      </button>
+    </form>
   );
 };
 

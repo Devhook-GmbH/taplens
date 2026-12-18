@@ -45,6 +45,38 @@ describe('metagame classifier', () => {
     expect(classifier.estimate(['Goblin Guide'], 0)).toEqual([]);
   });
 
+  it('counts a basic land only where a signature lists it (live lists, ADR-0048), as weak evidence', () => {
+    const live = new MetagameClassifier({
+      formats: {
+        pauper: [
+          {
+            id: 'g',
+            name: 'Green',
+            signature: [
+              { name: 'Nest Invader', weight: 1 },
+              { name: 'Forest', weight: 0.25 },
+            ],
+          },
+          {
+            id: 'b',
+            name: 'Black',
+            signature: [
+              { name: 'Chittering Rats', weight: 1 },
+              { name: 'Swamp', weight: 0.25 },
+            ],
+          },
+          { id: 'u', name: 'Blue', signature: [{ name: 'Counterspell', weight: 1 }] },
+        ],
+      },
+    });
+    const [land] = live.estimate(['Forest'], 3, { format: 'pauper' });
+    expect(land?.name).toBe('Green');
+    expect(land?.matchedCards).toEqual(['Forest']);
+    // A real card outweighs a land of another colour.
+    expect(live.estimate(['Forest', 'Chittering Rats'], 1, { format: 'pauper' })[0]?.name).toBe('Black');
+    expect(live.estimate(['Island'], 3, { format: 'pauper' })).toEqual([]);
+  });
+
   it('uses metagame shares as priors when every archetype has one', () => {
     const shared = (a: number, b: number) =>
       new MetagameClassifier({

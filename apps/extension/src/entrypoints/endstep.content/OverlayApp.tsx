@@ -7,6 +7,7 @@ import {
   MetagameClassifier,
 } from '@taplens/shared';
 import { formatDisplayName } from '@taplens/shared/formats';
+import { commanderDeckName } from '@taplens/shared/other-archetype';
 import {
   Overlay,
   type OverlayPosition,
@@ -17,7 +18,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { SideboardSuggestion } from '../../lib/decks/client-deck-service';
 import { type LanguagePreference, useLocale } from '../../lib/i18n';
-import { toOverlayViewModel, toSpectatorViewModel } from '../../lib/overlay/view-model';
+import { estimateScope, toOverlayViewModel, toSpectatorViewModel } from '../../lib/overlay/view-model';
 import { watchSafely } from '../../lib/safe-watch';
 import { type ThemePort, useThemePreference } from '../../lib/theme';
 import type {
@@ -56,27 +57,49 @@ export interface SideboardPort {
   }): Promise<void>;
 }
 
+/** A deck name the player gave an unlisted opponent (ADR-0045). */
+interface NamedArchetype {
+  readonly id: string;
+  readonly name: string;
+  readonly format: string;
+}
+
+/** Port for the player's own deck names (background messages in production; device only). */
+export interface CustomArchetypePort {
+  list(): Promise<readonly NamedArchetype[]>;
+  /**
+   * The archetype the name stands for (a listed one, or a new custom one) in the format of the match
+   * `matchId` as saved, else `format`; null = not saved.
+   */
+  add(name: string, format: string, matchId?: string): Promise<NamedArchetype | null>;
+}
+
 /**
- * Archetypes of the catalogue in a scope (one format, several, or all). Local on purpose: the shared
- * helper sits next to the catalogue's Zod schema, which the content script must not carry (in-game
- * bundle budget).
+ * Archetypes of the catalogue in a scope (one format, several, or all), then the player's own names
+ * of those formats. Local on purpose: the shared helper sits next to the catalogue's Zod schema,
+ * which the content script must not carry (in-game bundle budget).
  */
-const archetypesOf = (catalogue: MetagameCatalogue, scope: EstimateOptions = {}) => {
+const archetypesOf = (
+  catalogue: MetagameCatalogue,
+  scope: EstimateOptions = {},
+  custom: readonly NamedArchetype[] = [],
+) => {
   const formats: readonly string[] | null = scope.format
     ? [scope.format]
     : scope.formats && scope.formats.length > 0
       ? scope.formats
       : null;
-  return Object.entries(catalogue.formats).flatMap(([f, list]) =>
-    formats === null || formats.includes(f)
-      ? (list ?? []).map(({ id, name }) => ({ id, name, format: f }))
-      : [],
-  );
+  return [
+    ...Object.entries(catalogue.formats).flatMap(([format, list]) =>
+      (list ?? []).map(({ id, name }) => ({ id, name, format })),
+    ),
+    ...custom,
+  ].filter((a) => formats === null || formats.includes(a.format));
 };
 
 /** The archetypes a player can pick in a scope, by name; the format is named when there are several. */
-const pickList = (catalogue: MetagameCatalogue, scope: EstimateOptions) =>
-  archetypesOf(catalogue, scope)
+const pickList = (catalogue: MetagameCatalogue, scope: EstimateOptions, custom: readonly NamedArchetype[]) =>
+  archetypesOf(catalogue, scope, custom)
     .map(({ id, name, format }) => ({
       id,
       name: scope.format ? name : `${name} · ${formatDisplayName(format)}`,
@@ -146,6 +169,7 @@ export const OverlayApp = ({
   spectator,
   sideboard,
   catalogue,
+  customArchetypes,
   confirmation,
   preference,
   position,
@@ -167,6 +191,8 @@ export const OverlayApp = ({
   sideboard?: SideboardPort;
   /** Metagame catalogue for archetype estimates (ADR-0019); optional: without it, no estimates. */
   catalogue?: CataloguePort;
+  /** The player's own deck names (ADR-0045); optional: without it, none offered nor asked. */
+  customArchetypes?: CustomArchetypePort;
   /** Post-match archetype question (Step 5); optional. */
   confirmation?: {
     readonly store: Store<PendingConfirmation | null>;
@@ -218,6 +244,9 @@ export const OverlayApp = ({
   const [estimator, setEstimator] = useState<ArchetypeEstimator>(NO_ESTIMATES);
   const [classifier, setClassifier] = useState<MetagameClassifier | null>(null);
   const [loadedCatalogue, setLoadedCatalogue] = useState<MetagameCatalogue | null>(null);
+  // Asked again at each game and between games (ADR-0048): live formats read since the page opened
+  // reach the next one.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new game asks again.
   useEffect(() => {
     if (!catalogue) return;
     let live = true;
@@ -234,7 +263,21 @@ export const OverlayApp = ({
     return () => {
       live = false;
     };
-  }, [catalogue]);
+  }, [catalogue, current?.matchId, current?.gameNumber, current?.phase]);
+  // The player's own deck names, read again at each match (one may have been added in another tab).
+  const [custom, setCustom] = useState<readonly NamedArchetype[]>([]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a match starting or ending asks again.
+  useEffect(() => {
+    if (!customArchetypes) return;
+    let live = true;
+    Promise.resolve()
+      .then(() => customArchetypes.list())
+      .then((list) => live && setCustom(list))
+      .catch(() => undefined); // unreadable: only the catalogue is offered
+    return () => {
+      live = false;
+    };
+  }, [customArchetypes, current !== null]);
   const [libraryView, setLibraryView] = useState(library?.current);
   useEffect(() => library?.subscribe(setLibraryView), [library]);
 
@@ -265,12 +308,12 @@ export const OverlayApp = ({
   // Live format scope (ADR-0025): once established, only that format's archetypes are ever scored.
   const scope = useMemo<EstimateOptions>(() => {
     if (!current) return {};
-    const fallback: EstimateOptions =
-      current.format && current.format !== 'other' ? { format: current.format } : {};
+    const fallback = estimateScope(current);
     if (!loadedCatalogue) return fallback;
+    const commanders = current.opponentCommanders;
     return safely(
-      () =>
-        liveScope(
+      () => ({
+        ...liveScope(
           {
             matchFormat: current.format ?? null,
             deckFormat: (deckState?.format ?? null) as FormatName | null,
@@ -279,6 +322,8 @@ export const OverlayApp = ({
           loadedCatalogue.legality,
           classifier,
         ).options,
+        ...(commanders ? { commanders } : {}),
+      }),
       fallback,
       fail('scope'),
     );
@@ -293,14 +338,14 @@ export const OverlayApp = ({
   const scopeKey = JSON.stringify(scope);
   // biome-ignore lint/correctness/useExhaustiveDependencies: scopeKey stands for the scope's content.
   const options = useMemo(
-    () => (loadedCatalogue ? pickList(loadedCatalogue, scope) : []),
-    [loadedCatalogue, scopeKey],
+    () => (loadedCatalogue ? pickList(loadedCatalogue, scope, custom) : []),
+    [loadedCatalogue, scopeKey, custom],
   );
   const chosen = useMemo(() => {
     if (!override || !loadedCatalogue) return null;
-    const found = archetypesOf(loadedCatalogue).find((a) => a.id === override);
+    const found = archetypesOf(loadedCatalogue, {}, custom).find((a) => a.id === override);
     return found ? { id: found.id, name: found.name } : null;
-  }, [override, loadedCatalogue]);
+  }, [override, loadedCatalogue, custom]);
   // The player's choice wins; otherwise only a confident estimate (avoids flashing the wrong plan).
   const archetypeId =
     wantsPlan && (chosen?.id ?? (top && top.confidence >= GUIDE_CONFIDENCE ? top.archetypeId : null));
@@ -396,8 +441,9 @@ export const OverlayApp = ({
     if (!pending) return saved ? { ...base, confirmed: { id: saved.id, name: saved.name } } : base;
     // Ranked within the match format, as the default saved with the match (ADR-0033).
     const within = pending.format ? { format: pending.format } : {};
+    const ranked = pending.commanders ? { ...within, commanders: pending.commanders } : within;
     const estimates = safely(
-      () => estimator.estimate(pending.opponentCards, 3, within),
+      () => estimator.estimate(pending.opponentCards, 3, ranked),
       [],
       fail('confirm'),
     ).map(({ archetypeId, name, confidence }) => ({ id: archetypeId, name, confidence }));
@@ -410,9 +456,21 @@ export const OverlayApp = ({
       : estimates;
     // The rest of the format for a picker: the question is asked even when nothing was recognised.
     const offered = new Set(choices.map((c) => c.id));
-    const more = loadedCatalogue ? pickList(loadedCatalogue, within).filter((a) => !offered.has(a.id)) : [];
+    const more = loadedCatalogue
+      ? pickList(loadedCatalogue, within, custom).filter((a) => !offered.has(a.id))
+      : [];
     if (choices.length === 0 && more.length === 0) return base; // no catalogue: nothing to ask
-    return { ...base, confirm: { options: choices, ...(more.length > 0 ? { more } : {}) } };
+    // A commander no listed deck has: its name is the obvious one to give the deck (ADR-0046).
+    const suggestedName =
+      estimates.length === 0 && pending.commanders ? commanderDeckName(pending.commanders) : '';
+    return {
+      ...base,
+      confirm: {
+        options: choices,
+        ...(more.length > 0 ? { more } : {}),
+        ...(suggestedName ? { suggestedName } : {}),
+      },
+    };
   }, [
     spectated,
     current,
@@ -428,6 +486,7 @@ export const OverlayApp = ({
     scope,
     chosen,
     options,
+    custom,
     fail,
   ]);
 
@@ -462,6 +521,17 @@ export const OverlayApp = ({
     }
   }, [opening, collapsed]);
 
+  /** Saves the post-match answer; "Saved" is shown at once and withdrawn if the save failed. */
+  const answer = (id: string, name: string) => {
+    const saving = pending && { matchId: pending.matchId, id, name };
+    if (saving) setSaved(saving);
+    Promise.resolve(confirmation?.confirm(id))
+      .then((ok) => {
+        if (ok === false) setSaved((now) => (now === saving ? null : now));
+      })
+      .catch(() => setSaved((now) => (now === saving ? null : now)));
+  };
+
   // Avoid a flash of the expanded panel before the persisted preference is read.
   if (collapsed === undefined || stored === undefined || storedSize === undefined) return null;
 
@@ -471,23 +541,27 @@ export const OverlayApp = ({
       <Overlay
         model={model}
         locale={locale}
-        onConfirmArchetype={(id) => {
-          const answer = pending && {
-            matchId: pending.matchId,
+        onConfirmArchetype={(id) =>
+          answer(
             id,
-            name:
-              [...(model.confirm?.options ?? []), ...(model.confirm?.more ?? [])].find((o) => o.id === id)
-                ?.name ?? '',
-          };
-          // Shown at once (the local save takes milliseconds); withdrawn if the save failed.
-          if (answer) setSaved(answer);
-          Promise.resolve(confirmation?.confirm(id))
-            .then((ok) => {
-              if (ok === false) setSaved((now) => (now === answer ? null : now));
-            })
-            .catch(() => setSaved((now) => (now === answer ? null : now)));
-        }}
+            [...(model.confirm?.options ?? []), ...(model.confirm?.more ?? [])].find((o) => o.id === id)
+              ?.name ?? '',
+          )
+        }
         onDismissConfirm={() => confirmation?.dismiss()}
+        {...(customArchetypes
+          ? {
+              onNameArchetype: (name: string) =>
+                void Promise.resolve()
+                  .then(() => customArchetypes.add(name, pending?.format ?? 'other', pending?.matchId))
+                  .then((named) => {
+                    if (!named) return;
+                    setCustom((list) => [...list.filter((a) => a.id !== named.id), named]);
+                    answer(named.id, named.name);
+                  })
+                  .catch(fail('name-archetype')),
+            }
+          : {})}
         onOverrideArchetype={(id) => {
           setOverride(id);
           confirmation?.choose?.(id);

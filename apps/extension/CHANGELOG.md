@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.5.0](https://github.com/Devhook-GmbH/taplens/compare/extension-v0.4.0...extension-v0.5.0) (2026-12-17)
+
+
+### Features
+
+* **extension:** every deck of the last 30 days in every live format, named and pickable ([02960dd](https://github.com/Devhook-GmbH/taplens/commit/02960dd91a0acb2c3c87c6f00c30362fc1fc77a4))
+* **extension:** name unlisted opponent decks on-device, identify Duel Commander by commander ([b3aa7a0](https://github.com/Devhook-GmbH/taplens/commit/b3aa7a074390340d5f8f3a2925c6bc47723d6545))
+
+
+### Bug Fixes
+
+* **extension:** estimate opponents from the live metagame from the first card on ([03b30bd](https://github.com/Devhook-GmbH/taplens/commit/03b30bdb5558f37d49977bb5579a194afddfb5eb))
+* **extension:** keep valid bridge messages of a refused envelope, log each sideboarding step ([3b7b1d8](https://github.com/Devhook-GmbH/taplens/commit/3b7b1d8703d9c307f0c37f199156b4428d52d34a))
+* **extension:** pair the sideboarding answer with the open prompt, log each game's steps ([aa7b1d4](https://github.com/Devhook-GmbH/taplens/commit/aa7b1d464f94244e660d6eb00fbc1a3eef61a8ee))
+* **extension:** read every live metagame format in one run, resilient to a slow client ([31c2c3a](https://github.com/Devhook-GmbH/taplens/commit/31c2c3a2eb9cb5a12078e52efb83b7b8037fecc0))
+* **extension:** resume a dead live metagame run at once, and at every worker start ([d4a1502](https://github.com/Devhook-GmbH/taplens/commit/d4a150269b5fab9dffbdd28dd25301e44108733c))
+* **extension:** retry a live metagame run its service worker never finished ([91c3760](https://github.com/Devhook-GmbH/taplens/commit/91c3760b9c9086dddd29f4f9a59b8646075f4de9))
+* **shared:** a matchup shows its latest plan, real sideboarding included, notes kept ([277d5d0](https://github.com/Devhook-GmbH/taplens/commit/277d5d075385ffd74a1a6c676a2354cdcf697f2e))
+
 ## [0.4.0](https://github.com/Devhook-GmbH/taplens/compare/extension-v0.3.0...extension-v0.4.0) (2026-12-17)
 
 

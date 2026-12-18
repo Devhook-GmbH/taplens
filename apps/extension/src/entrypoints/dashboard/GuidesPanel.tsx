@@ -14,11 +14,12 @@ import {
   pickedTotal,
   pickerFor,
   type SideboardPlan,
+  showsLearned,
   stepPick,
 } from '@taplens/shared';
 import { interpolate } from '@taplens/shared/i18n';
 import { isOtherArchetype } from '@taplens/shared/other-archetype';
-import { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Select } from '../../components/Select';
 import type { GuideInput, GuideSaveResult } from '../../lib/decks/guide-service';
 import type { ExtensionMessages } from '../../locales';
@@ -98,6 +99,8 @@ export const GuidesPanel = ({
   const [outRows, setOutRows] = useState<PickedCard[]>([]);
   const [notes, setNotes] = useState('');
   const [result, setResult] = useState<GuideSaveResult | null>(null);
+  /** The editor holds changes not saved yet: a refresh of the plans never replaces them. */
+  const [edited, setEdited] = useState(false);
 
   const name = useCallback((id: string) => archetypes.find((a) => a.id === id)?.name ?? id, [archetypes]);
   const plans = matchups.status === 'ready' ? matchups.plans : [];
@@ -119,14 +122,26 @@ export const GuidesPanel = ({
   }, [archetypes, deck, matchups, name]);
 
   const shownId = deck?.id;
-  const refresh = useCallback(async () => {
-    if (!shownId) return;
-    try {
-      setMatchups({ status: 'ready', ...(await api.listMatchups(shownId)) });
-    } catch {
-      setMatchups({ status: 'error' });
-    }
-  }, [api, shownId]);
+  /** What the editor shows now, read by a refresh that may load the matchup's newer plan. */
+  const editor = useRef<{ archetypeId: string; edited: boolean; load?: typeof load }>({
+    archetypeId: '',
+    edited: false,
+  });
+  /** `reload`: the matchup in the editor shows its latest plan, unless the player is editing it. */
+  const refresh = useCallback(
+    async (reload = false) => {
+      if (!shownId) return;
+      try {
+        const next = await api.listMatchups(shownId);
+        setMatchups({ status: 'ready', ...next });
+        const { archetypeId: id, edited, load: reloadInto } = editor.current;
+        if (reload && id && !edited) reloadInto?.(id, next.plans);
+      } catch {
+        setMatchups({ status: 'error' });
+      }
+    },
+    [api, shownId],
+  );
   // A deck's own cards fill the pickers at once: they never depend on its plans loading (a failed
   // load left them empty, "This deck has no sideboard", for a deck that has one).
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset only when the shown deck changes.
@@ -137,14 +152,15 @@ export const GuidesPanel = ({
     setInRows(deck ? pickerFor(deck.sideboard, []) : []);
     setOutRows(deck ? pickerFor(currentList(deck), []) : []);
     setNotes('');
+    setEdited(false);
     void refresh();
   }, [refresh]);
 
-  // Back from the game tab: sideboarding confirmed meanwhile shows at once (ADR-0037). The editor keeps
-  // what the player is typing; only the table and the PDF data refresh.
+  // Back from the game tab: sideboarding confirmed meanwhile shows at once (ADR-0037), in the table and,
+  // unless the player is editing it, in the editor too (the matchup's latest plan, `showsLearned`).
   useEffect(() => {
     const onVisible = () => {
-      if (document.visibilityState === 'visible') void refresh();
+      if (document.visibilityState === 'visible') void refresh(true);
     };
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
@@ -160,9 +176,11 @@ export const GuidesPanel = ({
       setInRows(pickerFor(deck.sideboard, plan.in));
       setOutRows(pickerFor(currentList(deck), plan.out));
       setNotes(found?.guide?.notes ?? '');
+      setEdited(false);
     },
     [deck],
   );
+  editor.current = { archetypeId, edited, load };
   // First the most recent matchup with a plan, else the first archetype faced, else the first listed.
   // Plans that could not be loaded still leave the editor usable: the catalogue's archetypes.
   useEffect(() => {
@@ -175,6 +193,7 @@ export const GuidesPanel = ({
 
   const pick = (side: 'in' | 'out') => (card: string, delta: 1 | -1) => {
     setResult(null);
+    setEdited(true);
     (side === 'in' ? setInRows : setOutRows)((rows) => stepPick(rows, card, delta));
   };
 
@@ -185,7 +204,10 @@ export const GuidesPanel = ({
       .saveGuide({ deckId: deck.id, opponentArchetypeId: archetypeId, plan, notes })
       .catch((): GuideSaveResult => ({ ok: false, reason: 'invalid' }));
     setResult(outcome);
-    if (outcome.ok) await refresh();
+    if (outcome.ok) {
+      setEdited(false);
+      await refresh();
+    }
   };
 
   const remove = async (p: MatchupPlan) => {
@@ -221,7 +243,7 @@ export const GuidesPanel = ({
   const incoming = pickedTotal(inRows);
   const outgoing = pickedTotal(outRows);
   const current = planFor(archetypeId);
-  const prefilled = Boolean(current && !current.guide && current.learned);
+  const prefilled = Boolean(current && showsLearned(current));
   const swaps = (sign: string, entries: readonly { name: string; count: number }[]) =>
     entries.length === 0 ? (
       <span className="text-ink-300">—</span>
@@ -339,10 +361,10 @@ export const GuidesPanel = ({
                         <td className="py-2 pr-2">
                           <span
                             className={`inline-block rounded-full px-2 py-0.5 text-xs ${
-                              p.guide ? 'bg-lens-400/15 text-lens-300' : 'bg-ink-50/8 text-ink-200'
+                              showsLearned(p) ? 'bg-ink-50/8 text-ink-200' : 'bg-lens-400/15 text-lens-300'
                             }`}
                           >
-                            {p.guide ? s.planSaved : s.planLearned}
+                            {showsLearned(p) ? s.planLearned : s.planSaved}
                           </span>
                         </td>
                         <td className="py-1">
@@ -432,6 +454,7 @@ export const GuidesPanel = ({
               onChange={(e) => {
                 setNotes(e.target.value);
                 setResult(null);
+                setEdited(true);
               }}
             />
           </label>

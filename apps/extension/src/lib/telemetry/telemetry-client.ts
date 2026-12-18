@@ -1,4 +1,5 @@
 import { SideboardTelemetryEventSchema } from '@taplens/shared';
+import { isLocalArchetype } from '@taplens/shared/other-archetype';
 import * as z from 'zod/mini';
 
 export type TelemetryResult =
@@ -24,7 +25,8 @@ const MAX_BATCH = 10;
 
 /**
  * Sends anonymous sideboard events. Order of checks is a privacy guarantee:
- * consent → schema → network. It never throws: telemetry must not affect gameplay.
+ * consent → schema → no device-only archetype → network. It never throws: telemetry must not affect
+ * gameplay.
  */
 export class TelemetryClient {
   private readonly fetchImpl: typeof fetch;
@@ -41,6 +43,13 @@ export class TelemetryClient {
 
     const parsed = z.array(SideboardTelemetryEventSchema).check(z.maxLength(MAX_BATCH)).safeParse(events);
     if (!parsed.success) return { status: 'rejected', reason: 'invalid-event' };
+    // "Other" and the player's own deck names never leave the device (ADR-0045), whoever built the event.
+    if (
+      parsed.data.some(
+        (e) => isLocalArchetype(e.playerArchetypeId) || isLocalArchetype(e.opponentArchetypeId),
+      )
+    )
+      return { status: 'rejected', reason: 'invalid-event' };
 
     try {
       const response = await this.fetchImpl(this.deps.endpoint, {

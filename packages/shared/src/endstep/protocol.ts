@@ -68,12 +68,14 @@ export type PublicGameMessage =
    * The cards a full state shows in public zones (battlefield, graveyard, exile, the spells on the
    * stack, the commanders in the command zone), by owner: what a page joining mid-game would miss.
    * One entry per instance (`ids`, aligned, null = none named; a name repeats for several copies).
+   * `commanders`: those of `cards` the state flags as the owner's commander (ADR-0046).
    */
   | {
       readonly kind: 'board';
       readonly seat: string;
       readonly cards: readonly string[];
       readonly ids?: ReadonlyArray<number | null> | undefined;
+      readonly commanders?: readonly string[] | undefined;
     }
   /** The match format, when the client names it (only our format names, never free text). */
   | { readonly kind: 'match-format'; readonly format: FormatName }
@@ -171,6 +173,8 @@ export const MAX_BRIDGE_MESSAGES = 20;
 const MAX_REVEALED = 15;
 /** Cards of one owner read from one full state's public zones. */
 export const MAX_BOARD = 200;
+/** Commanders named per owner in one board message (two partners; a stolen one besides). */
+export const MAX_COMMANDERS = 4;
 /** Frames read from one replay bundle (a reconnect): the most recent ones. */
 const MAX_REPLAYED = 3000;
 /** Above this, a `sequenceNumber` is a hash-like tag (reveals), not a position in the game. */
@@ -474,11 +478,13 @@ const projectOwnCards = (p: Dict, memory: NonCardObjects): PublicGameMessage[] =
 const projectBoard = (p: Dict, memory: NonCardObjects): PublicGameMessage[] => {
   // Per owner, one entry per instance id (per name when the state names none).
   const bySeat = new Map<string, Map<string, readonly [name: string, id: number | null]>>();
+  const commanders = new Map<string, Set<string>>();
   const add = (c: unknown, key: string, holder: string | null) => {
     const card = zoneCard(c, key, memory);
     const name = card && card.faceDown !== true ? publicCard(card.name) : null;
     const owner = seat(card?.ownerId) ?? holder;
     if (!name || !owner) return;
+    if (card?.isCommander === true) commanders.set(owner, (commanders.get(owner) ?? new Set()).add(name));
     const id = cardId(card?.id);
     const cards = bySeat.get(owner) ?? new Map<string, readonly [string, number | null]>();
     if (cards.size < MAX_BOARD) bySeat.set(owner, cards.set(id === null ? `n${name}` : `#${id}`, [name, id]));
@@ -489,11 +495,13 @@ const projectBoard = (p: Dict, memory: NonCardObjects): PublicGameMessage[] => {
   if (Array.isArray(p.stack)) for (const c of p.stack) add(c, 'stack', null);
   return [...bySeat].map(([s, byInstance]): PublicGameMessage => {
     const cards = [...byInstance.values()];
+    const named = [...(commanders.get(s) ?? [])].slice(0, MAX_COMMANDERS);
     return {
       kind: 'board',
       seat: s,
       cards: cards.map(([name]) => name),
       ...(cards.some(([, id]) => id !== null) ? { ids: cards.map(([, id]) => id) } : {}),
+      ...(named.length > 0 ? { commanders: named } : {}),
     };
   });
 };
@@ -521,7 +529,8 @@ const projectScore = (p: Dict): ScoreMessage | null => {
     gamesPerMatch,
     winsBySeat: wins as number[],
     isMatchOver: score.isMatchOver === true,
-    active: p.status === 'ACTIVE',
+    // Between games the state stays ACTIVE with the last turn set: sideboarding is no game in progress.
+    active: p.status === 'ACTIVE' && p.sideboarding !== true,
     turnNumber: Number.isInteger(turn) && turn >= 0 && turn <= 999 ? turn : null,
     activeSeat: seat(p.activePlayerId),
   };

@@ -121,6 +121,11 @@ export default defineContentScript({
                 observe: (input) => sendMessage('sideboard:observed', input),
               }}
               catalogue={catalogue}
+              customArchetypes={{
+                list: () => sendMessage('archetypes:custom', undefined),
+                add: (name, format, matchId) =>
+                  sendMessage('archetypes:add-custom', { name, format, ...(matchId ? { matchId } : {}) }),
+              }}
               confirmation={{
                 store: tracking.confirmation,
                 confirm: (id) => tracking.confirm(id),

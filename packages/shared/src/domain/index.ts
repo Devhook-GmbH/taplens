@@ -3,6 +3,7 @@ export * from './archetype-estimator.ts';
 export * from './bug-report.ts';
 export * from './client-deck.ts';
 export * from './command-zone.ts';
+export * from './custom-archetypes.ts';
 export * from './deck-fingerprint.ts';
 export * from './deck-identity.ts';
 export * from './deck-lists.ts';

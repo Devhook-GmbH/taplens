@@ -1,11 +1,20 @@
-import { type MetagameCatalogue, MetagameCatalogueSchema } from '@taplens/shared';
+import { type MetagameCatalogue, MetagameCatalogueSchema, MetagameClassifier } from '@taplens/shared';
+import {
+  COMMANDER_ONLY_WEIGHT,
+  LIVE_ARCHETYPES_PER_FORMAT,
+  LIVE_KEY_CARD_WEIGHT,
+} from '@taplens/shared/metagame/endstep';
 import seed from '@taplens/shared/metagame/seed-catalogue.json' with { type: 'json' };
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import {
   EndstepMetagameSync,
+  LIVE_REVISION,
   type LiveCache,
   MAX_AGE_MS,
+  MAX_MISSES,
+  MAX_PAUSES,
   MAX_REQUESTS,
+  PAUSE_MS,
   RUN_INTERVAL_MS,
 } from './endstep-metagame-sync';
 
@@ -132,14 +141,40 @@ describe('EndstepMetagameSync', () => {
     expect(await later.refresh({ force: true })).toMatchObject({ updated: ['pauper'] }); // a week old
   });
 
-  it('stops politely when the client’s rate-limit window runs low, and goes on next time', async () => {
+  it('pauses while the client’s rate-limit window is low, then goes on: one complete run (ADR-0049)', async () => {
     const storage = memory();
-    const { fetch, urls } = api({ remaining: (n) => (n >= 4 ? 100 : 290) });
-    const sync = new EndstepMetagameSync({ storage, fetch, now: () => T0 });
-    expect(await sync.refresh()).toEqual({ status: 'failed', reason: 'rate-limited' });
-    expect(urls.length).toBeLessThanOrEqual(6);
-    expect(storage.value?.formats).toEqual({}); // nothing half-written
-    expect(storage.value?.checkedAt).toBe(T0);
+    const sleep = vi.fn(async (_ms: number) => undefined);
+    // Low for three responses, then refilled (the window slides: ~5 requests a second come back).
+    const { fetch } = api({ remaining: (n) => (n >= 3 && n <= 5 ? 100 : 290) });
+    const sync = new EndstepMetagameSync({ storage, fetch, now: () => T0, sleep });
+    expect(await sync.refresh()).toEqual({ status: 'done', updated: ['pauper', 'premodern'], pending: 0 });
+    expect(sleep).toHaveBeenCalledTimes(3);
+    expect(sleep).toHaveBeenCalledWith(PAUSE_MS);
+  });
+
+  it('stops after MAX_PAUSES when the window never refills, keeps what it read, and waits the hour', async () => {
+    const storage = memory();
+    const sleep = vi.fn(async (_ms: number) => undefined);
+    const { fetch, urls } = api({ remaining: () => 100 });
+    const sync = new EndstepMetagameSync({ storage, fetch, now: () => T0, sleep });
+    // The small fake needs 10 requests: every one of them pauses, none past MAX_PAUSES.
+    expect(await sync.refresh()).toMatchObject({ status: 'done' });
+    expect(sleep).toHaveBeenCalledTimes(urls.length);
+
+    const tight = memory();
+    const fewer = api({ remaining: () => 100 });
+    const many = Array.from({ length: 40 }, (_, i) => [`a${i}-${i}`, ['X', 'Y', 'Z']] as [string, string[]]);
+    const original = { ...ARCH };
+    onTestFinished(() => {
+      for (const key of Object.keys(ARCH)) delete ARCH[key];
+      Object.assign(ARCH, original);
+    });
+    ARCH.Pauper = many;
+    const stopped = new EndstepMetagameSync({ storage: tight, fetch: fewer.fetch, now: () => T0, sleep });
+    expect(await stopped.refresh()).toEqual({ status: 'failed', reason: 'rate-limited' });
+    expect(fewer.urls.length).toBeLessThanOrEqual(MAX_PAUSES + 1 + 1); // + the second worker's request
+    expect(tight.value).toMatchObject({ checkedAt: T0, formats: {} });
+    expect(tight.value?.startedAt).toBeUndefined();
   });
 
   it('keeps the last good copy on a 429, a server error, a network error or garbage', async () => {
@@ -178,17 +213,143 @@ describe('EndstepMetagameSync', () => {
     expect((await sync.apply(catalogue)).formats.pauper).toEqual(catalogue.formats.pauper);
   });
 
-  it('leaves the rest for the next run when the request budget is spent', async () => {
+  it('skips a card list that times out or fails (an uncached list the client builds slowly), up to MAX_MISSES', async () => {
+    // Live 2026-12-17: one card list over the 10 s timeout ended the whole run, zero formats for an hour.
+    const original = { ...ARCH };
+    onTestFinished(() => {
+      for (const key of Object.keys(ARCH)) delete ARCH[key];
+      Object.assign(ARCH, original);
+    });
+    ARCH.Premodern = [
+      ...(ARCH.Premodern ?? []),
+      ['burn-4', ['Ball Lightning', 'Fireblast', 'Cursed Scroll']],
+    ];
+    const storage = memory();
+    const { fetch } = api({ throwOn: (u) => u.includes('/Premodern/decks/goblins-2/') });
+    expect(await new EndstepMetagameSync({ storage, fetch, now: () => T0 }).refresh()).toEqual({
+      status: 'done',
+      updated: ['pauper', 'premodern'],
+      pending: 0,
+    });
+    expect(storage.value?.formats.premodern?.archetypes.map((a) => a.name)).toEqual([
+      'UW Control',
+      'Elves',
+      'Burn',
+    ]);
+
+    // A 5xx counts the same; past MAX_MISSES the client is struggling: the run backs off (the hour).
+    const failing = memory();
+    const all = api({ status: (u) => (u.includes('/cards') ? 500 : 200) });
+    expect(
+      await new EndstepMetagameSync({ storage: failing, fetch: all.fetch, now: () => T0 }).refresh(),
+    ).toEqual({
+      status: 'failed',
+      reason: 'http',
+    });
+    expect(all.urls.filter((u) => u.includes('/cards')).length).toBeLessThanOrEqual(MAX_MISSES + 2);
+    expect(failing.value).toMatchObject({ checkedAt: T0 });
+  });
+
+  it('makes a keep-alive call around each request, so a slow run outlives the worker’s idle stop', async () => {
+    const keepAlive = vi.fn();
+    const { fetch, urls } = api();
+    await new EndstepMetagameSync({ storage: memory(), fetch, now: () => T0, keepAlive }).refresh();
+    expect(keepAlive).toHaveBeenCalledTimes(2 * urls.length);
+  });
+
+  it('reads every format in one run; only past MAX_REQUESTS does the rest wait for the next', async () => {
+    const ids = [
+      'Pauper',
+      'Premodern',
+      'Modern',
+      'Legacy',
+      'Vintage',
+      'Standard',
+      'Pioneer',
+      'Historic',
+      'Timeless',
+      'Alchemy',
+    ];
     const many = Array.from({ length: 40 }, (_, i) => [`a${i}-${i}`, ['X', 'Y', 'Z']] as [string, string[]]);
-    ARCH.Premodern = many;
-    ARCH.Pauper = many;
-    ARCH.Modern = many;
+    const original = { ...ARCH };
+    onTestFinished(() => {
+      for (const key of Object.keys(ARCH)) delete ARCH[key];
+      Object.assign(ARCH, original);
+    });
+    for (const id of ids) ARCH[id] = many;
+    const base = api();
+    const fetch = (async (input: RequestInfo | URL, init?: RequestInit) =>
+      String(input).endsWith('/formats')
+        ? new Response(
+            JSON.stringify({
+              formats: ids.map((formatId, i) => ({
+                formatId,
+                derivationVersion: 1,
+                registrations: 1000 - i,
+              })),
+            }),
+            { status: 200, headers: { 'x-ratelimit-remaining': '290' } },
+          )
+        : base.fetch(input, init)) as typeof globalThis.fetch;
+    const storage = memory();
+    const result = await new EndstepMetagameSync({ storage, fetch, now: () => T0 }).refresh();
+    // 1 + 10 × (1 + 40) = 411 > MAX_REQUESTS: nine formats now, the tenth at the next run.
+    expect(base.urls.length + 1).toBeLessThanOrEqual(MAX_REQUESTS);
+    expect(result).toMatchObject({ status: 'done', pending: 1 });
+    expect(result.status === 'done' && result.updated).toHaveLength(9);
+    // The rest waits for the next run, an hour later at the soonest (the privacy policy's promise).
+    const soon = new EndstepMetagameSync({ storage, fetch, now: () => T0 + RUN_INTERVAL_MS - 1 });
+    expect(await soon.refresh()).toEqual({ status: 'skipped' });
+  });
+
+  it('retries a run its service worker never finished (stopped mid-run) at once, in the next worker', async () => {
+    // Regression (2026-12-17, twice): a worker stopped 1–3 s into a run (extension reloaded, then
+    // stopped while idle) left startedAt and no formats; a 2-minute guard then made the next popup do
+    // nothing. One background worker exists at a time and a run of the live one is `inflight`, so a
+    // startedAt the next worker finds is always a dead run.
+    const storage = memory();
+    const hanging = vi.fn(() => new Promise<Response>(() => undefined)) as unknown as typeof fetch;
+    void new EndstepMetagameSync({ storage, fetch: hanging, now: () => T0 }).refresh();
+    await vi.waitFor(() => expect(hanging).toHaveBeenCalled());
+    expect(storage.value).toMatchObject({ checkedAt: 0, startedAt: T0, formats: {} });
+
+    const next = new EndstepMetagameSync({ storage, fetch: api().fetch, now: () => T0 + 1000 });
+    expect(await next.refresh()).toEqual({
+      status: 'done',
+      updated: ['pauper', 'premodern'],
+      pending: 0,
+      unfinished: true,
+    });
+    expect(storage.value?.startedAt).toBeUndefined();
+    expect(storage.value?.checkedAt).toBe(T0 + 1000);
+    // Finished: hourly again.
+    expect(await next.refresh()).toEqual({ status: 'skipped' });
+  });
+
+  it('never starts a second run in the same worker while one is in progress', async () => {
     const storage = memory();
     const { fetch, urls } = api();
     const sync = new EndstepMetagameSync({ storage, fetch, now: () => T0 });
-    const result = await sync.refresh();
-    expect(urls.length).toBeLessThanOrEqual(MAX_REQUESTS);
-    expect(result).toEqual({ status: 'done', updated: ['pauper', 'premodern'], pending: 1 });
+    const [a, b] = await Promise.all([sync.refresh(), sync.refresh()]);
+    expect(a).toEqual(b);
+    expect(urls.filter((u) => u.endsWith('/formats'))).toHaveLength(1);
+  });
+
+  it('a run that ends in a failure still waits the hour (the client asked us to back off, or is down)', async () => {
+    const storage = memory();
+    await new EndstepMetagameSync({
+      storage,
+      fetch: api({ status: () => 503 }).fetch,
+      now: () => T0,
+    }).refresh();
+    expect(storage.value?.checkedAt).toBe(T0);
+    expect(storage.value?.startedAt).toBeUndefined();
+    const soon = new EndstepMetagameSync({
+      storage,
+      fetch: api().fetch,
+      now: () => T0 + RUN_INTERVAL_MS - 1,
+    });
+    expect(await soon.refresh()).toEqual({ status: 'skipped' });
   });
 
   it('ignores a corrupt cache and never throws from a failing storage', async () => {
@@ -204,5 +365,200 @@ describe('EndstepMetagameSync', () => {
       priority: () => Promise.reject(new Error('db closed')),
     });
     expect((await priorityFails.refresh()).status).toBe('done');
+  });
+});
+
+describe('EndstepMetagameSync — Duel Commander decks named by their commander (ADR-0046)', () => {
+  const decks = [
+    ['sultai-tasigur-1', 'Sultai Tasigur, the Golden Fang', ['Tasigur, the Golden Fang']],
+    [
+      'jeskai-kraum-yoshimaru-2',
+      'Jeskai Kraum / Yoshimaru',
+      ["Kraum, Ludevic's Opus", 'Yoshimaru, Ever Faithful'],
+    ],
+    ['rakdos-deadpool-3', 'Rakdos Deadpool, Trading Card', ['Deadpool, Trading Card']],
+  ] as const;
+  /** The client's API: the 99 lists shared staples only, the deck list names the commanders. */
+  const commanderApi = (keyCards = true) => {
+    const urls: string[] = [];
+    const fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      urls.push(url);
+      const body = url.endsWith('/formats')
+        ? { formats: [{ formatId: 'duel-commander', derivationVersion: 78, registrations: 119630 }] }
+        : url.includes('/cards')
+          ? {
+              cards: {
+                items: ['Command Tower', 'Polluted Delta', 'Brainstorm'].map((name) => ({
+                  name,
+                  playRate: { rate: 1 },
+                })),
+              },
+            }
+          : {
+              decks: {
+                items: decks.map(([slug, name, commanders], i) => ({
+                  slug,
+                  name,
+                  share: { rate: 0.05 - i / 100 },
+                  ...(keyCards ? { keyCards: commanders } : {}),
+                })),
+              },
+            };
+      return new Response(JSON.stringify(body), { status: 200, headers: { 'x-ratelimit-remaining': '290' } });
+    });
+    return { fetch: fetch as unknown as typeof globalThis.fetch, urls };
+  };
+
+  it('keeps each deck’s commanders, and recognises the opponent by the commander alone', async () => {
+    const storage = memory();
+    const sync = new EndstepMetagameSync({ storage, fetch: commanderApi().fetch, now: () => T0 });
+    await sync.refresh();
+    const merged = await sync.apply(catalogue);
+    expect(merged.formats.commander?.map((a) => a.commanders)).toEqual(decks.map(([, , c]) => c));
+    const [top] = new MetagameClassifier(merged).estimate(['Tasigur, the Golden Fang'], 1, {
+      format: 'commander',
+    });
+    expect(top?.name).toBe('Sultai Tasigur, the Golden Fang');
+  });
+
+  it('reads a format saved by an older revision once more (ADR-0048), then waits as usual', async () => {
+    const storage = memory();
+    await new EndstepMetagameSync({ storage, fetch: commanderApi(false).fetch, now: () => T0 }).refresh();
+    expect(storage.value?.formats.commander?.revision).toBe(LIVE_REVISION);
+    expect(storage.value?.formats.commander?.archetypes.some((a) => a.commanders)).toBe(false);
+    // As an older version saved it: no revision.
+    const { revision: _, ...old } = storage.value?.formats.commander ?? ({} as never);
+    await storage.setValue({ checkedAt: T0, formats: { commander: old } });
+
+    // Same derivation version, an hour later: read again only because of the revision.
+    const again = commanderApi();
+    const later = T0 + RUN_INTERVAL_MS;
+    await new EndstepMetagameSync({ storage, fetch: again.fetch, now: () => later }).refresh();
+    expect(again.urls.some((u) => u.includes('/duel-commander/decks?'))).toBe(true);
+    expect(storage.value?.formats.commander?.archetypes[0]?.commanders).toEqual(['Tasigur, the Golden Fang']);
+
+    const third = commanderApi();
+    await new EndstepMetagameSync({
+      storage,
+      fetch: third.fetch,
+      now: () => later + RUN_INTERVAL_MS,
+    }).refresh();
+    expect(third.urls).toHaveLength(1); // the formats list only: nothing changed
+  });
+
+  it('lists every deck of a 60-card format too: card lists for the first 40, the rest by their key cards (ADR-0051)', async () => {
+    const total = 120;
+    const urls: string[] = [];
+    const fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      urls.push(url);
+      const page = Number(/[?&]page=(\d+)/.exec(url)?.[1] ?? 1);
+      const body = url.endsWith('/formats')
+        ? { formats: [{ formatId: 'Pauper', derivationVersion: 68, registrations: 582488 }] }
+        : url.includes('/cards')
+          ? {
+              cards: {
+                items: ['Counterspell', 'Snuff Out', 'Cast Down'].map((name) => ({
+                  name,
+                  playRate: { rate: 1 },
+                })),
+              },
+            }
+          : {
+              decks: {
+                items: Array.from({ length: Math.max(0, Math.min(50, total - (page - 1) * 50)) }, (_, i) => {
+                  const n = (page - 1) * 50 + i;
+                  return {
+                    slug: `p-${n}`,
+                    name: `Pauper ${n}`,
+                    share: { rate: 0.5 / (n + 1) },
+                    keyCards: [`Key ${n}`, 'Island'],
+                  };
+                }),
+              },
+            };
+      return new Response(JSON.stringify(body), { status: 200, headers: { 'x-ratelimit-remaining': '290' } });
+    });
+    const storage = memory();
+    const sync = new EndstepMetagameSync({
+      storage,
+      fetch: fetch as unknown as typeof globalThis.fetch,
+      now: () => T0,
+    });
+    expect(await sync.refresh()).toEqual({ status: 'done', updated: ['pauper'], pending: 0 });
+    expect(urls.filter((u) => u.includes('/decks?'))).toHaveLength(3);
+    expect(urls.filter((u) => u.includes('/cards'))).toHaveLength(LIVE_ARCHETYPES_PER_FORMAT);
+    const list = (await sync.apply(catalogue)).formats.pauper ?? [];
+    expect(list).toHaveLength(total);
+    expect(list[100]).toMatchObject({
+      name: 'Pauper 100',
+      signature: [{ name: 'Key 100', weight: LIVE_KEY_CARD_WEIGHT }],
+    });
+    expect(list[100]?.commanders).toBeUndefined();
+    expect(storage.value?.formats.pauper?.revision).toBe(LIVE_REVISION);
+  });
+
+  it('lists every deck by its commander(s): card lists for the first ones, a page of 50 per request', async () => {
+    const total = 120;
+    const urls: string[] = [];
+    const fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      urls.push(url);
+      const page = Number(/[?&]page=(\d+)/.exec(url)?.[1] ?? 1);
+      const body = url.endsWith('/formats')
+        ? { formats: [{ formatId: 'duel-commander', derivationVersion: 78, registrations: 119630 }] }
+        : url.includes('/cards')
+          ? {
+              cards: {
+                items: ['Sol Ring', 'Arcane Signet', 'Command Tower'].map((name) => ({
+                  name,
+                  playRate: { rate: 1 },
+                })),
+              },
+            }
+          : {
+              decks: {
+                items: Array.from({ length: Math.max(0, Math.min(50, total - (page - 1) * 50)) }, (_, i) => {
+                  const n = (page - 1) * 50 + i;
+                  return {
+                    slug: `c-${n}`,
+                    name: `Commander ${n}`,
+                    share: { rate: 0.5 / (n + 1) },
+                    keyCards: [`Leader ${n}`],
+                  };
+                }),
+              },
+            };
+      return new Response(JSON.stringify(body), { status: 200, headers: { 'x-ratelimit-remaining': '290' } });
+    });
+    const storage = memory();
+    const sync = new EndstepMetagameSync({
+      storage,
+      fetch: fetch as unknown as typeof globalThis.fetch,
+      now: () => T0,
+    });
+    expect(await sync.refresh()).toEqual({ status: 'done', updated: ['commander'], pending: 0 });
+    // formats + 3 list pages (50, 50, 20: the short one is the last) + 40 card lists.
+    expect(urls.filter((u) => u.includes('/decks?'))).toHaveLength(3);
+    expect(urls.filter((u) => u.includes('/cards'))).toHaveLength(LIVE_ARCHETYPES_PER_FORMAT);
+    expect(urls).toHaveLength(1 + 3 + LIVE_ARCHETYPES_PER_FORMAT);
+
+    const merged = await sync.apply(catalogue);
+    expect(MetagameCatalogueSchema.safeParse(merged).success).toBe(true); // the dashboard validates it
+    const list = merged.formats.commander ?? [];
+    expect(list).toHaveLength(total);
+    expect(list[0]?.signature.length).toBeGreaterThan(1);
+    expect(list[100]?.signature).toEqual([{ name: 'Leader 100', weight: COMMANDER_ONLY_WEIGHT }]);
+    const classifier = new MetagameClassifier(merged);
+    // The commander seen names the deck, past the first 40 too.
+    expect(classifier.estimate([], 1, { format: 'commander', commanders: ['Leader 100'] })[0]).toMatchObject({
+      name: 'Commander 100',
+      confidence: 1,
+    });
+    // A commander-only deck is never guessed from the card alone, played in another deck.
+    expect(classifier.estimate(['Leader 100', 'Sol Ring'], 1, { format: 'commander' })[0]?.name).not.toBe(
+      'Commander 100',
+    );
   });
 });

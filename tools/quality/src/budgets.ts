@@ -53,6 +53,18 @@ import { gzipSize, kb, listFiles } from './fs-utils.ts';
  * share panel); the decklist parser (Arena "About"/"Name", Moxfield/MTGGoldfish headers, titles) +0.4 KB
  * in the pages' stats chunk and +0.35 KB in the background with the format analysis. Eight strings
  * were cut before raising (−0.5 KB). In-game content script unchanged. No new dependency.
+ * Extension JS total raised 301 → 303 KB on 2026-12-17 (owner decision: both features land together,
+ * ADR-0045/0046/0047): measured by `pnpm quality` 302.3 KB Chrome / 302.5 KB Firefox (was 299.9 /
+ * 300.1 KB at 0.4.0) with user-named opponent decks, the Duel Commander deck named by its commander
+ * (+2.1 KB: in-game script, background, shared strings in five dictionaries) and the latest-plan /
+ * sideboarding diagnostics (+0.3 KB). No easy dead weight to trim first. In-game content script
+ * 115 550 B, under its unchanged 113 KB per-file cap. No new dependency.
+ * Extension JS total raised 303 → 304 KB on 2026-12-17 (owner decision, ADR-0050): a build with CI's
+ * values measures 310 293 B Firefox, 21 B over 303 KB, after the live-metagame fixes (ADR-0048/0049:
+ * first-card estimates, every format in one run, dead-run retry, keep-alive; ~+0.2 KB background) and
+ * the sideboarding answer paired with the open prompt plus per-game diagnostics (in-game script +54 B,
+ * 115 665 B of its unchanged 113 KB per-file cap). The only trim left was dropping the
+ * submit/decline distinction from the diagnostics the next real Bo3 needs. No new dependency.
  * Extension CSS raised on 2026-12-15 (owner decision): total 16 → 18 KB, per file 8 → 9 KB. Measured
  * 15.9 KB (two sheets of ~8.1 KB) with three themes; the overlay sheet now scans only its own sources
  * (≈ 5.9 KB), and the headroom keeps the dashboard sheet free to grow with the Settings view.
@@ -75,7 +87,7 @@ const extension = (target: 'chrome-mv3' | 'firefox-mv3'): FileBudget[] => [
     root: `apps/extension/.output/${target}`,
     include: /\.js$/,
     maxFile: 113 * KB,
-    maxTotal: 301 * KB,
+    maxTotal: 304 * KB,
   },
   {
     label: `extension ${target} CSS`,

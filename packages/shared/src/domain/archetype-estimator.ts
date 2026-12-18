@@ -16,6 +16,11 @@ export interface EstimateOptions {
    * format-detection.ts). Ignored when `format` is set; empty ⇒ every format.
    */
   readonly formats?: readonly FormatName[];
+  /**
+   * The opponent's commander(s), seen in their command zone (Commander, Brawl). Known for sure: they
+   * name the deck, whatever else was played (ADR-0046). Empty or absent = not known.
+   */
+  readonly commanders?: readonly string[];
 }
 
 /**

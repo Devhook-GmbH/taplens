@@ -1,8 +1,10 @@
 import '../lib/zod-jitless';
 import {
+  addCustomArchetype,
   analyzeDecklist,
   archetypeFormat,
   CardEntrySchema,
+  catalogueArchetypes,
   createBackup,
   currentList,
   type FormatName,
@@ -10,10 +12,13 @@ import {
   type MetagameCatalogue,
   MetagameClassifier,
   parseBackup,
+  parseCustomArchetypes,
   telemetryEventsFor,
 } from '@taplens/shared';
 import { CONTRACT_VERSION } from '@taplens/shared/endstep';
 import { isLoopbackUrl } from '@taplens/shared/env';
+import { isFormat } from '@taplens/shared/formats';
+import { customArchetypeFormat } from '@taplens/shared/other-archetype';
 import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
 import * as z from 'zod/mini';
@@ -55,6 +60,7 @@ import { EndstepMetagameSync } from '../lib/metagame/endstep-metagame-sync';
 import { isFirefox } from '../lib/platform';
 import {
   activeDeckId,
+  customArchetypes,
   endstepDeckIndex,
   liveMetagameCache,
   metagameCache,
@@ -75,6 +81,12 @@ const BUNDLED_CATALOGUE_PATH = '/meta/archetypes.json';
 const getUrl = browser.runtime.getURL as (path: string) => string;
 
 const RemovedCardsSchema = z.array(CardEntrySchema).check(z.maxLength(30));
+
+/** The format a custom deck name was created in (ADR-0045), or undefined. */
+const customFormat = (id: string): FormatName | undefined => {
+  const format = customArchetypeFormat(id);
+  return isFormat(format) ? format : undefined;
+};
 
 /** Composition root: wires adapters (Dexie, storage, network) to message handlers. */
 export default defineBackground({
@@ -141,6 +153,7 @@ export default defineBackground({
     // The game client's own public metagame (ADR-0026) on top of it: the player's formats first.
     const liveMetagame = new EndstepMetagameSync({
       storage: liveMetagameCache,
+      keepAlive: () => browser.runtime.getPlatformInfo().catch(() => undefined),
       priority: async () => [...new Set((await decks.list()).map((d): FormatName => d.format))],
     });
     let liveInUse: { catalogue: MetagameCatalogue; classifier: MetagameClassifier } | null = null;
@@ -169,6 +182,10 @@ export default defineBackground({
             await logger.log('info', 'metagame.updated', `catalogue ${result.version}`);
         })
         .catch(() => undefined);
+      refreshLive();
+    };
+    /** The client's live metagame only (ADR-0026, ADR-0048): at most once an hour. */
+    const refreshLive = () => {
       void liveMetagame
         .refresh()
         .then(async (result) => {
@@ -178,7 +195,8 @@ export default defineBackground({
             await logger.log(
               'info',
               'metagame.live-updated',
-              `formats=${result.updated.join(',')} pending=${result.pending}`,
+              // unfinished: the previous run was interrupted (its service worker stopped) and read again.
+              `formats=${result.updated.join(',')} pending=${result.pending}${result.unfinished ? ' unfinished' : ''}`,
             );
         })
         .catch(() => undefined);
@@ -215,9 +233,33 @@ export default defineBackground({
       }
       refreshCatalogue(); // the match is over: a good moment for the daily check
     });
+    // The player's own deck names (ADR-0045): device only, re-validated on every read and write.
+    const readCustom = async () => parseCustomArchetypes(await customArchetypes.getValue().catch(() => []));
+    onMessage('archetypes:custom', readCustom);
+    onMessage('archetypes:add-custom', async ({ data }) => {
+      if (typeof data?.name !== 'string' || !isFormat(data.format)) return null;
+      const match = typeof data.matchId === 'string' ? await matches.get(data.matchId) : undefined;
+      const format = match && match.format !== 'other' ? match.format : data.format;
+      const current = await readCustom();
+      const result = addCustomArchetype(
+        current,
+        { name: data.name.slice(0, 500), format },
+        {
+          catalogue: catalogueArchetypes((await catalogueInUse()).catalogue, format),
+          randomId: () =>
+            Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => (b % 36).toString(36)).join(''),
+        },
+      );
+      if (!result.ok) return null;
+      if (result.list.length > current.length) await customArchetypes.setValue(result.list);
+      return result.archetype;
+    });
     onMessage('metagame:catalogue', async ({ sender }) => {
-      // Extension pages (popup, dashboard) may trigger the daily check; the in-game page never does.
-      if (!sender.tab) refreshCatalogue();
+      // Extension pages (popup, dashboard) may trigger the daily check of our site; the overlay, which
+      // asks at each game, only the background's read of the client's live metagame (ADR-0048, at most
+      // hourly as before), whose result the overlay picks up at its next game.
+      if (sender.tab) refreshLive();
+      else refreshCatalogue();
       return (await catalogueInUse()).catalogue;
     });
     // The overlay's header logo: the dashboard opens right after the game's tab, which stays its opener
@@ -340,7 +382,7 @@ export default defineBackground({
         guides,
         matches,
         classifier,
-        formatOf: (id) => archetypeFormat(catalogue, id),
+        formatOf: (id) => archetypeFormat(catalogue, id) ?? customFormat(id),
         live: liveSwaps,
       });
     });
@@ -396,7 +438,7 @@ export default defineBackground({
         guides,
         matches,
         classifier,
-        formatOf: (id) => archetypeFormat(catalogue, id),
+        formatOf: (id) => archetypeFormat(catalogue, id) ?? customFormat(id),
         activeDeckId: () => activeDeckId.getValue(),
       });
     });
@@ -501,5 +543,8 @@ export default defineBackground({
       refreshCatalogue();
     });
     browser.runtime.onStartup.addListener(() => refreshCatalogue());
+    // Every worker start (ADR-0048): a live run a stopped worker never finished goes on at once; any
+    // other start is skipped by the hourly gate, without a request.
+    refreshLive();
   },
 });

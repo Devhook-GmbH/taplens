@@ -90,6 +90,24 @@ describe('projectFrame (strict allow-list before the bridge)', () => {
     ]);
   });
 
+  it('a state between games (sideboarding) is never an active game, even with the last turn still set', () => {
+    // Real shape (the client's game view, as read by the reference tracker): while players sideboard,
+    // status stays ACTIVE, turnNumber keeps game 1's last turn and the score may already name game 2.
+    const [score] = messages({
+      type: 'GAME_STATE',
+      protocolVersion: 1,
+      payload: {
+        status: 'ACTIVE',
+        sideboarding: true,
+        turnNumber: '5',
+        activePlayerId: '0',
+        players: [{ name: 'Somebody', hand: [] }],
+        matchScore: { gameNumber: 2, gamesPerMatch: 3, winsBySeat: [0, 1], isMatchOver: false },
+      },
+    });
+    expect(score).toMatchObject({ kind: 'score', gameNumber: 2, active: false });
+  });
+
   it('never reports hidden cards or cards moving into hidden zones', () => {
     const ev = (payload: object) => messages({ type: 'GAME_EVENT', protocolVersion: 1, payload });
     expect(

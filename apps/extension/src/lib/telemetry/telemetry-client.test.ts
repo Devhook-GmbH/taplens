@@ -40,6 +40,18 @@ describe('TelemetryClient', () => {
     expect(JSON.parse(String(init?.body))).toEqual([event]);
   });
 
+  it('never sends a device-only archetype ("Other", a custom deck name), whoever built the event', async () => {
+    for (const local of ['other', 'custom:modern:abc123'])
+      for (const side of ['playerArchetypeId', 'opponentArchetypeId']) {
+        const { telemetry, fetchMock } = client();
+        await expect(telemetry.send([event, { ...event, [side]: local }])).resolves.toEqual({
+          status: 'rejected',
+          reason: 'invalid-event',
+        });
+        expect(fetchMock).not.toHaveBeenCalled();
+      }
+  });
+
   it('makes NO network call without explicit consent (opt-in)', async () => {
     const { telemetry, fetchMock } = client({ consent: false });
     await expect(telemetry.send([event])).resolves.toEqual({ status: 'skipped', reason: 'no-consent' });

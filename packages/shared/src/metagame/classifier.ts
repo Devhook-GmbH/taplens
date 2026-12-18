@@ -4,7 +4,7 @@ import type {
   EstimateOptions,
 } from '../domain/archetype-estimator.ts';
 import type { FormatName } from '../schemas/formats.ts';
-import { cardKey, isBasicLand } from './card-key.ts';
+import { cardKey } from './card-key.ts';
 import type { CatalogueArchetype, MetagameCatalogue } from './catalogue.ts';
 import { isLegalIn, LEGALITY_BITS, type LegalityFormat } from './legality.ts';
 
@@ -18,11 +18,15 @@ import { isLegalIn, LEGALITY_BITS, type LegalityFormat } from './legality.ts';
  *   log P(a|S) ∝ log π(a) + Σ_{c ∈ S ∩ V} log θ(c | a)     π = metagame share (uniform if absent)
  *
  * Only distinct cards seen count (presence, not copies); cards outside every signature carry no
- * evidence. Hard evidence first: across several formats, an archetype of a format in which a card
+ * evidence. A basic land counts only where a signature lists it (the client's live lists do, at a
+ * low weight: colours rank a format's decks from the first land, ADR-0048; curated ones do not). Hard evidence first: across several formats, an archetype of a format in which a card
  * seen is not legal (catalogue legality table) is impossible and never scored. Without a known format, the candidates are the
  * formats card legality still allows (`options.formats`), never every format at once when it can be
  * avoided. Posteriors are normalised over every archetype of the scope plus the unknown class, so a
  * single shared staple yields a modest confidence and contradictory evidence pulls everything down.
+ * Commander formats (ADR-0046): when the opponent's commander(s) are known (`options.commanders`) and
+ * the scope names archetypes by commander, only the archetypes with those commanders are candidates
+ * (no unknown class: the deck is one of them); a commander no archetype has yields no estimate.
  * Indexes are built once per catalogue; one estimate is O(cards seen + postings): microseconds.
  * Dependency-free (no Zod): it runs in the in-game bundle.
  */
@@ -46,13 +50,14 @@ interface ScopeIndex {
   readonly postings: ReadonlyMap<string, ReadonlyArray<readonly [number, number]>>;
   readonly logUnknown: number;
   readonly logUnknownPrior: number;
+  /** Per archetype position, the card keys of its commander(s); empty when the scope names none. */
+  readonly commanders: ReadonlyArray<ReadonlySet<string> | undefined>;
 }
 
 const buildScope = (entries: ReadonlyArray<readonly [FormatName, CatalogueArchetype]>): ScopeIndex => {
   const df = new Map<string, number>();
   for (const [, a] of entries)
-    for (const key of new Set(a.signature.map((c) => cardKey(c.name))))
-      if (!isBasicLand(key)) df.set(key, (df.get(key) ?? 0) + 1);
+    for (const key of new Set(a.signature.map((c) => cardKey(c.name)))) df.set(key, (df.get(key) ?? 0) + 1);
   const vocabulary = Math.max(df.size, 1);
   const n = entries.length;
   const shares = entries.map(([, a]) => a.share);
@@ -65,7 +70,7 @@ const buildScope = (entries: ReadonlyArray<readonly [FormatName, CatalogueArchet
     for (const c of a.signature) {
       const key = cardKey(c.name);
       const docFreq = df.get(key);
-      if (docFreq === undefined) continue; // basic land
+      if (docFreq === undefined) continue;
       weights.set(key, Math.max(weights.get(key) ?? 0, c.weight * Math.log(1 + n / docFreq)));
     }
     const mass = [...weights.values()].reduce((t, w) => t + w, 0) + SMOOTHING * vocabulary;
@@ -89,7 +94,26 @@ const buildScope = (entries: ReadonlyArray<readonly [FormatName, CatalogueArchet
     postings,
     logUnknown: Math.log(1 / vocabulary),
     logUnknownPrior: Math.log(UNKNOWN_PRIOR),
+    commanders: entries.some(([, a]) => a.commanders)
+      ? entries.map(([, a]) => (a.commanders ? new Set(a.commanders.map(cardKey)) : undefined))
+      : [],
   };
+};
+
+/**
+ * Positions of the archetypes whose commanders are exactly `known` — else those that have them all
+ * (a partner not seen yet) — or null when the scope names no archetype by commander.
+ */
+const byCommanders = (scope: ScopeIndex, known: readonly string[]): Set<number> | null => {
+  if (known.length === 0 || scope.commanders.length === 0) return null;
+  const all = new Set<number>();
+  const exact = new Set<number>();
+  scope.commanders.forEach((set, position) => {
+    if (!set || !known.every((k) => set.has(k))) return;
+    all.add(position);
+    if (set.size === known.length) exact.add(position);
+  });
+  return exact.size > 0 ? exact : all;
 };
 
 export interface ClassifiedEstimate extends ArchetypeEstimate {
@@ -158,22 +182,26 @@ export class MetagameClassifier implements ArchetypeEstimator {
    */
   estimate(seenCards: readonly string[], limit = 3, options: EstimateOptions = {}): ClassifiedEstimate[] {
     const scope = this.scopeOf(options);
-    if (!scope || seenCards.length === 0) return [];
+    const known = [...new Set((options.commanders ?? []).map(cardKey))];
+    const pinned = scope ? byCommanders(scope, known) : null;
+    const seen = pinned ? [...seenCards, ...(options.commanders ?? [])] : seenCards;
+    if (!scope || seen.length === 0 || pinned?.size === 0) return [];
     // Legality decides between formats; within an established format it would only blank the estimate
     // (casual rooms allow banned cards).
-    const impossible =
-      options.format !== undefined ? new Set<FormatName>() : this.impossibleFormats(seenCards);
+    const impossible = options.format !== undefined ? new Set<FormatName>() : this.impossibleFormats(seen);
 
     const names = new Map<string, string>();
-    for (const card of seenCards) {
+    for (const card of seen) {
       const key = cardKey(card);
       if (scope.postings.has(key) && !names.has(key)) names.set(key, card.trim());
     }
     if (names.size === 0) return [];
 
     const evidence = names.size;
-    const scores = scope.archetypes.map((a) =>
-      impossible.has(a.format) ? Number.NEGATIVE_INFINITY : a.logPrior + evidence * a.logDefault,
+    const scores = scope.archetypes.map((a, position) =>
+      impossible.has(a.format) || (pinned && !pinned.has(position))
+        ? Number.NEGATIVE_INFINITY
+        : a.logPrior + evidence * a.logDefault,
     );
     const matched: string[][] = scope.archetypes.map(() => []);
     for (const [key, display] of names) {
@@ -182,19 +210,21 @@ export class MetagameClassifier implements ArchetypeEstimator {
         matched[position]?.push(display);
       }
     }
-    const unknown = scope.logUnknownPrior + evidence * scope.logUnknown;
+    const unknown = pinned ? Number.NEGATIVE_INFINITY : scope.logUnknownPrior + evidence * scope.logUnknown;
     const max = Math.max(unknown, ...scores);
+    if (max === Number.NEGATIVE_INFINITY) return [];
     const total = scores.reduce((t, s) => t + Math.exp(s - max), Math.exp(unknown - max));
 
     const results: ClassifiedEstimate[] = [];
     scope.archetypes.forEach((a, position) => {
       const cards = matched[position] ?? [];
-      if (cards.length === 0 || impossible.has(a.format)) return;
+      const score = scores[position] ?? Number.NEGATIVE_INFINITY;
+      if (cards.length === 0 || score === Number.NEGATIVE_INFINITY) return;
       results.push({
         archetypeId: a.id,
         name: a.name,
         format: a.format,
-        confidence: Math.exp((scores[position] ?? Number.NEGATIVE_INFINITY) - max) / total,
+        confidence: Math.exp(score - max) / total,
         matchedCards: cards,
       });
     });

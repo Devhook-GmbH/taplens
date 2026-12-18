@@ -215,7 +215,12 @@ describe('toOverlayViewModel', () => {
     const sideboard = {
       archetype: 'Burn',
       guide,
-      learned: { matches: 2, in: [{ name: 'Timely Reinforcements', count: 1, matches: 2 }], out: [] },
+      learned: {
+        matches: 2,
+        at: '2026-12-12T10:00:00.000Z',
+        in: [{ name: 'Timely Reinforcements', count: 1, matches: 2 }],
+        out: [],
+      },
     };
     expect(toOverlayViewModel(game(), estimator, undefined, { sideboard }).sideboard).toBeUndefined();
     const between = toOverlayViewModel(game({ gameNumber: 2, phase: 'between' }), estimator, undefined, {

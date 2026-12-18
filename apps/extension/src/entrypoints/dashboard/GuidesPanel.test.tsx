@@ -55,6 +55,7 @@ const learnedBurn: DeckMatchups = {
       guide: null,
       learned: {
         matches: 2,
+        at: '2026-12-12T10:00:00.000Z',
         in: [{ name: 'Kor Firewalker', count: 2, matches: 2 }],
         out: [{ name: 'Lava Spike', count: 2, matches: 2 }],
       },
@@ -111,8 +112,20 @@ const setup = ({
       loadPdf={loadPdf}
     />,
   );
-  return { api, loadPdf };
+  /** Plans as the background answers them from now on (a match sideboarded meanwhile). */
+  const answer = (next: DeckMatchups) => {
+    current = next;
+  };
+  return { api, loadPdf, answer };
 };
+/** The player sideboarded 3/3 against Burn in a match after saving their guide (2026-12-13). */
+const sidedAfterGuide = {
+  matches: 1,
+  at: '2026-12-15T21:00:00.000Z',
+  in: [{ name: 'Kor Firewalker', count: 3, matches: 1 }],
+  out: [{ name: 'Lava Spike', count: 3, matches: 1 }],
+};
+const backToTab = () => document.dispatchEvent(new Event('visibilitychange'));
 
 const group = (name: string) => screen.getByRole('group', { name });
 const archetypeOptions = async (user: ReturnType<typeof userEvent.setup>) => {
@@ -209,6 +222,84 @@ describe('<GuidesPanel /> matchup table', () => {
     await user.click(screen.getByRole('button', { name: 'Delete guide vs Burn' }));
     expect(api.deleteGuide).toHaveBeenCalledWith(saved.id);
     expect(await screen.findByText(/No plans for this deck yet/)).toBeInTheDocument();
+  });
+});
+
+describe('<GuidesPanel /> latest plan of a matchup (guide or real sideboarding)', () => {
+  it('shows a sideboarding newer than the saved guide, with the guide’s notes, ready to edit', async () => {
+    const user = userEvent.setup();
+    const { api } = setup({
+      matchups: {
+        faced: ['modern-burn'],
+        plans: [{ archetypeId: 'modern-burn', guide: saved, learned: sidedAfterGuide }],
+      },
+    });
+    const table = await screen.findByRole('table', { name: 'Matchup plans' });
+    const row = within(table).getByRole('row', { name: /Burn/ });
+    expect(row).toHaveTextContent('+3 Kor Firewalker');
+    expect(row).toHaveTextContent('−3 Lava Spike');
+    expect(row).toHaveTextContent('From last match');
+    // Encountering the matchup opens it on that plan, notes kept, editable.
+    await waitFor(() => expect(screen.getByText('+3 in / −3 out')).toBeVisible());
+    expect(screen.getByLabelText('Notes')).toHaveValue('Watch out for Skullcrack');
+    expect(
+      screen.getByText('Filled in from your last match against Burn: adjust it and save.'),
+    ).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Delete guide vs Burn' })).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Save guide' }));
+    expect(api.saveGuide).toHaveBeenCalledWith({
+      deckId: monoRed.id,
+      opponentArchetypeId: 'modern-burn',
+      plan: { in: [{ name: 'Kor Firewalker', count: 3 }], out: [{ name: 'Lava Spike', count: 3 }] },
+      notes: 'Watch out for Skullcrack',
+    });
+  });
+
+  it('keeps the saved guide when it is newer than the last sideboarding', async () => {
+    setup({
+      matchups: {
+        faced: ['modern-burn'],
+        plans: [
+          {
+            archetypeId: 'modern-burn',
+            guide: saved,
+            learned: { ...sidedAfterGuide, at: '2026-12-11T21:00:00.000Z' },
+          },
+        ],
+      },
+    });
+    const table = await screen.findByRole('table', { name: 'Matchup plans' });
+    expect(within(table).getByRole('row', { name: /Burn/ })).toHaveTextContent('Saved');
+    await waitFor(() => expect(screen.getByText('+2 in / −2 out')).toBeVisible());
+    expect(screen.queryByText(/Filled in from your last match/)).toBeNull();
+  });
+
+  it('back from the game tab, loads the matchup’s new plan unless the player is editing it', async () => {
+    const user = userEvent.setup();
+    const guideOnly = { faced: [], plans: [{ archetypeId: 'modern-burn', guide: saved, learned: null }] };
+    const sided = {
+      faced: ['modern-burn'],
+      plans: [{ archetypeId: 'modern-burn', guide: saved, learned: sidedAfterGuide }],
+    };
+    const { answer } = setup({ matchups: guideOnly });
+    await waitFor(() => expect(screen.getByText('+2 in / −2 out')).toBeVisible());
+
+    answer(sided);
+    backToTab();
+    await waitFor(() => expect(screen.getByText('+3 in / −3 out')).toBeVisible());
+    expect(screen.getByLabelText('Notes')).toHaveValue('Watch out for Skullcrack');
+
+    // Unsaved edits are never replaced by a refresh.
+    await user.type(screen.getByLabelText('Notes'), '!');
+    answer(guideOnly);
+    backToTab();
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole('table', { name: 'Matchup plans' })).getByRole('row', { name: /Burn/ }),
+      ).toHaveTextContent('Saved'),
+    );
+    expect(screen.getByText('+3 in / −3 out')).toBeVisible();
+    expect(screen.getByLabelText('Notes')).toHaveValue('Watch out for Skullcrack!');
   });
 });
 

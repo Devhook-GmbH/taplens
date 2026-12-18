@@ -104,6 +104,10 @@ describe('endstep.cc tracking (bridge → detector → tracker → local history
     fromTap(valid, window, 'https://evil.example');
     fromTap({ ...valid, token: 'x' });
     fromTap({ ...valid, messages: [{ kind: 'game-started', firstSeat: '0', playerName: 'Somebody' }] });
+    // A refused message never opens the door to the others of an envelope that is itself off-contract.
+    const mixed = [{ kind: 'nope' }, { kind: 'game-started', firstSeat: '0' }];
+    fromTap({ ...valid, version: 2, messages: mixed });
+    fromTap({ ...valid, token: 'x', messages: mixed });
     fromTap({ source: 'someone-else', kind: 'messages', messages: [] });
     fromTap('plain string');
     expect(tracking.game.current).toBeNull();
@@ -898,6 +902,158 @@ describe('the player’s own deck (ADR-0025): client list, popup deck, live reco
       mainboard: [{ name: 'Ephemerate', count: 3 }],
       sideboard: [],
     });
+    tracking.dispose();
+  });
+});
+
+describe('sideboarding between games (ADR-0025, ADR-0047)', () => {
+  const msg = (...messages: unknown[]) =>
+    fromTap({ source: BRIDGE_SOURCE, version: 1, kind: 'messages', messages });
+  const score = (gameNumber: number, winsBySeat: [number, number]) => ({
+    kind: 'score',
+    gameNumber,
+    gamesPerMatch: 3,
+    winsBySeat,
+    isMatchOver: false,
+    active: true,
+    turnNumber: 0,
+    activeSeat: '0',
+  });
+  const MAIN = [
+    { name: 'Lava Spike', count: 4 },
+    { name: 'Mountain', count: 2 },
+  ];
+  const OPTIONS = [
+    ...Array(4).fill('Lava Spike'),
+    'Mountain',
+    'Mountain',
+    ...Array(3).fill('Kor Firewalker'),
+  ];
+
+  it('plays game 2 with the submitted deck, saves the swaps, and starts the next match on its own list', async () => {
+    const { saved, report, tracking } = setup();
+    msg({ kind: 'own-decklist', mainboard: MAIN }, score(1, [0, 0]), {
+      kind: 'game-started',
+      firstSeat: '0',
+    });
+    await flush();
+    expect(tracking.deck.current).toMatchObject({ source: 'client', mainboard: MAIN });
+    msg({ kind: 'game-outcome', winnerSeat: '1' });
+
+    // The prompt comes with a message the bridge refuses: only that one is dropped (and logged).
+    msg(
+      score(2, [0, 1]),
+      { kind: 'own-cards', seat: '0', extra: true },
+      {
+        kind: 'sideboarding',
+        options: OPTIONS,
+        mainCount: 6,
+      },
+    );
+    expect(report).toHaveBeenCalledWith('warn', 'tap.rejected', 'own-cards');
+    expect(tracking.game.current).toMatchObject({ phase: 'between', gameNumber: 2 });
+    // −2 Lava Spike, +2 Kor Firewalker: every position but 0 and 1, plus 6 and 7.
+    msg({ kind: 'sideboard-submitted', kept: [2, 3, 4, 5, 6, 7] });
+    msg({ kind: 'game-started', firstSeat: '1' });
+    const sided = [
+      { name: 'Lava Spike', count: 2 },
+      { name: 'Mountain', count: 2 },
+      { name: 'Kor Firewalker', count: 2 },
+    ];
+    expect(tracking.game.current).toMatchObject({
+      phase: 'playing',
+      gameNumber: 2,
+      swaps: {
+        game: 2,
+        in: [{ name: 'Kor Firewalker', count: 2 }],
+        out: [{ name: 'Lava Spike', count: 2 }],
+      },
+    });
+    expect(tracking.deck.current).toMatchObject({ source: 'client', mainboard: sided });
+
+    msg({ kind: 'game-outcome', winnerSeat: '1' });
+    await flush();
+    expect(saved).toHaveLength(1);
+    expect(saved[0]?.games[1]?.sideboardPlan).toEqual({
+      in: [{ name: 'Kor Firewalker', count: 2 }],
+      out: [{ name: 'Lava Spike', count: 2 }],
+    });
+    // Each step logged once per game, without a card or a deck.
+    const steps = report.mock.calls.filter(([, code]) => String(code).startsWith('sideboard.'));
+    expect(steps).toEqual([
+      ['info', 'sideboard.prompt', 'game 2'],
+      ['info', 'sideboard.answer', 'game 2'],
+      ['info', 'sideboard.recorded', 'game 2'],
+    ]);
+
+    // The next match: game 1 is played with its own list again, never the sideboarded one.
+    msg({ kind: 'own-decklist', mainboard: MAIN }, score(1, [0, 0]), {
+      kind: 'game-started',
+      firstSeat: '0',
+    });
+    await flush();
+    expect(tracking.game.current).toMatchObject({ phase: 'playing', gameNumber: 1 });
+    expect(tracking.game.current?.swaps).toBeUndefined();
+    expect(tracking.deck.current).toMatchObject({ source: 'client', mainboard: MAIN });
+    tracking.dispose();
+  });
+
+  it('the reported order: an in-game DECLINE logs as unpaired, then the prompt and the real answer, for games 2 and 3', async () => {
+    // Live log 2026-12-17: "sideboard.answer" 3 s before "sideboard.prompt", no "recorded". A DECLINE of an
+    // in-game choice was logged as the answer, and the real answer then hid behind the once-per-match key.
+    const { report, tracking } = setup();
+    msg({ kind: 'own-decklist', mainboard: MAIN }, score(1, [0, 0]), {
+      kind: 'game-started',
+      firstSeat: '0',
+    });
+    msg({ kind: 'sideboard-submitted', kept: null }, { kind: 'game-outcome', winnerSeat: '1' });
+    msg(score(2, [0, 1]), { kind: 'sideboarding', options: OPTIONS, mainCount: 6 });
+    msg({ kind: 'sideboard-submitted', kept: [2, 3, 4, 5, 6, 7] }, { kind: 'game-started', firstSeat: '1' });
+    await flush();
+    expect(tracking.game.current?.swaps).toMatchObject({
+      game: 2,
+      in: [{ name: 'Kor Firewalker', count: 2 }],
+    });
+    // Game 2: an in-game DECLINE never reads as sideboarding (the prompt closed when the game began).
+    msg({ kind: 'sideboard-submitted', kept: null }, { kind: 'game-outcome', winnerSeat: '0' });
+    const game2 = [
+      'Lava Spike',
+      'Lava Spike',
+      'Mountain',
+      'Mountain',
+      'Kor Firewalker',
+      'Kor Firewalker',
+      'Lava Spike',
+    ];
+    msg(score(3, [1, 1]), { kind: 'sideboarding', options: game2, mainCount: 6 });
+    msg({ kind: 'sideboard-submitted', kept: null }, { kind: 'game-started', firstSeat: '0' });
+    await flush();
+    expect(tracking.game.current).toMatchObject({ gameNumber: 3, swaps: { game: 3 } });
+    const steps = report.mock.calls.filter(([, code]) => String(code).startsWith('sideboard.'));
+    expect(steps).toEqual([
+      ['info', 'sideboard.unpaired-decline', 'unpaired-decline'],
+      ['info', 'sideboard.prompt', 'game 2'],
+      ['info', 'sideboard.answer', 'game 2'],
+      ['info', 'sideboard.recorded', 'game 2'],
+      ['info', 'sideboard.prompt', 'game 3'],
+      ['info', 'sideboard.answer', 'game 3'],
+      ['info', 'sideboard.recorded', 'game 3'],
+    ]);
+    tracking.dispose();
+  });
+
+  it('logs an answer the tracker could not use (no prompt seen): the step that broke shows', () => {
+    const { report, tracking } = setup();
+    msg({ kind: 'own-decklist', mainboard: MAIN }, score(1, [0, 0]), {
+      kind: 'game-started',
+      firstSeat: '0',
+    });
+    msg({ kind: 'game-outcome', winnerSeat: '1' });
+    msg({ kind: 'sideboard-submitted', kept: [2, 3, 4, 5, 6, 7] }, { kind: 'game-started', firstSeat: '1' });
+    const steps = report.mock.calls.filter(([, code]) => String(code).startsWith('sideboard.'));
+    expect(steps).toEqual([['info', 'sideboard.unpaired-submit', 'unpaired-submit']]);
+    // Without the answer the client's list for game 2 is unknown: game 1's is still the one shown.
+    expect(tracking.game.current?.swaps).toBeUndefined();
     tracking.dispose();
   });
 });

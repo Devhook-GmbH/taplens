@@ -2,10 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { MetagameCatalogueSchema } from '../metagame/catalogue.ts';
 import { MetagameClassifier } from '../metagame/classifier.ts';
 import {
+  COMMANDER_ONLY_WEIGHT,
   LIVE_ARCHETYPES_PER_FORMAT,
+  LIVE_BASIC_WEIGHT,
+  LIVE_KEY_CARD_WEIGHT,
+  LIVE_LISTED_ARCHETYPES,
   LIVE_SIGNATURE_SIZE,
   liveArchetypes,
   liveFormats,
+  livePageSize,
   liveSignature,
   toCatalogueArchetypes,
   withLiveFormats,
@@ -83,10 +88,30 @@ describe('liveArchetypes', () => {
     expect(liveArchetypes(many)).toHaveLength(LIVE_ARCHETYPES_PER_FORMAT);
     expect(liveArchetypes({ decks: {} })).toEqual([]);
   });
+
+  it('merges several pages by share, a slug listed twice counts once, up to the limit asked', () => {
+    const page = (from: number, to: number) => ({
+      decks: {
+        items: Array.from({ length: to - from }, (_, i) => ({
+          slug: `d-${from + i}`,
+          name: `D ${from + i}`,
+          share: { rate: 1 / (from + i + 2) },
+        })),
+      },
+    });
+    expect(livePageSize(page(0, 50))).toBe(50);
+    expect(livePageSize(null)).toBe(0);
+    const refs = liveArchetypes([page(0, 50), page(49, 99), 'junk'], LIVE_LISTED_ARCHETYPES);
+    expect(refs).toHaveLength(99);
+    expect(refs[0]?.slug).toBe('d-0');
+    expect(new Set(refs.map((r) => r.slug)).size).toBe(99);
+    expect(liveArchetypes([page(0, 50), page(50, 100)], 60)).toHaveLength(60);
+    expect(liveArchetypes(page(0, 5), -1)).toEqual([]);
+  });
 });
 
 describe('liveSignature', () => {
-  it('keeps the most played non-basic cards, weight = play rate', () => {
+  it('keeps the most played non-basic cards, weight = play rate, then the basics at a low weight', () => {
     expect(
       liveSignature(
         cards([
@@ -102,9 +127,20 @@ describe('liveSignature', () => {
     ).toEqual([
       { name: 'Counterspell', weight: 0.998 },
       { name: 'Brainstorm', weight: 0.64 },
+      // ADR-0048: colours, at LIVE_BASIC_WEIGHT of their play rate.
+      { name: 'Island', weight: 0.243 },
+      { name: 'Snow-Covered Island', weight: 0.225 },
     ]);
     const long = cards(Array.from({ length: 50 }, (_, i) => [`Card ${i}`, 1 - i / 100] as [string, number]));
     expect(liveSignature(long)).toHaveLength(LIVE_SIGNATURE_SIZE);
+    // Basics never take the place of a real card.
+    const withLand = cards([
+      ['Forest', 1],
+      ...(long.cards.items.map((c) => [c.name, c.playRate?.rate ?? 0]) as Array<[string, number]>),
+    ]);
+    const signature = liveSignature(withLand);
+    expect(signature).toHaveLength(LIVE_SIGNATURE_SIZE + 1);
+    expect(signature.at(-1)).toEqual({ name: 'Forest', weight: LIVE_BASIC_WEIGHT });
     expect(liveSignature({ cards: { items: 'x' } })).toEqual([]);
   });
 });
@@ -134,6 +170,71 @@ describe('toCatalogueArchetypes', () => {
       ['pauper-azorius-ephemerate-99ff', 0.01],
       ['pauper-eclair-rouge', undefined],
     ]);
+  });
+
+  it('never counts basic lands toward a usable signature', () => {
+    const land = (name: string) => ({ name, weight: 0.25 });
+    expect(
+      toCatalogueArchetypes('pauper', [
+        { slug: 'x-1', name: 'X', share: 0.1, signature: [...sig('A', 'B'), land('Forest'), land('Swamp')] },
+      ]),
+    ).toEqual([]);
+  });
+
+  it('keeps a deck without a usable card list by its commander(s) (next to no weight), else its key cards', () => {
+    const list = toCatalogueArchetypes('commander', [
+      {
+        slug: 'a-1',
+        name: 'Jund Slimefoot and Squee',
+        share: 0.03,
+        keyCards: ['Slimefoot and Squee'],
+        signature: [],
+      },
+      {
+        slug: 'b-2',
+        name: 'Jeskai Amy / Rory',
+        share: 0.01,
+        keyCards: ['Amy Pond', 'Rory Williams'],
+        signature: sig('A'),
+      },
+      { slug: 'c-3', name: 'No Commander', share: 0.01, signature: [] },
+      { slug: 'd-4', name: 'Too Many Keys', share: 0.01, keyCards: ['P', 'Q', 'R'], signature: [] },
+    ]);
+    expect(list.map((a) => [a.id, a.commanders, a.signature])).toEqual([
+      [
+        'commander-jund-slimefoot-and-squee',
+        ['Slimefoot and Squee'],
+        [{ name: 'Slimefoot and Squee', weight: COMMANDER_ONLY_WEIGHT }],
+      ],
+      [
+        'commander-jeskai-amy-rory',
+        ['Amy Pond', 'Rory Williams'],
+        [
+          { name: 'Amy Pond', weight: COMMANDER_ONLY_WEIGHT },
+          { name: 'Rory Williams', weight: COMMANDER_ONLY_WEIGHT },
+        ],
+      ],
+      // Three key cards are no commanders: the deck is kept by them, without `commanders` (ADR-0051).
+      [
+        'commander-too-many-keys',
+        undefined,
+        ['P', 'Q', 'R'].map((name) => ({ name, weight: LIVE_KEY_CARD_WEIGHT })),
+      ],
+    ]);
+    // Any format (ADR-0051): a listed deck without a card list is kept by its key cards (no basics);
+    // one with neither is left out.
+    expect(
+      toCatalogueArchetypes('pauper', [
+        {
+          slug: 'a-1',
+          name: 'Mono Black Sac',
+          share: 0.008,
+          keyCards: ['Nezumi Linkbreaker', 'Swamp'],
+          signature: [],
+        },
+        { slug: 'b-2', name: 'Nothing', share: 0.001, keyCards: ['Forest'], signature: [] },
+      ]).map((a) => [a.id, a.signature]),
+    ).toEqual([['pauper-mono-black-sac', [{ name: 'Nezumi Linkbreaker', weight: LIVE_KEY_CARD_WEIGHT }]]]);
   });
 });
 

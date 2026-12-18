@@ -77,6 +77,8 @@ export interface PendingConfirmation {
   readonly opponentCards: readonly string[];
   /** The match format when known: the choices are ranked within it, as the saved default is. */
   readonly format?: Format;
+  /** The opponent's commander(s), when seen (ADR-0046): they name the deck. */
+  readonly commanders?: readonly string[];
 }
 
 const createStore = <T>(initial: T) => {
@@ -354,6 +356,9 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
       if (event.type !== 'match-completed' || spectating()) return;
       const match = chosen ? { ...event.match, opponentArchetypeId: chosen } : event.match;
       chosen = null;
+      // The tracker forgets the match as it ends: its last snapshot still names the commanders.
+      const last = game.store.current;
+      const commanders = last?.matchId === match.id ? last.opponentCommanders : undefined;
       deps
         .saveMatch(match)
         .then(() =>
@@ -361,6 +366,7 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
             matchId: match.id,
             opponentCards: [...new Set(match.games.flatMap((g) => g.opponentCardsSeen))],
             ...(match.format !== 'other' ? { format: match.format } : {}),
+            ...(commanders ? { commanders } : {}),
           }),
         )
         .catch(() => deps.report('error', 'match.save-failed', 'completed match could not be saved'));
@@ -385,12 +391,42 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
   refreshDeck();
   const stopWatchingDeck = deps.onActiveDeckChange?.(refreshDeck) ?? (() => undefined);
 
+  /**
+   * Each step of this match's sideboarding, logged once per game (local diagnostics, no card, no
+   * deck): the prompt seen, the answer paired with it (or unpaired: no prompt open), the swaps
+   * recorded. One real match then tells which step a client change broke (ADR-0047, ADR-0050).
+   */
+  let steps = new Set<string>();
+  let stepsMatch: string | null = null;
+  const step = (code: string, game?: number) => {
+    const key = `${code}${game ?? ''}`;
+    if (steps.has(key)) return;
+    steps.add(key);
+    deps.report('info', `sideboard.${code}`, game === undefined ? code : `game ${game}`);
+  };
+
   const stopListening = listenToTap(deps.win, {
     onMessages(messages) {
       if (disabled) return;
       deps.detector.noteGameActivity();
-      for (const message of messages) tracker.handle(message);
+      for (const message of messages) {
+        const open = tracker.sideboardingFor ?? undefined;
+        tracker.handle(message);
+        if (message.kind === 'sideboarding') step('prompt', tracker.sideboardingFor ?? undefined);
+        // An answer with no prompt open: a DECLINE of an in-game choice, or a prompt that was missed.
+        else if (message.kind === 'sideboard-submitted')
+          step(open ? 'answer' : message.kept ? 'unpaired-submit' : 'unpaired-decline', open);
+      }
+      const current = tracker.game;
+      if (current?.matchId !== stepsMatch) {
+        stepsMatch = current?.matchId ?? null;
+        steps = new Set();
+      }
+      if (current?.swaps) step('recorded', current.swaps.game);
       publish();
+    },
+    onRejected(kinds) {
+      deps.report('warn', 'tap.rejected', kinds.join(','));
     },
     onDeckLibrary(decks) {
       // Independent of game tracking: the deck list is read on the client's deck pages too. Never

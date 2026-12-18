@@ -232,6 +232,7 @@ describe('suggestSideboard', () => {
     expect(suggestion.guide).toBeNull();
     expect(suggestion.learned).toEqual({
       matches: 2,
+      at: '2026-12-02T10:00:00.000Z',
       in: [{ name: 'Prismatic Strands', count: 2, matches: 2 }],
       out: [{ name: 'Mulldrifter', count: 2, matches: 2 }],
     });
@@ -326,6 +327,7 @@ describe('suggestSideboard', () => {
     expect(suggestion.guide).toEqual(guide);
     expect(suggestion.learned).toEqual({
       matches: 1,
+      at: '2026-12-01T10:00:00.000Z',
       in: [{ name: 'Prismatic Strands', count: 2, matches: 1 }],
       out: [], // Mulldrifter was edited out of the deck
     });
@@ -446,6 +448,7 @@ describe('listDeckMatchups (the dashboard Sideboard view, ADR-0036)', () => {
         guide: null,
         learned: {
           matches: 1,
+          at: '2026-12-01T10:00:00.000Z',
           in: [{ name: 'Prismatic Strands', count: 2, matches: 1 }],
           out: [{ name: 'Mulldrifter', count: 2, matches: 1 }],
         },
@@ -523,6 +526,7 @@ describe('live sideboarding (match in progress, ADR-0037)', () => {
         guide: null,
         learned: {
           matches: 1,
+          at: '2026-12-16T12:00:00.000Z', // the choice itself (match in progress)
           in: [{ name: 'Prismatic Strands', count: 3, matches: 1 }],
           out: [{ name: 'Mulldrifter', count: 3, matches: 1 }],
         },

@@ -41,6 +41,7 @@ const build = {
 };
 
 const loadCatalogue = () => sendMessage('metagame:catalogue', undefined);
+const loadCustomArchetypes = () => sendMessage('archetypes:custom', undefined);
 const languages = browserLanguages(() => browser.i18n.getUILanguage());
 const about = {
   version: browser.runtime.getManifest().version,
@@ -64,7 +65,7 @@ const account = ACCOUNT_SYNC
 const Page = () => (
   <Dashboard
     api={api}
-    archetypes={useCatalogueArchetypes(loadCatalogue)}
+    archetypes={useCatalogueArchetypes(loadCatalogue, loadCustomArchetypes)}
     language={localePreference as LanguagePreference}
     languages={languages}
     about={about}

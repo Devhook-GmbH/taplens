@@ -357,8 +357,13 @@ test.describe('match tracking on the game client (ADR-0015)', () => {
     });
   }
 
-  for (const answer of ['Skip', 'Other'] as const) {
-    test(`post-match question (ADR-0033): opens a collapsed overlay; ${answer === 'Skip' ? 'skipped, the match keeps the top estimate' : '"Other" files an off-meta deck apart'}`, async ({
+  const titles = {
+    Skip: 'skipped, the match keeps the top estimate',
+    Other: '"Other" files an off-meta deck apart',
+    Name: 'a name the player types files the deck under it, on the device only (ADR-0045)',
+  } as const;
+  for (const answer of ['Skip', 'Other', 'Name'] as const) {
+    test(`post-match question (ADR-0033): opens a collapsed overlay; ${titles[answer]}`, async ({
       context,
       extensionId,
     }) => {
@@ -385,18 +390,30 @@ test.describe('match tracking on the game client (ADR-0015)', () => {
       await expect(question).toBeVisible({ timeout: 10_000 });
       const choices = question.getByRole('button');
       await expect(choices.first()).toContainText('Burn');
-      await expect(choices.nth(-2)).toContainText('Other');
+      await expect(choices.nth(-3)).toContainText('Other');
+      await expect(choices.nth(-2)).toHaveText('Save'); // names the deck typed beside it (ADR-0045)
       await expect(choices.last()).toHaveText('Skip');
 
-      await question.getByRole('button', { name: answer === 'Skip' ? 'Skip' : /^Other/ }).click();
+      if (answer === 'Name') {
+        await question.getByRole('textbox', { name: 'Or name this deck' }).fill('Jund Burn Tribal');
+        await question.getByRole('button', { name: 'Save' }).click();
+      } else await question.getByRole('button', { name: answer === 'Skip' ? 'Skip' : /^Other/ }).click();
       await expect(question).toBeHidden();
       if (answer === 'Skip') await expect(overlay.getByRole('status')).toHaveCount(0);
       // Saved for real (the background answered): said so in the still-open overlay (ADR-0035).
-      else await expect(overlay.getByRole('status')).toHaveText('Saved: Other');
+      else
+        await expect(overlay.getByRole('status')).toHaveText(
+          answer === 'Name' ? 'Saved: Jund Burn Tribal' : 'Saved: Other',
+        );
       // Then it folds back to the icon the player left it as.
       await expect(game.getByRole('button', { name: 'Open TapLens' })).toBeVisible();
 
-      const expected = answer === 'Skip' ? 'modern-burn' : 'other';
+      const expected =
+        answer === 'Skip'
+          ? 'modern-burn'
+          : answer === 'Other'
+            ? 'other'
+            : expect.stringMatching(/^custom:modern:[a-z0-9]+$/);
       await expect
         .poll(async () => (await rpc<Array<{ opponentArchetypeId?: string }>>(popup, 'matches:list')).res)
         .toEqual([expect.objectContaining({ opponentArchetypeId: expected })]);
@@ -405,11 +422,21 @@ test.describe('match tracking on the game client (ADR-0015)', () => {
       await expect(
         dashboard
           .getByLabel(
-            answer === 'Skip' ? /^Burn: 0% win rate over 1 matches/ : /^Other \(off-meta\): 0% win rate/,
+            {
+              Skip: /^Burn: 0% win rate over 1 matches/,
+              Other: /^Other \(off-meta\): 0% win rate/,
+              Name: /^Jund Burn Tribal: 0% win rate/,
+            }[answer],
           )
           .last(),
       ).toBeVisible();
-      // Only a real answer naming a known archetype feeds the community data.
+      if (answer === 'Name') {
+        // Kept for next time on this device, by an id that carries none of the text.
+        const named = await rpc<Array<{ id: string; name: string }>>(popup, 'archetypes:custom');
+        expect(named.res).toEqual([expect.objectContaining({ name: 'Jund Burn Tribal', format: 'modern' })]);
+        expect(named.res?.[0]?.id).not.toMatch(/jund|burn|tribal/i);
+      }
+      // Only a real answer naming a known archetype feeds the community data (opted in above).
       await dashboard.waitForTimeout(1_000);
       expect(ingested).toEqual([]);
     });

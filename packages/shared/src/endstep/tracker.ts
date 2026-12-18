@@ -40,6 +40,8 @@ export interface GameSnapshot {
   };
   /** The match format when known (client label or deck size); 'other' = not yet known. */
   readonly format?: FormatName;
+  /** The opponent's commander(s), seen in their command zone (ADR-0046); absent = none seen. */
+  readonly opponentCommanders?: readonly string[];
   /** The viewer's own cards outside the library this game (drawn, played…), name → copies. */
   readonly ownCards: readonly CardEntry[];
 }
@@ -155,6 +157,8 @@ export class EndstepMatchTracker {
   /** This match's opponent cards revealed but not seen played yet (card keys). */
   private revealedOnly = new Set<string>();
   private playedKeys = new Set<string>();
+  /** This match's opponent commanders (ADR-0046), as the last full state flagged them. */
+  private opponentCommanders: readonly string[] = [];
   /**
    * This match's opponent copies (ADR-0034): per card key, per game, the distinct instance ids seen.
    * Ids are per game, so games never mix; a sighting without an id is one copy (an empty set).
@@ -222,6 +226,8 @@ export class EndstepMatchTracker {
     switch (message.kind) {
       case 'game-started':
         this.settled = null;
+        // A game under way closes the sideboarding prompt: a DECLINE now is another choice's.
+        this.prompt = null;
         this.library.enterGame(this.gameNumber, 0);
         this.seenThisGame = new Map();
         this.emit(
@@ -265,6 +271,8 @@ export class EndstepMatchTracker {
       case 'board':
         // A full state's public cards: what a page joined mid-game (or a socket that dropped events)
         // has not seen played. Recorded once per game like any card seen.
+        if (this.session.gameInProgress && message.seat !== viewer && message.commanders?.length)
+          this.opponentCommanders = message.commanders;
         if (this.session.gameInProgress)
           message.cards.forEach((card, i) => {
             const id = message.ids?.[i];
@@ -430,6 +438,7 @@ export class EndstepMatchTracker {
       ...(earlier.length > 0 ? { opponentEarlier: earlier } : {}),
       ...(swaps ? { swaps } : {}),
       format: match.format,
+      ...(this.opponentCommanders.length > 0 ? { opponentCommanders: this.opponentCommanders } : {}),
       ownCards: playing ? entries(this.library.outside()) : [],
     };
   }
@@ -440,7 +449,9 @@ export class EndstepMatchTracker {
    * details did not; a later prompt tells the main deck of a game whose answer was not seen.
    */
   private onPrompt(options: readonly string[], mainCount: number): void {
-    const played = Math.max(this.session.current?.games.length ?? 0, this.winsSoFar, 1);
+    // Games finished: one in progress (opened early by a state that already named the next game) is not.
+    const games = (this.session.current?.games.length ?? 0) - Number(this.session.gameInProgress);
+    const played = Math.max(games, this.winsSoFar, 1);
     const shown = countNames(options.slice(0, mainCount));
     const side = entries(countNames(options.slice(mainCount))).slice(0, 30);
     if (played === 1) {
@@ -451,6 +462,11 @@ export class EndstepMatchTracker {
       this.clientSideboard ??= side;
     } else if (!this.mains.has(played)) this.recordMain(played, shown);
     this.prompt = { options, mainCount, nextGame: played + 1 };
+  }
+
+  /** The game the open sideboarding prompt prepares, or null when none is open (diagnostics). */
+  get sideboardingFor(): number | null {
+    return this.prompt?.nextGame ?? null;
   }
 
   /** The viewer's answer: the next game's main deck (DECLINE keeps the one shown). */
@@ -489,6 +505,7 @@ export class EndstepMatchTracker {
     this.clientFormat = null;
     this.revealedOnly = new Set();
     this.playedKeys = new Set();
+    this.opponentCommanders = [];
     this.copies = new Map();
   }
 

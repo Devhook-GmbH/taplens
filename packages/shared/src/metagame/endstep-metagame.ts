@@ -1,10 +1,12 @@
 import * as z from 'zod/mini';
+import { MAX_COMMAND_ZONE_CARDS } from '../domain/command-zone.ts';
 import type { FormatName } from '../schemas/formats.ts';
-import { isBasicLand } from './card-key.ts';
+import { cardKey, isBasicLand } from './card-key.ts';
 import {
   type CatalogueArchetype,
   CatalogueArchetypeSchema,
   MAX_CATALOGUE_ARCHETYPES_PER_FORMAT,
+  MAX_SIGNATURE_CARDS,
   type MetagameCatalogue,
 } from './catalogue.ts';
 import { normalizeFormatName } from './format-detection.ts';
@@ -16,10 +18,36 @@ import { normalizeFormatName } from './format-detection.ts';
  * untrusted: loose schemas read only the fields below, everything else is ignored.
  */
 
-/** Archetypes kept per format, by share (the long tail is well under 1 % each). */
+/**
+ * Archetypes kept per format with their card lists, by share: 86–92 % of a 60-card format's last 30
+ * days on the client (measured 2026-12-17; the long tail is well under 0.3 % each).
+ */
 export const LIVE_ARCHETYPES_PER_FORMAT = 40;
-/** Cards kept per archetype signature, by play rate. */
+/**
+ * Every deck the client lists for a format is kept (ADR-0048, ADR-0051): past the first
+ * `LIVE_ARCHETYPES_PER_FORMAT`, by its commander(s) in a Commander format, else by its key cards, so
+ * every deck of the last 30 days can be named and picked; one list page per 50 decks.
+ */
+export const LIVE_LISTED_ARCHETYPES = 500;
+/**
+ * Weight of a commander-only signature: next to nothing, so such a deck is never guessed from cards
+ * (a commander is also a playable card elsewhere); once the opponent's commander is seen it is the
+ * only candidate anyway (classifier, ADR-0046).
+ */
+export const COMMANDER_ONLY_WEIGHT = 0.001;
+/**
+ * Weight of a key-card-only signature (a deck past the first 40 of a 60-card format): the cards the
+ * client names the deck by. Measured on Premodern 2026-12-17: it names Mono-Black Pox from Charcoal
+ * Diamond + Pox (96 %) and leaves every board of the main decks as it was (ADR-0051).
+ */
+export const LIVE_KEY_CARD_WEIGHT = 0.3;
+/** Cards kept per archetype signature, by play rate (basic lands come on top, see liveSignature). */
 export const LIVE_SIGNATURE_SIZE = 30;
+/**
+ * A basic land is weak evidence (colours): its play rate counts this much. Enough to rank a format's
+ * decks from the opponent's first land (ADR-0048), never enough to outweigh one real card.
+ */
+export const LIVE_BASIC_WEIGHT = 0.25;
 /** A card played by fewer of an archetype's lists says little about it. */
 export const LIVE_MIN_PLAY_RATE = 0.2;
 /** Fewer signature cards than this: the archetype cannot be recognised (withheld or tiny list). */
@@ -44,6 +72,8 @@ const LiveArchetypeItemSchema = z.looseObject({
   slug: z.string().check(z.minLength(1), z.maxLength(120)),
   name: z.string().check(z.minLength(1), z.maxLength(120)),
   share: z.optional(z.nullable(z.looseObject({ rate: z.optional(z.nullable(Num)) }))),
+  /** The cards the client names the deck by: in a Commander format, its commander(s). */
+  keyCards: z.optional(z.nullable(z.array(z.unknown()))),
 });
 const LiveCardItemSchema = z.looseObject({
   name: z.string().check(z.minLength(1), z.maxLength(200)),
@@ -94,35 +124,70 @@ export interface LiveArchetypeRef {
   readonly name: string;
   /** Share of the format's registrations in [0, 1]. */
   readonly share: number;
+  /** The cards the client names the deck by (valid names only); absent or empty = none. */
+  readonly keyCards?: readonly string[];
 }
 
-/** The format's archetypes by share, the first `LIVE_ARCHETYPES_PER_FORMAT`. */
-export const liveArchetypes = (raw: unknown): LiveArchetypeRef[] => {
-  return valid(LiveArchetypeItemSchema, itemsOf(raw, 'decks'))
-    .map((a) => ({ slug: a.slug, name: a.name.trim(), share: Math.min(1, a.share?.rate ?? 0) }))
+const MAX_KEY_CARDS = 4;
+const keyCardsOf = (raw: readonly unknown[] | null | undefined): string[] =>
+  (raw ?? [])
+    .flatMap((c) => (typeof c === 'string' && c.trim().length > 0 && c.length <= 200 ? [c.trim()] : []))
+    .slice(0, MAX_KEY_CARDS);
+
+/** Archetypes on one page of the format's list (to know whether another page follows). */
+export const livePageSize = (raw: unknown): number => itemsOf(raw, 'decks').length;
+
+/**
+ * The format's archetypes by share, the first `limit`, from one page of the client's list or several
+ * (a slug listed twice across pages counts once).
+ */
+export const liveArchetypes = (
+  raw: unknown,
+  limit: number = LIVE_ARCHETYPES_PER_FORMAT,
+): LiveArchetypeRef[] => {
+  const slugs = new Set<string>();
+  const pages = Array.isArray(raw) ? raw : [raw];
+  return valid(
+    LiveArchetypeItemSchema,
+    pages.flatMap((page) => itemsOf(page, 'decks')),
+  )
+    .filter((a) => !slugs.has(a.slug) && Boolean(slugs.add(a.slug)))
+    .map((a) => ({
+      slug: a.slug,
+      name: a.name.trim(),
+      share: Math.min(1, a.share?.rate ?? 0),
+      keyCards: keyCardsOf(a.keyCards),
+    }))
     .filter((a) => a.name.length > 0)
     .sort((a, b) => b.share - a.share)
-    .slice(0, LIVE_ARCHETYPES_PER_FORMAT);
+    .slice(0, Math.max(0, limit));
 };
 
-/** An archetype's signature: its most played non-basic cards, weight = play rate (3 decimals). */
+const round3 = (n: number) => Math.round(n * 1000) / 1000;
+
+/**
+ * An archetype's signature: its `LIVE_SIGNATURE_SIZE` most played non-basic cards, weight = play rate
+ * (3 decimals), then the basic lands it plays, at `LIVE_BASIC_WEIGHT` of their play rate (colours:
+ * the opponent's first land already ranks the format's decks, ADR-0048).
+ */
 export const liveSignature = (raw: unknown): CatalogueArchetype['signature'] => {
   const names = new Set<string>();
-  return valid(LiveCardItemSchema, itemsOf(raw, 'cards'))
-    .map((c) => ({
-      name: c.name.trim(),
-      weight: Math.round(Math.min(1, c.playRate?.rate ?? 0) * 1000) / 1000,
-    }))
+  const cards = valid(LiveCardItemSchema, itemsOf(raw, 'cards'))
+    .map((c) => ({ name: c.name.trim(), weight: round3(Math.min(1, c.playRate?.rate ?? 0)) }))
     .filter(
       (c) =>
         c.name.length > 0 &&
         c.weight >= LIVE_MIN_PLAY_RATE &&
-        !isBasicLand(c.name) &&
         !names.has(c.name.toLowerCase()) &&
         Boolean(names.add(c.name.toLowerCase())),
     )
-    .sort((a, b) => b.weight - a.weight)
-    .slice(0, LIVE_SIGNATURE_SIZE);
+    .sort((a, b) => b.weight - a.weight);
+  return [
+    ...cards.filter((c) => !isBasicLand(c.name)).slice(0, LIVE_SIGNATURE_SIZE),
+    ...cards
+      .filter((c) => isBasicLand(c.name))
+      .map((c) => ({ name: c.name, weight: Math.max(0.001, round3(c.weight * LIVE_BASIC_WEIGHT)) })),
+  ];
 };
 
 const kebab = (s: string) =>
@@ -150,7 +215,31 @@ const archetypeId = (format: FormatName, ref: LiveArchetypeRef, taken: Set<strin
   return null;
 };
 
-/** One format's archetypes in catalogue shape (validated); unusable ones are left out. */
+/** Formats whose decks are named by their commander(s) (ADR-0046). */
+export const COMMANDER_FORMATS: ReadonlySet<FormatName> = new Set<FormatName>(['commander', 'brawl']);
+
+/**
+ * The commander(s) of a deck of a Commander format: its key cards when there are one or two of them
+ * (a partner pair, a commander and its background); otherwise none — never a guess.
+ */
+export const liveCommanders = (format: FormatName, ref: Pick<LiveArchetypeRef, 'keyCards'>): string[] => {
+  const cards = ref.keyCards ?? [];
+  return COMMANDER_FORMATS.has(format) &&
+    cards.length > 0 &&
+    cards.length <= MAX_COMMAND_ZONE_CARDS &&
+    !cards.some(isBasicLand)
+    ? [...cards]
+    : [];
+};
+
+/**
+ * One format's archetypes in catalogue shape (validated); unusable ones are left out. In a Commander
+ * format the client's card list leaves the command zone out (the 99 only): the commander(s) are put
+ * first in the signature, at full weight, and kept as the archetype's `commanders` (ADR-0046). A
+ * deck without a usable card list (past the ones read in full, or withheld) is kept by its
+ * commander(s) at `COMMANDER_ONLY_WEIGHT`, else its key cards at `LIVE_KEY_CARD_WEIGHT` (ADR-0048,
+ * ADR-0051).
+ */
 export const toCatalogueArchetypes = (
   format: FormatName,
   archetypes: ReadonlyArray<LiveArchetypeRef & { readonly signature: CatalogueArchetype['signature'] }>,
@@ -158,14 +247,26 @@ export const toCatalogueArchetypes = (
   const taken = new Set<string>();
   const out: CatalogueArchetype[] = [];
   for (const a of archetypes) {
-    if (a.signature.length < LIVE_MIN_SIGNATURE) continue;
+    const commanders = liveCommanders(format, a);
+    const keys = new Set(commanders.map(cardKey));
+    const rest = a.signature.filter((c) => !keys.has(cardKey(c.name)));
+    const usable = rest.filter((c) => !isBasicLand(c.name)).length >= LIVE_MIN_SIGNATURE;
+    const named = commanders.length > 0 ? commanders : (a.keyCards ?? []).filter((c) => !isBasicLand(c));
+    if (!usable && named.length === 0) continue;
+    const signature = usable
+      ? [...commanders.map((name) => ({ name, weight: 1 })), ...rest].slice(0, MAX_SIGNATURE_CARDS)
+      : named.map((name) => ({
+          name,
+          weight: commanders.length > 0 ? COMMANDER_ONLY_WEIGHT : LIVE_KEY_CARD_WEIGHT,
+        }));
     const id = archetypeId(format, a, taken);
     if (id === null) continue;
     const parsed = CatalogueArchetypeSchema.safeParse({
       id,
       name: a.name.slice(0, 80),
       ...(a.share > 0 ? { share: a.share } : {}),
-      signature: a.signature,
+      signature,
+      ...(commanders.length > 0 ? { commanders } : {}),
     });
     if (parsed.success) out.push(parsed.data);
     if (out.length === MAX_CATALOGUE_ARCHETYPES_PER_FORMAT) break;
