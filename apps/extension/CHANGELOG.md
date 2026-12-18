@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.6.0](https://github.com/Devhook-GmbH/taplens/compare/extension-v0.5.0...extension-v0.6.0) (2026-12-18)
+
+
+### Features
+
+* **extension:** "Other…" in the in-game opponent picker; rename or delete deck names in Settings ([07a6616](https://github.com/Devhook-GmbH/taplens/commit/07a66160630d633b40f4de3cc46b5a0478d25f98))
+* **extension:** a quiet "Update available" line in the dashboard, linked to the store listing ([921b4f3](https://github.com/Devhook-GmbH/taplens/commit/921b4f376c0b700c370f9bc889a39419093873da))
+* **extension:** after sending a bug report, you see a reference to quote if you write to us ([0359749](https://github.com/Devhook-GmbH/taplens/commit/035974973e3466fc61e5c032d8648a7dc3488e4e))
+* **extension:** backups also carry sideboard guides, custom deck names and the active deck ([a617c06](https://github.com/Devhook-GmbH/taplens/commit/a617c067772dccc9ff64e1b0133c81240ac0eace))
+* **extension:** live metagame from rated and casual play, Standard and Pioneer included ([edcaccc](https://github.com/Devhook-GmbH/taplens/commit/edcaccc486876321f6cd411feba31a00696d6445))
+* **extension:** optional dev manifest key pins the id of local unpacked builds ([f09294c](https://github.com/Devhook-GmbH/taplens/commit/f09294c586eb58a7322d14d1ffc7cb9e878efd4b))
+
+
+### Bug Fixes
+
+* **extension:** "Copy & open the support page" opens a help page in your language, not an error ([0359749](https://github.com/Devhook-GmbH/taplens/commit/035974973e3466fc61e5c032d8648a7dc3488e4e))
+* **extension:** bug reports sent from Firefox now say Firefox instead of "other" ([0359749](https://github.com/Devhook-GmbH/taplens/commit/035974973e3466fc61e5c032d8648a7dc3488e4e))
+* **extension:** game 2 plays the post-sideboard deck: read the answer from the client's main socket ([e64dcdf](https://github.com/Devhook-GmbH/taplens/commit/e64dcdf04b89a68b222c837bcd627df95dbcdead))
+* **extension:** the AMO source archive rebuilds the Firefox package byte for byte ([8c0e73f](https://github.com/Devhook-GmbH/taplens/commit/8c0e73faab3ac4933184e028fbdc2210774a4316))
+* **extension:** the overlay says "Game 2" after a game 1 conceded at the mulligan ([0359749](https://github.com/Devhook-GmbH/taplens/commit/035974973e3466fc61e5c032d8648a7dc3488e4e))
+
 ## [0.5.0](https://github.com/Devhook-GmbH/taplens/compare/extension-v0.4.0...extension-v0.5.0) (2026-12-17)
 
 
