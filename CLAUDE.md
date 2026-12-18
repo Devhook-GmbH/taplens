@@ -33,9 +33,10 @@ Detailed, path-scoped rules live in `.claude/rules/`; step-by-step workflows in 
 | `tools/canary`      | Daily SRE check of endstep.cc public structure                       | Playwright                         |
 | `tools/ci-guard`    | Policy tests for workflows (fail-fast gate, pinning, docs sync)      | Vitest, yaml                       |
 | `tools/quality`     | Build-output gates: bundle budgets, internal links, security headers | Node, Vitest                       |
-| `supabase/`         | Migrations (RLS everywhere) + Edge Functions (Deno)                  | Supabase                           |
+| `tools/monitoring`  | Devhook Pulse monitors as code + reconciler (ADR-0057)               | TS, Vitest                         |
+| `supabase/`         | Migrations (RLS everywhere) + Edge Functions (Deno) + encrypted backups (`backup/`, ADR-0057) | Supabase, age |
 | `infra/`            | Cloudflare Pages/DNS/zone + Supabase project, encrypted remote state | OpenTofu                           |
-| `.github/workflows` | CI, CD web, release (CWS + e-mail), canary, infra, backend           | GitHub Actions                     |
+| `.github/workflows` | CI, CD web, release (CWS + e-mail), canary, infra, backend, nightly DB backup, Pulse monitors | GitHub Actions |
 | `docs/`             | Setup (`setup-secrets.md`), architecture, ADRs, privacy (Italian)    | Markdown                           |
 
 ## Commands

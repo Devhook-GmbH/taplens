@@ -1,0 +1,90 @@
+name: SRE · Pulse monitors as code
+
+# Makes the Devhook Pulse project "taplens" match tools/monitoring/src/monitors.ts (ADR-0057):
+# monitors are adopted by name, created when missing, never deleted; the nightly DB heartbeats stay
+# paused until ENABLE_DB_BACKUP=true. Runs when the declaration changes, daily (a monitor edited by
+# hand in Pulse is put back) and on demand (plan = report only). Dormant until ENABLE_PULSE_RECONCILE=true.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tools/monitoring/**"
+      - "packages/shared/src/env/monitoring.ts"
+      - ".github/workflows/monitoring.yml"
+  schedule:
+    - cron: "29 6 * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "plan = report what would change, apply = create/update the monitors"
+        type: choice
+        options: [plan, apply]
+        default: plan
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pulse-monitors
+  cancel-in-progress: false
+
+jobs:
+  reconcile:
+    name: Reconcile Pulse monitors
+    if: vars.ENABLE_PULSE_RECONCILE == 'true'
+    runs-on: ubuntu-latest # GitHub-hosted: holds production/infrastructure credentials (ADR-0006)
+    timeout-minutes: 10
+    environment: production
+    steps:
+      - name: Fail-fast — required configuration
+        shell: bash
+        env:
+          REQUIRED: PULSE_MONITORS_API_KEY PULSE_MCP_URL PUBLIC_SITE_URL WXT_API_BASE_URL
+          PULSE_MONITORS_API_KEY: ${{ secrets.PULSE_MONITORS_API_KEY }}
+          PULSE_MCP_URL: ${{ vars.PULSE_MCP_URL }}
+          PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL }}
+          WXT_API_BASE_URL: ${{ vars.WXT_API_BASE_URL }}
+        run: |
+          set -euo pipefail
+          # Fail-fast configuration gate (canonical copy). Inlined verbatim as the FIRST step of every
+          # workflow job that consumes configuration — before checkout, setup-node or pnpm — and kept in sync
+          # by tools/ci-guard. Prints key NAMES only, never values.
+          #   REQUIRED          space-separated keys that must be non-empty
+          #   CONDITIONAL_FLAG  optional: name of a variable; when its value is "true" ...
+          #   REQUIRED_IF_FLAG  ... these keys become required too
+          required="${REQUIRED:-}"
+          flag="${CONDITIONAL_FLAG:-}"
+          if [[ -n "$flag" && "${!flag:-false}" == "true" ]]; then
+            required="$required ${REQUIRED_IF_FLAG:-}"
+          fi
+          missing=0
+          checked=0
+          for key in $required; do
+            checked=$((checked + 1))
+            if [[ -z "${!key:-}" ]]; then
+              echo "::error title=Missing configuration::${key} is not set (GitHub Secret/Variable) — see docs/setup-secrets.md"
+              missing=$((missing + 1))
+            fi
+          done
+          if ((missing > 0)); then
+            echo "::error::${missing} of ${checked} required configuration keys are missing. Aborting before any setup."
+            exit 1
+          fi
+          echo "Configuration gate passed: ${checked} keys present."
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          cache: "false" # holds a Pulse write key: no restored cache (cache poisoning)
+      - name: Reconcile (names, ids and actions only in the log)
+        env:
+          PULSE_MONITORS_API_KEY: ${{ secrets.PULSE_MONITORS_API_KEY }}
+          PULSE_MCP_URL: ${{ vars.PULSE_MCP_URL }}
+          PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL }}
+          WXT_API_BASE_URL: ${{ vars.WXT_API_BASE_URL }}
+          ENABLE_DB_BACKUP: ${{ vars.ENABLE_DB_BACKUP }}
+          PULSE_WEB_MONITOR_IDS: ${{ vars.PULSE_WEB_MONITOR_IDS }}
+          PULSE_BACKEND_MONITOR_IDS: ${{ vars.PULSE_BACKEND_MONITOR_IDS }}
+          MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'apply' }}
+        run: pnpm --filter @taplens/monitoring-tools reconcile

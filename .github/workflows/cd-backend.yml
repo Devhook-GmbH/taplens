@@ -4,7 +4,8 @@ name: CD · Backend (Supabase)
 # commit whose CI ends after a newer one's is skipped, never deployed over it (ADR-0043).
 # Disabled until the Supabase project exists: set GitHub Variable ENABLE_BACKEND_DEPLOY=true.
 on:
-  workflow_run:
+  # The target job admits only push runs of this repository and deploys only the tip of main (ADR-0043).
+  workflow_run: # zizmor: ignore[dangerous-triggers]
     workflows: [CI]
     types: [completed]
     branches: [main]

@@ -1,0 +1,6 @@
+# zizmor (CI › workflows job). Inline `# zizmor: ignore[...]` comments carry their own justification.
+rules:
+  # Suggests GitHub's "$/" self-repository syntax for local actions. tools/ci-guard pins every
+  # non-local action to a SHA and recognises local ones by "./": keep one convention.
+  self-repository:
+    disable: true

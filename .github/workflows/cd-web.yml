@@ -4,7 +4,8 @@ name: CD · Landing page
 # finish out of order (the heavy runner queues them): an older commit whose CI ends after a newer
 # one's is skipped, never deployed over it (ADR-0043).
 on:
-  workflow_run:
+  # The target job admits only push runs of this repository and deploys only the tip of main (ADR-0043).
+  workflow_run: # zizmor: ignore[dangerous-triggers]
     workflows: [CI]
     types: [completed]
     branches: [main]
@@ -139,6 +140,8 @@ jobs:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           persist-credentials: false
       - uses: ./.github/actions/setup
+        with:
+          cache: "false" # release/deploy credentials in this job: no restored cache (cache poisoning)
       - name: Build (configuration validated by Zod at build start)
         run: pnpm turbo run build --filter=@taplens/web
       # Pulse silences this deploy's monitors (ends on its own after 15 min); fails open when unset.

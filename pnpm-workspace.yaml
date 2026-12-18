@@ -10,38 +10,6 @@ packages:
 # - a package whose trust evidence (provenance, trusted publisher) is weaker than in an earlier
 #   version is refused: a hijacked maintainer account usually publishes without provenance.
 minimumReleaseAge: 10080
-# Exact versions already in the lockfile before the 3 → 7 day change (ADR-0010), so re-resolution
-# works while they age: no other version of these packages is admitted. All are ≥ 7 days old on
-# 2026-12-12 — delete this list then.
-minimumReleaseAgeExclude:
-  - "@volar/kit@2.4.32"
-  - "@volar/language-core@2.4.32"
-  - "@volar/language-server@2.4.32"
-  - "@volar/language-service@2.4.32"
-  - "@volar/source-map@2.4.32"
-  - "@volar/typescript@2.4.32"
-  - "dom-serializer@3.2.0"
-  - "domutils@4.1.2"
-  - "enhanced-resolve@5.27.2"
-  - "fake-indexeddb@6.2.9"
-  - "flatted@3.6.1"
-  - "lefthook-android-arm64@2.3.1"
-  - "lefthook-darwin-arm64@2.3.1"
-  - "lefthook-darwin-x64@2.3.1"
-  - "lefthook-freebsd-arm64@2.3.1"
-  - "lefthook-freebsd-x64@2.3.1"
-  - "lefthook-linux-arm64@2.3.1"
-  - "lefthook-linux-x64@2.3.1"
-  - "lefthook-openbsd-arm64@2.3.1"
-  - "lefthook-openbsd-x64@2.3.1"
-  - "lefthook-windows-arm64@2.3.1"
-  - "lefthook-windows-x64@2.3.1"
-  - "lefthook@2.3.1"
-  - "resend@6.42.0"
-  - "tapable@2.3.6"
-  - "undici@7.30.5"
-  - "undici@8.14.1"
-  - "web-ext@10.9.0"
 blockExoticSubdeps: true
 trustPolicy: no-downgrade
 

@@ -33,14 +33,16 @@ const gateKeysOf = (job: { steps?: Array<{ name?: string; env?: Record<string, s
     .filter(Boolean);
 
 describe('repository workflows', () => {
-  it('exist for CI, deploy, release, canary, infra, backend and the metagame refresh', () => {
+  it('exist for CI, deploy, release, canary, infra, backend, backups, monitors and the metagame refresh', () => {
     expect(files.sort()).toEqual([
+      'backup.yml',
       'canary.yml',
       'cd-backend.yml',
       'cd-web.yml',
       'ci.yml',
       'config-audit.yml',
       'infra.yml',
+      'monitoring.yml',
       'release.yml',
       'update-metagame.yml',
     ]);
@@ -433,6 +435,36 @@ describe('policy checker (catches violations)', () => {
       'h.yml: job "a" step 3 runs a container image not pinned by @sha256 digest',
       'h.yml: job "a" step 5 uses version: latest',
     ]);
+  });
+
+  it('flags a pnpm cache restored next to release or production credentials', () => {
+    const setup = (cache?: string) => ({
+      uses: './.github/actions/setup',
+      ...(cache ? { with: { cache } } : {}),
+    });
+    const wf = (file: string, environment?: string) => ({
+      file,
+      doc: {
+        permissions: {},
+        jobs: {
+          a: {
+            'runs-on': RUNNER_EXPRESSIONS.hosted,
+            ...(environment ? { environment } : {}),
+            steps: [gateStep(''), setup(), setup('false'), setup('true')],
+          },
+        },
+      },
+    });
+    const flagged = (file: string) => [
+      `${file}: job "a" step 2 restores the pnpm cache in a job with credentials (cache: "false")`,
+      `${file}: job "a" step 4 restores the pnpm cache in a job with credentials (cache: "false")`,
+    ];
+    expect(checkWorkflow(wf('release.yml'), canonical)).toEqual(flagged('release.yml'));
+    expect(checkWorkflow(wf('other.yml', 'production'), canonical)).toEqual(flagged('other.yml'));
+    // Credential-free jobs keep the cache (CI speed).
+    const ci = wf('ci.yml');
+    ci.doc.jobs.a['runs-on'] = RUNNER_EXPRESSIONS.fleet;
+    expect(checkWorkflow(ci, canonical)).toEqual([]);
   });
 
   it('accepts jobs gated transitively through needs, and keys mapped at workflow level', () => {

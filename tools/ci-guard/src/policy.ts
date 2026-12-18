@@ -29,6 +29,13 @@ export const OPTIONAL_KEYS: ReadonlySet<string> = new Set([
   'PULSE_MCP_URL',
   'PULSE_WEB_MONITOR_IDS',
   'PULSE_BACKEND_MONITOR_IDS',
+  // Nightly DB backup + GDPR retention watchdog (backup.yml, ADR-0057): unset means both jobs are
+  // dormant; their Pulse heartbeats fail open (a notice, no ping) until the ingest URLs are set.
+  'ENABLE_DB_BACKUP',
+  'PULSE_BACKUP_HEARTBEAT_URL',
+  'PULSE_RETENTION_HEARTBEAT_URL',
+  // Pulse monitors as code (monitoring.yml, ADR-0057): unset means the reconciler never runs.
+  'ENABLE_PULSE_RECONCILE',
 ]);
 
 /**
@@ -56,9 +63,11 @@ export const RUNNER_EXPRESSIONS: Readonly<Record<RunnerClass, string>> = {
 };
 /** Workflows whose jobs hold production/infrastructure credentials: GitHub-hosted only. */
 export const HOSTED_WORKFLOWS: ReadonlySet<string> = new Set([
+  'backup.yml',
   'cd-backend.yml',
   'cd-web.yml',
   'infra.yml',
+  'monitoring.yml',
   'release.yml',
 ]);
 /** Jobs on the heavy lane (at most RUNNER_HEAVY_SLOTS run at once across the org): cross-browser E2E. */
@@ -73,6 +82,12 @@ export const HEAVY_JOBS: Readonly<Record<string, readonly string[]>> = { 'ci.yml
 export const HOSTED_JOBS: Readonly<Record<string, readonly string[]>> = {
   'ci.yml': ['quality-gates', 'perf'],
 };
+
+export const SETUP_ACTION = './.github/actions/setup';
+
+/** Release/deploy workflows and environment-bound jobs hold credentials; timing-only hosted jobs do not. */
+export const holdsCredentials = (file: string, job: Job): boolean =>
+  HOSTED_WORKFLOWS.has(file) || job.environment !== undefined;
 
 /** The runner class a job must use. */
 export const runnerClassOf = (file: string, id: string, job: Job): RunnerClass => {
@@ -237,6 +252,13 @@ export const checkWorkflow = (wf: Workflow, canonicalGateScript: string): string
       for (const [input, value] of Object.entries((step.with as Record<string, unknown> | undefined) ?? {})) {
         if (String(value).trim().toLowerCase() === 'latest')
           violations.push(`${where} uses ${input}: latest`);
+      }
+      // 10. A job holding release or production credentials never restores a dependency cache: any
+      //     CI run on main can write it, so a poisoned cache would run next to the credentials.
+      if (step.uses === SETUP_ACTION && holdsCredentials(wf.file, job)) {
+        const cache = (step.with as Record<string, unknown> | undefined)?.cache;
+        if (cache !== 'false')
+          violations.push(`${where} restores the pnpm cache in a job with credentials (cache: "false")`);
       }
     }
   }

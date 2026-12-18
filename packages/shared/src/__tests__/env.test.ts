@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ExtensionEnvSchema, ExtensionLocalBuildEnvSchema } from '../env/extension.ts';
+import { MonitoringEnvSchema } from '../env/monitoring.ts';
 import { EnvValidationError, parseEnv } from '../env/parse.ts';
 import { booleanFlag, isLoopbackUrl, italianVatId, optionalText } from '../env/primitives.ts';
 import { ReleaseEmailEnvSchema } from '../env/release.ts';
@@ -160,6 +161,57 @@ describe('local build settings (ADR-0056)', () => {
   it('is not part of the bundled configuration', () => {
     expect(Object.keys(ExtensionEnvSchema.shape)).not.toContain('TAPLENS_DEV_MANIFEST_KEY');
     expect(Object.keys(ExtensionLocalBuildEnvSchema.shape).every((k) => !k.startsWith('WXT_'))).toBe(true);
+  });
+});
+
+describe('Pulse monitors as code (ADR-0057)', () => {
+  const monitoring = {
+    PULSE_MONITORS_API_KEY: 'dp_live_test',
+    PULSE_MCP_URL: 'https://pulse.example.test/api/mcp',
+    PUBLIC_SITE_URL: 'https://example.test/',
+    WXT_API_BASE_URL: 'https://ref.example.test/functions/v1',
+  };
+
+  it('defaults to a read-only plan with the nightly heartbeats off, unset Variables as ""', () => {
+    const parsed = parseEnv(
+      MonitoringEnvSchema,
+      { ...monitoring, ENABLE_DB_BACKUP: '', PULSE_WEB_MONITOR_IDS: '', PULSE_BACKEND_MONITOR_IDS: '' },
+      'monitoring',
+    );
+    expect(parsed).toMatchObject({
+      MODE: 'plan',
+      ENABLE_DB_BACKUP: false,
+      PUBLIC_SITE_URL: 'https://example.test',
+    });
+    expect(parsed.PULSE_WEB_MONITOR_IDS).toBeUndefined();
+    expect(
+      parseEnv(MonitoringEnvSchema, { ...monitoring, MODE: 'apply', ENABLE_DB_BACKUP: 'true' }, 'm'),
+    ).toMatchObject({
+      MODE: 'apply',
+      ENABLE_DB_BACKUP: true,
+    });
+  });
+
+  it('refuses a non-Pulse key, plain http and unknown modes, naming keys only', () => {
+    for (const bad of [
+      { PULSE_MONITORS_API_KEY: 'sk_live_should_not_print' },
+      { PULSE_MCP_URL: 'http://pulse.example.test/api/mcp' },
+      { MODE: 'delete' },
+    ]) {
+      expect(() => parseEnv(MonitoringEnvSchema, { ...monitoring, ...bad }, 'monitoring')).toThrow(
+        EnvValidationError,
+      );
+    }
+    try {
+      parseEnv(
+        MonitoringEnvSchema,
+        { ...monitoring, PULSE_MONITORS_API_KEY: 'sk_live_should_not_print' },
+        'monitoring',
+      );
+    } catch (error) {
+      expect((error as Error).message).toContain('PULSE_MONITORS_API_KEY');
+      expect((error as Error).message).not.toContain('should_not_print');
+    }
   });
 });
 

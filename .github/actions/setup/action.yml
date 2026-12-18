@@ -1,5 +1,5 @@
 name: Setup toolchain
-description: Node + pnpm (versions from package.json/.nvmrc) and a frozen, cached install.
+description: Node + pnpm (versions from package.json/.nvmrc) and a frozen install, cached unless `cache` is "false".
 inputs:
   gh:
     description: Install the pinned GitHub CLI (the self-hosted fleet image does not ship it).
@@ -10,6 +10,13 @@ inputs:
   browsers:
     description: Space-separated Playwright browsers to install (chromium, firefox, webkit).
     default: "chromium"
+  cache:
+    description: >-
+      Restore/save the pnpm store cache. "false" in every job that holds release or production
+      credentials (enforced by tools/ci-guard): a cache any CI run on main can write must never feed
+      code that runs next to a store token or a deploy key (cache poisoning). The frozen install still
+      verifies every package against the lockfile's integrity hashes.
+    default: "true"
 runs:
   using: composite
   steps:
@@ -23,7 +30,8 @@ runs:
         GH_SHA256_AMD64: 1bbab1a7006c882dcfb729ea48dd592958b0a681b38da26692018f941955266d
         GH_SHA256_ARM64: b661012cb007e5bb27ddc95946c1a4280d266f93af0c99cae7623b7480b72024
         RUNNER_ARCH_NAME: ${{ runner.arch }}
-      run: |
+      # GITHUB_PATH gets a constant directory under RUNNER_TEMP, after the checksum check.
+      run: | # zizmor: ignore[github-env]
         set -euo pipefail
         case "$RUNNER_ARCH_NAME" in
           X64) arch=amd64 sha="$GH_SHA256_AMD64" ;;
@@ -43,7 +51,7 @@ runs:
     - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version-file: .nvmrc
-        cache: pnpm
+        cache: ${{ inputs.cache == 'true' && 'pnpm' || '' }}
     - name: Install dependencies (frozen lockfile, no lifecycle surprises)
       shell: bash
       run: pnpm install --frozen-lockfile

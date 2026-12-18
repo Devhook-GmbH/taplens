@@ -18,7 +18,7 @@ Se una variabile manca o non è valida la build si ferma e mostra **solo il nome
 
 | Environment        | Usato da                                              | Protezione consigliata                  |
 | ------------------ | ----------------------------------------------------- | --------------------------------------- |
-| `production`       | `cd-web.yml`, `cd-backend.yml`, `release.yml` (email) | branch `main` soltanto                  |
+| `production`       | `cd-web.yml`, `cd-backend.yml`, `release.yml` (email), `backup.yml`, `monitoring.yml` | branch `main` soltanto |
 | `chrome-web-store` | `release.yml` (pubblicazione)                         | branch `main` soltanto                  |
 | `firefox-add-ons`  | `release.yml` (pubblicazione su AMO, con `ENABLE_AMO_SUBMIT=true`) | branch `main` soltanto |
 | `edge-add-ons`     | `release.yml` (pubblicazione su Edge Add-ons, con `ENABLE_EDGE_SUBMIT=true`) | branch `main` soltanto |
@@ -51,11 +51,11 @@ Definiscili a livello di **repository** (servono anche ai job di plan/CI che non
 | Nome                              | Usato in                        | Come ottenerlo / formato                                                                                                                                                                                                                                                  |
 | --------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `CLOUDFLARE_API_TOKEN`            | `cd-web.yml`, `infra.yml`       | Cloudflare → My Profile → API Tokens → Custom token. Permessi: _Account · Cloudflare Pages · Edit_; _Zone · Zone · Read_, _Zone · DNS · Edit_, _Zone · Zone Settings · Edit_, _Zone · Single Redirect · Edit_ (o _Zone Rulesets · Edit_) limitati alla zona `taplens.it`. |
-| `TOFU_STATE_R2_ACCESS_KEY_ID`     | `infra.yml`                     | Cloudflare → R2 → Manage API tokens → token _Object Read & Write_ limitato al bucket dello state.                                                                                                                                                                         |
-| `TOFU_STATE_R2_SECRET_ACCESS_KEY` | `infra.yml`                     | Come sopra (secret key del token R2).                                                                                                                                                                                                                                     |
+| `TOFU_STATE_R2_ACCESS_KEY_ID`     | `infra.yml`, `backup.yml`       | Cloudflare → R2 → Manage API tokens → token _Object Read & Write_ limitato al bucket dello state. Lo stesso token scrive i backup cifrati del database sotto il prefisso `supabase-backups/` dello stesso bucket (ADR-0057): nessun token in più. |
+| `TOFU_STATE_R2_SECRET_ACCESS_KEY` | `infra.yml`, `backup.yml`       | Come sopra (secret key del token R2).                                                                                                                                                                                                                                     |
 | `TOFU_STATE_PASSPHRASE`           | `infra.yml`                     | Passphrase ≥ 16 caratteri (consigliati 32+ casuali) per la cifratura client-side di state e plan. **Salvala anche nel password manager aziendale**: se la perdi, lo state non è più leggibile.                                                                            |
-| `SUPABASE_ACCESS_TOKEN`           | `infra.yml`, `cd-backend.yml`   | supabase.com → Account → Access Tokens.                                                                                                                                                                                                                                   |
-| `SUPABASE_DB_PASSWORD`            | `infra.yml`, `cd-backend.yml`   | Password Postgres del progetto (generala casuale, 32+ caratteri).                                                                                                                                                                                                         |
+| `SUPABASE_ACCESS_TOKEN`           | `infra.yml`, `cd-backend.yml`, `backup.yml` | supabase.com → Account → Access Tokens.                                                                                                                                                                                                                                   |
+| `SUPABASE_DB_PASSWORD`            | `infra.yml`, `cd-backend.yml`, `backup.yml` | Password Postgres del progetto (generala casuale, 32+ caratteri).                                                                                                                                                                                                         |
 | `ADMIN_EMAILS`                    | `cd-backend.yml`                | Email degli amministratori della dashboard `/admin`, separate da virgola (es. `ops@…,cto@…`). È un dato personale, per questo è un Secret. Lista vuota = nessun amministratore (fail closed). Gli stessi indirizzi ricevono l'avviso di nuovo bug report (Edge Function `bug-report-ingest`, via Resend: solo il riferimento del report e il link a `/admin`, mai il contenuto; ADR-0044). Vedi §5 punto 7.                                                     |
 | `RESEND_API_KEY`                  | `infra.yml` (SMTP dei codici di accesso), `release.yml` (email changelog), `cd-backend.yml` (Edge Function `updates`: e-mail di conferma e iscrizione, ADR-0027) | resend.com → API Keys → _Full access_ (necessario per i Broadcast). Formato `re_…`. Nel workflow infra è la password SMTP di Supabase Auth per i codici OTP dell'account facoltativo (ADR-0017), usata solo con `ENABLE_ACCOUNT_SYNC=true`.                                                                                                                                                                                       |
 | `CWS_CLIENT_ID`                   | `release.yml` (Chrome Web Store) | Client ID OAuth 2.0 di tipo _Desktop app_ del progetto Google Cloud del proprietario dell'estensione (`<num>-<hash>.apps.googleusercontent.com`). Vedi §4. |
@@ -66,7 +66,10 @@ Definiscili a livello di **repository** (servono anche ai job di plan/CI che non
 | `EDGE_CLIENT_ID`                  | `release.yml` (Edge Add-ons) | Partner Center → Microsoft Edge → Publish API → _Create API credentials_ → **Client ID**. Serve solo con `ENABLE_EDGE_SUBMIT=true`: definiscilo nell'environment `edge-add-ons`. |
 | `EDGE_API_KEY`                    | `release.yml` (Edge Add-ons) | Stessa pagina, **API key** (scade: Partner Center mostra la data, rinnovala prima). Solo nell'environment `edge-add-ons`. |
 | `CONFIG_AUDIT_TOKEN`              | `config-audit.yml`              | Fine-grained PAT (o token di una GitHub App) limitato a **questo** repository, permessi **solo lettura**: _Secrets_, _Variables_, _Environments_, _Metadata_. Serve allo smoke test della configurazione (§8) per leggere i **nomi** di Secrets/Variables: l'API non restituisce mai i valori dei Secrets. Scadenza consigliata ≤ 1 anno, con promemoria di rinnovo. |
-| `PULSE_API_KEY`                   | `cd-web.yml`, `cd-backend.yml` (finestra di manutenzione Devhook Pulse durante il deploy) | **Opzionale.** Devhook Pulse → Developer settings → API key di workspace (`dp_live_…`, piano Pro o Business) con il solo scope `maintenance:trigger`; scadenza consigliata ≤ 365 giorni. Non impostata = il deploy procede senza finestra (notice nel log). |
+| `PULSE_API_KEY`                   | `cd-web.yml`, `cd-backend.yml` (finestra di manutenzione Devhook Pulse durante il deploy) | **Opzionale.** Devhook Pulse → Developer settings → API key di workspace (`dp_live_…`, piano Pro o Business), progetto `taplens`, scope `monitors:read` + `maintenance:trigger` (l'endpoint MCP autentica ogni richiesta con `monitors:read`: senza, HTTP 403); scadenza consigliata ≤ 365 giorni. Non impostata = il deploy procede senza finestra (notice nel log). |
+| `PULSE_MONITORS_API_KEY`          | `monitoring.yml` (monitor Pulse come codice, ADR-0057) | Devhook Pulse → Developer settings → API key di workspace (`dp_live_…`), progetto `taplens`, scope `monitors:read` + `monitors:write`. Chiave **separata** da `PULSE_API_KEY`: i deploy restano in sola lettura. Richiesta solo con `ENABLE_PULSE_RECONCILE=true`. Scadenza ≤ 365 giorni. |
+| `PULSE_BACKUP_HEARTBEAT_URL`      | `backup.yml` (heartbeat del backup notturno) | **Opzionale** (fail-open: senza, nessun ping e un notice). Ingest URL del monitor CRON `taplens prod · nightly DB backup (R2, restore-verified)`, creato dal reconciler dei monitor Pulse (ADR-0057): l'URL **è** la credenziale. Pulse lo mostra una volta alla creazione (il reconciler non lo stampa): rivelalo dalla console Pulse (o `get_monitor_ingest_url`, solo admin) e `gh secret set PULSE_BACKUP_HEARTBEAT_URL`. |
+| `PULSE_RETENTION_HEARTBEAT_URL`   | `backup.yml` (heartbeat del controllo retention GDPR) | **Opzionale**, come sopra, per il monitor CRON `taplens prod · GDPR retention purges (pg_cron)`. |
 
 I tre `CWS_*` vanno a livello di **repository**: il gate fail-fast che li controlla gira nel job
 `release-please`, che non usa environment. Il job di pubblicazione resta comunque protetto
@@ -175,7 +178,7 @@ Tutte a livello di **repository**.
 | --------------------- | ----------------------------------------- | ---- |
 | `METAGAME_SOURCE_URL` | `https://feed.example/archetypes.json` / non impostata | opzionale. Feed **con licenza** che pubblica le firme degli archetipi nello stesso formato di `scripts/metagame/archetypes.source.json` (schema `MetagameSourceSchema`). Non impostata = sorgente curata nel repository. La legalità delle carte arriva sempre dall'API pubblica di Scryfall. Mai siti senza permesso di uso automatico. |
 
-### Devhook Pulse: manutenzione durante i deploy (`cd-web.yml`, `cd-backend.yml`)
+### Devhook Pulse: manutenzione durante i deploy (`cd-web.yml`, `cd-backend.yml`) e monitor come codice (`monitoring.yml`)
 
 Ogni deploy apre una finestra di manutenzione Pulse sui monitor di ciò che sta pubblicando (si chiude
 alla fine del job, o da sola dopo 15 minuti), così il deploy non genera falsi allarmi di downtime. La
@@ -185,9 +188,24 @@ chiavi vuota, o con Pulse irraggiungibile, il deploy procede e il log riporta un
 
 | Nome                        | Esempio / formato                                      | Note |
 | --------------------------- | ------------------------------------------------------ | ---- |
-| `PULSE_MCP_URL`             | `https://<host di Pulse>/api/mcp`                      | opzionale; endpoint MCP di Pulse (https). Non impostata = nessuna finestra. |
+| `PULSE_MCP_URL`             | `https://<host di Pulse>/api/mcp`                      | opzionale per i deploy (non impostata = nessuna finestra); richiesta da `monitoring.yml`. Endpoint MCP di Pulse (https). |
 | `PULSE_WEB_MONITOR_IDS`     | `<uuid>,<uuid>`                                        | opzionale; ID dei monitor della landing (sito e redirect www), da `list_monitors` di Pulse. Vuota = nessuna finestra per `cd-web.yml`. |
-| `PULSE_BACKEND_MONITOR_IDS` | `<uuid>,<uuid>,<uuid>`                                 | opzionale; ID dei monitor delle Edge Functions Supabase. Vuota = nessuna finestra per `cd-backend.yml`. |
+| `PULSE_BACKEND_MONITOR_IDS` | `<uuid>,<uuid>,<uuid>,<uuid>`                          | opzionale; ID dei monitor delle Edge Functions Supabase (le quattro: `telemetry-ingest`, `bug-report-ingest`, `admin-api`, `updates`). Vuota = nessuna finestra per `cd-backend.yml`. `monitoring.yml` confronta entrambe le liste con i gruppi dichiarati in `tools/monitoring/src/monitors.ts` e, se divergono, stampa il comando `gh variable set` esatto. |
+| `ENABLE_PULSE_RECONCILE`    | `true` / non impostata                                 | opzionale, **spenta di default**. Con `true` `monitoring.yml` allinea il progetto Pulse `taplens` a `tools/monitoring/src/monitors.ts` (al push della dichiarazione, ogni giorno alle 06:29 UTC, o a mano con `mode=plan`/`apply`): adotta i monitor per nome, crea i mancanti, non cancella mai. Richiede `PULSE_MONITORS_API_KEY`. |
+
+### Backup del database e retention GDPR (`backup.yml`, ADR-0057)
+
+Ogni notte alle 04:47 UTC, dopo i purge di pg_cron: dump logico del database, ripristino di prova su uno
+stack locale costruito dalle migration del commit, cifratura `age` verso una chiave **pubblica**
+(la CI non può mai leggere un backup) e upload su R2 nel bucket `TOFU_STATE_BUCKET`, prefisso
+`supabase-backups/<SUPABASE_PROJECT_REF>/`, retention 30 giorni (gli ultimi 7 sempre tenuti). Un secondo
+job verifica che i purge GDPR siano girati e che nessun dato superi la sua finestra. Usa le credenziali
+già esistenti (`SUPABASE_*`, `TOFU_STATE_R2_*`, `CLOUDFLARE_ACCOUNT_ID`). Runbook: `docs/backup-restore.md`.
+
+| Nome                   | Esempio / formato                 | Note |
+| ---------------------- | --------------------------------- | ---- |
+| `BACKUP_AGE_RECIPIENT` | `age1…` (62 caratteri)            | chiave **pubblica** `age` dei backup (non è un segreto). `age-keygen -o taplens-backup.key` genera la coppia: la chiave privata (`AGE-SECRET-KEY-…`) va **solo** nel password manager aziendale (senza, i backup sono illeggibili); la riga `Public key:` va qui. |
+| `ENABLE_DB_BACKUP`     | `true` / non impostata            | opzionale, **spenta di default**. Con `true` girano backup e controllo retention, e `monitoring.yml` riattiva i due heartbeat Pulse (finché è spenta restano in pausa e non possono allarmare). |
 
 ### Email changelog (Resend)
 

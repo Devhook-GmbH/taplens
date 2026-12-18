@@ -148,6 +148,7 @@ jobs:
       - uses: ./.github/actions/setup
         if: env.RESHIP_ONE != 'true'
         with:
+          cache: "false" # release/deploy credentials in this job: no restored cache (cache poisoning)
           gh: "true" # gh release upload/view
       - run: pnpm --filter @taplens/extension zip
         if: env.RESHIP_ONE != 'true'
@@ -255,6 +256,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
+        with:
+          cache: "false" # release/deploy credentials in this job: no restored cache (cache poisoning)
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: amo-package
@@ -329,6 +332,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
+        with:
+          cache: "false" # release/deploy credentials in this job: no restored cache (cache poisoning)
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: extension-zip
@@ -361,6 +366,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
+        with:
+          cache: "false" # release/deploy credentials in this job: no restored cache (cache poisoning)
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: extension-zip
@@ -400,6 +407,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
+          cache: "false" # release/deploy credentials in this job: no restored cache (cache poisoning)
           gh: "true" # gh release upload/view
       - name: Read release notes
         id: notes

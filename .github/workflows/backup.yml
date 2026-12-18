@@ -1,0 +1,194 @@
+name: SRE · Database backup & retention
+
+# Nightly, after the pg_cron purges (03:23–04:17 UTC), ADR-0057, runbook docs/backup-restore.md:
+#  - backup: logical dump of the Supabase database, proven restorable on a local stack built from
+#    this commit's migrations, encrypted with age to a PUBLIC key (CI can never read a backup) and
+#    stored in R2 with retention (30 days, the newest 7 always kept);
+#  - retention: GDPR watchdog, every pg_cron purge ran and nothing is kept past its window.
+# Each job pings its Devhook Pulse heartbeat as its last step: a failure skips the ping, and the
+# missed ping pages. Dormant until ENABLE_DB_BACKUP=true.
+on:
+  schedule:
+    - cron: "47 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: Encrypted backup to R2 (restore-verified)
+    if: vars.ENABLE_DB_BACKUP == 'true'
+    runs-on: ubuntu-latest # GitHub-hosted: holds production/infrastructure credentials (ADR-0006)
+    timeout-minutes: 30
+    environment: production
+    env:
+      SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+    steps:
+      - name: Fail-fast — required configuration
+        shell: bash
+        env:
+          REQUIRED: >-
+            SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_REF BACKUP_AGE_RECIPIENT
+            CLOUDFLARE_ACCOUNT_ID TOFU_STATE_BUCKET TOFU_STATE_R2_ACCESS_KEY_ID TOFU_STATE_R2_SECRET_ACCESS_KEY
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+          BACKUP_AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          TOFU_STATE_BUCKET: ${{ vars.TOFU_STATE_BUCKET }}
+          TOFU_STATE_R2_ACCESS_KEY_ID: ${{ secrets.TOFU_STATE_R2_ACCESS_KEY_ID }}
+          TOFU_STATE_R2_SECRET_ACCESS_KEY: ${{ secrets.TOFU_STATE_R2_SECRET_ACCESS_KEY }}
+        run: |
+          set -euo pipefail
+          # Fail-fast configuration gate (canonical copy). Inlined verbatim as the FIRST step of every
+          # workflow job that consumes configuration — before checkout, setup-node or pnpm — and kept in sync
+          # by tools/ci-guard. Prints key NAMES only, never values.
+          #   REQUIRED          space-separated keys that must be non-empty
+          #   CONDITIONAL_FLAG  optional: name of a variable; when its value is "true" ...
+          #   REQUIRED_IF_FLAG  ... these keys become required too
+          required="${REQUIRED:-}"
+          flag="${CONDITIONAL_FLAG:-}"
+          if [[ -n "$flag" && "${!flag:-false}" == "true" ]]; then
+            required="$required ${REQUIRED_IF_FLAG:-}"
+          fi
+          missing=0
+          checked=0
+          for key in $required; do
+            checked=$((checked + 1))
+            if [[ -z "${!key:-}" ]]; then
+              echo "::error title=Missing configuration::${key} is not set (GitHub Secret/Variable) — see docs/setup-secrets.md"
+              missing=$((missing + 1))
+            fi
+          done
+          if ((missing > 0)); then
+            echo "::error::${missing} of ${checked} required configuration keys are missing. Aborting before any setup."
+            exit 1
+          fi
+          echo "Configuration gate passed: ${checked} keys present."
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 3.5.0 # same pin as cd-backend.yml (≥ 7 days old, bumped deliberately)
+      - name: Install age (Ubuntu archive, signed by apt)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends age
+      - name: Link project
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        # Bare --remote below = this project, through the IPv4 pooler `link` resolves (hosted runners
+        # have no IPv6 to reach the direct host), as in cd-backend.yml.
+        run: supabase link --project-ref "$SUPABASE_PROJECT_REF"
+      - name: Dump (pg_dump, read-only)
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          DB_TARGET: linked
+        run: supabase/backup/backup.sh dump "$RUNNER_TEMP/db-backup"
+      - name: Prove it restores (local stack from this commit's migrations, then the data)
+        run: |
+          supabase db start
+          supabase/backup/backup.sh restore "$RUNNER_TEMP/db-backup" "postgresql://postgres:postgres@127.0.0.1:54322/postgres"
+      - name: Seal (age to the public recipient key) and drop the plaintext
+        id: seal
+        env:
+          BACKUP_AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+        run: |
+          archive="$RUNNER_TEMP/taplens-db-$(date -u +%Y%m%dT%H%M%SZ).tar.age"
+          supabase/backup/backup.sh seal "$RUNNER_TEMP/db-backup" "$archive"
+          rm -rf "$RUNNER_TEMP/db-backup"
+          echo "archive=$archive" >> "$GITHUB_OUTPUT"
+      - name: Upload to R2 and apply the retention
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.TOFU_STATE_R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.TOFU_STATE_R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          # R2 does not take the CRC checksums the AWS CLI sends by default since 2.23.
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          BUCKET: ${{ vars.TOFU_STATE_BUCKET }}
+          ARCHIVE: ${{ steps.seal.outputs.archive }}
+          BACKUP_RETENTION_DAYS: "30"
+          BACKUP_KEEP_MIN: "7"
+        run: |
+          export AWS_ENDPOINT_URL_S3="https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          export BACKUP_S3_URI="s3://${BUCKET}/supabase-backups/${SUPABASE_PROJECT_REF}"
+          supabase/backup/backup.sh upload "$ARCHIVE"
+      - name: Pulse heartbeat (only after everything above succeeded)
+        env:
+          HEARTBEAT_URL: ${{ secrets.PULSE_BACKUP_HEARTBEAT_URL }}
+          HEARTBEAT_NAME: PULSE_BACKUP_HEARTBEAT_URL
+        run: .github/scripts/pulse-heartbeat.sh
+
+  retention:
+    name: GDPR retention watchdog (pg_cron purges)
+    if: vars.ENABLE_DB_BACKUP == 'true'
+    runs-on: ubuntu-latest # GitHub-hosted: holds production/infrastructure credentials (ADR-0006)
+    timeout-minutes: 10
+    environment: production
+    env:
+      SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+    steps:
+      - name: Fail-fast — required configuration
+        shell: bash
+        env:
+          REQUIRED: SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_REF
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+        run: |
+          set -euo pipefail
+          # Fail-fast configuration gate (canonical copy). Inlined verbatim as the FIRST step of every
+          # workflow job that consumes configuration — before checkout, setup-node or pnpm — and kept in sync
+          # by tools/ci-guard. Prints key NAMES only, never values.
+          #   REQUIRED          space-separated keys that must be non-empty
+          #   CONDITIONAL_FLAG  optional: name of a variable; when its value is "true" ...
+          #   REQUIRED_IF_FLAG  ... these keys become required too
+          required="${REQUIRED:-}"
+          flag="${CONDITIONAL_FLAG:-}"
+          if [[ -n "$flag" && "${!flag:-false}" == "true" ]]; then
+            required="$required ${REQUIRED_IF_FLAG:-}"
+          fi
+          missing=0
+          checked=0
+          for key in $required; do
+            checked=$((checked + 1))
+            if [[ -z "${!key:-}" ]]; then
+              echo "::error title=Missing configuration::${key} is not set (GitHub Secret/Variable) — see docs/setup-secrets.md"
+              missing=$((missing + 1))
+            fi
+          done
+          if ((missing > 0)); then
+            echo "::error::${missing} of ${checked} required configuration keys are missing. Aborting before any setup."
+            exit 1
+          fi
+          echo "Configuration gate passed: ${checked} keys present."
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 3.5.0 # same pin as cd-backend.yml (≥ 7 days old, bumped deliberately)
+      - name: Link project
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: supabase link --project-ref "$SUPABASE_PROJECT_REF"
+      - name: Purge jobs ran, nothing past its retention window (read-only)
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          DB_TARGET: linked
+        run: supabase/backup/backup.sh retention-check
+      - name: Pulse heartbeat (only after the check passed)
+        env:
+          HEARTBEAT_URL: ${{ secrets.PULSE_RETENTION_HEARTBEAT_URL }}
+          HEARTBEAT_NAME: PULSE_RETENTION_HEARTBEAT_URL
+        run: .github/scripts/pulse-heartbeat.sh

@@ -6,7 +6,7 @@ allineato alle regole della flotta in `Devhook-GmbH/infra-runners`).
 
 | Classe   | Job                                                                                         | `runs-on`                                                    |
 | -------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| `hosted` | tutti i job di `infra.yml`, `cd-backend.yml`, `cd-web.yml`, `release.yml`, ogni job con `environment:`, `ci.yml` › `quality-gates` (Lighthouse) e `perf` (benchmark p99) | `ubuntu-latest` (runner GitHub effimeri)                     |
+| `hosted` | tutti i job di `infra.yml`, `cd-backend.yml`, `cd-web.yml`, `release.yml`, `backup.yml`, `monitoring.yml`, ogni job con `environment:`, `ci.yml` › `quality-gates` (Lighthouse) e `perf` (benchmark p99) | `ubuntu-latest` (runner GitHub effimeri)                     |
 | `heavy`  | `ci.yml` › `e2e` (E2E cross-browser)                                                        | flotta, gruppo `github-runners`, label `github-runners-heavy` |
 | `fleet`  | tutti gli altri: lint, typecheck, unit test, SAST, gitleaks, actionlint, `config-audit`, canary | flotta, gruppo `github-runners`, label `github-runners`       |
 

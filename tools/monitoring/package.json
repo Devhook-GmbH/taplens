@@ -1,0 +1,23 @@
+{
+  "name": "@taplens/monitoring-tools",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Devhook Pulse monitors as code: the declared TapLens monitors and their reconciler (ADR-0057).",
+  "scripts": {
+    "reconcile": "tsx src/reconcile.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@taplens/shared": "workspace:*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@vitest/coverage-v8": "^5.1.2",
+    "tsx": "^4.23.15",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

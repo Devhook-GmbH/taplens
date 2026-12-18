@@ -142,8 +142,10 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - name: Audit production dependencies (high+ fails)
-        run: pnpm audit --prod --audit-level high
+      - name: Audit all dependencies (high+ fails)
+        # devDependencies too: the build toolchain produces the shipped zips and the landing, and
+        # dependency-review only runs on pull requests (trunk commits never pass through it).
+        run: pnpm audit --audit-level high
       - name: Generate SBOM (CycloneDX)
         uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
@@ -384,7 +386,7 @@ jobs:
       - run: deno test --config supabase/functions/deno.json supabase/functions/_shared/
 
   workflows:
-    name: Workflow lint (actionlint)
+    name: Workflow lint (actionlint · zizmor)
     runs-on: ${{ (github.event.pull_request.head.repo.fork || github.actor == 'dependabot[bot]' || vars.SELF_HOSTED_RUNNERS == 'false') && 'ubuntu-latest' || fromJSON('{"group":"github-runners","labels":["github-runners"]}') }}
     timeout-minutes: 5
     steps:
@@ -393,6 +395,14 @@ jobs:
           persist-credentials: false
       - name: actionlint (syntax, expressions, shellcheck of run scripts)
         run: docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -color
+      - name: zizmor (workflow security audit, online checks of the pinned actions)
+        env:
+          # Read-only token of this job: impostor-commit and known-vulnerable-action lookups.
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          docker run --rm --user "$(id -u):$(id -g)" -e GH_TOKEN -e XDG_CACHE_HOME=/tmp
+          -v "$PWD:/repo:ro" -w /repo ghcr.io/zizmorcore/zizmor:1.33.1@sha256:ecd3ffe6158de1322e05a044ed43749bee12b1dccb7e1a7859bc6ac4b2a1c516
+          --no-progress --config .github/zizmor.yml .github/
 
   ci-ok:
     name: CI passed
