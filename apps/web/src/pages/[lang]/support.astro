@@ -1,0 +1,9 @@
+---
+import SupportPage from '../../components/SupportPage.astro';
+import type { Locale } from '../../i18n';
+import { localizedPaths } from '../../lib/localized-paths';
+
+export const getStaticPaths = localizedPaths;
+const { locale } = Astro.props as { locale: Locale };
+---
+<SupportPage locale={locale} />

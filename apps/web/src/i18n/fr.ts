@@ -153,6 +153,7 @@ export const fr: Dictionary = {
     legal: 'Mentions légales',
     privacy: 'Politique de confidentialité',
     cookies: 'Politique relative aux cookies',
+    support: 'Assistance',
     vat: 'N° TVA',
     rea: 'REA',
     capital: 'Capital social',
@@ -209,6 +210,27 @@ export const fr: Dictionary = {
       },
     },
   },
+  support: {
+    title: 'Assistance · TapLens',
+    description: 'De l’aide avec TapLens : signalez un bug depuis l’extension ou écrivez-nous.',
+    heading: 'Assistance',
+    intro:
+      'Quelque chose ne fonctionne pas, ou une idée à partager ? Voici le moyen le plus rapide de nous joindre.',
+    reportHeading: 'Signaler un bug depuis l’extension',
+    reportSteps: [
+      'Ouvrez la fenêtre de TapLens et choisissez « Signaler un bug ».',
+      'Vérifiez l’instantané de diagnostic : il ne contient aucune donnée personnelle et rien n’est envoyé avant que vous appuyiez sur « Envoyer le signalement ».',
+      'Après l’envoi, vous voyez une référence : gardez-la si vous souhaitez un suivi.',
+    ],
+    emailHeading: 'Écrivez-nous',
+    emailBody:
+      'Si l’envoi depuis l’extension échoue, ou si vous préférez l’e-mail : dans la fenêtre du signalement, choisissez « Copier et ouvrir la page d’assistance », puis collez l’instantané copié dans un e-mail à notre intention, avec ce qui s’est passé et votre référence si vous en avez une. Idées et suggestions sont les bienvenues à la même adresse.',
+    emailButton: 'Écrire un e-mail',
+    emailSubject: 'Assistance TapLens',
+    privacy: 'Nous utilisons votre adresse et votre message uniquement pour vous répondre.',
+    privacyLink: 'Politique de confidentialité',
+    back: 'Retour à TapLens',
+  },
   langSwitch: { label: 'Langue' },
   notFound: {
     meta: 'Page introuvable.',
@@ -243,8 +265,9 @@ export const fr: Dictionary = {
           heading: '3. Données traitées, finalités et bases juridiques',
           paragraphs: [],
           items: [
-            '**Statistiques de sideboard anonymes** (désactivées par défaut : envoyées uniquement si vous les activez dans l’extension) : cartes entrées et sorties du sideboard, archétypes (le vôtre et celui de l’adversaire), format, numéro de manche, commencer/piocher, résultat et semaine ISO. Elles ne contiennent aucun nom d’utilisateur, aucune adresse IP ni aucun identifiant d’appareil ou de session et servent uniquement à calculer les suggestions agrégées de la communauté ; l’adresse IP nécessaire à l’acheminement de la requête n’est pas enregistrée. Base juridique : votre consentement (art. 6, par. 1, point a du RGPD et art. 122 du Code italien de la vie privée, qui transpose l’art. 5, par. 3 de la directive ePrivacy), que vous pouvez retirer à tout moment avec le même interrupteur, sans effet sur les envois antérieurs. Dans Firefox, elles ne sont en outre envoyées que si vous accordez l’autorisation de collecte de données du navigateur.',
-            '**Signalements de bugs** (uniquement à votre initiative) : version de l’extension, type et version du navigateur, événements de diagnostic expurgés des adresses e-mail, des URL avec paramètres, des adresses IP et des jetons, ainsi que la description que vous rédigez. Vous pouvez vérifier l’instantané avant de l’envoyer. Base juridique : votre demande d’assistance (art. 6, paragraphe 1, point b) du RGPD).',
+            '**Statistiques de sideboard anonymes** (désactivées par défaut : envoyées uniquement si vous les activez dans l’extension) : cartes entrées et sorties du sideboard, archétypes (le vôtre et celui de l’adversaire), format, numéro de manche, commencer/piocher, résultat et semaine ISO. Elles ne contiennent aucun nom d’utilisateur, aucune adresse IP ni aucun identifiant d’appareil ou de session et servent uniquement à calculer les suggestions agrégées de la communauté ; nous ne conservons pas l’adresse IP avec elles (voir « Journaux techniques des requêtes au serveur » ci-dessous). Base juridique : votre consentement (art. 6, par. 1, point a du RGPD et art. 122 du Code italien de la vie privée, qui transpose l’art. 5, par. 3 de la directive ePrivacy), que vous pouvez retirer à tout moment avec le même interrupteur, sans effet sur les envois antérieurs. Dans Firefox, elles ne sont en outre envoyées que si vous accordez l’autorisation de collecte de données du navigateur.',
+            '**Signalements de bugs** (uniquement à votre initiative) : version de l’extension, type et version du navigateur, événements de diagnostic expurgés des adresses e-mail, des URL avec paramètres, des adresses IP et des jetons, ainsi que la description que vous rédigez. Vous pouvez vérifier l’instantané avant de l’envoyer. Base juridique : votre demande d’assistance (art. 6, paragraphe 1, point b) du RGPD). Après l’envoi, vous voyez une référence aléatoire qui identifie le signalement, pas vous. Si vous nous écrivez plutôt par e-mail (par exemple depuis la page d’assistance), nous utilisons votre adresse et votre message uniquement pour vous répondre.',
+            '**Journaux techniques des requêtes au serveur** : les requêtes vers notre backend (statistiques anonymes, signalements de bugs, inscriptions aux nouveautés) sont traitées par les Edge Functions de Supabase. Comme tout serveur web, Supabase enregistre automatiquement des journaux techniques de chaque requête, y compris l’adresse IP et le user agent, que nous ne consultons que pour la sécurité, la prévention des abus et le diagnostic des pannes ; ils sont supprimés automatiquement sous 7 jours. Nous ne copions jamais l’adresse IP dans notre base de données et ne la relions jamais à ce que vous envoyez. Base juridique : art. 6, par. 1, point f du RGPD, intérêt légitime à la sécurité et au fonctionnement du service.',
             '**E-mails de mise à jour** : adresse e-mail, uniquement avec votre consentement, donné en confirmant le lien de l’e-mail que nous vous envoyons après l’inscription (double opt-in), que vous pouvez retirer à tout moment au moyen du lien figurant dans chaque e-mail (art. 6, paragraphe 1, point a) du RGPD). Comme preuve du consentement et pour limiter les abus, nous conservons un enregistrement pseudonymisé : une empreinte à clé de l’adresse (jamais l’adresse elle-même) avec les dates des e-mails de confirmation et de votre confirmation.',
             '**Site web** : le site est statique et n’utilise ni cookies de profilage ni outils de mesure d’audience. L’hébergeur peut traiter des journaux techniques de sécurité (adresse IP, user agent) pendant la durée strictement nécessaire (art. 6, paragraphe 1, point f) du RGPD, intérêt légitime à assurer la sécurité du service).',
             '**Mise à jour du catalogue des archétypes** : au plus une fois par jour et jamais pendant un match, l’extension télécharge depuis notre site le catalogue public des archétypes, pour reconnaître decks et formats hors connexion. La requête ne contient aucune donnée personnelle, aucun cookie, identifiant ni donnée de jeu ; comme pour toute visite du site, l’hébergeur peut traiter l’adresse IP dans des journaux techniques de sécurité pendant la durée strictement nécessaire (art. 6, paragraphe 1, point f) du RGPD, intérêt légitime à maintenir la fonction à jour et le service sûr).',
@@ -261,7 +284,7 @@ export const fr: Dictionary = {
         {
           heading: '5. Durée de conservation',
           paragraphs: [
-            'Les données locales restent sur votre appareil jusqu’à ce que vous désinstalliez l’extension ou les supprimiez dans les réglages. Les statistiques de sideboard anonymes sont supprimées automatiquement 12 mois après la semaine à laquelle elles se rapportent. L’adresse e-mail pour les nouveautés est conservée jusqu’à votre désinscription ou jusqu’à ce que vous nous demandiez de la supprimer ; l’enregistrement d’une demande jamais confirmée est supprimé après 30 jours. Les signalements de bugs sont supprimés dans les 12 mois suivant leur clôture.',
+            'Les données locales restent sur votre appareil jusqu’à ce que vous désinstalliez l’extension ou les supprimiez dans les réglages. Les statistiques de sideboard anonymes sont supprimées automatiquement 12 mois après la semaine à laquelle elles se rapportent. L’adresse e-mail pour les nouveautés est conservée jusqu’à votre désinscription ou jusqu’à ce que vous nous demandiez de la supprimer ; l’enregistrement d’une demande jamais confirmée est supprimé après 30 jours. Les signalements de bugs sont supprimés dans les 12 mois suivant leur clôture. Les journaux techniques des requêtes au serveur de Supabase sont supprimés sous 7 jours. Les e-mails d’assistance ne sont conservés que le temps nécessaire au traitement de votre demande.',
           ],
           items: [],
         },

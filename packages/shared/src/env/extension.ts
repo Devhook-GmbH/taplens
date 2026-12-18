@@ -10,7 +10,6 @@ export const ExtensionEnvSchema = z.object({
   WXT_API_BASE_URL: secureUrl,
   WXT_SUPABASE_URL: secureUrl,
   WXT_SUPABASE_PUBLISHABLE_KEY: publishableKey,
-  WXT_BUG_REPORT_URL: secureUrl,
   /** Publisher credit in the dashboard footer (same values as the landing's company variables). */
   WXT_COMPANY_NAME: nonEmpty,
   WXT_COMPANY_URL: secureUrl,

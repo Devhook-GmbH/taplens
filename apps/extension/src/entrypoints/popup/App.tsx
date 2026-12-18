@@ -10,6 +10,7 @@ import { browserLanguages, type LanguagePreference, parsePreference, useLocale }
 import { type StatsSummary, sendMessage } from '../../lib/messaging';
 import { useCatalogueArchetypes } from '../../lib/metagame/use-archetypes';
 import { activeDeckId, localePreference, themePreference } from '../../lib/settings';
+import { sitePageUrl } from '../../lib/site-links';
 import { useDocumentTheme } from '../../lib/theme';
 import { extensionMessages } from '../../locales';
 import { AccountSection } from './AccountSection';
@@ -71,6 +72,7 @@ export const App = ({
   const [copy, setCopy] = useState<'idle' | 'copied' | 'failed'>('idle');
   const [description, setDescription] = useState('');
   const [delivery, setDelivery] = useState<'idle' | 'sending' | 'sent' | 'failed'>('idle');
+  const [reportId, setReportId] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const languageId = useId();
   const descriptionId = useId();
@@ -106,6 +108,7 @@ export const App = ({
     setSnapshot(null);
     setDescription('');
     setDelivery('idle');
+    setReportId(null);
     setCopy('idle');
   };
 
@@ -128,6 +131,7 @@ export const App = ({
         snapshot,
         ...(trimmed ? { description: trimmed } : {}),
       });
+      setReportId(result.status === 'sent' ? (result.reportId ?? null) : null);
       setDelivery(result.status === 'sent' ? 'sent' : 'failed');
     } catch {
       setDelivery('failed'); // background unreachable: same recovery path as a network error
@@ -142,7 +146,7 @@ export const App = ({
     } catch {
       setCopy('failed');
     }
-    await browser.tabs.create({ url: env.WXT_BUG_REPORT_URL });
+    await browser.tabs.create({ url: sitePageUrl(env.WXT_SITE_URL, locale, '/support') });
   };
 
   const closeReport = () => {
@@ -241,7 +245,7 @@ export const App = ({
           api={accountApi}
           locale={locale}
           title={strings.account}
-          privacyUrl={`${env.WXT_SITE_URL}${locale === 'en' ? '' : `/${locale}`}/privacy`}
+          privacyUrl={sitePageUrl(env.WXT_SITE_URL, locale, '/privacy')}
         />
       )}
 
@@ -294,9 +298,15 @@ export const App = ({
               {JSON.stringify(snapshot, null, 2)}
             </pre>
             {delivery === 'sent' ? (
-              <p role="status" className="rounded-2xl bg-lens-400/10 p-3 text-sm text-lens-300">
-                {strings.sent}
-              </p>
+              <div role="status" className="rounded-2xl bg-lens-400/10 p-3 text-sm text-lens-300">
+                <p>{strings.sent}</p>
+                {/* The server's reference (ADR-0044): selectable, to quote in an e-mail to support. */}
+                {reportId && (
+                  <p className="mt-1 text-xs text-ink-200">
+                    {strings.reportReference} <code className="font-mono break-all">{reportId}</code>
+                  </p>
+                )}
+              </div>
             ) : (
               <>
                 <label htmlFor={descriptionId} className="block text-xs font-medium text-ink-300">

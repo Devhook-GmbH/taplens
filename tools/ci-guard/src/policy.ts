@@ -17,6 +17,8 @@ export const OPTIONAL_KEYS: ReadonlySet<string> = new Set([
   'ENABLE_ACCOUNT_SYNC',
   // Firefox Add-ons submission (release.yml › publish-firefox): unset means the job never runs.
   'ENABLE_AMO_SUBMIT',
+  // Microsoft Edge Add-ons submission (release.yml › publish-edge): unset means the job never runs.
+  'ENABLE_EDGE_SUBMIT',
   // Kill switch for the fleet: unset (or anything but "false") means self-hosted.
   'SELF_HOSTED_RUNNERS',
   // Licensed metagame feed (update-metagame.yml, ADR-0019): unset means the curated source in Git.

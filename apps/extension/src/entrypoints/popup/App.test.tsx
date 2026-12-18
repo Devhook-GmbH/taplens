@@ -112,14 +112,14 @@ describe('popup <App />', () => {
     expect(await telemetryOptIn.getValue()).toBe(false);
   });
 
-  it('builds the snapshot, copies it and opens the report form', async () => {
+  it('builds the snapshot, copies it and opens the support page (regression: JSON error tab)', async () => {
     const user = userEvent.setup();
     const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
     respond({ 'stats:summary': async () => stats, 'diagnostics:snapshot': async () => snapshot });
     render(<App />);
     await user.click(screen.getByRole('button', { name: 'Report a bug' }));
     expect(await screen.findByText(/"matchesStored": 4/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Copy & open report form' }));
+    await user.click(screen.getByRole('button', { name: 'Copy & open the support page' }));
     expect(writeText).toHaveBeenCalledWith(JSON.stringify(snapshot, null, 2));
     expect(fakeBrowser.tabs.create).toHaveBeenCalledWith({ url: 'https://example.test/support' });
     expect(screen.getByRole('button', { name: /Copied/ })).toBeInTheDocument();
@@ -136,7 +136,7 @@ describe('popup <App />', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/Could not build the diagnostic snapshot/);
   });
 
-  it('tells the user to copy manually when the clipboard is denied, but still opens the form', async () => {
+  it('tells the user to copy manually when the clipboard is denied, but still opens the support page', async () => {
     const user = userEvent.setup();
     vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(
       new DOMException('denied', 'NotAllowedError'),
@@ -144,7 +144,7 @@ describe('popup <App />', () => {
     respond({ 'stats:summary': async () => stats, 'diagnostics:snapshot': async () => snapshot });
     render(<App />);
     await user.click(screen.getByRole('button', { name: 'Report a bug' }));
-    await user.click(await screen.findByRole('button', { name: 'Copy & open report form' }));
+    await user.click(await screen.findByRole('button', { name: 'Copy & open the support page' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(/Copy failed/);
     expect(fakeBrowser.tabs.create).toHaveBeenCalled();
   });
@@ -194,7 +194,7 @@ describe('popup <App />', () => {
     await user.click(await screen.findByRole('button', { name: 'Send report' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(/Sending failed/);
     expect(screen.getByRole('button', { name: 'Send report' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Copy & open report form' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Copy & open the support page' })).toBeInTheDocument();
   });
 
   it('switches language instantly from the selector and persists the choice', async () => {
@@ -218,6 +218,33 @@ describe('popup <App />', () => {
     await localePreference.setValue('klingon');
     render(<App />);
     expect(await screen.findByRole('button', { name: 'Report a bug' })).toBeInTheDocument();
+  });
+
+  it('opens the support page in the popup language', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+    await localePreference.setValue('it');
+    respond({ 'stats:summary': async () => stats, 'diagnostics:snapshot': async () => snapshot });
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'Segnala un bug' }));
+    await user.click(await screen.findByRole('button', { name: 'Copia e apri la pagina di supporto' }));
+    expect(fakeBrowser.tabs.create).toHaveBeenCalledWith({ url: 'https://example.test/it/support' });
+  });
+
+  it('shows the server reference after sending, to quote in a support e-mail', async () => {
+    const user = userEvent.setup();
+    const reportId = '3f2b8c1e-9a7d-4e21-b0c4-5d6e7f8a9b0c';
+    respond({
+      'stats:summary': async () => stats,
+      'diagnostics:snapshot': async () => snapshot,
+      'bug-report:send': async () => ({ status: 'sent', reportId }),
+    });
+    render(<App />);
+    await user.click(screen.getByRole('button', { name: 'Report a bug' }));
+    await user.click(await screen.findByRole('button', { name: 'Send report' }));
+    const status = await screen.findByRole('status');
+    expect(status).toHaveTextContent('Thanks — your report was sent.');
+    expect(status).toHaveTextContent(`Your reference (quote it if you write to us): ${reportId}`);
   });
 
   it('opens the bug report as a labelled modal dialog and closes it', async () => {

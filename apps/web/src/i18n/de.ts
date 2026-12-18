@@ -149,6 +149,7 @@ export const de: Dictionary = {
     legal: 'Rechtliches',
     privacy: 'Datenschutzerklärung',
     cookies: 'Cookie-Richtlinie',
+    support: 'Support',
     vat: 'USt-IdNr.',
     rea: 'REA',
     capital: 'Stammkapital',
@@ -204,6 +205,26 @@ export const de: Dictionary = {
       },
     },
   },
+  support: {
+    title: 'Support · TapLens',
+    description: 'Hilfe zu TapLens: Melde einen Bug aus der Erweiterung oder schreib uns.',
+    heading: 'Support',
+    intro: 'Funktioniert etwas nicht, oder hast du eine Idee? So erreichst du uns am schnellsten.',
+    reportHeading: 'Einen Bug aus der Erweiterung melden',
+    reportSteps: [
+      'Öffne das TapLens-Popup und wähle „Bug melden“.',
+      'Prüfe den Diagnose-Snapshot: Er enthält keine personenbezogenen Daten, und nichts wird gesendet, bevor du auf „Report senden“ tippst.',
+      'Nach dem Senden siehst du eine Referenz: Bewahre sie auf, falls du nachfragen möchtest.',
+    ],
+    emailHeading: 'Schreib uns',
+    emailBody:
+      'Wenn das Senden aus der Erweiterung fehlschlägt oder du lieber eine E-Mail schreibst: Wähle im Bug-Fenster „Kopieren & Support-Seite öffnen“ und füge den kopierten Snapshot in eine E-Mail an uns ein, mit dem, was passiert ist, und deiner Referenz, falls du eine hast. Ideen und Feedback sind unter derselben Adresse willkommen.',
+    emailButton: 'E-Mail schreiben',
+    emailSubject: 'TapLens Support',
+    privacy: 'Wir verwenden deine Adresse und deine Nachricht nur, um dir zu antworten.',
+    privacyLink: 'Datenschutzerklärung',
+    back: 'Zurück zu TapLens',
+  },
   langSwitch: { label: 'Sprache' },
   notFound: {
     meta: 'Seite nicht gefunden.',
@@ -238,8 +259,9 @@ export const de: Dictionary = {
           heading: '3. Verarbeitete Daten, Zwecke und Rechtsgrundlagen',
           paragraphs: [],
           items: [
-            '**Anonyme Sideboard-Statistiken** (standardmäßig aus: nur gesendet, wenn du sie in der Erweiterung einschaltest): ein- und ausgesidete Karten, Archetypen (deiner und der des Gegners), Format, Game-Nummer, Play/Draw, Ergebnis und ISO-Woche. Sie enthalten keinen Benutzernamen, keine IP-Adresse und keine Geräte- oder Sitzungskennung und dienen nur der Berechnung der aggregierten Community-Empfehlungen; die für den Transport der Anfrage nötige IP-Adresse wird nicht gespeichert. Rechtsgrundlage: deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO und Art. 122 des italienischen Datenschutzgesetzes, der Art. 5 Abs. 3 der ePrivacy-Richtlinie umsetzt), die du jederzeit mit demselben Schalter widerrufen kannst, ohne dass frühere Übermittlungen berührt werden. In Firefox werden sie zusätzlich nur gesendet, wenn du die Berechtigung des Browsers zur Datenerhebung erteilst.',
-            '**Bug-Reports** (nur auf deine Initiative): Version der Erweiterung, Browsertyp und -version, Diagnoseereignisse, aus denen E-Mail-Adressen, URLs mit Parametern, IP-Adressen und Tokens entfernt wurden, sowie die von dir verfasste Beschreibung. Du kannst den Snapshot vor dem Senden prüfen. Rechtsgrundlage: deine Supportanfrage (Art. 6 Abs. 1 lit. b DSGVO).',
+            '**Anonyme Sideboard-Statistiken** (standardmäßig aus: nur gesendet, wenn du sie in der Erweiterung einschaltest): ein- und ausgesidete Karten, Archetypen (deiner und der des Gegners), Format, Game-Nummer, Play/Draw, Ergebnis und ISO-Woche. Sie enthalten keinen Benutzernamen, keine IP-Adresse und keine Geräte- oder Sitzungskennung und dienen nur der Berechnung der aggregierten Community-Empfehlungen; die IP-Adresse speichern wir nicht zusammen mit ihnen (siehe „Server-Anfrageprotokolle“ unten). Rechtsgrundlage: deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO und Art. 122 des italienischen Datenschutzgesetzes, der Art. 5 Abs. 3 der ePrivacy-Richtlinie umsetzt), die du jederzeit mit demselben Schalter widerrufen kannst, ohne dass frühere Übermittlungen berührt werden. In Firefox werden sie zusätzlich nur gesendet, wenn du die Berechtigung des Browsers zur Datenerhebung erteilst.',
+            '**Bug-Reports** (nur auf deine Initiative): Version der Erweiterung, Browsertyp und -version, Diagnoseereignisse, aus denen E-Mail-Adressen, URLs mit Parametern, IP-Adressen und Tokens entfernt wurden, sowie die von dir verfasste Beschreibung. Du kannst den Snapshot vor dem Senden prüfen. Rechtsgrundlage: deine Supportanfrage (Art. 6 Abs. 1 lit. b DSGVO). Nach dem Senden siehst du eine zufällige Referenz, die den Bericht identifiziert, nicht dich. Schreibst du uns stattdessen eine E-Mail (zum Beispiel über die Support-Seite), verwenden wir deine Adresse und deine Nachricht nur, um dir zu antworten.',
+            '**Server-Anfrageprotokolle**: Anfragen an unser Backend (anonyme Statistiken, Bug-Reports, Anmeldungen zu Updates) werden von Supabase Edge Functions verarbeitet. Wie jeder Webserver protokolliert Supabase automatisch technische Daten jeder Anfrage, einschließlich IP-Adresse und User-Agent, die wir nur für Sicherheit, Missbrauchsabwehr und Fehlerbehebung einsehen; sie werden innerhalb von 7 Tagen automatisch gelöscht. Wir übernehmen die IP-Adresse nie in unsere Datenbank und verknüpfen sie nie mit dem, was du sendest. Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO, berechtigtes Interesse an der Sicherheit und dem Betrieb des Dienstes.',
             '**Update-E-Mails**: E-Mail-Adresse, nur mit deiner Einwilligung, die du durch den Link in der E-Mail erteilst, die wir dir nach der Anmeldung senden (Double-Opt-in), und jederzeit über den Link in jeder E-Mail widerrufen kannst (Art. 6 Abs. 1 lit. a DSGVO). Als Nachweis der Einwilligung und gegen Missbrauch speichern wir einen pseudonymen Eintrag: einen Schlüssel-Hash der Adresse (nie die Adresse selbst) mit den Zeitpunkten der Bestätigungs-E-Mails und deiner Bestätigung.',
             '**Website**: Die Website ist statisch und verwendet weder Profiling-Cookies noch Analysetools. Der Hosting-Anbieter kann technische Sicherheitsprotokolle (IP-Adresse, User-Agent) für die unbedingt erforderliche Dauer verarbeiten (Art. 6 Abs. 1 lit. f DSGVO, berechtigtes Interesse an der Sicherheit des Dienstes).',
             '**Aktualisierung des Archetyp-Katalogs**: Höchstens einmal täglich und nie während eines Matches lädt die Erweiterung den öffentlichen Archetyp-Katalog von unserer Website, um Decks und Formate offline zu erkennen. Die Anfrage enthält keine personenbezogenen Daten, Cookies, Kennungen oder Spieldaten; wie bei jedem Website-Besuch kann der Hosting-Anbieter die IP-Adresse in technischen Sicherheitsprotokollen für die unbedingt erforderliche Dauer verarbeiten (Art. 6 Abs. 1 lit. f DSGVO, berechtigtes Interesse an einer aktuellen Funktion und der Sicherheit des Dienstes).',
@@ -256,7 +278,7 @@ export const de: Dictionary = {
         {
           heading: '5. Speicherdauer',
           paragraphs: [
-            'Lokale Daten bleiben auf deinem Gerät, bis du die Erweiterung deinstallierst oder sie in den Einstellungen löschst. Anonyme Sideboard-Statistiken werden 12 Monate nach der Woche, auf die sie sich beziehen, automatisch gelöscht. Die E-Mail-Adresse für Updates speichern wir, bis du dich abmeldest oder ihre Löschung verlangst; der Eintrag einer nie bestätigten Anfrage wird nach 30 Tagen gelöscht. Fehlerberichte werden spätestens 12 Monate nach ihrem Abschluss gelöscht.',
+            'Lokale Daten bleiben auf deinem Gerät, bis du die Erweiterung deinstallierst oder sie in den Einstellungen löschst. Anonyme Sideboard-Statistiken werden 12 Monate nach der Woche, auf die sie sich beziehen, automatisch gelöscht. Die E-Mail-Adresse für Updates speichern wir, bis du dich abmeldest oder ihre Löschung verlangst; der Eintrag einer nie bestätigten Anfrage wird nach 30 Tagen gelöscht. Fehlerberichte werden spätestens 12 Monate nach ihrem Abschluss gelöscht. Die Server-Anfrageprotokolle von Supabase werden innerhalb von 7 Tagen gelöscht. Support-E-Mails bewahren wir nur so lange auf, wie es für die Bearbeitung deiner Anfrage nötig ist.',
           ],
           items: [],
         },

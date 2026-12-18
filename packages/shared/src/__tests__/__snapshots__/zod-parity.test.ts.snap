@@ -60,7 +60,7 @@ exports[`validation contract fingerprint (zod → zod/mini parity) > BugReportLi
 {
   "cases": 351,
   "ok": 42,
-  "sha256": "bfc06e6530643ba52d1de048c351b537bf8ecf037589c591104cd5eee4bb2292",
+  "sha256": "38af64f1bae675ccc69a66b15121487b6949e2bd8d44ca5313d1062c833a62f9",
 }
 `;
 
@@ -68,7 +68,7 @@ exports[`validation contract fingerprint (zod → zod/mini parity) > BugReportSc
 {
   "cases": 526,
   "ok": 90,
-  "sha256": "455179fd30a1c92bf1fab894f0780254c1ca40a55e13c1ecde7ea09413ba70b5",
+  "sha256": "82c7af9dbd9bfb7b66b7e51c85e11fee4c35cb6b58a35dac4606d088c44e52cb",
 }
 `;
 
@@ -76,7 +76,7 @@ exports[`validation contract fingerprint (zod → zod/mini parity) > BugReportSu
 {
   "cases": 386,
   "ok": 82,
-  "sha256": "dd34ed61389c790f1fb6d976e3bee33dc9d71f3cf205be35d8315f19321ea4db",
+  "sha256": "9d38b486a9cc2f31461a1416227d94d87cf1e0aaf9e615f37713baee9b76ef78",
 }
 `;
 
@@ -84,7 +84,7 @@ exports[`validation contract fingerprint (zod → zod/mini parity) > BugReportUp
 {
   "cases": 527,
   "ok": 90,
-  "sha256": "032a412374f68b89de3532cb03ea5aebedd45491d883993e75cb398f1fe3851d",
+  "sha256": "70adf54101c3dc03c5d60cb11bafbb3b0c6540530dbdfbc1bc0ec81ced855d49",
 }
 `;
 
@@ -124,15 +124,15 @@ exports[`validation contract fingerprint (zod → zod/mini parity) > DiagnosticS
 {
   "cases": 456,
   "ok": 83,
-  "sha256": "c77726fb19fcce39da0baaebce61e37bf146badbd110e8331e56aa63a2c4e3f4",
+  "sha256": "f6d5d34a7a8ef000f4d313a894eb69f99489b79ede3c3753c93855ba5a1a4ee5",
 }
 `;
 
 exports[`validation contract fingerprint (zod → zod/mini parity) > ExtensionEnvSchema 1`] = `
 {
-  "cases": 350,
-  "ok": 67,
-  "sha256": "1f4889f893fc33a2eeaeb8edccaa6f7ad4dff8c9529cbf34e0e3299955aac8ff",
+  "cases": 315,
+  "ok": 64,
+  "sha256": "87edd918c319e2a39b85a85bfda00d861d720ddd4496f2494dbbdfc725ed7685",
 }
 `;
 

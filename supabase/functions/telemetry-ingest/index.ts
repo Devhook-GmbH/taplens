@@ -4,14 +4,14 @@ import { createClient } from '@supabase/supabase-js';
 import * as z from 'zod/mini';
 import { SideboardTelemetryEventSchema } from '../../../packages/shared/src/schemas/telemetry.ts';
 import { useEnglishErrors } from '../../../packages/shared/src/zod.ts';
-import { allowedOrigin, jsonResponder, parseOrigins } from '../_shared/http.ts';
+import { allowedOrigin, jsonResponder, parseOrigins, QUOTA_EXCEEDED_CODE } from '../_shared/http.ts';
 
 useEnglishErrors(); // same issue messages as classic zod (ADR-0018)
 
 const MAX_BODY_BYTES = 8 * 1024;
 const MAX_EVENTS_PER_REQUEST = 10;
 
-// Extension origins only (chrome-extension://<id>); configured via Function secrets.
+// Extension origins only (chrome-extension://<id>, moz-extension://* for Firefox); Function secret.
 const json = jsonResponder({ allowHeaders: 'content-type' });
 
 const allowedOrigins = parseOrigins(Deno.env.get('TELEMETRY_ALLOWED_ORIGINS'));
@@ -63,6 +63,8 @@ Deno.serve(async (req) => {
     })),
   );
 
+  // Global hourly insert quota (database trigger, ADR-0044): no per-client limit, we store no IPs.
+  if (error?.code === QUOTA_EXCEEDED_CODE) return json(429, { error: 'rate_limited' }, allowed);
   if (error) {
     console.error('telemetry insert failed', error.code);
     return json(500, { error: 'storage_failed' }, allowed);

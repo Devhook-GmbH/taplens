@@ -23,8 +23,8 @@ export const es: ExtensionMessages = {
     reportTitle: 'Informar de un error',
     close: 'Cerrar',
     snapshotTitle: 'Snapshot de diagnóstico (sin datos personales)',
-    copyAndOpen: 'Copiar y abrir el formulario',
-    copied: 'Copiado: pégalo en el formulario',
+    copyAndOpen: 'Copiar y abrir la página de soporte',
+    copied: 'Copiado: pégalo en tu e-mail para nosotros',
     website: 'Sitio web',
     statsError:
       'Las estadísticas no están disponibles ahora. Tus partidas están a salvo: vuelve a abrir TapLens.',
@@ -37,7 +37,9 @@ export const es: ExtensionMessages = {
     send: 'Enviar informe',
     sending: 'Enviando…',
     sent: 'Gracias, tu informe se ha enviado.',
-    sendError: 'No se pudo enviar. Inténtalo de nuevo, o copia el snapshot y usa el formulario.',
+    reportReference: 'Tu referencia (indícala si nos escribes):',
+    sendError:
+      'No se pudo enviar. Inténtalo de nuevo, o copia el snapshot y envíalo por e-mail desde la página de soporte.',
     deck: 'Mazo',
     deckNone: 'Ningún mazo seleccionado',
     deckImport: 'Importar desde texto',

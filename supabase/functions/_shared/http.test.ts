@@ -1,5 +1,5 @@
 // Run: deno test --config supabase/functions/deno.json supabase/functions/_shared/
-import { allowedOrigin, jsonResponder, parseOrigins } from './http.ts';
+import { allowedOrigin, jsonResponder, parseOrigins, supportRedirect } from './http.ts';
 
 const assertEquals = (actual: unknown, expected: unknown, what: string): void => {
   if (actual !== expected) throw new Error(`${what}: expected ${String(expected)}, got ${String(actual)}`);
@@ -28,6 +28,34 @@ Deno.test('allowedOrigin never reflects an origin outside the allow-list', () =>
   );
   assertEquals(allowedOrigin(request('https://evil.example'), origins), null, 'foreign');
   assertEquals(allowedOrigin(request(), origins), null, 'no origin');
+});
+
+Deno.test('moz-extension://* accepts any Firefox install UUID, and nothing else', () => {
+  const firefox = 'moz-extension://0f1e2d3c-4b5a-4968-8778-a1b2c3d4e5f6';
+  const origins = parseOrigins('chrome-extension://abc, moz-extension://*');
+  assertEquals(allowedOrigin(request(firefox), origins), firefox, 'Firefox install');
+  assertEquals(allowedOrigin(request('chrome-extension://abc'), origins), 'chrome-extension://abc', 'Chrome');
+  assertEquals(allowedOrigin(request('moz-extension://*'), origins), null, 'literal wildcard');
+  assertEquals(allowedOrigin(request('moz-extension://not-a-uuid'), origins), null, 'malformed');
+  assertEquals(allowedOrigin(request(`${firefox}.evil.example`), origins), null, 'suffix');
+  assertEquals(allowedOrigin(request('chrome-extension://other'), origins), null, 'other Chrome id');
+  // Without the wildcard entry, Firefox stays refused (fail closed).
+  assertEquals(allowedOrigin(request(firefox), parseOrigins('chrome-extension://abc')), null, 'opt-in only');
+});
+
+Deno.test('a browser tab opening an ingest URL is sent to the support page (regression: 0.3.0/0.4.0 link)', () => {
+  const get = new Request('https://functions.invalid/bug-report-ingest', { method: 'GET' });
+  const res = supportRedirect(get, 'https://site.example');
+  assertEquals(res?.status, 303, 'status');
+  assertEquals(res?.headers.get('location'), 'https://site.example/support', 'location');
+  assertEquals(res?.headers.get('cache-control'), 'no-store', 'no-store');
+  const head = new Request('https://functions.invalid/bug-report-ingest', { method: 'HEAD' });
+  assertEquals(supportRedirect(head, 'https://site.example/')?.status, 303, 'HEAD');
+  const post = new Request('https://functions.invalid/bug-report-ingest', { method: 'POST', body: '{}' });
+  assertEquals(supportRedirect(post, 'https://site.example'), null, 'POST is not a navigation');
+  assertEquals(supportRedirect(get, undefined), null, 'unconfigured');
+  assertEquals(supportRedirect(get, 'not a url'), null, 'malformed');
+  assertEquals(supportRedirect(get, 'javascript:alert(1)'), null, 'non-http scheme');
 });
 
 Deno.test('an allowed preflight answers 204 with no body instead of throwing (regression)', async () => {

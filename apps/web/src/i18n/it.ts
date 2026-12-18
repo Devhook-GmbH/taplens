@@ -153,6 +153,7 @@ export const it: Dictionary = {
     legal: 'Note legali',
     privacy: 'Privacy Policy',
     cookies: 'Cookie Policy',
+    support: 'Supporto',
     vat: 'P.IVA',
     rea: 'REA',
     capital: 'Capitale sociale',
@@ -207,6 +208,26 @@ export const it: Dictionary = {
       },
     },
   },
+  support: {
+    title: 'Supporto · TapLens',
+    description: 'Aiuto con TapLens: segnala un bug dall’estensione o scrivici.',
+    heading: 'Supporto',
+    intro: 'Qualcosa non funziona, o hai un’idea da proporre? Ecco il modo più rapido per contattarci.',
+    reportHeading: 'Segnala un bug dall’estensione',
+    reportSteps: [
+      'Apri il popup di TapLens e scegli “Segnala un bug”.',
+      'Controlla lo snapshot diagnostico: non contiene dati personali e nulla viene inviato finché non premi “Invia segnalazione”.',
+      'Dopo l’invio vedi un riferimento: conservalo se vuoi ricontattarci.',
+    ],
+    emailHeading: 'Scrivici',
+    emailBody:
+      'Se l’invio dall’estensione non riesce, o preferisci l’e-mail: nella finestra della segnalazione scegli “Copia e apri la pagina di supporto”, poi incolla lo snapshot copiato in un’e-mail per noi, con cosa è successo e il tuo riferimento se ce l’hai. Idee e suggerimenti sono benvenuti allo stesso indirizzo.',
+    emailButton: 'Scrivi un’e-mail',
+    emailSubject: 'Supporto TapLens',
+    privacy: 'Usiamo il tuo indirizzo e il tuo messaggio solo per risponderti.',
+    privacyLink: 'Informativa privacy',
+    back: 'Torna a TapLens',
+  },
   langSwitch: { label: 'Lingua' },
   notFound: {
     meta: 'Pagina non trovata.',
@@ -240,8 +261,9 @@ export const it: Dictionary = {
           heading: '3. Dati trattati, finalità e basi giuridiche',
           paragraphs: [],
           items: [
-            '**Statistiche anonime sulle sidate** (disattivate di default: inviate solo se le attivi nell’estensione): carte entrate e uscite dal sideboard, archetipi (il tuo e quello dell’avversario), formato, numero del game, mano o pesca, esito e settimana ISO. Non contengono nome utente, indirizzo IP né identificativi di dispositivo o di sessione e servono solo a calcolare i suggerimenti aggregati della community; l’indirizzo IP necessario al trasporto della richiesta non viene registrato. Base giuridica: il tuo consenso (art. 6, par. 1, lett. a GDPR e art. 122 del Codice privacy, che recepisce l’art. 5, par. 3 della direttiva ePrivacy), revocabile in qualsiasi momento con lo stesso interruttore, senza pregiudicare gli invii precedenti. In Firefox vengono inviate solo se concedi anche l’autorizzazione del browser alla raccolta dati.',
-            '**Segnalazione bug** (solo su tua iniziativa): versione dell’estensione, tipo e versione del browser, eventi diagnostici ripuliti da email, URL con parametri, IP e token, e la descrizione che scrivi. Puoi rivedere lo snapshot prima dell’invio. Base giuridica: tua richiesta di assistenza (art. 6.1.b GDPR).',
+            '**Statistiche anonime sulle sidate** (disattivate di default: inviate solo se le attivi nell’estensione): carte entrate e uscite dal sideboard, archetipi (il tuo e quello dell’avversario), formato, numero del game, mano o pesca, esito e settimana ISO. Non contengono nome utente, indirizzo IP né identificativi di dispositivo o di sessione e servono solo a calcolare i suggerimenti aggregati della community; non conserviamo l’indirizzo IP insieme a esse (vedi “Log tecnici delle richieste al server” più sotto). Base giuridica: il tuo consenso (art. 6, par. 1, lett. a GDPR e art. 122 del Codice privacy, che recepisce l’art. 5, par. 3 della direttiva ePrivacy), revocabile in qualsiasi momento con lo stesso interruttore, senza pregiudicare gli invii precedenti. In Firefox vengono inviate solo se concedi anche l’autorizzazione del browser alla raccolta dati.',
+            '**Segnalazione bug** (solo su tua iniziativa): versione dell’estensione, tipo e versione del browser, eventi diagnostici ripuliti da email, URL con parametri, IP e token, e la descrizione che scrivi. Puoi rivedere lo snapshot prima dell’invio. Base giuridica: tua richiesta di assistenza (art. 6.1.b GDPR). Dopo l’invio vedi un riferimento casuale che identifica la segnalazione, non te. Se invece ci scrivi per e-mail (per esempio dalla pagina di supporto), usiamo il tuo indirizzo e il tuo messaggio solo per risponderti.',
+            '**Log tecnici delle richieste al server**: le richieste al nostro backend (statistiche anonime, segnalazioni di bug, iscrizioni agli aggiornamenti) sono gestite dalle Edge Functions di Supabase. Come ogni server web, Supabase registra automaticamente log tecnici di ogni richiesta, che includono l’indirizzo IP e lo user agent, che consultiamo solo per sicurezza, prevenzione degli abusi e diagnosi dei malfunzionamenti; sono cancellati automaticamente entro 7 giorni. Non copiamo mai l’indirizzo IP nel nostro database e non lo colleghiamo mai a ciò che invii. Base giuridica: art. 6.1.f GDPR, legittimo interesse alla sicurezza e al funzionamento del servizio.',
             '**Email di aggiornamento**: indirizzo email, solo previo tuo consenso, espresso confermando il link dell’email che ti inviamo dopo l’iscrizione (double opt-in) e revocabile in ogni momento tramite il link presente in ogni email (art. 6.1.a). Come prova del consenso e per limitare gli abusi conserviamo un registro pseudonimo: un hash con chiave dell’indirizzo (mai l’indirizzo stesso) con le date delle email di conferma e della tua conferma.',
             '**Sito web**: il sito è statico, non usa cookie di profilazione né strumenti di analisi. Il fornitore di hosting può trattare log tecnici di sicurezza (indirizzo IP, user agent) per il tempo strettamente necessario (art. 6.1.f, legittimo interesse alla sicurezza del servizio).',
             '**Aggiornamento del catalogo degli archetipi**: al massimo una volta al giorno e mai durante un match, l’estensione scarica dal nostro sito il catalogo pubblico degli archetipi, per riconoscere mazzi e formati senza connessione. La richiesta non contiene dati personali, cookie, identificativi né dati di gioco; come per ogni visita al sito, il fornitore di hosting può trattare l’indirizzo IP nei log tecnici di sicurezza per il tempo strettamente necessario (art. 6.1.f GDPR, legittimo interesse a mantenere aggiornata la funzione e sicuro il servizio).',
@@ -258,7 +280,7 @@ export const it: Dictionary = {
         {
           heading: '5. Conservazione',
           paragraphs: [
-            'I dati locali restano sul tuo dispositivo finché non disinstalli l’estensione o non li elimini dalle impostazioni. Le statistiche anonime sulle sidate sono cancellate automaticamente 12 mesi dopo la settimana a cui si riferiscono. L’indirizzo e-mail per gli aggiornamenti è conservato finché non annulli l’iscrizione o non ci chiedi di cancellarlo; il registro di una richiesta mai confermata è cancellato dopo 30 giorni. Le segnalazioni di bug sono cancellate entro 12 mesi dalla chiusura.',
+            'I dati locali restano sul tuo dispositivo finché non disinstalli l’estensione o non li elimini dalle impostazioni. Le statistiche anonime sulle sidate sono cancellate automaticamente 12 mesi dopo la settimana a cui si riferiscono. L’indirizzo e-mail per gli aggiornamenti è conservato finché non annulli l’iscrizione o non ci chiedi di cancellarlo; il registro di una richiesta mai confermata è cancellato dopo 30 giorni. Le segnalazioni di bug sono cancellate entro 12 mesi dalla chiusura. I log tecnici delle richieste al server di Supabase sono cancellati entro 7 giorni. Le e-mail di assistenza sono conservate solo per il tempo necessario a gestire la richiesta.',
           ],
           items: [],
         },

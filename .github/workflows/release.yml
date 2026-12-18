@@ -15,10 +15,12 @@ on:
         default: ""
       only:
         description: >-
-          With a tag: `all` re-runs build, store submission and e-mail; `email` re-sends only the
-          changelog e-mail (idempotent per tag), never touching the stores.
+          With a tag: `all` re-runs build, every enabled store and the e-mail; `chrome`, `firefox` or
+          `edge` retries that one store with the packages already attached to the release (same
+          bytes, checksums verified, no rebuild); `email` re-sends only the changelog e-mail
+          (idempotent per tag), never touching the stores.
         type: choice
-        options: [all, email]
+        options: [all, chrome, firefox, edge, email]
         default: all
 
 permissions:
@@ -44,14 +46,13 @@ jobs:
         env:
           REQUIRED: >-
             WXT_SITE_URL WXT_API_BASE_URL WXT_SUPABASE_URL WXT_SUPABASE_PUBLISHABLE_KEY
-            WXT_BUG_REPORT_URL WXT_FIREFOX_ADDON_ID PUBLIC_COMPANY_LEGAL_NAME PUBLIC_COMPANY_URL
+            WXT_FIREFOX_ADDON_ID PUBLIC_COMPANY_LEGAL_NAME PUBLIC_COMPANY_URL
             CHROME_EXTENSION_ID CHROME_PUBLISHER_ID CWS_CLIENT_ID CWS_CLIENT_SECRET CWS_REFRESH_TOKEN
             RESEND_API_KEY RESEND_SEGMENT_ID RESEND_FROM PUBLIC_SITE_URL
           WXT_SITE_URL: ${{ vars.WXT_SITE_URL }}
           WXT_API_BASE_URL: ${{ vars.WXT_API_BASE_URL }}
           WXT_SUPABASE_URL: ${{ vars.WXT_SUPABASE_URL }}
           WXT_SUPABASE_PUBLISHABLE_KEY: ${{ vars.WXT_SUPABASE_PUBLISHABLE_KEY }}
-          WXT_BUG_REPORT_URL: ${{ vars.WXT_BUG_REPORT_URL }}
           WXT_FIREFOX_ADDON_ID: ${{ vars.WXT_FIREFOX_ADDON_ID }}
           PUBLIC_COMPANY_LEGAL_NAME: ${{ vars.PUBLIC_COMPANY_LEGAL_NAME }} # dashboard footer of the extension
           PUBLIC_COMPANY_URL: ${{ vars.PUBLIC_COMPANY_URL }}
@@ -91,10 +92,12 @@ jobs:
             exit 1
           fi
           echo "Configuration gate passed: ${checked} keys present."
-      - name: Refuse an e-mail-only run without a release tag
-        if: github.event_name == 'workflow_dispatch' && inputs.only == 'email' && inputs.tag == ''
+      - name: Refuse a partial re-ship without a release tag
+        if: github.event_name == 'workflow_dispatch' && inputs.only != 'all' && inputs.tag == ''
+        env:
+          ONLY: ${{ inputs.only }}
         run: |
-          echo "::error::only=email needs tag=extension-vX.Y.Z (an existing release)"
+          echo "::error::only=$ONLY needs tag=extension-vX.Y.Z (an existing release)"
           exit 1
       - id: rp
         uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
@@ -127,11 +130,12 @@ jobs:
     permissions:
       contents: write # attach the zip to the GitHub Release
     env:
+      # A one-store re-ship (only=chrome|firefox|edge) reuses the packages attached to the release.
+      RESHIP_ONE: ${{ contains(fromJSON('["chrome", "firefox", "edge"]'), inputs.only || '') }}
       WXT_SITE_URL: ${{ vars.WXT_SITE_URL }}
       WXT_API_BASE_URL: ${{ vars.WXT_API_BASE_URL }}
       WXT_SUPABASE_URL: ${{ vars.WXT_SUPABASE_URL }}
       WXT_SUPABASE_PUBLISHABLE_KEY: ${{ vars.WXT_SUPABASE_PUBLISHABLE_KEY }}
-      WXT_BUG_REPORT_URL: ${{ vars.WXT_BUG_REPORT_URL }}
       WXT_COMPANY_NAME: ${{ vars.PUBLIC_COMPANY_LEGAL_NAME }} # dashboard footer: same publisher as the landing
       WXT_COMPANY_URL: ${{ vars.PUBLIC_COMPANY_URL }}
       WXT_ACCOUNT_SYNC: ${{ vars.ENABLE_ACCOUNT_SYNC }} # optional account + sync (ADR-0017): build-time flag, off when unset
@@ -142,15 +146,20 @@ jobs:
           ref: ${{ needs.release-please.outputs.tag }}
           persist-credentials: false
       - uses: ./.github/actions/setup
+        if: env.RESHIP_ONE != 'true'
         with:
           gh: "true" # gh release upload/view
       - run: pnpm --filter @taplens/extension zip
+        if: env.RESHIP_ONE != 'true'
       # Firefox package + the source archive AMO review rebuilds from. The wxt.config.ts zip hooks
       # refuse a package without add-on id and audit the archive (apps/extension/source-archive.ts).
       - run: pnpm --filter @taplens/extension zip:firefox
+        if: env.RESHIP_ONE != 'true'
       - name: Mozilla add-ons linter (API and manifest compatibility, errors fail the release)
+        if: env.RESHIP_ONE != 'true'
         run: pnpm --filter @taplens/extension run lint:firefox
       - name: Attach packages + checksums to the GitHub Release
+        if: env.RESHIP_ONE != 'true'
         working-directory: apps/extension/.output
         env:
           GH_TOKEN: ${{ github.token }}
@@ -159,6 +168,21 @@ jobs:
           sha256sum taplens-*-chrome.zip taplens-*-firefox.zip taplens-*-sources.zip > SHA256SUMS
           gh release upload "$TAG" taplens-*-chrome.zip taplens-*-firefox.zip taplens-*-sources.zip SHA256SUMS \
             --clobber --repo "$GITHUB_REPOSITORY"
+      # One store failed (e.g. its review API was down): retry it with the exact packages the other
+      # stores received. A rebuild could differ, and one version must be the same code everywhere.
+      - name: Re-ship one store — fetch the release's packages and verify their checksums
+        if: env.RESHIP_ONE == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release-please.outputs.tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p apps/extension/.output
+          cd apps/extension/.output
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" \
+            --pattern 'taplens-*-chrome.zip' --pattern 'taplens-*-firefox.zip' \
+            --pattern 'taplens-*-sources.zip' --pattern SHA256SUMS
+          sha256sum --check --strict SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: extension-zip
@@ -183,7 +207,7 @@ jobs:
   # next version this job uploads the package and its sources for review.
   publish-firefox:
     needs: [release-please, build]
-    if: vars.ENABLE_AMO_SUBMIT == 'true'
+    if: vars.ENABLE_AMO_SUBMIT == 'true' && contains(fromJSON('["", "all", "firefox"]'), inputs.only || '')
     runs-on: ubuntu-latest # GitHub-hosted: holds production/infrastructure credentials (ADR-0006)
     timeout-minutes: 15
     environment: firefox-add-ons
@@ -241,6 +265,8 @@ jobs:
           FIREFOX_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
           FIREFOX_EXTENSION_ID: ${{ vars.WXT_FIREFOX_ADDON_ID }}
           FIREFOX_CHANNEL: listed
+          # Desktop only: untested on Firefox for Android (the manifest has no gecko_android either).
+          FIREFOX_COMPATIBILITY: firefox
         run: |
           set -euo pipefail
           FIREFOX_ZIP=$(ls "${GITHUB_WORKSPACE}"/dist/taplens-*-firefox.zip)
@@ -250,8 +276,78 @@ jobs:
           # here) and exits 1 silently.
           pnpm --filter @taplens/extension exec wxt-publish-extension
 
+  # Microsoft Edge Add-ons (API v1.1): off until ENABLE_EDGE_SUBMIT=true. Edge installs the same
+  # Chromium package as the Chrome Web Store. The listing is created by hand the first time in Partner
+  # Center (that gives the product id); from then on this job uploads each release and submits it for
+  # certification. Retry alone with workflow_dispatch tag=… only=edge.
+  publish-edge:
+    needs: [release-please, build]
+    if: vars.ENABLE_EDGE_SUBMIT == 'true' && contains(fromJSON('["", "all", "edge"]'), inputs.only || '')
+    runs-on: ubuntu-latest # GitHub-hosted: holds production/infrastructure credentials (ADR-0006)
+    timeout-minutes: 15
+    environment: edge-add-ons
+    permissions:
+      contents: read
+    steps:
+      - name: Fail-fast — required configuration
+        shell: bash
+        env:
+          REQUIRED: EDGE_PRODUCT_ID EDGE_CLIENT_ID EDGE_API_KEY
+          EDGE_PRODUCT_ID: ${{ vars.EDGE_PRODUCT_ID }}
+          EDGE_CLIENT_ID: ${{ secrets.EDGE_CLIENT_ID }}
+          EDGE_API_KEY: ${{ secrets.EDGE_API_KEY }}
+        run: |
+          set -euo pipefail
+          # Fail-fast configuration gate (canonical copy). Inlined verbatim as the FIRST step of every
+          # workflow job that consumes configuration — before checkout, setup-node or pnpm — and kept in sync
+          # by tools/ci-guard. Prints key NAMES only, never values.
+          #   REQUIRED          space-separated keys that must be non-empty
+          #   CONDITIONAL_FLAG  optional: name of a variable; when its value is "true" ...
+          #   REQUIRED_IF_FLAG  ... these keys become required too
+          required="${REQUIRED:-}"
+          flag="${CONDITIONAL_FLAG:-}"
+          if [[ -n "$flag" && "${!flag:-false}" == "true" ]]; then
+            required="$required ${REQUIRED_IF_FLAG:-}"
+          fi
+          missing=0
+          checked=0
+          for key in $required; do
+            checked=$((checked + 1))
+            if [[ -z "${!key:-}" ]]; then
+              echo "::error title=Missing configuration::${key} is not set (GitHub Secret/Variable) — see docs/setup-secrets.md"
+              missing=$((missing + 1))
+            fi
+          done
+          if ((missing > 0)); then
+            echo "::error::${missing} of ${checked} required configuration keys are missing. Aborting before any setup."
+            exit 1
+          fi
+          echo "Configuration gate passed: ${checked} keys present."
+      # Publisher tooling from this run's commit (main), not from the tag: what ships is the package
+      # built from the tag (artifact below), as for the other stores.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: extension-zip
+          path: dist
+      - name: Upload & submit for certification (Edge Add-ons API v1.1)
+        env:
+          EDGE_PRODUCT_ID: ${{ vars.EDGE_PRODUCT_ID }}
+          EDGE_CLIENT_ID: ${{ secrets.EDGE_CLIENT_ID }}
+          EDGE_API_KEY: ${{ secrets.EDGE_API_KEY }}
+        run: |
+          set -euo pipefail
+          EDGE_ZIP=$(ls "${GITHUB_WORKSPACE}"/dist/taplens-*-chrome.zip)
+          export EDGE_ZIP
+          # The standalone publisher, as for the other stores: only EDGE_ZIP is set, so only Edge is touched.
+          pnpm --filter @taplens/extension exec wxt-publish-extension
+
   publish-chrome:
     needs: [release-please, build]
+    if: contains(fromJSON('["", "all", "chrome"]'), inputs.only || '')
     runs-on: ubuntu-latest # GitHub-hosted: holds production/infrastructure credentials (ADR-0006)
     timeout-minutes: 15
     environment: chrome-web-store

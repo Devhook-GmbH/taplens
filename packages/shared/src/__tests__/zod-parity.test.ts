@@ -182,7 +182,6 @@ const ext = {
   WXT_API_BASE_URL: 'https://api.example.test/functions/v1/',
   WXT_SUPABASE_URL: 'http://127.0.0.1:54321',
   WXT_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test',
-  WXT_BUG_REPORT_URL: 'https://example.test/bugs',
   WXT_COMPANY_NAME: 'Example Company S.r.l.',
   WXT_COMPANY_URL: 'https://company.example.test',
   WXT_FIREFOX_ADDON_ID: 'addon@example.test',

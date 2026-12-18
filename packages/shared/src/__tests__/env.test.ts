@@ -51,7 +51,6 @@ describe('parseEnv', () => {
       WXT_API_BASE_URL: 'https://api.example.test',
       WXT_SUPABASE_URL: 'https://x.supabase.example.test',
       WXT_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_x',
-      WXT_BUG_REPORT_URL: 'https://example.test/bug',
       WXT_COMPANY_NAME: 'Example Company S.r.l.',
       WXT_COMPANY_URL: 'https://company.example.test',
     });
@@ -64,7 +63,6 @@ describe('parseEnv', () => {
       WXT_API_BASE_URL: 'https://api.example.test',
       WXT_SUPABASE_URL: 'https://x.supabase.example.test',
       WXT_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_x',
-      WXT_BUG_REPORT_URL: 'https://example.test/bug',
     };
     expect(() => parseEnv(ExtensionEnvSchema, ext, 'extension')).toThrow(/WXT_COMPANY_NAME: missing/);
     expect(
@@ -105,7 +103,6 @@ describe('parseEnv', () => {
       WXT_API_BASE_URL: 'https://api.example.test',
       WXT_SUPABASE_URL: 'https://x.supabase.example.test',
       WXT_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_x',
-      WXT_BUG_REPORT_URL: 'https://example.test/bug',
       WXT_COMPANY_NAME: 'Example Company S.r.l.',
       WXT_COMPANY_URL: 'https://company.example.test',
     };

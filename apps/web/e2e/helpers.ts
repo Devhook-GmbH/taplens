@@ -6,7 +6,7 @@ import { LOCALES, type Locale } from '@taplens/shared/i18n';
 export const publicPages = (): Array<{ locale: Locale; path: string }> =>
   LOCALES.flatMap((locale) => {
     const prefix = locale === 'en' ? '' : `/${locale}`;
-    return ['/', '/privacy', '/cookie', '/updates'].map((p) => ({
+    return ['/', '/privacy', '/cookie', '/updates', '/support'].map((p) => ({
       locale,
       path: p === '/' ? prefix || '/' : `${prefix}${p}`,
     }));

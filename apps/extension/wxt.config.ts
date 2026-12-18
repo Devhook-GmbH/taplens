@@ -33,9 +33,8 @@ import { accountMessages } from './src/locales/account';
 // over every file. Never preload .env here: it would beat the mode's files, so a local production
 // build could not leave the local dev site.
 
-/** Firefox ≥ 140 (desktop) / ≥ 142 (Android): built-in data-consent API (`data_collection_permissions`). */
+/** Firefox ≥ 140 (desktop): built-in data-consent API (`data_collection_permissions`). */
 const FIREFOX_MIN_VERSION = '140.0';
-const FIREFOX_ANDROID_MIN_VERSION = '142.0';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 /** Offline seed of the metagame catalogue (ADR-0019), shipped as data (meta/archetypes.json), not JS. */
@@ -158,7 +157,10 @@ export default defineConfig({
                   ],
                 },
               },
-              gecko_android: { strict_min_version: FIREFOX_ANDROID_MIN_VERSION },
+              // No `gecko_android`: AMO lists an add-on as Android-compatible when the manifest has
+              // that key, and TapLens is untested on Firefox for Android (overlay on a phone-sized
+              // game client). Add it back only after testing there (release.yml also pins AMO's
+              // compatibility to desktop: FIREFOX_COMPATIBILITY).
             },
           }
         : { minimum_chrome_version: '120' }),

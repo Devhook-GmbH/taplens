@@ -2,6 +2,7 @@
 import { ENDSTEP_ORIGIN } from '@taplens/shared/endstep';
 import { env } from '../config/env';
 import { type Locale, t } from '../i18n';
+import { storeCampaignUrl } from '../lib/campaign';
 import { OverlayDemo } from './OverlayDemo';
 
 interface Props {
@@ -16,6 +17,7 @@ const board = [
   [0, 1, 1, 0, 1],
   [1, 1, 0, 1, 1],
 ];
+const storeUrl = storeCampaignUrl(env.PUBLIC_CHROME_WEB_STORE_URL, env.PUBLIC_SITE_URL, 'hero', locale);
 ---
 
 <!-- overflow-clip, not -hidden: a clipped box that is still a scroll container can be scrolled
@@ -52,7 +54,7 @@ const board = [
       <p class="reveal mt-7 max-w-xl text-lg leading-relaxed text-ink-300 [--i:2]">{dict.hero.lede}</p>
       <div class="reveal mt-10 flex flex-wrap items-center gap-4 [--i:3]">
         <a
-          href={env.PUBLIC_CHROME_WEB_STORE_URL}
+          href={storeUrl}
           rel="noopener"
           data-cta="hero"
           class="group inline-flex items-center gap-2 rounded-full bg-lens-400 px-6 py-3.5 font-semibold text-ink-950 transition duration-300 ease-lens hover:bg-lens-300 hover:shadow-glow active:scale-[0.97]"

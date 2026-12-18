@@ -1,13 +1,24 @@
-import { sanitizeBugReportSubmission } from '@taplens/shared';
+import { BugReportReceiptSchema, sanitizeBugReportSubmission } from '@taplens/shared';
 
 export type BugReportResult =
-  | { readonly status: 'sent' }
+  /** `reportId`: the server's reference for the report (absent from servers older than ADR-0044). */
+  | { readonly status: 'sent'; readonly reportId?: string }
   | { readonly status: 'rejected'; readonly reason: 'invalid-report' }
   | {
       readonly status: 'failed';
       readonly reason: 'network' | 'timeout' | 'http';
       readonly httpStatus?: number;
     };
+
+/** The reference in the ingest receipt; a receipt without one (or unreadable) is still a success. */
+const readReportId = async (response: Response): Promise<{ reportId?: string }> => {
+  try {
+    const receipt = BugReportReceiptSchema.safeParse(await response.json());
+    return receipt.success ? { reportId: receipt.data.id } : {};
+  } catch {
+    return {};
+  }
+};
 
 export interface BugReportClientDeps {
   /** Full URL of the ingest Edge Function (built from validated env). */
@@ -43,7 +54,7 @@ export class BugReportClient {
         signal: AbortSignal.timeout(this.timeoutMs),
       });
       if (!response.ok) return { status: 'failed', reason: 'http', httpStatus: response.status };
-      return { status: 'sent' };
+      return { status: 'sent', ...(await readReportId(response)) };
     } catch (error) {
       const timedOut = error instanceof DOMException && error.name === 'TimeoutError';
       return { status: 'failed', reason: timedOut ? 'timeout' : 'network' };

@@ -22,12 +22,16 @@ enabled = true
 enable_confirmations = true
 
 [functions.telemetry-ingest]
-# Anonymous by design: no JWT, no user context. Abuse is bounded by schema limits + rate limiting.
+# Anonymous by design: no JWT, no user context, no IP stored, hence no per-client rate limit. Abuse is
+# bounded by the strict Zod contract, the body-size and events-per-request limits, and a global hourly
+# insert quota enforced by the database (ADR-0044). The Origin allow-list is a CORS gate, not auth.
 verify_jwt = false
 import_map = "./functions/deno.json"
 
 [functions.bug-report-ingest]
-# Anonymous by design (sent by the extension on the user's request): no JWT, no user context.
+# Anonymous by design (sent by the extension on the user's request): no JWT, no user context. Same
+# bounds as telemetry-ingest (contract, body size, global hourly quota in the database, ADR-0044).
+# A browser GET is redirected to the landing's /support page (links of builds up to 0.4.0).
 verify_jwt = false
 import_map = "./functions/deno.json"
 

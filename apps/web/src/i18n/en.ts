@@ -155,6 +155,7 @@ export const en = {
     legal: 'Legal',
     privacy: 'Privacy Policy',
     cookies: 'Cookie Policy',
+    support: 'Support',
     vat: 'VAT',
     rea: 'REA',
     capital: 'Share capital',
@@ -210,6 +211,26 @@ export const en = {
       },
     },
   },
+  support: {
+    title: 'Support · TapLens',
+    description: 'Get help with TapLens: report a bug from the extension or write to us.',
+    heading: 'Support',
+    intro: 'Something not working, or an idea to share? Here is the quickest way to reach us.',
+    reportHeading: 'Report a bug from the extension',
+    reportSteps: [
+      'Open the TapLens popup and choose “Report a bug”.',
+      'Check the diagnostic snapshot: it contains no personal data, and nothing is sent until you press “Send report”.',
+      'After sending you see a reference: keep it if you want to follow up.',
+    ],
+    emailHeading: 'Write to us',
+    emailBody:
+      'If sending from the extension fails, or you prefer e-mail: in the report window choose “Copy & open the support page”, then paste the copied snapshot into an e-mail to us, with what happened and your reference if you have one. Ideas and feedback are welcome at the same address.',
+    emailButton: 'Write an e-mail',
+    emailSubject: 'TapLens support',
+    privacy: 'We use your address and your message only to answer you.',
+    privacyLink: 'Privacy policy',
+    back: 'Back to TapLens',
+  },
   langSwitch: { label: 'Language' },
   notFound: {
     meta: 'Page not found.',
@@ -243,8 +264,9 @@ export const en = {
           heading: '3. Data processed, purposes and legal bases',
           paragraphs: [],
           items: [
-            '**Anonymous sideboard statistics** (off by default: sent only if you turn them on in the extension): cards sided in/out, archetypes (yours and your opponent’s), format, game number, play/draw, result and ISO week. They contain no username, IP address, device or session identifier and are used only to compute the community’s aggregated suggestions; the IP address needed to transport the request is not recorded. Legal basis: your consent (Art. 6(1)(a) GDPR and Art. 122 of the Italian Privacy Code, which implements Art. 5(3) of the ePrivacy Directive), which you can withdraw at any time with the same switch, without affecting earlier sending. In Firefox they are also sent only if you grant the browser’s data-collection permission.',
-            '**Bug reports** (only on your initiative): extension version, browser type and version, diagnostic events scrubbed of e-mails, URLs with parameters, IPs and tokens, and the description you write. You can review the snapshot before sending it. Legal basis: your support request (Art. 6(1)(b) GDPR).',
+            '**Anonymous sideboard statistics** (off by default: sent only if you turn them on in the extension): cards sided in/out, archetypes (yours and your opponent’s), format, game number, play/draw, result and ISO week. They contain no username, IP address, device or session identifier and are used only to compute the community’s aggregated suggestions; we do not store the IP address with them (see “Server request logs” below). Legal basis: your consent (Art. 6(1)(a) GDPR and Art. 122 of the Italian Privacy Code, which implements Art. 5(3) of the ePrivacy Directive), which you can withdraw at any time with the same switch, without affecting earlier sending. In Firefox they are also sent only if you grant the browser’s data-collection permission.',
+            '**Bug reports** (only on your initiative): extension version, browser type and version, diagnostic events scrubbed of e-mails, URLs with parameters, IPs and tokens, and the description you write. You can review the snapshot before sending it. Legal basis: your support request (Art. 6(1)(b) GDPR). After sending, you see a random reference that identifies the report, not you. If you write to us by e-mail instead (for example from the support page), we use your address and your message only to answer you.',
+            '**Server request logs**: requests to our backend (anonymous statistics, bug reports, update sign-ups) are handled by Supabase Edge Functions. Like any web server, Supabase automatically records technical logs of each request, including the IP address and the user agent, which we consult only for security, abuse prevention and troubleshooting; they are deleted automatically within 7 days. We never copy the IP address into our database and never link it to what you send. Legal basis: Art. 6(1)(f) GDPR, legitimate interest in the security and operation of the service.',
             '**Update e-mails**: e-mail address, only with your consent, given by confirming the link in the e-mail we send you after you sign up (double opt-in), which you can withdraw at any time through the link in every e-mail (Art. 6(1)(a)). As proof of consent and to limit abuse we keep a pseudonymous record: a keyed hash of the address (never the address itself) with the dates of the confirmation e-mails and of your confirmation.',
             '**Website**: the site is static and uses no profiling cookies or analytics tools. The hosting provider may process technical security logs (IP address, user agent) for the strictly necessary time (Art. 6(1)(f), legitimate interest in the security of the service).',
             '**Archetype catalogue updates**: at most once a day and never during a match, the extension downloads the public archetype catalogue from our website, to recognise decks and formats offline. The request carries no personal data, cookies, identifiers or game data; as for any visit to the website, the hosting provider may process the IP address in technical security logs for the strictly necessary time (Art. 6(1)(f) GDPR, legitimate interest in keeping the feature up to date and the service secure).',
@@ -261,7 +283,7 @@ export const en = {
         {
           heading: '5. Retention',
           paragraphs: [
-            'Local data stays on your device until you uninstall the extension or delete it in the settings. Anonymous sideboard statistics are deleted automatically 12 months after the week they refer to. The e-mail address for updates is kept until you unsubscribe or ask us to delete it; the record of a request that was never confirmed is deleted after 30 days. Bug reports are deleted within 12 months of being closed.',
+            'Local data stays on your device until you uninstall the extension or delete it in the settings. Anonymous sideboard statistics are deleted automatically 12 months after the week they refer to. The e-mail address for updates is kept until you unsubscribe or ask us to delete it; the record of a request that was never confirmed is deleted after 30 days. Bug reports are deleted within 12 months of being closed. Supabase’s server request logs are deleted within 7 days. Support e-mails are kept only as long as needed to handle your request.',
           ],
           items: [],
         },

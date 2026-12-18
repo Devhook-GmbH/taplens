@@ -1,0 +1,60 @@
+---
+import { env } from '../config/env';
+import { type Locale, localePath, t } from '../i18n';
+import Base from '../layouts/Base.astro';
+import SiteFooter from './SiteFooter.astro';
+import SiteHeader from './SiteHeader.astro';
+
+/**
+ * /support (ADR-0044): where "Copy & open the support page" in the extension's bug-report window
+ * lands, and where the ingest function redirects a browser that opens it (builds up to 0.4.0).
+ * Static, no script, no form, no third party: the report goes through the extension, the fallback
+ * is an e-mail with the copied snapshot.
+ */
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+const dict = t(locale);
+const page = dict.support;
+const mailto = `mailto:${env.PUBLIC_CONTACT_EMAIL}?subject=${encodeURIComponent(page.emailSubject)}`;
+---
+
+<Base title={page.title} description={page.description} locale={locale} path="/support">
+  <SiteHeader locale={locale} />
+  <main id="main" class="mx-auto min-h-[60vh] max-w-xl px-5 py-20">
+    <h1 class="font-display text-4xl font-semibold tracking-[-0.03em] text-ink-50">{page.heading}</h1>
+    <p class="mt-4 text-lg leading-relaxed text-ink-300">{page.intro}</p>
+
+    <section class="mt-12" aria-labelledby="support-report">
+      <h2 id="support-report" class="font-display text-2xl font-semibold text-ink-50">{page.reportHeading}</h2>
+      <ol class="mt-4 list-decimal space-y-2 pl-5 leading-relaxed text-ink-200 marker:text-lens-400">
+        {page.reportSteps.map((step) => <li>{step}</li>)}
+      </ol>
+    </section>
+
+    <section class="mt-12" aria-labelledby="support-email">
+      <h2 id="support-email" class="font-display text-2xl font-semibold text-ink-50">{page.emailHeading}</h2>
+      <p class="mt-4 leading-relaxed text-ink-200">{page.emailBody}</p>
+      <p class="mt-6">
+        <a
+          href={mailto}
+          data-testid="support-email"
+          class="inline-flex min-h-11 items-center rounded-full bg-lens-400 px-6 font-semibold text-ink-950 transition duration-300 ease-lens hover:bg-lens-300 hover:shadow-glow active:scale-[0.97]"
+        >
+          {page.emailButton}
+        </a>
+        <span class="mt-3 block break-all text-sm text-ink-300">{env.PUBLIC_CONTACT_EMAIL}</span>
+      </p>
+      <p class="mt-6 text-sm text-ink-400">
+        {page.privacy}
+        <a class="text-lens-300 underline underline-offset-4" href={localePath(locale, '/privacy')}>{page.privacyLink}</a>
+      </p>
+    </section>
+
+    <p class="mt-12">
+      <a class="inline-flex min-h-11 items-center text-lens-300 underline underline-offset-4" href={localePath(locale)}>{page.back}</a>
+    </p>
+  </main>
+  <SiteFooter locale={locale} />
+</Base>

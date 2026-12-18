@@ -23,8 +23,8 @@ export const fr: ExtensionMessages = {
     reportTitle: 'Signaler un bug',
     close: 'Fermer',
     snapshotTitle: 'Instantané de diagnostic (sans données personnelles)',
-    copyAndOpen: 'Copier et ouvrir le formulaire',
-    copied: 'Copié — collez-le dans le formulaire',
+    copyAndOpen: 'Copier et ouvrir la page d’assistance',
+    copied: 'Copié : collez-le dans votre e-mail',
     website: 'Site web',
     statsError:
       'Statistiques indisponibles pour le moment. Vos matchs sont en sécurité — essayez de rouvrir TapLens.',
@@ -36,7 +36,9 @@ export const fr: ExtensionMessages = {
     send: 'Envoyer le signalement',
     sending: 'Envoi…',
     sent: 'Merci, votre signalement a été envoyé.',
-    sendError: 'Échec de l’envoi. Réessayez, ou copiez l’instantané et utilisez le formulaire.',
+    reportReference: 'Votre référence (indiquez-la si vous nous écrivez) :',
+    sendError:
+      'Échec de l’envoi. Réessayez, ou copiez l’instantané et envoyez-le par e-mail depuis la page d’assistance.',
     deck: 'Deck',
     deckNone: 'Aucun deck sélectionné',
     deckImport: 'Importer depuis un texte',

@@ -21,6 +21,7 @@ Se una variabile manca o non è valida la build si ferma e mostra **solo il nome
 | `production`       | `cd-web.yml`, `cd-backend.yml`, `release.yml` (email) | branch `main` soltanto                  |
 | `chrome-web-store` | `release.yml` (pubblicazione)                         | branch `main` soltanto                  |
 | `firefox-add-ons`  | `release.yml` (pubblicazione su AMO, con `ENABLE_AMO_SUBMIT=true`) | branch `main` soltanto |
+| `edge-add-ons`     | `release.yml` (pubblicazione su Edge Add-ons, con `ENABLE_EDGE_SUBMIT=true`) | branch `main` soltanto |
 | `infrastructure`   | `infra.yml` (apply)                                   | branch `main` soltanto                  |
 
 > I **required reviewers** sugli environment di repository privati richiedono GitHub Enterprise: con il
@@ -55,13 +56,15 @@ Definiscili a livello di **repository** (servono anche ai job di plan/CI che non
 | `TOFU_STATE_PASSPHRASE`           | `infra.yml`                     | Passphrase ≥ 16 caratteri (consigliati 32+ casuali) per la cifratura client-side di state e plan. **Salvala anche nel password manager aziendale**: se la perdi, lo state non è più leggibile.                                                                            |
 | `SUPABASE_ACCESS_TOKEN`           | `infra.yml`, `cd-backend.yml`   | supabase.com → Account → Access Tokens.                                                                                                                                                                                                                                   |
 | `SUPABASE_DB_PASSWORD`            | `infra.yml`, `cd-backend.yml`   | Password Postgres del progetto (generala casuale, 32+ caratteri).                                                                                                                                                                                                         |
-| `ADMIN_EMAILS`                    | `cd-backend.yml`                | Email degli amministratori della dashboard `/admin`, separate da virgola (es. `ops@…,cto@…`). È un dato personale, per questo è un Secret. Lista vuota = nessun amministratore (fail closed). Vedi §5 punto 7.                                                     |
+| `ADMIN_EMAILS`                    | `cd-backend.yml`                | Email degli amministratori della dashboard `/admin`, separate da virgola (es. `ops@…,cto@…`). È un dato personale, per questo è un Secret. Lista vuota = nessun amministratore (fail closed). Gli stessi indirizzi ricevono l'avviso di nuovo bug report (Edge Function `bug-report-ingest`, via Resend: solo il riferimento del report e il link a `/admin`, mai il contenuto; ADR-0044). Vedi §5 punto 7.                                                     |
 | `RESEND_API_KEY`                  | `infra.yml` (SMTP dei codici di accesso), `release.yml` (email changelog), `cd-backend.yml` (Edge Function `updates`: e-mail di conferma e iscrizione, ADR-0027) | resend.com → API Keys → _Full access_ (necessario per i Broadcast). Formato `re_…`. Nel workflow infra è la password SMTP di Supabase Auth per i codici OTP dell'account facoltativo (ADR-0017), usata solo con `ENABLE_ACCOUNT_SYNC=true`.                                                                                                                                                                                       |
 | `CWS_CLIENT_ID`                   | `release.yml` (Chrome Web Store) | Client ID OAuth 2.0 di tipo _Desktop app_ del progetto Google Cloud del proprietario dell'estensione (`<num>-<hash>.apps.googleusercontent.com`). Vedi §4. |
 | `CWS_CLIENT_SECRET`               | `release.yml` (Chrome Web Store) | Client secret dello stesso client OAuth. Vedi §4. |
 | `CWS_REFRESH_TOKEN`               | `release.yml` (Chrome Web Store) | Refresh token dell'account proprietario dell'estensione, scope `https://www.googleapis.com/auth/chromewebstore`. Vedi §4. |
 | `AMO_JWT_ISSUER`                  | `release.yml` (Firefox Add-ons) | addons.mozilla.org → Developer Hub → Tools → Manage API Keys → _JWT issuer_ (`user:<id>:<n>`). Serve solo con `ENABLE_AMO_SUBMIT=true`: definiscilo nell'environment `firefox-add-ons`. |
 | `AMO_JWT_SECRET`                  | `release.yml` (Firefox Add-ons) | Stessa pagina, _JWT secret_ (64 caratteri esadecimali). Solo nell'environment `firefox-add-ons`. |
+| `EDGE_CLIENT_ID`                  | `release.yml` (Edge Add-ons) | Partner Center → Microsoft Edge → Publish API → _Create API credentials_ → **Client ID**. Serve solo con `ENABLE_EDGE_SUBMIT=true`: definiscilo nell'environment `edge-add-ons`. |
+| `EDGE_API_KEY`                    | `release.yml` (Edge Add-ons) | Stessa pagina, **API key** (scade: Partner Center mostra la data, rinnovala prima). Solo nell'environment `edge-add-ons`. |
 | `CONFIG_AUDIT_TOKEN`              | `config-audit.yml`              | Fine-grained PAT (o token di una GitHub App) limitato a **questo** repository, permessi **solo lettura**: _Secrets_, _Variables_, _Environments_, _Metadata_. Serve allo smoke test della configurazione (§8) per leggere i **nomi** di Secrets/Variables: l'API non restituisce mai i valori dei Secrets. Scadenza consigliata ≤ 1 anno, con promemoria di rinnovo. |
 | `PULSE_API_KEY`                   | `cd-web.yml`, `cd-backend.yml` (finestra di manutenzione Devhook Pulse durante il deploy) | **Opzionale.** Devhook Pulse → Developer settings → API key di workspace (`dp_live_…`, piano Pro o Business) con il solo scope `maintenance:trigger`; scadenza consigliata ≤ 365 giorni. Non impostata = il deploy procede senza finestra (notice nel log). |
 
@@ -96,8 +99,12 @@ Tutte a livello di **repository**.
 | `WXT_API_BASE_URL`             | `https://<ref>.supabase.co/functions/v1`          | Edge Functions                                                  |
 | `WXT_SUPABASE_URL`             | `https://<ref>.supabase.co`                       |                                                                 |
 | `WXT_SUPABASE_PUBLISHABLE_KEY` | `sb_publishable_…`                                | chiave **pubblicabile** (protetta da RLS). Mai la service-role. La build rifiuta chiavi `sb_secret_…`/service-role. |
-| `WXT_BUG_REPORT_URL`           | `https://taplens.it/support` o URL del form issue | aperto da "Segnala bug"                                         |
 | `WXT_FIREFOX_ADDON_ID`         | `taplens@<tuo-dominio>` oppure `{uuid}`           | ID add-on Firefox (AMO). Richiesto in CI e in `release.yml`: il linter Mozilla lo esige per MV3 e lo zip Firefox non si costruisce senza (`wxt.config.ts`). Scegline uno stabile: non va più cambiato dopo la prima pubblicazione. |
+
+> **Pagina di supporto.** "Copia e apri la pagina di supporto" (popup, finestra della segnalazione)
+> apre `WXT_SITE_URL` + `/support` nella lingua del popup: il link è derivato, non configurabile
+> (ADR-0044). La vecchia `WXT_BUG_REPORT_URL` non esiste più: nelle build fino alla 0.4.0 puntava alla
+> Edge Function, che ora reindirizza le visite del browser a `/support`.
 
 > **Credito dell'editore nella dashboard.** `WXT_COMPANY_NAME` e `WXT_COMPANY_URL` (footer della
 > dashboard dell'estensione, validate da `ExtensionEnvSchema`) non sono nuove Variables: in `ci.yml` e
@@ -128,7 +135,7 @@ Tutte a livello di **repository**.
 | --------------------------- | ------------------------------------------ | ------------------------------------------------------- |
 | `SUPABASE_PROJECT_REF`      | `abcdefghijklmnop`                         | output `supabase_project_ref` di OpenTofu; usato anche da `infra.yml` per le impostazioni Auth dell'account (ADR-0017) |
 | `ENABLE_BACKEND_DEPLOY`     | `true`                                     | finché non è `true` il workflow backend non parte       |
-| `TELEMETRY_ALLOWED_ORIGINS` | `chrome-extension://<CHROME_EXTENSION_ID>` | CORS della funzione di telemetria (separati da virgola) |
+| `TELEMETRY_ALLOWED_ORIGINS` | `chrome-extension://<CHROME_EXTENSION_ID>,moz-extension://*` | CORS di `telemetry-ingest` e `bug-report-ingest` (separati da virgola). Una voce per ogni ID di estensione Chromium pubblicata (Chrome Web Store; Edge Add-ons assegna un ID **diverso**: aggiungilo dopo la prima pubblicazione). `moz-extension://*` accetta Firefox, che dà a ogni installazione un UUID casuale (ADR-0044). Il controllo dell'origine è un filtro CORS, non un'autenticazione: nessun sito web serve qui. |
 
 ### Runner (tutti i workflow)
 
@@ -149,6 +156,18 @@ Tutte a livello di **repository**.
 | Nome                | Esempio / formato      | Note |
 | ------------------- | ---------------------- | ---- |
 | `ENABLE_AMO_SUBMIT` | `true` / non impostata | opzionale, **spenta di default**. Con `true` il job `publish-firefox` carica su AMO il pacchetto Firefox e l'archivio sorgenti di ogni release (servono `AMO_JWT_ISSUER`/`AMO_JWT_SECRET` nell'environment `firefox-add-ons`). Da accendere dopo la prima pubblicazione manuale (scheda AMO creata a mano, `docs/store-listing-0.3.0.md` §2.5). |
+
+### Microsoft Edge Add-ons (`release.yml`)
+
+| Nome                 | Esempio / formato      | Note |
+| -------------------- | ---------------------- | ---- |
+| `ENABLE_EDGE_SUBMIT` | `true` / non impostata | opzionale, **spenta di default**. Con `true` il job `publish-edge` carica su Edge Add-ons lo stesso zip Chromium del Chrome Web Store e lo invia alla certificazione (servono `EDGE_PRODUCT_ID` e, nell'environment `edge-add-ons`, `EDGE_CLIENT_ID`/`EDGE_API_KEY`). Da accendere dopo la prima pubblicazione manuale in Partner Center. |
+| `EDGE_PRODUCT_ID`    | GUID del prodotto      | Partner Center → Microsoft Edge → la scheda dell'estensione → _Product ID_ (non è l'ID dell'estensione). Richiesta solo dal job `publish-edge`. |
+
+> **Ripubblicare un solo store.** `gh workflow run release.yml --ref main -f tag=extension-vX.Y.Z -f only=<chrome|firefox|edge>`
+> riprova solo quello store con gli zip già allegati alla GitHub Release (checksum verificati con
+> `SHA256SUMS`, nessuna ricostruzione). `only=all` ricostruisce e ripubblica su tutti gli store
+> abilitati; `only=email` reinvia solo l'e-mail del changelog.
 
 ### Catalogo metagame (`update-metagame.yml`, ADR-0019)
 
