@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   addCustomArchetype,
   CustomArchetypeSchema,
+  customNameKey,
   MAX_CUSTOM_ARCHETYPES,
   parseCustomArchetypes,
+  removeCustomArchetype,
+  renameCustomArchetype,
 } from '../domain/custom-archetypes.ts';
 import { telemetryEventsFor } from '../domain/telemetry-events.ts';
 import type { Match } from '../schemas/match.ts';
@@ -61,6 +64,16 @@ describe('custom deck names (ADR-0045)', () => {
     expect(other.ok && other.list).toHaveLength(2);
   });
 
+  it('case, spacing, accents and dash styles never make a second deck', () => {
+    expect(customNameKey(' Jünd   LANDS ')).toBe(customNameKey('jund lands'));
+    expect(customNameKey('Ugin–Ramp')).toBe(customNameKey('ugin-ramp'));
+    expect(customNameKey('Ugin Ramp')).not.toBe(customNameKey('Ugin Tron'));
+    const first = addCustomArchetype([], { name: 'Wildfire Ramp', format: 'pioneer' }, deps);
+    if (!first.ok) throw new Error('not added');
+    const again = addCustomArchetype(first.list, { name: ' wildfire   RÄMP', format: 'pioneer' }, deps);
+    expect(again).toMatchObject({ ok: true, archetype: { id: first.archetype.id }, list: first.list });
+  });
+
   it('refuses an empty name and a full list', () => {
     expect(addCustomArchetype([], { name: ' \u0007 ', format: 'legacy' }, deps)).toEqual({
       ok: false,
@@ -109,6 +122,57 @@ describe('custom deck names (ADR-0045)', () => {
     expect(isLocalArchetype('custom:legacy:abc123')).toBe(true);
     expect(isLocalArchetype('legacy-reanimator')).toBe(false);
     expect(customArchetypeFormat('legacy-reanimator')).toBeUndefined();
+  });
+});
+
+describe('managing the player’s deck names', () => {
+  const jund = { id: 'custom:legacy:jund0001', name: 'Jund Lands', format: 'legacy' as const };
+  const pox = { id: 'custom:legacy:poxx0001', name: 'Pox', format: 'legacy' as const };
+  const poxPauper = { id: 'custom:pauper:poxx0002', name: 'Mono-B Pox', format: 'pauper' as const };
+  const list = [jund, pox, poxPauper];
+
+  it('renames in place: same id, so its matches and guides keep the new name', () => {
+    const result = renameCustomArchetype(list, { id: jund.id, name: '  Lands  Jund ' }, deps);
+    expect(result).toEqual({
+      ok: true,
+      archetype: { ...jund, name: 'Lands Jund' },
+      list: [{ ...jund, name: 'Lands Jund' }, pox, poxPauper],
+    });
+    // Its own name in another case is fine.
+    expect(renameCustomArchetype(list, { id: jund.id, name: 'JUND LANDS' }, deps)).toMatchObject({
+      ok: true,
+      archetype: { name: 'JUND LANDS' },
+    });
+  });
+
+  it('never renames into a duplicate of the same format, catalogue included', () => {
+    expect(renameCustomArchetype(list, { id: jund.id, name: 'pox' }, deps)).toEqual({
+      ok: false,
+      reason: 'taken',
+    });
+    // Another format's name is another deck.
+    expect(renameCustomArchetype(list, { id: pox.id, name: 'Mono-B Pox' }, deps).ok).toBe(true);
+    const dimir = { id: 'custom:pauper:dimi0001', name: 'Dimir Tempo', format: 'pauper' as const };
+    expect(renameCustomArchetype([dimir], { id: dimir.id, name: 'Dimir Contröl' }, deps)).toEqual({
+      ok: false,
+      reason: 'taken',
+    });
+  });
+
+  it('refuses an empty name or an unknown id', () => {
+    expect(renameCustomArchetype(list, { id: jund.id, name: ' \u200b ' }, deps)).toEqual({
+      ok: false,
+      reason: 'empty',
+    });
+    expect(renameCustomArchetype(list, { id: 'custom:legacy:gone0001', name: 'X' }, deps)).toEqual({
+      ok: false,
+      reason: 'missing',
+    });
+  });
+
+  it('removes one name and only that one', () => {
+    expect(removeCustomArchetype(list, pox.id)).toEqual([jund, poxPauper]);
+    expect(removeCustomArchetype(list, 'custom:legacy:gone0001')).toEqual(list);
   });
 });
 

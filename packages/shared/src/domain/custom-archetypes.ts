@@ -31,6 +31,34 @@ export const parseCustomArchetypes = (raw: unknown): CustomArchetype[] =>
     return parsed.success ? [parsed.data] : [];
   });
 
+/**
+ * Comparison key of a deck name: case, spacing, accents and dash styles aside, so "Jund Lands",
+ * "jund  lands" and "Jünd Lands" are one deck (no trivial duplicates in a format).
+ */
+export const customNameKey = (name: string): string =>
+  cardKey(
+    normalizeCustomName(name)
+      .normalize('NFD')
+      .replace(/\p{M}/gu, '')
+      .replace(/[‐‑–—]/g, '-'),
+  );
+
+type Named = { readonly id: string; readonly name: string; readonly format: FormatName };
+type CatalogueDeps = { readonly catalogue: ReadonlyArray<Named> };
+
+/** The archetype of `format` that `name` already names (catalogue first), other than `except`. */
+const namedIn = (
+  list: readonly CustomArchetype[],
+  name: string,
+  format: FormatName,
+  deps: CatalogueDeps,
+  except?: string,
+): Named | undefined => {
+  const key = customNameKey(name);
+  const same = (a: Named) => a.id !== except && a.format === format && customNameKey(a.name) === key;
+  return deps.catalogue.find(same) ?? list.find(same);
+};
+
 export type AddCustomResult =
   | {
       readonly ok: true;
@@ -46,21 +74,11 @@ export type AddCustomResult =
 export const addCustomArchetype = (
   list: readonly CustomArchetype[],
   input: { readonly name: string; readonly format: FormatName },
-  deps: {
-    readonly catalogue: ReadonlyArray<{
-      readonly id: string;
-      readonly name: string;
-      readonly format: FormatName;
-    }>;
-    readonly randomId: () => string;
-  },
+  deps: CatalogueDeps & { readonly randomId: () => string },
 ): AddCustomResult => {
   const name = normalizeCustomName(input.name);
   if (name.length === 0) return { ok: false, reason: 'empty' };
-  const key = cardKey(name);
-  const same = (a: { name: string; format: FormatName }) =>
-    a.format === input.format && cardKey(a.name) === key;
-  const known = deps.catalogue.find(same) ?? list.find(same);
+  const known = namedIn(list, name, input.format, deps);
   if (known)
     return { ok: true, archetype: { id: known.id, name: known.name, format: input.format }, list: [...list] };
   if (list.length >= MAX_CUSTOM_ARCHETYPES) return { ok: false, reason: 'full' };
@@ -71,3 +89,30 @@ export const addCustomArchetype = (
   });
   return { ok: true, archetype, list: [...list, archetype] };
 };
+
+export type RenameCustomResult =
+  | { readonly ok: true; readonly archetype: CustomArchetype; readonly list: CustomArchetype[] }
+  | { readonly ok: false; readonly reason: 'empty' | 'missing' | 'taken' };
+
+/**
+ * Renames one of the player's names. Its id, and so its matches, guides and learnt swaps, stay. A
+ * name another archetype of the same format already has (catalogue or custom) is refused: renaming
+ * must not create a duplicate. A change of case or spacing of its own name is allowed.
+ */
+export const renameCustomArchetype = (
+  list: readonly CustomArchetype[],
+  input: { readonly id: string; readonly name: string },
+  deps: CatalogueDeps,
+): RenameCustomResult => {
+  const name = normalizeCustomName(input.name);
+  if (name.length === 0) return { ok: false, reason: 'empty' };
+  const current = list.find((a) => a.id === input.id);
+  if (!current) return { ok: false, reason: 'missing' };
+  if (namedIn(list, name, current.format, deps, current.id)) return { ok: false, reason: 'taken' };
+  const archetype = CustomArchetypeSchema.parse({ ...current, name });
+  return { ok: true, archetype, list: list.map((a) => (a.id === current.id ? archetype : a)) };
+};
+
+/** The list without the name `id` (unchanged when it has none). */
+export const removeCustomArchetype = (list: readonly CustomArchetype[], id: string): CustomArchetype[] =>
+  list.filter((a) => a.id !== id);
