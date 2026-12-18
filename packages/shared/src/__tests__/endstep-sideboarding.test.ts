@@ -22,7 +22,7 @@ const setup = () => {
   const play = (...messages: PublicGameMessage[]) => {
     for (const m of messages) t.handle(m);
   };
-  const score = (gameNumber: number, wins: [number, number]): PublicGameMessage => ({
+  const score = (gameNumber: number, wins: [number, number]): Score => ({
     kind: 'score',
     gameNumber,
     gamesPerMatch: 3,
@@ -35,6 +35,7 @@ const setup = () => {
   return { t, events, play, score };
 };
 
+type Score = Extract<PublicGameMessage, { kind: 'score' }>;
 const won = (winnerSeat: string): PublicGameMessage => ({ kind: 'game-outcome', winnerSeat });
 const started: PublicGameMessage = { kind: 'game-started', firstSeat: '0' };
 
@@ -162,6 +163,79 @@ describe('the viewer’s deck as the client shows it (ADR-0025)', () => {
       { name: 'Island', count: 1 },
       { name: 'Duress', count: 1 },
     ]);
+  });
+
+  it('a game 1 conceded before its first turn: game 2 is numbered 2 and plays the submitted deck', () => {
+    // Live Bo3 2026-12-18: game 1 conceded at once (no turn, its start event sent before the game socket
+    // attached), sideboarded, game 2 started: the overlay said "Game 1" with no sideboarding shown.
+    const { t, events, play } = setup();
+    const state = (gameNumber: number, wins: [number, number], gamesPlayed: number): Score => ({
+      kind: 'score',
+      gameNumber,
+      gamesPerMatch: 3,
+      winsBySeat: wins,
+      gamesPlayed,
+      isMatchOver: false,
+      active: true,
+      turnNumber: 0,
+      activeSeat: '1',
+    });
+    play({ kind: 'own-decklist', mainboard: [{ name: 'Island', count: 2 }] });
+    play(state(1, [0, 0], 0), won('1'), state(2, [0, 1], 1));
+    play({ kind: 'sideboarding', options: ['Island', 'Island', 'Duress'], mainCount: 2 });
+    expect(t.sideboardingFor).toBe(2);
+    play({ kind: 'sideboard-submitted', kept: [0, 2] }, started);
+    expect(t.game).toMatchObject({ gameNumber: 2, phase: 'playing', swaps: { game: 2 } });
+    expect(t.game?.swaps).toMatchObject({
+      in: [{ name: 'Duress', count: 1 }],
+      out: [{ name: 'Island', count: 1 }],
+    });
+    expect(t.currentMain).toEqual([
+      { name: 'Island', count: 1 },
+      { name: 'Duress', count: 1 },
+    ]);
+    play(won('1'), { ...state(2, [0, 2], 2), isMatchOver: true, active: false });
+    const [done] = events;
+    if (done?.type !== 'match-completed') throw new Error('expected a completed match');
+    const match = MatchSchema.parse(done.match);
+    expect(match.result).toBe('loss');
+    expect(match.games.map((g) => [g.number, g.result, g.sideboardPlan?.in.length])).toEqual([
+      [2, 'loss', 1],
+    ]);
+  });
+
+  it('a game opened early by a state, then started: one game 2, never a phantom game 3', () => {
+    const { t, play, score } = setup();
+    play({ kind: 'own-decklist', mainboard: [{ name: 'Island', count: 2 }] });
+    play(score(1, [0, 0]), started, won('1'));
+    // Between games: ACTIVE, game 1's last turn, the score already naming game 2.
+    play({ ...score(2, [0, 1]), turnNumber: 5, activeSeat: '1' });
+    play({ kind: 'sideboarding', options: ['Island', 'Island', 'Duress'], mainCount: 2 });
+    play({ kind: 'sideboard-submitted', kept: [0, 2] }, { kind: 'game-started', firstSeat: '1' });
+    expect(t.game).toMatchObject({ gameNumber: 2, onThePlay: false, swaps: { game: 2 } });
+  });
+
+  it('an answer withdrawn and sent again replaces the first; a turn closes the prompt', () => {
+    const { t, play, score } = setup();
+    play({ kind: 'own-decklist', mainboard: [{ name: 'Island', count: 2 }] });
+    play(score(1, [0, 0]), started, won('1'), score(2, [0, 1]));
+    const prompt: PublicGameMessage = {
+      kind: 'sideboarding',
+      options: ['Island', 'Island', 'Duress'],
+      mainCount: 2,
+    };
+    play(prompt, { kind: 'sideboard-submitted', kept: [0, 1] });
+    // Withdrawn and sent again (the submitted prompt itself is never projected): −1 Island, +1 Duress.
+    play({ kind: 'sideboard-submitted', kept: [0, 2] });
+    // Game 2's start event was missed: its first turn still ends sideboarding.
+    play({ kind: 'turn-began', seat: '0', turnNumber: 1 });
+    expect(t.sideboardingFor).toBeNull();
+    play({ kind: 'sideboard-submitted', kept: null }); // an in-game DECLINE
+    expect(t.currentMain).toEqual([
+      { name: 'Island', count: 1 },
+      { name: 'Duress', count: 1 },
+    ]);
+    expect(t.game).toMatchObject({ gameNumber: 2, swaps: { game: 2, in: [{ name: 'Duress', count: 1 }] } });
   });
 
   it('forgets the client deck in spectator mode', () => {

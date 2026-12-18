@@ -152,6 +152,10 @@ export class EndstepMatchTracker {
   /** The sideboarding prompt waiting for the viewer's answer. */
   private prompt: { options: readonly string[]; mainCount: number; nextGame: number } | null = null;
   private winsSoFar = 0;
+  /** Games the client counts as finished in this match (`gamesPlayed`), from its last score. */
+  private gamesPlayed = 0;
+  /** The last score ended its match (or the viewer left it): the next game to start is a game 1. */
+  private matchOver = false;
   /** The format the client named for this match, as soon as it does (before any game starts). */
   private clientFormat: FormatName | null = null;
   /** This match's opponent cards revealed but not seen played yet (card keys). */
@@ -234,11 +238,15 @@ export class EndstepMatchTracker {
           this.session.observe({
             type: 'game-started',
             onThePlay: message.firstSeat === viewer,
+            // The client's number, not ours: a game 1 conceded before its first turn was never opened.
+            number: this.matchOver ? 1 : Math.max(this.gameNumber, this.gamesPlayed + 1),
             ...(this.gamesPerMatch === undefined ? {} : { bestOf: this.gamesPerMatch }),
           }),
         );
         return;
       case 'turn-began':
+        // A turn is played: sideboarding is over, even when the game's start event was missed.
+        if (message.turnNumber >= 1) this.prompt = null;
         this.library.turnBegan();
         this.attachMidGame(message.turnNumber, message.seat, viewer);
         return;
@@ -310,6 +318,8 @@ export class EndstepMatchTracker {
         this.gameNumber = message.gameNumber;
         const wins = message.winsBySeat.reduce((t, w) => t + w, 0);
         this.winsSoFar = wins;
+        this.gamesPlayed = message.gamesPlayed ?? wins;
+        this.matchOver = message.isMatchOver;
         if (wins < previous.wins) this.settled = null; // another match
         // The running score settles a game whose outcome event never came (ADR-0031).
         const mine = message.winsBySeat[Number(viewer)];
@@ -385,6 +395,7 @@ export class EndstepMatchTracker {
       return;
     }
     this.settled = null;
+    this.matchOver = true;
     this.emit(this.session.observe({ type: 'left' }));
   }
 
@@ -449,9 +460,10 @@ export class EndstepMatchTracker {
    * details did not; a later prompt tells the main deck of a game whose answer was not seen.
    */
   private onPrompt(options: readonly string[], mainCount: number): void {
-    // Games finished: one in progress (opened early by a state that already named the next game) is not.
+    // Games finished: the client's own count (`gamesPlayed`, games never seen open included), else ours,
+    // where one in progress (opened early by a state that already named the next game) is not.
     const games = (this.session.current?.games.length ?? 0) - Number(this.session.gameInProgress);
-    const played = Math.max(games, this.winsSoFar, 1);
+    const played = Math.max(games, this.gamesPlayed, this.winsSoFar, 1);
     const shown = countNames(options.slice(0, mainCount));
     const side = entries(countNames(options.slice(mainCount))).slice(0, 30);
     if (played === 1) {
@@ -469,11 +481,13 @@ export class EndstepMatchTracker {
     return this.prompt?.nextGame ?? null;
   }
 
-  /** The viewer's answer: the next game's main deck (DECLINE keeps the one shown). */
+  /**
+   * The viewer's answer: the next game's main deck (DECLINE keeps the one shown). The prompt stays open
+   * until the next game is under way: an answer withdrawn and sent again replaces the first.
+   */
   private onSubmitted(kept: readonly number[] | null): void {
     const prompt = this.prompt;
     if (!prompt) return; // a DECLINE of anything else than sideboarding
-    this.prompt = null;
     const names =
       kept === null ? prompt.options.slice(0, prompt.mainCount) : kept.map((i) => prompt.options[i]);
     if (names.some((n) => n === undefined)) return;
@@ -502,6 +516,8 @@ export class EndstepMatchTracker {
     this.clientSource = null;
     this.prompt = null;
     this.winsSoFar = 0;
+    this.gamesPlayed = 0;
+    this.matchOver = true;
     this.clientFormat = null;
     this.revealedOnly = new Set();
     this.playedKeys = new Set();
@@ -553,6 +569,7 @@ export class EndstepMatchTracker {
       this.session.observe({
         type: 'game-started',
         onThePlay: firstIsActive === viewerIsActive,
+        number: this.gameNumber,
         ...(this.gamesPerMatch === undefined ? {} : { bestOf: this.gamesPerMatch }),
       }),
     );

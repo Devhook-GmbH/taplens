@@ -163,10 +163,10 @@ describe('(a) Bo3 result from the running score when an outcome event is missed'
 
   it('a match the client says is over ends with its score, games before attaching included', () => {
     const { t, events } = tracker('1');
-    // Attached in game 3 at 1–1: only game 3 is seen, its outcome is missed.
+    // Attached in game 3 at 1–1: only game 3 is seen (under the client's number), its outcome is missed.
     t.handle(score(3, [1, 1], { turnNumber: 5, activeSeat: '1' }));
     t.handle(score(3, [1, 2], { isMatchOver: true, active: false }));
-    expect(completed(events)).toMatchObject([{ result: 'win', games: [{ number: 1, result: 'win' }] }]);
+    expect(completed(events)).toMatchObject([{ result: 'win', games: [{ number: 3, result: 'win' }] }]);
   });
 
   it('makes no guess when both sides gained at once, or the score went down', () => {

@@ -92,6 +92,8 @@ export type PublicGameMessage =
       readonly gameNumber: number;
       readonly gamesPerMatch: number;
       readonly winsBySeat: readonly number[];
+      /** Games finished in the match (draws included), as the client counts them for its next game. */
+      readonly gamesPlayed?: number | undefined;
       readonly isMatchOver: boolean;
       readonly active: boolean;
       readonly turnNumber: number | null;
@@ -528,6 +530,8 @@ const projectScore = (p: Dict): ScoreMessage | null => {
     gameNumber,
     gamesPerMatch,
     winsBySeat: wins as number[],
+    // The client's own count: `gamesPlayed`, else the wins (its sideboarding screen does the same).
+    gamesPlayed: count(score.gamesPlayed) ?? (wins as number[]).reduce((t, w) => t + w, 0),
     isMatchOver: score.isMatchOver === true,
     // Between games the state stays ACTIVE with the last turn set: sideboarding is no game in progress.
     active: p.status === 'ACTIVE' && p.sideboarding !== true,

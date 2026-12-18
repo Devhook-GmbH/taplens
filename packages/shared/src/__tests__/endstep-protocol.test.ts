@@ -83,6 +83,7 @@ describe('projectFrame (strict allow-list before the bridge)', () => {
       'activeSeat',
       'gameNumber',
       'gamesPerMatch',
+      'gamesPlayed',
       'isMatchOver',
       'kind',
       'turnNumber',
