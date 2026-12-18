@@ -283,6 +283,24 @@ pubblico, copia i valori **pubblici** (`WXT_*`, le stesse GitHub Variables della
 `apps/extension/.env.production.local`, ignorato da git. Poi `pnpm --filter @taplens/extension build`
 produce `.output/chrome-mv3` e `.output/firefox-mv3`.
 
+**ID stabile per la build non pacchettizzata (facoltativo, ADR-0056).** Senza `key` nel manifest,
+Chromium ricava l'ID di un'estensione caricata da cartella dal **percorso** della cartella: un'altra
+cartella è un altro ID, quindi un altro storage (vuoto). Per fissarlo, genera una volta una coppia di
+chiavi solo per lo sviluppo (non quella del Chrome Web Store, che darebbe lo stesso ID della copia
+installata dallo store) e metti la chiave **pubblica** in `apps/extension/.env.production.local` (o
+`.env.development.local` per `pnpm dev:extension`):
+
+```sh
+openssl genrsa 2048 > ~/.config/taplens-dev-key.pem   # privata: resta fuori dal repo
+echo "TAPLENS_DEV_MANIFEST_KEY=$(openssl rsa -in ~/.config/taplens-dev-key.pem -pubout -outform DER | base64 -w0)"
+```
+
+`TAPLENS_DEV_MANIFEST_KEY` (senza prefisso `WXT_`: non finisce nel bundle né nell'archivio sorgenti AMO)
+entra solo nel manifest delle build Chromium. **Non** è una GitHub Variable: una build in CI la
+rifiuta, e `wxt zip` la toglie sempre dal manifest (lo store assegna il suo ID). Attenzione: la prima
+build con la chiave ha un ID nuovo. Prima di caricarla esporta un backup (Impostazioni → Esporta
+backup), poi importalo nella nuova copia.
+
 Il typecheck (`pnpm typecheck`, hook pre-push) **non** richiede alcun `.env`: la validazione della
 configurazione scatta solo in `dev`, `build` e `preview`. Se dopo un `git pull` la build locale segnala
 una variabile `missing`, confronta il tuo `.env` con il `.env.example` aggiornato (si stampano solo i nomi):

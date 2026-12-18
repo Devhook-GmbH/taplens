@@ -43,3 +43,31 @@ export const ExtensionEnvSchema = z.object({
   WXT_ACCOUNT_SYNC: optionalFlag,
 });
 export type ExtensionEnv = z.infer<typeof ExtensionEnvSchema>;
+
+/**
+ * Local build settings, read by wxt.config.ts only. No `WXT_` prefix on purpose: Vite compiles
+ * `WXT_*` values into the bundle (`import.meta.env`), and the AMO source archive records every
+ * `ExtensionEnvSchema` key; these values reach neither.
+ */
+export const ExtensionLocalBuildEnvSchema = z.object({
+  /**
+   * Public key (base64 DER SubjectPublicKeyInfo, as in a manifest `key`) that pins the extension id
+   * of an UNPACKED Chromium build, wherever its folder is. Local only: never a GitHub Variable; a CI
+   * build refuses it and a zip (store package) never carries it.
+   */
+  TAPLENS_DEV_MANIFEST_KEY: z.union([
+    z.optional(
+      z.string().check(
+        z.trim(),
+        z.regex(/^MII[A-Za-z0-9+/]{100,2000}={0,2}$/, {
+          message: 'must be a base64 public key (openssl … -pubout -outform DER | base64 -w0)',
+        }),
+      ),
+    ),
+    z.pipe(
+      z.literal(''),
+      z.transform(() => undefined),
+    ),
+  ]),
+});
+export type ExtensionLocalBuildEnv = z.infer<typeof ExtensionLocalBuildEnvSchema>;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ExtensionEnvSchema } from '../env/extension.ts';
+import { ExtensionEnvSchema, ExtensionLocalBuildEnvSchema } from '../env/extension.ts';
 import { EnvValidationError, parseEnv } from '../env/parse.ts';
 import { booleanFlag, isLoopbackUrl, italianVatId, optionalText } from '../env/primitives.ts';
 import { ReleaseEmailEnvSchema } from '../env/release.ts';
@@ -127,6 +127,42 @@ describe('parseEnv', () => {
     expect(ExtensionEnvSchema.parse({ ...ext, WXT_ACCOUNT_SYNC: 'false' }).WXT_ACCOUNT_SYNC).toBe(false);
     expect(ExtensionEnvSchema.parse({ ...ext, WXT_ACCOUNT_SYNC: 'true' }).WXT_ACCOUNT_SYNC).toBe(true);
     expect(ExtensionEnvSchema.safeParse({ ...ext, WXT_ACCOUNT_SYNC: 'yes' }).success).toBe(false);
+  });
+});
+
+describe('local build settings (ADR-0056)', () => {
+  /** The shape of a 2048-bit RSA public key in base64 DER (synthetic: no real key in the repo). */
+  const key = `MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA${'Q'.repeat(300)}IDAQAB`;
+
+  it('takes an optional base64 public key for the dev manifest, names the variable only on error', () => {
+    expect(ExtensionLocalBuildEnvSchema.parse({}).TAPLENS_DEV_MANIFEST_KEY).toBeUndefined();
+    expect(
+      ExtensionLocalBuildEnvSchema.parse({ TAPLENS_DEV_MANIFEST_KEY: '' }).TAPLENS_DEV_MANIFEST_KEY,
+    ).toBeUndefined();
+    expect(
+      ExtensionLocalBuildEnvSchema.parse({ TAPLENS_DEV_MANIFEST_KEY: ` ${key}\n` }).TAPLENS_DEV_MANIFEST_KEY,
+    ).toBe(key);
+    for (const bad of ['not a key', '-----BEGIN PUBLIC KEY-----', `MII${'Q'.repeat(20)}`, `${key}!`])
+      expect(ExtensionLocalBuildEnvSchema.safeParse({ TAPLENS_DEV_MANIFEST_KEY: bad }).success, bad).toBe(
+        false,
+      );
+    expect(() =>
+      parseEnv(
+        ExtensionLocalBuildEnvSchema,
+        { TAPLENS_DEV_MANIFEST_KEY: 'secretish-value' },
+        'extension (local build)',
+      ),
+    ).toThrow(/TAPLENS_DEV_MANIFEST_KEY: must be a base64 public key/);
+    try {
+      parseEnv(ExtensionLocalBuildEnvSchema, { TAPLENS_DEV_MANIFEST_KEY: 'secretish-value' }, 'x');
+    } catch (error) {
+      expect(String(error)).not.toContain('secretish-value');
+    }
+  });
+
+  it('is not part of the bundled configuration', () => {
+    expect(Object.keys(ExtensionEnvSchema.shape)).not.toContain('TAPLENS_DEV_MANIFEST_KEY');
+    expect(Object.keys(ExtensionLocalBuildEnvSchema.shape).every((k) => !k.startsWith('WXT_'))).toBe(true);
   });
 });
 

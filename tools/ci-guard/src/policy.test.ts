@@ -243,6 +243,13 @@ describe('repository workflows', () => {
     });
   });
 
+  it('never gives a build the local dev manifest key: store packages get their id from the store (ADR-0056)', () => {
+    const using = files.filter((f) =>
+      readFileSync(path.join(workflowsDir, f), 'utf8').includes('TAPLENS_DEV_MANIFEST_KEY'),
+    );
+    expect(using).toEqual([]);
+  });
+
   it('documents only optional keys that exist', () => {
     const keys = new Set(workflows.flatMap((wf) => [...configRefs(wf.doc)]));
     expect([...OPTIONAL_KEYS].filter((k) => !keys.has(k))).toEqual([]);

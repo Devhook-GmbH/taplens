@@ -3,7 +3,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import { ENDSTEP_MATCH_PATTERNS } from '@taplens/shared/endstep';
-import { ExtensionEnvSchema, isLoopbackUrl, parseEnv } from '@taplens/shared/env';
+import {
+  ExtensionEnvSchema,
+  ExtensionLocalBuildEnvSchema,
+  isLoopbackUrl,
+  parseEnv,
+} from '@taplens/shared/env';
 import { DEFAULT_LOCALE, LOCALES } from '@taplens/shared/i18n';
 import { assertCompleteTranslations } from '@taplens/shared/i18n/schema';
 import { MetagameCatalogueSchema } from '@taplens/shared/metagame';
@@ -11,6 +16,7 @@ import { serializeCatalogue } from '@taplens/shared/metagame/build';
 import { overlayLabels } from '@taplens/ui/i18n';
 import { defineConfig } from 'wxt';
 import { computeBuildId } from './build-id';
+import { devManifestKey, withoutManifestKey } from './manifest-key';
 import {
   auditSourceArchive,
   BUILD_ENV_FILE,
@@ -71,6 +77,14 @@ export default defineConfig({
           '[zip] WXT_FIREFOX_ADDON_ID is required for a Firefox package (docs/setup-secrets.md)',
         );
     },
+    // A zip is a store package: the Web Store assigns the id, so a local dev key never goes in it.
+    'zip:extension:start': (wxt) => {
+      const file = path.join(wxt.config.outDir, 'manifest.json');
+      const stripped = withoutManifestKey(readFileSync(file, 'utf8'));
+      if (stripped === null) return;
+      writeFileSync(file, stripped);
+      wxt.logger.info('[zip] manifest key left out: store packages never carry the local dev key');
+    },
     // AMO rebuilds from source: ship the public build values of THIS build next to the sources
     // (WXT_* are compiled into the bundle anyway, so they are public by design), then audit the
     // archive: every file a reviewer needs, nothing local or unrelated.
@@ -98,6 +112,7 @@ export default defineConfig({
   },
   manifest: ({ browser }) => {
     const env = parseEnv(ExtensionEnvSchema, process.env, 'extension');
+    const local = parseEnv(ExtensionLocalBuildEnvSchema, process.env, 'extension (local build)');
     return {
       name: '__MSG_extName__',
       short_name: 'TapLens',
@@ -118,6 +133,12 @@ export default defineConfig({
         128: 'icon/128.png',
       },
       action: { default_title: 'TapLens' },
+      // Local unpacked builds only (ADR-0056): a stable id wherever the folder is.
+      ...devManifestKey({
+        browser,
+        key: local.TAPLENS_DEV_MANIFEST_KEY,
+        ci: Boolean(process.env.CI) && process.env.CI !== 'false',
+      }),
       ...(browser === 'firefox'
         ? {
             browser_specific_settings: {
