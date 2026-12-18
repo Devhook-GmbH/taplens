@@ -69,6 +69,13 @@ export const isGameContractMapped = (selectors: GameSelectors = GAME_SELECTORS):
  */
 export const PROTOCOL_CONTRACT = {
   gameSocketPath: /^\/play\/[\w-]+\/ws$/,
+  /**
+   * The client's main socket (lobby, chat, actions). Never listened to: only its OUTGOING frames are
+   * tested for the sideboarding answer (`outgoing`), which the client never sends on the game socket
+   * (bundle read 2026-12-18: `SIDEBOARD_SUBMIT`, `SIDEBOARD_WITHDRAW` and concessions always go to
+   * the main socket, ADR-0053).
+   */
+  actionSocketPath: /^\/ws$/,
   hosts: /^(?:[\w-]+\.)?endstep\.cc$/,
   supportedVersion: 1,
   messageTypes: ['GAME_EVENT', 'GAME_STATE', 'GAME_OVER'],
@@ -119,7 +126,7 @@ export const PROTOCOL_CONTRACT = {
   },
   /**
    * The viewer's OWN answer to the sideboarding prompt (ADR-0025): the only outgoing frames ever
-   * looked at, on the game socket only. `SIDEBOARD_SUBMIT.orderedCards` = positions of the prompt's
+   * looked at, on the game and main sockets (ADR-0053). `SIDEBOARD_SUBMIT.orderedCards` = positions of the prompt's
    * options kept in the main deck; `DECLINE` = the main deck stays as it was. Only those positions
    * are read; the frame is sent untouched, before anything is read.
    */

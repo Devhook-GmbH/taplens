@@ -3,6 +3,7 @@ import { BRIDGE_SOURCE, BridgeEnvelopeSchema } from '../endstep/bridge.ts';
 import fixture from '../endstep/fixtures/game-stream-bo3.json' with { type: 'json' };
 import oddsFixture from '../endstep/fixtures/game-stream-draw-odds.json' with { type: 'json' };
 import {
+  isActionSocketUrl,
   isGameSocketUrl,
   type NonCardObjects,
   type PublicGameMessage,
@@ -32,6 +33,21 @@ describe('isGameSocketUrl (only the game stream is ever read)', () => {
       'not a url',
     ])
       expect(isGameSocketUrl(url), url).toBe(false);
+  });
+});
+
+describe('isActionSocketUrl (the main socket, read for the sideboarding answer only)', () => {
+  it('accepts the client’s main socket on its hosts, nothing else', () => {
+    expect(isActionSocketUrl('wss://endstep.cc/ws?mv=1&cap=reauth')).toBe(true);
+    expect(isActionSocketUrl('wss://c1.endstep.cc/ws')).toBe(true);
+    for (const url of [
+      'wss://c1.endstep.cc/play/x/ws',
+      'wss://evil.example/ws',
+      'ws://endstep.cc/ws',
+      'wss://endstep.cc/ws/extra',
+      'not a url',
+    ])
+      expect(isActionSocketUrl(url), url).toBe(false);
   });
 });
 

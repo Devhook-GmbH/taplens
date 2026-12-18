@@ -1,6 +1,7 @@
 import {
   BRIDGE_SOURCE,
   BRIDGE_VERSION,
+  isActionSocketUrl,
   isGameSocketUrl,
   MAX_BRIDGE_MESSAGES,
   type NonCardObjects,
@@ -30,9 +31,10 @@ export interface TapWindow {
  *   non-card objects (ids only, inside the page), so they are never reported as cards.
  * - Reconnects (ADR-0031): the sockets of one match (same path) share a replay guard, so the events
  *   a reconnected socket replays are posted once; a long projection is posted in several envelopes.
- * - Outgoing (ADR-0025): on the game socket only, after the native `send` has sent the frame
- *   untouched, the viewer's own answer to the sideboarding prompt is read (option positions only);
- *   every other outgoing frame is dropped by a cheap pattern test, unparsed.
+ * - Outgoing (ADR-0025, ADR-0053): after the native `send` has sent the frame untouched, the viewer's
+ *   own answer to the sideboarding prompt is read (option positions only); every other outgoing frame
+ *   is dropped by a cheap pattern test, unparsed. The client sends that answer on its main socket,
+ *   never on the game one: the main socket's `send` is read the same way, its incoming frames never.
  * - Unsupported protocol version ⇒ the listener removes itself and tracking stops, silently.
  * - Never throws into the page and never writes to the console.
  */
@@ -49,6 +51,27 @@ export const installWebSocketTap = (win: TapWindow): void => {
     } catch {
       // A closed or navigating window: nothing to do.
     }
+  };
+
+  /** The viewer's sideboarding answer among a socket's outgoing frames (sent first, then read). */
+  const readAnswers = (socket: WebSocket) => {
+    const nativeSend = socket.send;
+    socket.send = function tappedSend(
+      this: WebSocket,
+      data: string | ArrayBufferLike | Blob | ArrayBufferView,
+    ) {
+      // biome-ignore lint/complexity/noArguments: forward exactly what the page passed.
+      const result = Reflect.apply(nativeSend, this, arguments);
+      if (!disabled) {
+        try {
+          const answer = projectOutgoingFrame(data);
+          if (answer) post({ kind: 'messages', messages: [answer] });
+        } catch {
+          // Never let tracking affect the game.
+        }
+      }
+      return result;
+    };
   };
 
   const listen = (socket: WebSocket, path: string) => {
@@ -76,24 +99,7 @@ export const installWebSocketTap = (win: TapWindow): void => {
       }
     };
     socket.addEventListener('message', onMessage);
-
-    const nativeSend = socket.send;
-    socket.send = function tappedSend(
-      this: WebSocket,
-      data: string | ArrayBufferLike | Blob | ArrayBufferView,
-    ) {
-      // biome-ignore lint/complexity/noArguments: forward exactly what the page passed.
-      const result = Reflect.apply(nativeSend, this, arguments);
-      if (!disabled) {
-        try {
-          const answer = projectOutgoingFrame(data);
-          if (answer) post({ kind: 'messages', messages: [answer] });
-        } catch {
-          // Never let tracking affect the game.
-        }
-      }
-      return result;
-    };
+    readAnswers(socket);
   };
 
   win.WebSocket = new Proxy(Native, {
@@ -101,7 +107,9 @@ export const installWebSocketTap = (win: TapWindow): void => {
       const socket = Reflect.construct(target, args, newTarget) as WebSocket;
       try {
         const url = String(args[0]);
-        if (!disabled && isGameSocketUrl(url)) listen(socket, new URL(url).pathname);
+        if (disabled) return socket;
+        if (isGameSocketUrl(url)) listen(socket, new URL(url).pathname);
+        else if (isActionSocketUrl(url)) readAnswers(socket);
       } catch {
         // Unusual URL objects: leave the socket alone.
       }

@@ -317,19 +317,22 @@ const learnNonCards = (p: Dict, memory: NonCardObjects): void => {
   for (const o of objects) if (isDict(o) && isNonCardObject(o, o.name)) remember(memory, cardId(o.id));
 };
 
-/** Is this socket URL the game stream (and nothing else: auth, lobby and profile sockets are not)? */
-export const isGameSocketUrl = (url: string | URL): boolean => {
+const socketPathIs = (url: string | URL, path: RegExp): boolean => {
   try {
     const u = new URL(String(url));
-    return (
-      u.protocol === 'wss:' &&
-      PROTOCOL_CONTRACT.hosts.test(u.hostname) &&
-      PROTOCOL_CONTRACT.gameSocketPath.test(u.pathname)
-    );
+    return u.protocol === 'wss:' && PROTOCOL_CONTRACT.hosts.test(u.hostname) && path.test(u.pathname);
   } catch {
     return false;
   }
 };
+
+/** Is this socket URL the game stream (and nothing else: auth, lobby and profile sockets are not)? */
+export const isGameSocketUrl = (url: string | URL): boolean =>
+  socketPathIs(url, PROTOCOL_CONTRACT.gameSocketPath);
+
+/** Is it the client's main socket, whose outgoing sideboarding answer alone is read (ADR-0053)? */
+export const isActionSocketUrl = (url: string | URL): boolean =>
+  socketPathIs(url, PROTOCOL_CONTRACT.actionSocketPath);
 
 const projectEvent = (e: Dict, memory: NonCardObjects): PublicGameMessage[] => {
   switch (e.type) {
