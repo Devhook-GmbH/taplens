@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { renderRich } from './rich-text';
+import { interpolateSentence, renderRich } from './rich-text';
 
 describe('renderRich', () => {
   it('renders bold, code and links with interpolated parameters', () => {
@@ -30,5 +30,20 @@ describe('renderRich', () => {
     expect(renderRich('[x](javascript:alert(1))')).not.toContain('<a');
     expect(renderRich('[x](http://plain.example)')).not.toContain('<a');
     expect(renderRich('[x](data:text/html,hi)')).not.toContain('<a');
+  });
+});
+
+describe('interpolateSentence', () => {
+  it('does not double the full stop after a name ending in an abbreviation point', () => {
+    expect(interpolateSentence('Made by {company}.', { company: 'Example S.r.l.' })).toBe(
+      'Made by Example S.r.l.',
+    );
+    expect(interpolateSentence('By {company}. Next.', { company: 'Example S.r.l.' })).toBe(
+      'By Example S.r.l. Next.',
+    );
+    expect(interpolateSentence('Made by {company}.', { company: 'Example GmbH' })).toBe(
+      'Made by Example GmbH.',
+    );
+    expect(interpolateSentence('Wait... {company}', { company: 'X' })).toBe('Wait... X');
   });
 });

@@ -11,6 +11,7 @@ import {
   supportedPlatforms,
   withAvailability,
 } from './availability';
+import { interpolateSentence } from './rich-text';
 
 /**
  * /llms.txt (https://llmstxt.org) — a concise, factual Markdown brief for generative engines (GEO).
@@ -61,7 +62,7 @@ export const buildLlmsTxt = (env: WebEnv, dict: Dictionary): string => {
     dict.privacy.body,
     '',
     '## About',
-    ...dict.about.body.map((p) => interpolate(p, { company: env.PUBLIC_COMPANY_LEGAL_NAME })),
+    ...dict.about.body.map((p) => interpolateSentence(p, { company: env.PUBLIC_COMPANY_LEGAL_NAME })),
     `Website: ${env.PUBLIC_COMPANY_URL}`,
     '',
     '## FAQ',

@@ -29,3 +29,11 @@ export const renderRich = (template: string, params: Readonly<Record<string, str
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/`([^`]+)`/g, '<code>$1</code>');
 };
+
+/**
+ * Plain-text interpolation for sentences that may end on a parameter: a name that ends with an
+ * abbreviation point ("Example S.r.l.") already closes the sentence, so "S.r.l.." becomes "S.r.l.".
+ * An ellipsis ("...") is left alone.
+ */
+export const interpolateSentence = (template: string, params: Readonly<Record<string, string>>): string =>
+  interpolate(template, params).replace(/(?<!\.)\.\.(?=\s|$)/g, '.');
