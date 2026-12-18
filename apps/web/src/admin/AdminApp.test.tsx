@@ -9,15 +9,20 @@ import { adminStrings } from './i18n';
 
 const strings = adminStrings.en;
 
-const fakeAuth = (signedIn = true): AdminAuth & { [K in keyof AdminAuth]: ReturnType<typeof vi.fn> } => {
-  let session: { email: string | null } | null = signedIn ? { email: 'ops@example.test' } : null;
+const fakeAuth = (
+  signedIn = true,
+  role: string | null = 'admin',
+): AdminAuth & { [K in keyof AdminAuth]: ReturnType<typeof vi.fn> } => {
+  let session: { email: string | null; role: string | null } | null = signedIn
+    ? { email: 'ops@example.test', role }
+    : null;
   return {
     session: vi.fn(() => session),
     signIn: vi.fn(async (email: string) => {
-      session = { email };
+      session = { email, role };
       return {
         ok: true as const,
-        session: { accessToken: 'a', refreshToken: 'r', expiresAt: Date.now() + 3_600_000, email },
+        session: { accessToken: 'a', refreshToken: 'r', expiresAt: Date.now() + 3_600_000, email, role },
       };
     }),
     signOut: vi.fn(async () => {
@@ -195,6 +200,25 @@ describe('<AdminApp />', () => {
     await user.click(screen.getByRole('button', { name: 'Sign out' }));
     expect(auth.signOut).toHaveBeenCalled();
     expect(screen.getByRole('heading', { name: 'Restricted area' })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['a restored session', true],
+    ['a fresh sign-in', false],
+  ])('never mounts the dashboard for an account without the admin role (%s)', async (_name, signedIn) => {
+    const user = userEvent.setup();
+    const api = fakeApi();
+    renderApp(fakeAuth(signedIn, null), api);
+    if (!signedIn) {
+      await user.type(screen.getByLabelText('Email'), 'someone@example.test');
+      await user.type(screen.getByLabelText('Password'), 'secret');
+      await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    }
+    expect(await screen.findByRole('heading', { name: 'Account not authorised' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Overview' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Bug reports' })).not.toBeInTheDocument();
+    expect(api.overview).not.toHaveBeenCalled();
+    expect(api.listBugReports).not.toHaveBeenCalled();
   });
 
   it('handles auth failures raised by a triage action', async () => {

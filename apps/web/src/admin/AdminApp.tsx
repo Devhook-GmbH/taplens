@@ -9,7 +9,7 @@ import { Button, Notice } from './ui';
 
 /** Authentication port (implemented by AuthClient; substituted in tests). */
 export interface AdminAuth {
-  session(): Pick<AdminSession, 'email'> | null;
+  session(): Pick<AdminSession, 'email' | 'role'> | null;
   signIn(email: string, password: string): Promise<SignInResult>;
   signOut(): Promise<void>;
 }
@@ -35,7 +35,7 @@ const SignInForm = ({
   auth: AdminAuth;
   strings: AdminStrings;
   expired: boolean;
-  onSignedIn: (email: string | null) => void;
+  onSignedIn: (session: Pick<AdminSession, 'email' | 'role'>) => void;
 }) => {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -52,7 +52,7 @@ const SignInForm = ({
       String(data.get('password') ?? ''),
     );
     setPending(false);
-    if (result.ok) onSignedIn(result.session.email);
+    if (result.ok) onSignedIn(result.session);
     else
       setError(result.reason === 'invalid-credentials' ? strings.invalidCredentials : strings.signInFailed);
   };
@@ -102,11 +102,19 @@ const SignInForm = ({
   );
 };
 
+/**
+ * An account without the admin role never mounts the dashboard, not even its empty frame: it is told
+ * at once that it is not authorised. The role is only a hint to deny early; with it, the server still
+ * decides (403 ⇒ `forbidden`), so an account missing from ADMIN_EMAILS sees no data either.
+ */
+const viewFor = (session: Pick<AdminSession, 'email' | 'role'>): View =>
+  session.role === 'admin' ? { kind: 'signed-in', email: session.email } : { kind: 'forbidden' };
+
 export const AdminApp = ({ auth, api, strings, locale }: Props) => {
   const fmt = useMemo(() => formatters(locale), [locale]);
   const [view, setView] = useState<View>(() => {
     const session = auth.session();
-    return session ? { kind: 'signed-in', email: session.email } : { kind: 'signed-out', expired: false };
+    return session ? viewFor(session) : { kind: 'signed-out', expired: false };
   });
   const [refreshKey, setRefreshKey] = useState(0);
 
@@ -133,7 +141,7 @@ export const AdminApp = ({ auth, api, strings, locale }: Props) => {
         auth={auth}
         strings={strings}
         expired={view.expired}
-        onSignedIn={(email) => setView({ kind: 'signed-in', email })}
+        onSignedIn={(session) => setView(viewFor(session))}
       />
     );
   }

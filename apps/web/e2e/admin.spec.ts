@@ -59,7 +59,13 @@ const fulfill = (route: Route, status: number, body: unknown) =>
     body: JSON.stringify(body),
   });
 
-const fakeSupabase = async (page: Page, { admin = true } = {}) => {
+/**
+ * `role` is the account's app_metadata.role in the sign-in response; `admin` is the server's verdict
+ * (both layers of ADR-0007: role AND ADMIN_EMAILS).
+ */
+const fakeSupabase = async (page: Page, options: { admin?: boolean; role?: string | null } = {}) => {
+  const admin = options.admin ?? true;
+  const role = options.role !== undefined ? options.role : admin ? 'admin' : null;
   let state = { ...report };
   const calls: string[] = [];
   await page.route('**/auth/v1/token*', (route) => {
@@ -70,7 +76,7 @@ const fakeSupabase = async (page: Page, { admin = true } = {}) => {
           access_token: 'test-access',
           refresh_token: 'test-refresh',
           expires_in: 3600,
-          user: { email: 'ops@example.test' },
+          user: { email: 'ops@example.test', app_metadata: role ? { provider: 'email', role } : {} },
         })
       : fulfill(route, 400, { error: 'invalid_grant' });
   });
@@ -79,9 +85,9 @@ const fakeSupabase = async (page: Page, { admin = true } = {}) => {
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
     if (route.request().headers().authorization !== 'Bearer test-access')
       return fulfill(route, 401, { error: 'unauthenticated' });
-    if (!admin) return fulfill(route, 403, { error: 'forbidden' });
     const body = route.request().postDataJSON() as { action: string; status?: 'open' | 'resolved' | 'all' };
     calls.push(body.action);
+    if (!admin) return fulfill(route, 403, { error: 'forbidden' });
     if (body.action === 'overview') return fulfill(route, 200, overview(state.status === 'open' ? 1 : 0));
     if (body.action === 'bug-reports.list') {
       const visible = body.status === 'all' || body.status === state.status;
@@ -148,12 +154,42 @@ test.describe('admin dashboard', () => {
     expect(errors).toEqual([]);
   });
 
-  test('tells an authenticated non-admin account it is not authorised', async ({ page }) => {
-    await fakeSupabase(page, { admin: false });
+  /** Records whether the dashboard was ever in the DOM, even for one frame (the old "flash"). */
+  const watchForDashboard = (page: Page) =>
+    page.addInitScript(() => {
+      const w = window as unknown as { sawDashboard?: boolean };
+      new MutationObserver(() => {
+        if (document.getElementById('overview-title')) w.sawDashboard = true;
+      }).observe(document, { childList: true, subtree: true });
+    });
+  const sawDashboard = (page: Page) =>
+    page.evaluate(() => (window as unknown as { sawDashboard?: boolean }).sawDashboard ?? false);
+
+  test('tells an account without the admin role it is not authorised, without any dashboard flash', async ({
+    page,
+  }) => {
+    const calls = await fakeSupabase(page, { admin: false });
+    await watchForDashboard(page);
     await page.goto('/admin');
     await signIn(page);
     await expect(page.getByRole('heading', { name: 'Account non autorizzato' })).toBeVisible();
-    await expect(page.getByText('22,5%')).toHaveCount(0);
+    expect(await sawDashboard(page)).toBe(false);
+    expect(calls).toEqual([]); // denied before any admin-api request
+    await page.reload(); // a restored session is denied the same way
+    await expect(page.getByRole('heading', { name: 'Account non autorizzato' })).toBeVisible();
+    expect(await sawDashboard(page)).toBe(false);
+    expect(calls).toEqual([]);
+  });
+
+  test('still defers to the server: admin role but not in the allow-list ⇒ not authorised, no data', async ({
+    page,
+  }) => {
+    await fakeSupabase(page, { admin: false, role: 'admin' });
+    await page.goto('/admin');
+    await signIn(page);
+    await expect(page.getByRole('heading', { name: 'Account non autorizzato' })).toBeVisible();
+    await expect(page.getByText('modern-tron')).toHaveCount(0);
+    await expect(page.getByText('Overlay froze after game 2')).toHaveCount(0);
   });
 
   test('shows a retryable error when the backend is unreachable', async ({ page }) => {

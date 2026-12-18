@@ -7,6 +7,10 @@ import * as z from 'zod/mini';
  *
  * The session lives in sessionStorage (tab-scoped, gone when the tab closes; no cookies). It is
  * validated on read: a corrupted or legacy value is discarded, never trusted.
+ *
+ * `role` is the account's `app_metadata.role` as Supabase Auth returned it. The UI uses it only to
+ * DENY early (no admin role ⇒ never render the dashboard); it never grants anything: the admin-api
+ * Edge Function and the database RLS decide (ADR-0007).
  */
 
 export const SESSION_STORAGE_KEY = 'taplens.admin.session.v1';
@@ -19,6 +23,7 @@ const SessionSchema = z.strictObject({
   /** Epoch milliseconds. */
   expiresAt: z.number().check(z.int(), z.positive()),
   email: z.nullable(z.string()),
+  role: z.nullable(z.string()),
 });
 export type AdminSession = z.infer<typeof SessionSchema>;
 
@@ -26,7 +31,12 @@ const TokenResponseSchema = z.object({
   access_token: z.string().check(z.minLength(1)),
   refresh_token: z.string().check(z.minLength(1)),
   expires_in: z.number().check(z.positive()),
-  user: z.optional(z.object({ email: z.nullish(z.string()) })),
+  user: z.optional(
+    z.object({
+      email: z.nullish(z.string()),
+      app_metadata: z.optional(z.object({ role: z.optional(z.unknown()) })),
+    }),
+  ),
 });
 
 export type SignInResult =
@@ -153,6 +163,10 @@ export class AuthClient {
         refreshToken: parsed.data.refresh_token,
         expiresAt: this.now() + Math.round(parsed.data.expires_in * 1_000),
         email: parsed.data.user?.email ?? null,
+        role:
+          typeof parsed.data.user?.app_metadata?.role === 'string'
+            ? parsed.data.user.app_metadata.role
+            : null,
       },
     };
   }

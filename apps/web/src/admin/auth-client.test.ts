@@ -11,13 +11,17 @@ const memoryStorage = (initial: Record<string, string> = {}) => {
   };
 };
 
-const tokenResponse = (access = 'access-1', refresh = 'refresh-1') =>
+const tokenResponse = (
+  access = 'access-1',
+  refresh = 'refresh-1',
+  appMetadata: Record<string, unknown> = { provider: 'email', role: 'admin' },
+) =>
   new Response(
     JSON.stringify({
       access_token: access,
       refresh_token: refresh,
       expires_in: 3600,
-      user: { email: 'ops@x.io' },
+      user: { email: 'ops@x.io', app_metadata: appMetadata },
     }),
     { status: 200 },
   );
@@ -46,6 +50,7 @@ describe('AuthClient', () => {
         refreshToken: 'refresh-1',
         expiresAt: 1_000_000 + 3_600_000,
         email: 'ops@x.io',
+        role: 'admin',
       },
     });
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
@@ -74,6 +79,27 @@ describe('AuthClient', () => {
     expect(storage.setItem).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['no role', { provider: 'email' }, null],
+    ['another role', { role: 'support' }, 'support'],
+    ['a non-string role', { role: ['admin'] }, null],
+  ])('records %s as a non-admin hint (fail closed)', async (_name, appMetadata, expected) => {
+    const { auth } = setup(vi.fn(async () => tokenResponse('a', 'r', appMetadata)));
+    const result = await auth.signIn('ops@x.io', 'pw');
+    expect(result.ok && result.session.role).toBe(expected);
+    expect(auth.session()?.role).not.toBe('admin');
+  });
+
+  it('takes the role from the refresh response, so a revoked role does not survive a refresh', async () => {
+    const stored = { accessToken: 'old', refreshToken: 'r', expiresAt: 1, email: 'ops@x.io', role: 'admin' };
+    const { auth } = setup(
+      vi.fn(async () => tokenResponse('fresh', 'r2', { provider: 'email' })),
+      memoryStorage({ [SESSION_STORAGE_KEY]: JSON.stringify(stored) }),
+    );
+    expect(await auth.accessToken()).toBe('fresh');
+    expect(auth.session()?.role).toBeNull();
+  });
+
   it('reports timeouts', async () => {
     const hang = vi.fn(
       (_url: string | URL | Request, init?: RequestInit) =>
@@ -91,6 +117,7 @@ describe('AuthClient', () => {
       refreshToken: 'r-old',
       expiresAt: 1_000_000 + 30_000,
       email: 'ops@x.io',
+      role: 'admin',
     };
     const fetchMock = vi.fn(async () => tokenResponse('fresh', 'r-new'));
     const { auth, storage } = setup(
@@ -107,7 +134,7 @@ describe('AuthClient', () => {
   });
 
   it('keeps the known e-mail when the refresh response omits the user', async () => {
-    const stored = { accessToken: 'old', refreshToken: 'r', expiresAt: 1, email: 'ops@x.io' };
+    const stored = { accessToken: 'old', refreshToken: 'r', expiresAt: 1, email: 'ops@x.io', role: null };
     const fetchMock = vi.fn(
       async () =>
         new Response(JSON.stringify({ access_token: 'a', refresh_token: 'b', expires_in: 60 }), {
@@ -120,7 +147,7 @@ describe('AuthClient', () => {
   });
 
   it('drops the session when the refresh token was revoked', async () => {
-    const stored = { accessToken: 'old', refreshToken: 'r', expiresAt: 1, email: null };
+    const stored = { accessToken: 'old', refreshToken: 'r', expiresAt: 1, email: null, role: null };
     const { auth, storage } = setup(
       vi.fn(async () => new Response('', { status: 400 })),
       memoryStorage({ [SESSION_STORAGE_KEY]: JSON.stringify(stored) }),
@@ -133,6 +160,10 @@ describe('AuthClient', () => {
   it.each([
     ['invalid JSON', '{not json'],
     ['a legacy shape', JSON.stringify({ token: 'x' })],
+    [
+      'no role (stored before the role hint existed)',
+      JSON.stringify({ accessToken: 'a', refreshToken: 'r', expiresAt: 1, email: 'ops@x.io' }),
+    ],
   ])('discards a stored session with %s', async (_name, raw) => {
     const { auth, storage } = setup(vi.fn(), memoryStorage({ [SESSION_STORAGE_KEY]: raw }));
     expect(auth.session()).toBeNull();
