@@ -4,13 +4,13 @@ export const de: Dictionary = {
   meta: {
     title: 'TapLens — Kostenloser Magic-Match-Tracker, kompatibel mit endstep.cc',
     description:
-      'Kostenlose Erweiterung für Chrome, Edge und Brave, kompatibel mit endstep.cc: ein Match-Tracker für Magic: The Gathering mit In-Game-Overlay. Gegnerische Karten, Archetyp-Schätzung, Ziehwahrscheinlichkeiten und Sideboard-Gedächtnis kommen Release für Release.',
+      'Kostenloser Match-Tracker für Magic: The Gathering für Chrome, Edge und Brave, kompatibel mit endstep.cc. In-Game-Overlay mit Ziehwahrscheinlichkeiten, den Karten und dem Archetyp des Gegners und deinem Sideboard-Gedächtnis.',
     ogAlt: 'TapLens-Overlay mit gegnerischem Archetyp und Ziehwahrscheinlichkeiten',
   },
   /** Same copy once the Firefox add-on is live on AMO (lib/availability.ts › FIREFOX_ADDON). */
   firefox: {
     description:
-      'Kostenlose Erweiterung für Chrome, Edge, Brave und Firefox, kompatibel mit endstep.cc: ein Match-Tracker für Magic: The Gathering mit In-Game-Overlay. Gegnerische Karten, Archetyp-Schätzung, Ziehwahrscheinlichkeiten und Sideboard-Gedächtnis kommen Release für Release.',
+      'Kostenloser Match-Tracker für Magic: The Gathering für Chrome, Edge, Brave und Firefox, kompatibel mit endstep.cc. In-Game-Overlay mit Ziehwahrscheinlichkeiten, den Karten und dem Archetyp des Gegners und deinem Sideboard-Gedächtnis.',
     trust: 'Chrome · Edge · Brave · Firefox',
     faqBrowsers:
       'Chrome, Microsoft Edge, Brave und andere Chromium-basierte Browser, die Manifest-V3-Erweiterungen unterstützen, sowie Firefox ab Version 140. Safari wird noch nicht unterstützt.',
@@ -28,7 +28,7 @@ export const de: Dictionary = {
     eyebrow: 'Browser-Erweiterung · Kostenlos',
     compat: 'Kompatibel mit',
     title: ['Du spielst.', 'TapLens schreibt mit.'],
-    lede: 'Ziehwahrscheinlichkeiten, die Karten und der wahrscheinliche Archetyp des Gegners und wie du in diesem Matchup zuletzt gesidet hast — in einem Overlay, das zum Icon schrumpft, wenn du es nicht brauchst. Release für Release, kostenlos für alle.',
+    lede: 'Ziehwahrscheinlichkeiten, die Karten und der wahrscheinliche Archetyp des Gegners und wie du in diesem Matchup zuletzt gesidet hast — in einem Overlay, das zum Icon schrumpft, wenn du es nicht brauchst. Kostenlos für alle.',
     cta: 'Zu deinem Browser hinzufügen — kostenlos',
     secondary: 'Funktionen ansehen',
     trust: ['Kein Konto nötig', 'Daten bleiben auf deinem Gerät', 'Chrome · Edge · Brave · Firefox bald'],
@@ -37,7 +37,7 @@ export const de: Dictionary = {
   },
   features: {
     title: 'Alles, was du brauchst. Nichts, was du nicht brauchst.',
-    lede: 'Alles ist kostenlos. Als „Demnächst“ markierte Funktionen kommen in den nächsten Releases.',
+    lede: 'Jede Funktion hier ist schon in der Erweiterung, kostenlos für alle.',
     soon: 'Demnächst',
     items: [
       {
@@ -48,7 +48,7 @@ export const de: Dictionary = {
       {
         kicker: 'Echtzeit',
         title: 'In-Game-Overlay',
-        body: 'Ziehwahrscheinlichkeiten für dein Deck, die Karten des Gegners mit Kopien und aufgedeckten Handkarten, der wahrscheinliche Archetyp. Lässt sich zum Icon einklappen; probier das warme Tabletop-Theme.',
+        body: 'Ziehwahrscheinlichkeiten für dein Deck, die Karten des Gegners mit Kopien und aufgedeckten Handkarten und der wahrscheinliche Archetyp, abgeglichen mit den Decks des Metagames (in Duel Commander am Commander). Lässt sich zum Icon einklappen; probier das warme Tabletop-Theme.',
       },
       {
         kicker: 'Zwischen den Games',
@@ -58,12 +58,12 @@ export const de: Dictionary = {
       {
         kicker: 'Decks',
         title: 'Jedes Deck auf einen Blick',
-        body: 'Winrate, Matchup-Aufschlüsselung und Deckliste für jedes Deck, über einen unbegrenzten Verlauf, der auf deinem Gerät bleibt.',
+        body: 'Winrate, Matchup-Aufschlüsselung und Deckliste für jedes Deck, über einen unbegrenzten Verlauf, der auf deinem Gerät bleibt. Füge eine Liste zum Importieren ein, Name und Format werden erkannt; teile ein Deck als Bild.',
       },
       {
         kicker: 'Statistiken',
         title: 'Winrates, die zählen',
-        body: 'Gesamt, pro gegnerischem Archetyp sowie auf dem Play vs. auf dem Draw. Bestätige den Archetyp nach dem Match mit einem Klick.',
+        body: 'Gesamt, pro gegnerischem Archetyp sowie auf dem Play vs. auf dem Draw. Bestätige den Archetyp nach dem Match mit einem Klick und füge jedem Match eine Notiz hinzu.',
       },
       {
         kicker: 'Turnier',
@@ -114,6 +114,10 @@ export const de: Dictionary = {
   faq: {
     title: 'Häufige Fragen',
     items: [
+      {
+        q: 'Was ist TapLens?',
+        a: 'Eine kostenlose Browser-Erweiterung, die deine Matches in Magic: The Gathering im Web-Client endstep.cc erfasst. Sie erkennt Matches und Games selbst, zeigt in einem In-Game-Overlay Ziehwahrscheinlichkeiten sowie die Karten und den wahrscheinlichen Archetyp des Gegners, merkt sich, wie du in jedem Matchup sidest, und speichert Winrates, Decks und Notizen auf deinem Gerät.',
+      },
       {
         q: 'Ist TapLens kostenlos?',
         a: 'Ja, vollständig: Es gibt keinen kostenpflichtigen Plan. Jede Funktion, ob schon verfügbar oder als „Demnächst“ markiert, ist für alle kostenlos.',

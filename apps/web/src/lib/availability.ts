@@ -17,12 +17,13 @@ type Each<T extends readonly unknown[]> = { readonly [K in keyof T]: Availabilit
 const EXTENSION_0_3_0: Availability = 'live';
 
 /**
- * The release after 0.3.0: sideboard memory per matchup shown between games (ADR-0030/0032),
- * opponent copies and hand reveals (ADR-0028/0032/0034), warm Tabletop palette (ADR-0023), Decks
- * page, 2-page PDF (ADR-0036). Release switch: flip to 'live' once that version is approved on the
- * stores (after EXTENSION_0_3_0), so the copy describing these features is never claimed early.
+ * Extension 0.4.0: sideboard memory per matchup shown between games (ADR-0030/0032), opponent
+ * copies and hand reveals (ADR-0028/0032/0034), warm Tabletop palette (ADR-0023), Decks page with
+ * share card and smart import, match notes, play/draw split (ADR-0041), 2-page PDF (ADR-0036).
+ * Live since 2026-12-17; 0.5.0 (live metagame for every listed deck, Duel Commander by commander,
+ * ADR-0046/0051) is the public Chrome Web Store version since 2026-12-18.
  */
-const EXTENSION_NEXT: Availability = 'soon';
+const EXTENSION_NEXT: Availability = 'live';
 
 /**
  * Feature grid, in order: detection, overlay (copies, reveals, Tabletop), sideboard memory, Decks
@@ -65,7 +66,7 @@ export const FIREFOX_ADDON: Availability = 'soon';
 
 /** Positions of the browser copy in the master lists: hero trust strip and FAQ "Which browsers…". */
 const TRUST_BROWSERS = 2;
-const FAQ_BROWSERS = 1;
+export const FAQ_BROWSERS = 2;
 
 /** Copy of a fixed-length list with one entry replaced (`map` keeps the length: the tuple type holds). */
 const replaceAt = <T extends readonly unknown[]>(list: T, index: number, value: T[number]): T =>

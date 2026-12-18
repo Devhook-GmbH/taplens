@@ -4,13 +4,13 @@ export const es: Dictionary = {
   meta: {
     title: 'TapLens — Tracker gratuito de partidas de Magic, compatible con endstep.cc',
     description:
-      'Extensión gratuita para Chrome, Edge y Brave, compatible con endstep.cc: un tracker de partidas de Magic: The Gathering con overlay en el juego. Las cartas del rival, la estimación del arquetipo, las probabilidades de robo y la memoria de sideboard llegan versión a versión.',
+      'Tracker gratuito de partidas de Magic: The Gathering para Chrome, Edge y Brave, compatible con endstep.cc. Overlay en la partida con probabilidades de robo, las cartas y el arquetipo del rival y tu memoria de sideboard.',
     ogAlt: 'Overlay de TapLens con el arquetipo del rival y las probabilidades de robo',
   },
   /** Same copy once the Firefox add-on is live on AMO (lib/availability.ts › FIREFOX_ADDON). */
   firefox: {
     description:
-      'Extensión gratuita para Chrome, Edge, Brave y Firefox, compatible con endstep.cc: un tracker de partidas de Magic: The Gathering con overlay en el juego. Las cartas del rival, la estimación del arquetipo, las probabilidades de robo y la memoria de sideboard llegan versión a versión.',
+      'Tracker gratuito de partidas de Magic: The Gathering para Chrome, Edge, Brave y Firefox, compatible con endstep.cc. Overlay en la partida con probabilidades de robo, las cartas y el arquetipo del rival y tu memoria de sideboard.',
     trust: 'Chrome · Edge · Brave · Firefox',
     faqBrowsers:
       'Chrome, Microsoft Edge, Brave y otros navegadores basados en Chromium que admitan extensiones Manifest V3, además de Firefox 140 o posterior. Safari aún no es compatible.',
@@ -28,7 +28,7 @@ export const es: Dictionary = {
     eyebrow: 'Extensión de navegador · Gratis',
     compat: 'Compatible con',
     title: ['Tú juega la partida.', 'TapLens toma nota.'],
-    lede: 'Probabilidades de robo, las cartas y el arquetipo probable del rival, y cómo cambiaste el sideboard la última vez en este matchup — en un overlay que se reduce a un icono cuando no lo necesitas. Llegan versión a versión, gratis para todos.',
+    lede: 'Probabilidades de robo, las cartas y el arquetipo probable del rival, y cómo cambiaste el sideboard la última vez en este matchup — en un overlay que se reduce a un icono cuando no lo necesitas. Gratis para todos.',
     cta: 'Añadir a tu navegador — es gratis',
     secondary: 'Ver funciones',
     trust: [
@@ -41,7 +41,7 @@ export const es: Dictionary = {
   },
   features: {
     title: 'Todo lo que necesitas. Nada que sobre.',
-    lede: 'Todo es gratis. Las funciones marcadas como «Próximamente» llegarán en las próximas versiones.',
+    lede: 'Todas estas funciones ya están en la extensión, gratis para todos.',
     soon: 'Próximamente',
     items: [
       {
@@ -52,7 +52,7 @@ export const es: Dictionary = {
       {
         kicker: 'En tiempo real',
         title: 'Overlay en la partida',
-        body: 'Probabilidades de robo de tu mazo, cartas del rival con copias y cartas reveladas de la mano, arquetipo probable. Se reduce a un icono; prueba el cálido tema Tabletop.',
+        body: 'Probabilidades de robo de tu mazo, cartas del rival con copias y cartas reveladas de la mano, y arquetipo probable, comparado con los mazos del metagame (en Duel Commander, por su comandante). Se reduce a un icono; prueba el cálido tema Tabletop.',
       },
       {
         kicker: 'Entre games',
@@ -62,12 +62,12 @@ export const es: Dictionary = {
       {
         kicker: 'Mazos',
         title: 'Cada mazo de un vistazo',
-        body: 'Winrate, desglose por matchup y lista de cada mazo, sobre un historial ilimitado que se queda en tu dispositivo.',
+        body: 'Winrate, desglose por matchup y lista de cada mazo, sobre un historial ilimitado que se queda en tu dispositivo. Pega una lista para importarla, con nombre y formato detectados; comparte un mazo como imagen.',
       },
       {
         kicker: 'Estadísticas',
         title: 'Winrates que importan',
-        body: 'En total, por arquetipo rival y empezando frente a robando. Al terminar la partida confirmas el arquetipo con un toque.',
+        body: 'En total, por arquetipo rival y empezando frente a robando. Al terminar la partida confirmas el arquetipo con un toque, y puedes añadir una nota a cada partida.',
       },
       {
         kicker: 'Torneo',
@@ -118,6 +118,10 @@ export const es: Dictionary = {
   faq: {
     title: 'Preguntas frecuentes',
     items: [
+      {
+        q: '¿Qué es TapLens?',
+        a: 'Una extensión gratuita para el navegador que registra tus partidas de Magic: The Gathering en el cliente web endstep.cc. Detecta sola partidas y games, muestra en un overlay en la partida las probabilidades de robo y las cartas y el arquetipo probable del rival, recuerda cómo cambias el sideboard en cada matchup y guarda winrates, mazos y notas en tu dispositivo.',
+      },
       {
         q: '¿TapLens es gratis?',
         a: 'Sí, por completo: no hay ningún plan de pago. Todas las funciones, disponibles hoy o marcadas como «Próximamente», son gratuitas para todos.',

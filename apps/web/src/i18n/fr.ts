@@ -4,13 +4,13 @@ export const fr: Dictionary = {
   meta: {
     title: 'TapLens — Tracker gratuit de parties Magic, compatible avec endstep.cc',
     description:
-      'Extension gratuite pour Chrome, Edge et Brave, compatible avec endstep.cc : un tracker de parties de Magic: The Gathering avec overlay en jeu. Cartes adverses, estimation de l’archétype, probabilités de pioche et mémoire de sideboard arrivent version après version.',
+      'Tracker gratuit de parties de Magic: The Gathering pour Chrome, Edge et Brave, compatible avec endstep.cc. Overlay en jeu avec probabilités de pioche, cartes et archétype de l’adversaire, et votre mémoire de sideboard.',
     ogAlt: 'Overlay TapLens avec l’archétype adverse et les probabilités de pioche',
   },
   /** Same copy once the Firefox add-on is live on AMO (lib/availability.ts › FIREFOX_ADDON). */
   firefox: {
     description:
-      'Extension gratuite pour Chrome, Edge, Brave et Firefox, compatible avec endstep.cc : un tracker de parties de Magic: The Gathering avec overlay en jeu. Cartes adverses, estimation de l’archétype, probabilités de pioche et mémoire de sideboard arrivent version après version.',
+      'Tracker gratuit de parties de Magic: The Gathering pour Chrome, Edge, Brave et Firefox, compatible avec endstep.cc. Overlay en jeu avec probabilités de pioche, cartes et archétype de l’adversaire, et votre mémoire de sideboard.',
     trust: 'Chrome · Edge · Brave · Firefox',
     faqBrowsers:
       'Chrome, Microsoft Edge, Brave et les autres navigateurs basés sur Chromium compatibles avec les extensions Manifest V3, ainsi que Firefox 140 ou ultérieur. Safari n’est pas encore pris en charge.',
@@ -28,7 +28,7 @@ export const fr: Dictionary = {
     eyebrow: 'Extension de navigateur · Gratuite',
     compat: 'Compatible avec',
     title: ['Jouez la partie.', 'TapLens prend les notes.'],
-    lede: 'Probabilités de pioche, cartes et archétype probable de l’adversaire, et votre dernier sideboard dans ce matchup — dans un overlay qui se réduit à une icône quand vous n’en avez pas besoin. Version après version, gratuit pour tous.',
+    lede: 'Probabilités de pioche, cartes et archétype probable de l’adversaire, et votre dernier sideboard dans ce matchup — dans un overlay qui se réduit à une icône quand vous n’en avez pas besoin. Gratuit pour tous.',
     cta: 'Ajouter à votre navigateur — c’est gratuit',
     secondary: 'Voir les fonctionnalités',
     trust: [
@@ -41,7 +41,7 @@ export const fr: Dictionary = {
   },
   features: {
     title: 'Tout ce qu’il vous faut. Rien de superflu.',
-    lede: 'Tout est gratuit. Les fonctionnalités signalées « Bientôt disponible » arrivent dans les prochaines versions.',
+    lede: 'Toutes ces fonctionnalités sont déjà dans l’extension, gratuites pour tous.',
     soon: 'Bientôt disponible',
     items: [
       {
@@ -52,7 +52,7 @@ export const fr: Dictionary = {
       {
         kicker: 'En temps réel',
         title: 'Overlay en jeu',
-        body: 'Probabilités de pioche de votre deck, cartes adverses avec leurs copies et les cartes révélées de la main, archétype probable. Se réduit à une icône ; essayez le chaleureux thème Tabletop.',
+        body: 'Probabilités de pioche de votre deck, cartes adverses avec leurs copies et les cartes révélées de la main, et archétype probable, comparé aux decks du métagame (en Duel Commander, par son commandant). Se réduit à une icône ; essayez le chaleureux thème Tabletop.',
       },
       {
         kicker: 'Entre les manches',
@@ -62,12 +62,12 @@ export const fr: Dictionary = {
       {
         kicker: 'Decks',
         title: 'Chaque deck en un coup d’œil',
-        body: 'Taux de victoire, détail par matchup et decklist de chaque deck, sur un historique illimité qui reste sur votre appareil.',
+        body: 'Taux de victoire, détail par matchup et decklist de chaque deck, sur un historique illimité qui reste sur votre appareil. Collez une liste pour l’importer, nom et format détectés ; partagez un deck en image.',
       },
       {
         kicker: 'Statistiques',
         title: 'Des taux de victoire qui comptent',
-        body: 'Global, par archétype adverse, en commençant ou en piochant. Confirmez l’archétype en un clic après le match.',
+        body: 'Global, par archétype adverse, en commençant ou en piochant. Confirmez l’archétype en un clic après le match et ajoutez une note à chaque match.',
       },
       {
         kicker: 'Tournoi',
@@ -118,6 +118,10 @@ export const fr: Dictionary = {
   faq: {
     title: 'Questions fréquentes',
     items: [
+      {
+        q: 'Qu’est-ce que TapLens ?',
+        a: 'Une extension de navigateur gratuite qui enregistre vos parties de Magic: The Gathering sur le client web endstep.cc. Elle détecte seule matchs et manches, affiche dans un overlay en jeu les probabilités de pioche ainsi que les cartes et l’archétype probable de l’adversaire, retient vos changements de sideboard dans chaque matchup et garde taux de victoire, decks et notes sur votre appareil.',
+      },
       {
         q: 'TapLens est-il gratuit ?',
         a: 'Oui, entièrement : il n’y a aucune offre payante. Chaque fonctionnalité, disponible aujourd’hui ou signalée « Bientôt disponible », est gratuite pour tous.',

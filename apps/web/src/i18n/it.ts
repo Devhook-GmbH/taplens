@@ -4,13 +4,13 @@ export const it: Dictionary = {
   meta: {
     title: 'TapLens — Tracker gratuito delle partite di Magic, compatibile con endstep.cc',
     description:
-      'Estensione gratuita per Chrome, Edge e Brave, compatibile con endstep.cc: un tracker delle partite di Magic: The Gathering con overlay in gioco. Carte avversarie, stima dell’archetipo, probabilità di pescata e memoria di sideboard arrivano release dopo release.',
+      'Tracker gratuito delle partite di Magic: The Gathering per Chrome, Edge e Brave, compatibile con endstep.cc. Overlay in gioco con probabilità di pescata, carte e archetipo dell’avversario e la tua memoria di sideboard.',
     ogAlt: 'Overlay di TapLens con archetipo avversario e probabilità di pescata',
   },
   /** Same copy once the Firefox add-on is live on AMO (lib/availability.ts › FIREFOX_ADDON). */
   firefox: {
     description:
-      'Estensione gratuita per Chrome, Edge, Brave e Firefox, compatibile con endstep.cc: un tracker delle partite di Magic: The Gathering con overlay in gioco. Carte avversarie, stima dell’archetipo, probabilità di pescata e memoria di sideboard arrivano release dopo release.',
+      'Tracker gratuito delle partite di Magic: The Gathering per Chrome, Edge, Brave e Firefox, compatibile con endstep.cc. Overlay in gioco con probabilità di pescata, carte e archetipo dell’avversario e la tua memoria di sideboard.',
     trust: 'Chrome · Edge · Brave · Firefox',
     faqBrowsers:
       'Su Chrome, Microsoft Edge, Brave e sugli altri browser basati su Chromium che supportano le estensioni Manifest V3, e su Firefox dalla versione 140. Safari non è ancora supportato.',
@@ -28,7 +28,7 @@ export const it: Dictionary = {
     eyebrow: 'Estensione browser · Gratis',
     compat: 'Compatibile con',
     title: ['Gioca la partita.', 'Al resto pensa TapLens.'],
-    lede: 'Probabilità di pescata, carte e archetipo probabile dell’avversario, e come hai sidato l’ultima volta in questo matchup — in un overlay che si riduce a un’icona quando non ti serve. In arrivo release dopo release, gratis per tutti.',
+    lede: 'Probabilità di pescata, carte e archetipo probabile dell’avversario, e come hai sidato l’ultima volta in questo matchup — in un overlay che si riduce a un’icona quando non ti serve. Gratis per tutti.',
     cta: 'Aggiungi al tuo browser — è gratis',
     secondary: 'Scopri le funzioni',
     trust: [
@@ -41,7 +41,7 @@ export const it: Dictionary = {
   },
   features: {
     title: 'Tutto quello che serve. Niente di superfluo.',
-    lede: 'Tutto è gratuito. Le funzioni indicate come “In arrivo” saranno disponibili nelle prossime release.',
+    lede: 'Ogni funzione qui sotto è già nell’estensione, gratis per tutti.',
     soon: 'In arrivo',
     items: [
       {
@@ -52,7 +52,7 @@ export const it: Dictionary = {
       {
         kicker: 'In tempo reale',
         title: 'Overlay in-game',
-        body: 'Probabilità di pescata del tuo mazzo, carte dell’avversario con copie e rivelazioni dalla mano, archetipo probabile. Collassabile a icona; prova il caldo tema Tabletop.',
+        body: 'Probabilità di pescata del tuo mazzo, carte dell’avversario con copie e rivelazioni dalla mano, e archetipo probabile, confrontato con i mazzi del metagame (in Duel Commander, dal comandante). Collassabile a icona; prova il caldo tema Tabletop.',
       },
       {
         kicker: 'Tra i game',
@@ -62,12 +62,12 @@ export const it: Dictionary = {
       {
         kicker: 'Mazzi',
         title: 'Ogni mazzo a colpo d’occhio',
-        body: 'Winrate, dettaglio per matchup e lista di ogni mazzo, su uno storico illimitato che resta sul tuo dispositivo.',
+        body: 'Winrate, dettaglio per matchup e lista di ogni mazzo, su uno storico illimitato che resta sul tuo dispositivo. Incolla una lista per importarla, con nome e formato riconosciuti; condividi un mazzo come immagine.',
       },
       {
         kicker: 'Statistiche',
         title: 'Winrate che contano',
-        body: 'Totale, per archetipo avversario e di mano contro di pesca. A fine match confermi l’archetipo con un tap.',
+        body: 'Totale, per archetipo avversario e di mano contro di pesca. A fine match confermi l’archetipo con un tap, e puoi aggiungere una nota a ogni match.',
       },
       {
         kicker: 'Torneo',
@@ -118,6 +118,10 @@ export const it: Dictionary = {
   faq: {
     title: 'Domande frequenti',
     items: [
+      {
+        q: 'Che cos’è TapLens?',
+        a: 'Un’estensione gratuita per il browser che registra le tue partite di Magic: The Gathering sul client web endstep.cc. Rileva da sola match e game, mostra in un overlay in gioco le probabilità di pescata e le carte e l’archetipo probabile dell’avversario, ricorda come sidi in ogni matchup e conserva winrate, mazzi e note sul tuo dispositivo.',
+      },
       {
         q: 'TapLens è gratuito?',
         a: 'Sì, del tutto: non esiste un piano a pagamento. Ogni funzione, disponibile oggi o indicata come “In arrivo”, è gratuita per tutti.',
