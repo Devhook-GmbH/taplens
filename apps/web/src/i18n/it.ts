@@ -280,7 +280,7 @@ export const it: Dictionary = {
         {
           heading: '5. Conservazione',
           paragraphs: [
-            'I dati locali restano sul tuo dispositivo finché non disinstalli l’estensione o non li elimini dalle impostazioni. Le statistiche anonime sulle sidate sono cancellate automaticamente 12 mesi dopo la settimana a cui si riferiscono. L’indirizzo e-mail per gli aggiornamenti è conservato finché non annulli l’iscrizione o non ci chiedi di cancellarlo; il registro di una richiesta mai confermata è cancellato dopo 30 giorni. Le segnalazioni di bug sono cancellate entro 12 mesi dalla chiusura. I log tecnici delle richieste al server di Supabase sono cancellati entro 7 giorni. Le e-mail di assistenza sono conservate solo per il tempo necessario a gestire la richiesta.',
+            'I dati locali restano sul tuo dispositivo finché non disinstalli l’estensione o non li elimini dalle impostazioni. Le statistiche anonime sulle sidate sono cancellate automaticamente 12 mesi dopo la settimana a cui si riferiscono. L’indirizzo e-mail per gli aggiornamenti è conservato finché non annulli l’iscrizione o non ci chiedi di cancellarlo; il registro di una richiesta mai confermata è cancellato dopo 30 giorni. Le segnalazioni di bug sono cancellate entro 12 mesi dalla chiusura. I log tecnici delle richieste al server di Supabase sono cancellati entro 7 giorni. I backup cifrati del nostro database sono conservati su Cloudflare R2, in Europa (regione Europa orientale), e cancellati dopo 30 giorni: i dati cancellati dal database scompaiono così anche dai backup entro 30 giorni. Le e-mail di assistenza sono conservate solo per il tempo necessario a gestire la richiesta.',
           ],
           items: [],
         },

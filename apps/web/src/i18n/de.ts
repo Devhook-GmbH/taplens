@@ -278,7 +278,7 @@ export const de: Dictionary = {
         {
           heading: '5. Speicherdauer',
           paragraphs: [
-            'Lokale Daten bleiben auf deinem Gerät, bis du die Erweiterung deinstallierst oder sie in den Einstellungen löschst. Anonyme Sideboard-Statistiken werden 12 Monate nach der Woche, auf die sie sich beziehen, automatisch gelöscht. Die E-Mail-Adresse für Updates speichern wir, bis du dich abmeldest oder ihre Löschung verlangst; der Eintrag einer nie bestätigten Anfrage wird nach 30 Tagen gelöscht. Fehlerberichte werden spätestens 12 Monate nach ihrem Abschluss gelöscht. Die Server-Anfrageprotokolle von Supabase werden innerhalb von 7 Tagen gelöscht. Support-E-Mails bewahren wir nur so lange auf, wie es für die Bearbeitung deiner Anfrage nötig ist.',
+            'Lokale Daten bleiben auf deinem Gerät, bis du die Erweiterung deinstallierst oder sie in den Einstellungen löschst. Anonyme Sideboard-Statistiken werden 12 Monate nach der Woche, auf die sie sich beziehen, automatisch gelöscht. Die E-Mail-Adresse für Updates speichern wir, bis du dich abmeldest oder ihre Löschung verlangst; der Eintrag einer nie bestätigten Anfrage wird nach 30 Tagen gelöscht. Fehlerberichte werden spätestens 12 Monate nach ihrem Abschluss gelöscht. Die Server-Anfrageprotokolle von Supabase werden innerhalb von 7 Tagen gelöscht. Verschlüsselte Sicherungskopien unserer Datenbank werden bei Cloudflare R2 in Europa (Region Osteuropa) gespeichert und nach 30 Tagen gelöscht; aus der Datenbank gelöschte Daten verschwinden so innerhalb von 30 Tagen auch aus den Sicherungskopien. Support-E-Mails bewahren wir nur so lange auf, wie es für die Bearbeitung deiner Anfrage nötig ist.',
           ],
           items: [],
         },

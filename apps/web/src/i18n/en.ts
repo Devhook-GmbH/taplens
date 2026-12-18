@@ -283,7 +283,7 @@ export const en = {
         {
           heading: '5. Retention',
           paragraphs: [
-            'Local data stays on your device until you uninstall the extension or delete it in the settings. Anonymous sideboard statistics are deleted automatically 12 months after the week they refer to. The e-mail address for updates is kept until you unsubscribe or ask us to delete it; the record of a request that was never confirmed is deleted after 30 days. Bug reports are deleted within 12 months of being closed. Supabase’s server request logs are deleted within 7 days. Support e-mails are kept only as long as needed to handle your request.',
+            'Local data stays on your device until you uninstall the extension or delete it in the settings. Anonymous sideboard statistics are deleted automatically 12 months after the week they refer to. The e-mail address for updates is kept until you unsubscribe or ask us to delete it; the record of a request that was never confirmed is deleted after 30 days. Bug reports are deleted within 12 months of being closed. Supabase’s server request logs are deleted within 7 days. Encrypted backups of our database are stored on Cloudflare R2, in Europe (Eastern Europe region), and deleted after 30 days, so data deleted from the database also disappears from the backups within 30 days. Support e-mails are kept only as long as needed to handle your request.',
           ],
           items: [],
         },
