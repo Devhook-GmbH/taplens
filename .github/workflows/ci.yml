@@ -161,7 +161,9 @@ jobs:
 
   dependency-review:
     name: Dependency review (PR)
-    if: github.event_name == 'pull_request'
+    # Opt-in: on a private repo the dependency-graph API needs GitHub Code Security, else HTTP 403.
+    # While it is off, the full `pnpm audit` of the dependencies job still gates every PR and push.
+    if: github.event_name == 'pull_request' && vars.ENABLE_DEPENDENCY_REVIEW == 'true'
     runs-on: ${{ (github.event.pull_request.head.repo.fork || github.actor == 'dependabot[bot]' || vars.SELF_HOSTED_RUNNERS == 'false') && 'ubuntu-latest' || fromJSON('{"group":"github-runners","labels":["github-runners"]}') }}
     permissions:
       contents: read

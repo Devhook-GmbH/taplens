@@ -145,6 +145,7 @@ Tutte a livello di **repository**.
 | Nome           | Esempio / formato                                           | Note                                                                                                                           |
 | -------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | `SELF_HOSTED_RUNNERS` | `false` per disattivare la flotta | opzionale; non impostata (o qualsiasi valore ≠ `false`) = job di CI sulla flotta self-hosted. `false` = kill switch: tutti i job della flotta tornano su `ubuntu-latest` senza commit. I job con credenziali sono sempre GitHub-hosted. Vedi `docs/self-hosted-runners.md` |
+| `ENABLE_DEPENDENCY_REVIEW` | `true` / non impostata | opzionale, **spenta di default**. Con `true` gira il job `Dependency review (PR)` di `ci.yml` (vulnerabilità high+ e licenze GPL-3.0/AGPL-3.0 nelle PR). Su un repo privato richiede GitHub Code Security attivo (Settings → Code security), altrimenti l'API del dependency graph risponde 403. Spenta: resta il `pnpm audit` completo su ogni PR e push. |
 
 ### Chrome Web Store (`release.yml`)
 
