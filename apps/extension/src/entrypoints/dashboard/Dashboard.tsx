@@ -246,6 +246,7 @@ export const Dashboard = ({
         text: interpolate(s.importDone, {
           matches: String(result.matches),
           decks: String(result.decks),
+          guides: String(result.guides),
           skipped: String(result.skipped),
         }),
       });

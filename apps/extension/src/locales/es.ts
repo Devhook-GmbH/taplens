@@ -121,7 +121,8 @@ export const es: ExtensionMessages = {
     exportJson: 'Exportar copia (JSON)',
     exportCsv: 'Exportar historial (CSV)',
     importJson: 'Importar una copia',
-    importDone: 'Importadas {matches} partidas y {decks} mazos ({skipped} descartadas).',
+    importDone:
+      'Importados {matches} partidas, {decks} mazos y {guides} planes de banquillo ({skipped} descartados).',
     importError: 'Este archivo no es una copia de TapLens.',
     importStorageError: 'No se pudo guardar la copia: almacenamiento lleno o no disponible.',
     empty: 'Aún no hay partidas. Juega en endstep.cc y aparecerán aquí.',

@@ -11,6 +11,7 @@ import {
   FormatSchema,
   type MetagameCatalogue,
   MetagameClassifier,
+  mergeCustomArchetypes,
   parseBackup,
   parseCustomArchetypes,
   removeCustomArchetype,
@@ -490,15 +491,35 @@ export default defineBackground({
       changed('matches', [data]);
     });
     onMessage('backup:export', async () =>
-      createBackup(await matches.list(), await decks.list(), new Date()),
+      createBackup(await matches.list(), await decks.list(), new Date(), {
+        guides: await guides.listAll(),
+        customArchetypes: await readCustom(),
+        activeDeckId: await activeDeckId.getValue().catch(() => ''),
+      }),
     );
     onMessage('backup:import', async ({ data }) => {
       const parsed = parseBackup(data);
       if (!parsed.ok) return parsed;
+      const custom = mergeCustomArchetypes(await readCustom(), parsed.customArchetypes);
+      const to = (id: string) => custom.remap.get(id) ?? id;
       try {
-        // Same id ⇒ the imported row replaces the local one (idempotent re-import).
-        for (const match of parsed.matches) await matches.save(match);
+        // Names first: no imported match or guide ever points at a custom id without its name.
+        if (custom.added > 0) await customArchetypes.setValue(custom.list);
+        // Same id ⇒ the imported row replaces the local one (idempotent re-import); a guide replaces
+        // the local one for its deck × archetype.
+        for (const match of parsed.matches)
+          await matches.save(
+            match.opponentArchetypeId
+              ? { ...match, opponentArchetypeId: to(match.opponentArchetypeId) }
+              : match,
+          );
         for (const deck of parsed.decks) await decks.save(deck);
+        for (const guide of parsed.guides)
+          await guides.replace({ ...guide, opponentArchetypeId: to(guide.opponentArchetypeId) });
+        // The active deck only where none is chosen yet, and only a deck that is there.
+        const active = parsed.activeDeckId;
+        if (active && !(await activeDeckId.getValue().catch(() => '')) && (await decks.get(active)))
+          await activeDeckId.setValue(active);
         changed(
           'matches',
           parsed.matches.map((m) => m.id),
@@ -507,6 +528,10 @@ export default defineBackground({
           'decks',
           parsed.decks.map((d) => d.id),
         );
+        changed(
+          'guides',
+          parsed.guides.map((g) => g.id),
+        );
       } catch {
         return { ok: false, reason: 'storage' } as const;
       }
@@ -514,7 +539,8 @@ export default defineBackground({
         ok: true,
         matches: parsed.matches.length,
         decks: parsed.decks.length,
-        skipped: parsed.skipped,
+        guides: parsed.guides.length,
+        skipped: parsed.skipped + custom.skipped,
       } as const;
     });
     onMessage('deck:delete', async ({ data }) => {

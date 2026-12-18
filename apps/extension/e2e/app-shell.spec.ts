@@ -254,6 +254,76 @@ test.describe('dashboard app shell', () => {
     await axe(page, 'narrow · settings');
   });
 
+  test('a backup carries sideboard guides, custom deck names and the active deck to another browser', async ({
+    context,
+    extensionId,
+  }) => {
+    const page = await context.newPage();
+    await page.goto(`chrome-extension://${extensionId}/dashboard.html#settings`);
+    // This browser already knows "Jund Lands" under its own id.
+    const local = { id: 'custom:pauper:local01', name: 'Jund Lands', format: 'pauper' };
+    await page.evaluate(
+      (list) =>
+        (
+          globalThis as unknown as { chrome: { storage: { local: { set: (v: unknown) => Promise<void> } } } }
+        ).chrome.storage.local.set({ 'archetypes.custom.v1': list }),
+      [local],
+    );
+    const theirs = 'custom:pauper:other9';
+    const backup = createBackup(
+      [match(1, { opponentArchetypeId: theirs })],
+      [deck],
+      new Date('2026-12-18T00:00:00.000Z'),
+      {
+        guides: [
+          {
+            id: id(600),
+            deckId: deck.id,
+            opponentArchetypeId: theirs,
+            plan: { in: [{ name: 'Pyroblast', count: 2 }], out: [{ name: 'Mountain', count: 2 }] },
+            notes: 'Keep the hand fast.',
+            updatedAt: '2026-12-17T00:00:00.000Z',
+          },
+        ],
+        customArchetypes: [
+          { id: theirs, name: 'jund  LANDS', format: 'pauper' },
+          { id: 'custom:pauper:new001', name: 'Mono-Green Tron', format: 'pauper' },
+        ],
+        activeDeckId: deck.id,
+      },
+    );
+    await page.getByLabel('Import a backup').setInputFiles({
+      name: 'taplens-backup.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(backup)),
+    });
+    await expect(
+      page.getByText('Imported 1 matches, 1 decks and 1 sideboard plans (0 skipped).'),
+    ).toBeVisible();
+
+    const exported = await rpc<{
+      version: number;
+      matches: Match[];
+      guides: Array<{ opponentArchetypeId: string; notes: string }>;
+      customArchetypes: Array<{ id: string; name: string }>;
+      activeDeckId: string;
+    }>(page, 'backup:export');
+    expect(exported.res?.version).toBe(2);
+    // Same name, same format: the imported deck name joins the local one, with its match and guide.
+    expect(exported.res?.customArchetypes.map((a) => a.name)).toEqual(['Jund Lands', 'Mono-Green Tron']);
+    expect(exported.res?.matches.map((m) => m.opponentArchetypeId)).toEqual([local.id]);
+    expect(exported.res?.guides).toMatchObject([
+      { opponentArchetypeId: local.id, notes: 'Keep the hand fast.' },
+    ]);
+    expect(exported.res?.activeDeckId).toBe(deck.id);
+
+    // Importing the same file again changes nothing (idempotent).
+    await rpc(page, 'backup:import', JSON.stringify(backup));
+    const again = await rpc<{ guides: unknown[]; customArchetypes: unknown[] }>(page, 'backup:export');
+    expect(again.res?.guides).toHaveLength(1);
+    expect(again.res?.customArchetypes).toHaveLength(2);
+  });
+
   test('the sidebar credits the publisher with safe external links', async ({ context, extensionId }) => {
     const page = await context.newPage();
     await page.goto(`chrome-extension://${extensionId}/dashboard.html`);

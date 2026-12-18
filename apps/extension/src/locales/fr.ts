@@ -120,7 +120,8 @@ export const fr: ExtensionMessages = {
     exportJson: 'Exporter une sauvegarde (JSON)',
     exportCsv: 'Exporter l’historique (CSV)',
     importJson: 'Importer une sauvegarde',
-    importDone: '{matches} parties et {decks} decks importés ({skipped} ignorés).',
+    importDone:
+      '{matches} parties, {decks} decks et {guides} plans de sideboard importés ({skipped} ignorés).',
     importError: 'Ce fichier n’est pas une sauvegarde TapLens.',
     importStorageError: 'Impossible d’enregistrer la sauvegarde : stockage plein ou indisponible.',
     empty: 'Aucune partie pour l’instant. Jouez sur endstep.cc et elle apparaîtra ici.',

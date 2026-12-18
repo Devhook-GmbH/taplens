@@ -116,10 +116,13 @@ const setup = (
       async () =>
         ({
           app: 'taplens',
-          version: 1,
+          version: 2,
           exportedAt: '2026-12-13T22:00:00.000Z',
           matches: stored,
           decks: [deck],
+          guides: [],
+          customArchetypes: [],
+          activeDeckId: '',
         }) as const,
     ),
     listMatchups: vi.fn(async () => ({ faced: [], plans: [] })),
@@ -138,7 +141,7 @@ const setup = (
     setRevisionRemoved: vi.fn(async () => undefined),
     importBackup: vi.fn(async (text: string) =>
       text.includes('"app":"taplens"')
-        ? ({ ok: true, matches: 3, decks: 1, skipped: 1 } as const)
+        ? ({ ok: true, matches: 3, decks: 1, guides: 2, skipped: 1 } as const)
         : ({ ok: false, reason: 'not-a-backup' } as const),
     ),
     ...(custom
@@ -541,7 +544,7 @@ describe('<Dashboard /> data and settings', () => {
     await user.click(await screen.findByRole('button', { name: 'Export backup (JSON)' }));
     await user.click(screen.getByRole('button', { name: 'Export history (CSV)' }));
     expect(click).toHaveBeenCalledTimes(2);
-    expect(JSON.parse(await (created[0] as Blob).text())).toMatchObject({ app: 'taplens', version: 1 });
+    expect(JSON.parse(await (created[0] as Blob).text())).toMatchObject({ app: 'taplens', version: 2 });
     const csv = await (created[1] as Blob).text();
     expect(csv).toMatch(/^started_at,ended_at,format,deck/);
     expect(csv.trim().split(/\r?\n/)).toHaveLength(3); // header + every match
@@ -556,7 +559,7 @@ describe('<Dashboard /> data and settings', () => {
       new File(['{"app":"taplens","version":1}'], 'backup.json', { type: 'application/json' }),
     );
     expect(await screen.findByRole('status')).toHaveTextContent(
-      'Imported 3 matches and 1 decks (1 skipped).',
+      'Imported 3 matches, 1 decks and 2 sideboard plans (1 skipped).',
     );
     await user.upload(input, new File(['{"hello":1}'], 'other.json', { type: 'application/json' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('This file is not a TapLens backup.');

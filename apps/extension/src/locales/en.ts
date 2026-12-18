@@ -120,7 +120,7 @@ export const en = {
     exportJson: 'Export backup (JSON)',
     exportCsv: 'Export history (CSV)',
     importJson: 'Import a backup',
-    importDone: 'Imported {matches} matches and {decks} decks ({skipped} skipped).',
+    importDone: 'Imported {matches} matches, {decks} decks and {guides} sideboard plans ({skipped} skipped).',
     importError: 'This file is not a TapLens backup.',
     importStorageError: 'The backup could not be saved: storage is full or unavailable.',
     empty: 'No matches yet. Play a game on endstep.cc and it will appear here.',

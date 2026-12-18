@@ -119,7 +119,8 @@ export const de: ExtensionMessages = {
     exportJson: 'Backup exportieren (JSON)',
     exportCsv: 'Verlauf exportieren (CSV)',
     importJson: 'Backup importieren',
-    importDone: '{matches} Matches und {decks} Decks importiert ({skipped} übersprungen).',
+    importDone:
+      '{matches} Matches, {decks} Decks und {guides} Sideboard-Pläne importiert ({skipped} übersprungen).',
     importError: 'Diese Datei ist kein TapLens-Backup.',
     importStorageError: 'Das Backup konnte nicht gespeichert werden: Speicher voll oder nicht verfügbar.',
     empty: 'Noch keine Matches. Spiel auf endstep.cc, dann erscheinen sie hier.',

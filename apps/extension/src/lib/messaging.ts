@@ -38,7 +38,13 @@ export interface StatsSummary {
 }
 
 export type BackupImportResult =
-  | { readonly ok: true; readonly matches: number; readonly decks: number; readonly skipped: number }
+  | {
+      readonly ok: true;
+      readonly matches: number;
+      readonly decks: number;
+      readonly guides: number;
+      readonly skipped: number;
+    }
   | { readonly ok: false; readonly reason: 'not-json' | 'not-a-backup' | 'storage' };
 
 /** Outcome of a saved-decks sync (counts only). */

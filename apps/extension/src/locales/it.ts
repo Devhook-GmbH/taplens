@@ -120,7 +120,8 @@ export const it: ExtensionMessages = {
     exportJson: 'Esporta backup (JSON)',
     exportCsv: 'Esporta storico (CSV)',
     importJson: 'Importa un backup',
-    importDone: 'Importate {matches} partite e {decks} mazzi ({skipped} scartati).',
+    importDone:
+      'Importati {matches} partite, {decks} mazzi e {guides} piani di sideboard ({skipped} scartati).',
     importError: 'Questo file non è un backup di TapLens.',
     importStorageError: 'Impossibile salvare il backup: spazio esaurito o non disponibile.',
     empty: 'Ancora nessuna partita. Gioca su endstep.cc e la troverai qui.',

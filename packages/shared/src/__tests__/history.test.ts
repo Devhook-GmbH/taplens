@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { createBackup, filterMatches, gameScore, matchesToCsv, parseBackup } from '../domain/history.ts';
+import type { CustomArchetype } from '../domain/custom-archetypes.ts';
+import {
+  createBackup,
+  filterMatches,
+  gameScore,
+  matchesToCsv,
+  mergeCustomArchetypes,
+  parseBackup,
+} from '../domain/history.ts';
 import { summarizePerformance } from '../domain/stats.ts';
 import type { Deck } from '../schemas/deck.ts';
+import type { SideboardGuide } from '../schemas/guide.ts';
 import type { Match } from '../schemas/match.ts';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -85,13 +94,78 @@ describe('matchesToCsv', () => {
 });
 
 describe('backup', () => {
-  it('round-trips matches and decks', () => {
-    const backup = createBackup([match(1)], [deck], new Date('2026-12-13T22:00:00.000Z'));
+  const guide: SideboardGuide = {
+    id: id(50),
+    deckId: deck.id,
+    opponentArchetypeId: 'custom:modern:abc123',
+    plan: { in: [{ name: 'Smash to Smithereens', count: 2 }], out: [{ name: 'Lightning Bolt', count: 2 }] },
+    notes: 'Side in artifact hate.',
+    updatedAt: '2026-12-10T00:00:00.000Z',
+  };
+  const jund: CustomArchetype = { id: 'custom:modern:abc123', name: 'Jund Lands', format: 'modern' };
+
+  it('round-trips matches, decks, sideboard guides, custom deck names and the active deck', () => {
+    const backup = createBackup([match(1)], [deck], new Date('2026-12-13T22:00:00.000Z'), {
+      guides: [guide],
+      customArchetypes: [jund],
+      activeDeckId: deck.id,
+    });
+    expect(backup.version).toBe(2);
     expect(parseBackup(JSON.stringify(backup))).toEqual({
       ok: true,
       matches: [match(1)],
       decks: [deck],
+      guides: [guide],
+      customArchetypes: [jund],
+      activeDeckId: deck.id,
       skipped: 0,
+    });
+    // Without extras: empty lists and no active deck.
+    expect(parseBackup(JSON.stringify(createBackup([], [deck], new Date(0))))).toMatchObject({
+      ok: true,
+      guides: [],
+      customArchetypes: [],
+      activeDeckId: undefined,
+    });
+  });
+
+  it('still imports a version 1 file (matches and decks only)', () => {
+    const v1 = {
+      app: 'taplens',
+      version: 1,
+      exportedAt: '2026-12-13T22:00:00.000Z',
+      matches: [match(1)],
+      decks: [deck],
+    };
+    expect(parseBackup(JSON.stringify(v1))).toEqual({
+      ok: true,
+      matches: [match(1)],
+      decks: [deck],
+      guides: [],
+      customArchetypes: [],
+      activeDeckId: undefined,
+      skipped: 0,
+    });
+    expect(parseBackup(JSON.stringify({ ...v1, version: 3 }))).toEqual({ ok: false, reason: 'not-a-backup' });
+  });
+
+  it('skips invalid guides and names one by one, and ignores an invalid active deck', () => {
+    const backup = {
+      ...createBackup([], [deck], new Date(0)),
+      guides: [guide, { ...guide, id: 'nope' }],
+      customArchetypes: [jund, { id: 'jund', name: 'Jund', format: 'modern' }, { ...jund, name: ' ' }],
+      activeDeckId: 'not-a-uuid',
+    };
+    expect(parseBackup(JSON.stringify(backup))).toMatchObject({
+      ok: true,
+      guides: [guide],
+      customArchetypes: [jund],
+      activeDeckId: undefined,
+      skipped: 3,
+    });
+    expect(parseBackup(JSON.stringify({ ...backup, activeDeckId: 7 }))).toEqual({
+      ok: false,
+      reason: 'not-a-backup',
     });
   });
 
@@ -108,5 +182,43 @@ describe('backup', () => {
       reason: 'not-a-backup',
     });
     expect(parseBackup('not json')).toEqual({ ok: false, reason: 'not-json' });
+  });
+});
+
+describe('mergeCustomArchetypes', () => {
+  const local: CustomArchetype[] = [
+    { id: 'custom:modern:local01', name: 'Jund Lands', format: 'modern' },
+    { id: 'custom:pauper:local02', name: 'Spy-Combo', format: 'pauper' },
+  ];
+
+  it('adds new names, keeps the local name of a known id, and joins a same-named twin', () => {
+    const merged = mergeCustomArchetypes(local, [
+      { id: 'custom:modern:local01', name: 'Renamed elsewhere', format: 'modern' },
+      { id: 'custom:modern:other9', name: 'jünd  LANDS', format: 'modern' },
+      { id: 'custom:legacy:new001', name: 'Jund Lands', format: 'legacy' },
+      { id: 'custom:pauper:other8', name: 'Spy–Combo', format: 'pauper' },
+    ]);
+    expect(merged.list.map((a) => a.name)).toEqual(['Jund Lands', 'Spy-Combo', 'Jund Lands']);
+    expect(merged.list[2]?.format).toBe('legacy'); // same name, another format: its own deck
+    expect(merged.remap).toEqual(
+      new Map([
+        ['custom:modern:other9', 'custom:modern:local01'],
+        ['custom:pauper:other8', 'custom:pauper:local02'], // an en dash is a hyphen
+      ]),
+    );
+    expect(merged).toMatchObject({ added: 1, skipped: 0 });
+  });
+
+  it('never grows past MAX_CUSTOM_ARCHETYPES: the rest is counted as skipped', () => {
+    const full = Array.from({ length: 200 }, (_, i) => ({
+      id: `custom:modern:full${String(i).padStart(3, '0')}`,
+      name: `Deck ${i}`,
+      format: 'modern' as const,
+    }));
+    const merged = mergeCustomArchetypes(full, [
+      { id: 'custom:modern:extra1', name: 'One more', format: 'modern' },
+    ]);
+    expect(merged).toMatchObject({ added: 0, skipped: 1 });
+    expect(merged.list).toHaveLength(200);
   });
 });

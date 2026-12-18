@@ -262,7 +262,16 @@ const CASES: ReadonlyArray<readonly [string, Parser, unknown]> = [
   [
     'BackupEnvelopeSchema',
     BackupEnvelopeSchema,
-    { app: 'taplens', version: 1, exportedAt: TS, matches: [match], decks: [deck] },
+    {
+      app: 'taplens',
+      version: 2,
+      exportedAt: TS,
+      matches: [match],
+      decks: [deck],
+      guides: [],
+      customArchetypes: [{ id: 'custom:modern:abc123', name: 'Jund Lands', format: 'modern' }],
+      activeDeckId: '',
+    },
   ],
   ['WebEnvSchema', WebEnvSchema, web],
   ['ExtensionEnvSchema', ExtensionEnvSchema, ext],
@@ -335,7 +344,16 @@ const DOMAIN: ReadonlyArray<readonly [string, (input: unknown) => unknown, unkno
   [
     'parseBackup',
     (c) => parseBackup(encode(c)),
-    { app: 'taplens', version: 1, exportedAt: TS, matches: [match], decks: [deck] },
+    {
+      app: 'taplens',
+      version: 2,
+      exportedAt: TS,
+      matches: [match],
+      decks: [deck],
+      guides: [],
+      customArchetypes: [{ id: 'custom:modern:abc123', name: 'Jund Lands', format: 'modern' }],
+      activeDeckId: '',
+    },
   ],
 ];
 
