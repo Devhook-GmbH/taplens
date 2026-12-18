@@ -18,6 +18,7 @@ import {
   withSiteFormAction,
   withSiteInlineHashes,
 } from './src/lib/security-headers';
+import { withXDefault } from './src/lib/sitemap';
 
 // Values come from GitHub `vars.*` in CI or an untracked .env locally — never from source.
 // Local dev: an untracked .env is loaded; variables already set (CI) always take precedence.
@@ -77,6 +78,7 @@ export default defineConfig({
     sitemap({
       i18n: { defaultLocale: DEFAULT_LOCALE, locales: { ...LOCALE_TAGS } },
       filter: (page) => !page.includes('/404') && !page.includes('/admin') && !page.includes('/updates'),
+      serialize: (item) => withXDefault(item, LOCALE_TAGS[DEFAULT_LOCALE]),
     }),
     {
       // The header CSP must allow the same inline hashes as Astro's <meta> CSP (both are enforced),

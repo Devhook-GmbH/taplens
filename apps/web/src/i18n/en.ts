@@ -7,7 +7,7 @@ export const en = {
   meta: {
     title: 'TapLens — Free Magic match tracker, compatible with endstep.cc',
     description:
-      'Free extension for Chrome, Edge and Brave, compatible with endstep.cc: a Magic: The Gathering match tracker with an in-game overlay. Opponent cards, archetype estimate, draw odds and sideboard memory are rolling out release by release.',
+      'Free Magic: The Gathering match tracker for Chrome, Edge and Brave, compatible with endstep.cc. In-game overlay with draw odds, the opponent’s cards and archetype, and your sideboard memory.',
     ogAlt: 'TapLens overlay with opponent archetype and draw probabilities',
   },
   /**
@@ -16,7 +16,7 @@ export const en = {
    */
   firefox: {
     description:
-      'Free extension for Chrome, Edge, Brave and Firefox, compatible with endstep.cc: a Magic: The Gathering match tracker with an in-game overlay. Opponent cards, archetype estimate, draw odds and sideboard memory are rolling out release by release.',
+      'Free Magic: The Gathering match tracker for Chrome, Edge, Brave and Firefox, compatible with endstep.cc. In-game overlay with draw odds, the opponent’s cards and archetype, and your sideboard memory.',
     trust: 'Chrome · Edge · Brave · Firefox',
     faqBrowsers:
       'Chrome, Microsoft Edge, Brave and other Chromium-based browsers that support Manifest V3 extensions, plus Firefox 140 or later. Safari is not supported yet.',
@@ -34,7 +34,7 @@ export const en = {
     eyebrow: 'Browser extension · Free',
     compat: 'Compatible with',
     title: ['Play the game.', 'TapLens keeps the notes.'],
-    lede: 'Draw odds, the opponent’s cards and likely archetype, and how you sided last time in this matchup — in an overlay that shrinks to an icon when you don’t need it. Rolling out release by release, free for everyone.',
+    lede: 'Draw odds, the opponent’s cards and likely archetype, and how you sided last time in this matchup — in an overlay that shrinks to an icon when you don’t need it. Free for everyone.',
     cta: 'Add to your browser — it’s free',
     secondary: 'See features',
     trust: ['No account needed', 'Data stays on your device', 'Chrome · Edge · Brave · Firefox soon'],
@@ -43,7 +43,7 @@ export const en = {
   },
   features: {
     title: 'Everything you need. Nothing you don’t.',
-    lede: 'Everything is free. Features marked “Coming soon” arrive in the next releases.',
+    lede: 'Every feature below is in the extension today, free for everyone.',
     soon: 'Coming soon',
     items: [
       {
@@ -54,7 +54,7 @@ export const en = {
       {
         kicker: 'Real time',
         title: 'In-game overlay',
-        body: 'Draw odds for your deck, the opponent’s cards with copies and hand reveals, the likely archetype. Collapses to an icon; try the warm Tabletop theme.',
+        body: 'Draw odds for your deck, the opponent’s cards with copies and hand reveals, and the likely archetype, matched against the metagame’s decks (in Duel Commander, by its commander). Collapses to an icon; try the warm Tabletop theme.',
       },
       {
         kicker: 'Between games',
@@ -64,12 +64,12 @@ export const en = {
       {
         kicker: 'Decks',
         title: 'Every deck at a glance',
-        body: 'Win rate, matchup breakdown and decklist for each deck, over an unlimited history kept on your device.',
+        body: 'Win rate, matchup breakdown and decklist for each deck, over an unlimited history kept on your device. Paste a list to import it, name and format detected; share a deck as an image.',
       },
       {
         kicker: 'Stats',
         title: 'Win rates that matter',
-        body: 'Overall, per opposing archetype and on the play vs on the draw. Confirm the archetype in one tap after the match.',
+        body: 'Overall, per opposing archetype and on the play vs on the draw. Confirm the archetype in one tap after the match, and add a note to any match.',
       },
       {
         kicker: 'Tournament',
@@ -120,6 +120,10 @@ export const en = {
   faq: {
     title: 'Frequently asked questions',
     items: [
+      {
+        q: 'What is TapLens?',
+        a: 'A free browser extension that tracks your Magic: The Gathering matches on the endstep.cc web client. It logs matches and games on its own, shows draw odds and the opponent’s cards and likely archetype in an in-game overlay, remembers how you side in each matchup, and keeps win rates, decks and notes on your device.',
+      },
       {
         q: 'Is TapLens free?',
         a: 'Yes, completely: there is no paid plan. Every feature, available today or marked “Coming soon”, is free for everyone.',

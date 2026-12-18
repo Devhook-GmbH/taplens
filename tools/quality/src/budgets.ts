@@ -65,6 +65,9 @@ import { gzipSize, kb, listFiles } from './fs-utils.ts';
  * the sideboarding answer paired with the open prompt plus per-game diagnostics (in-game script +54 B,
  * 115 665 B of its unchanged 113 KB per-file cap). The only trim left was dropping the
  * submit/decline distinction from the diagnostics the next real Bo3 needs. No new dependency.
+ * Extension JS per-file cap raised 113 → 114 KB on 2026-12-18 (owner decision, ADR-0053): the in-game
+ * script measures 115 825 B (113 B over 113 KB) with the game number taken from the client and the
+ * sideboarding answer read from the client's main socket (+~150 B, after trimming). No new dependency.
  * Extension CSS raised on 2026-12-15 (owner decision): total 16 → 18 KB, per file 8 → 9 KB. Measured
  * 15.9 KB (two sheets of ~8.1 KB) with three themes; the overlay sheet now scans only its own sources
  * (≈ 5.9 KB), and the headroom keeps the dashboard sheet free to grow with the Settings view.
@@ -86,7 +89,7 @@ const extension = (target: 'chrome-mv3' | 'firefox-mv3'): FileBudget[] => [
     label: `extension ${target} JS`,
     root: `apps/extension/.output/${target}`,
     include: /\.js$/,
-    maxFile: 113 * KB,
+    maxFile: 114 * KB,
     maxTotal: 304 * KB,
   },
   {

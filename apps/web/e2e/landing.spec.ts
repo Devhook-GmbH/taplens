@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { FEATURE_AVAILABILITY, FREE_PLAN_AVAILABILITY } from '../src/lib/availability';
 import { expectNoHorizontalOverflow, hydrateIslands, isMobileViewport } from './helpers';
 
 test.describe('landing page', () => {
@@ -170,10 +171,11 @@ test.describe('landing page', () => {
     const pricing = page.locator('#pricing');
     await expect(pricing.locator('article')).toHaveCount(1);
     await expect(pricing).not.toContainText(/\bPro\b|1,99|Lifetime/);
-    // Only the optional account + sync is unreleased; every feature of the grid ships in 0.4.0.
-    await expect(pricing.locator('[data-soon]')).toHaveCount(1);
-    await expect(pricing.locator('[data-soon]')).toHaveText('Próximamente');
-    await expect(page.locator('#features [data-soon]')).toHaveCount(0);
+    // Badges follow the release switches: shipped features carry none, unreleased ones say so.
+    const unreleased = (list: readonly string[]) => list.filter((a) => a !== 'live').length;
+    await expect(pricing.locator('[data-soon]')).toHaveCount(unreleased(FREE_PLAN_AVAILABILITY));
+    await expect(pricing.locator('[data-soon]').first()).toHaveText('Próximamente');
+    await expect(page.locator('#features [data-soon]')).toHaveCount(unreleased(FEATURE_AVAILABILITY));
   });
 
   test('FAQ works without JavaScript semantics (native details)', async ({ page }) => {

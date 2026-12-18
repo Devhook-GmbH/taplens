@@ -65,6 +65,7 @@ import {
   liveMetagameCache,
   metagameCache,
   overlayCollapsed,
+  pendingUpdateVersion,
   preMigrationSnapshot,
   telemetryOptIn,
 } from '../lib/settings';
@@ -540,8 +541,18 @@ export default defineBackground({
 
     browser.runtime.onInstalled.addListener(({ reason }) => {
       void logger.log('info', 'lifecycle.installed', `reason=${reason}`);
+      if (reason === 'update') void pendingUpdateVersion.removeValue().catch(() => undefined);
       refreshCatalogue();
     });
+    // A store update held back while TapLens is busy (ADR-0052): the dashboard shows its number.
+    // Chromium only: there a MV3 worker's update waits for idle with or without this listener, while
+    // Firefox would hold the update until the next browser restart just because someone listens.
+    if (!isFirefox) {
+      browser.runtime.onUpdateAvailable.addListener(({ version }) => {
+        void logger.log('info', 'lifecycle.update-available', `version=${version}`);
+        void pendingUpdateVersion.setValue(version).catch(() => undefined);
+      });
+    }
     browser.runtime.onStartup.addListener(() => refreshCatalogue());
     // Every worker start (ADR-0048): a live run a stopped worker never finished goes on at once; any
     // other start is skipped by the hourly gate, without a request.

@@ -207,6 +207,7 @@ export const en = {
     linkWebsite: 'TapLens website',
     linkPrivacy: 'Privacy policy',
     newTab: '(opens in a new tab)',
+    updateAvailable: 'Update available: v{version}',
     theme: 'Theme',
     themeLight: 'Light',
     themeDark: 'Dark',

@@ -192,6 +192,38 @@ describe('installWebSocketTap (MAIN world, passive)', () => {
     expect(JSON.stringify(posted)).not.toContain('secret-match');
   });
 
+  it('reads the sideboarding answer the client sends on its main socket, and nothing else of it', () => {
+    // Regression (live Bo3, 2026-12-18): game 2 kept game 1's list. The client never sends
+    // SIDEBOARD_SUBMIT on the game socket, only on its main one (bundle read 2026-12-18).
+    const { open, posted } = setup();
+    const main = open('wss://endstep.cc/ws?mv=1&cap=reauth');
+    const listen = vi.spyOn(main, 'addEventListener');
+    const chat = JSON.stringify({ type: 'CHAT_SEND', payload: { text: 'secret words' } });
+    const submit = JSON.stringify({
+      type: 'GAME_ACTION',
+      payload: {
+        type: 'SIDEBOARD_SUBMIT',
+        orderedCards: [0, 1, 5],
+        promptVersion: 3,
+        matchId: 'secret-match',
+      },
+    });
+    main.send(chat);
+    main.send(submit);
+    main.deliver(JSON.stringify(fixture.frames[0]));
+    expect(main.sent).toEqual([chat, submit]);
+    expect(listen).not.toHaveBeenCalled();
+    expect(posted.map((p) => p.message)).toEqual([
+      {
+        source: 'taplens:endstep-tap',
+        version: 1,
+        kind: 'messages',
+        messages: [{ kind: 'sideboard-submitted', kept: [0, 1, 5] }],
+      },
+    ]);
+    expect(JSON.stringify(posted)).not.toMatch(/secret/);
+  });
+
   it('lets a failing send throw as it would without the tap, and reads nothing then', () => {
     const { open, posted } = setup();
     const game = open('wss://c1.endstep.cc/play/x/ws');

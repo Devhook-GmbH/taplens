@@ -2,6 +2,7 @@
 import { interpolate } from '@taplens/shared/i18n';
 import { env } from '../config/env';
 import { type Locale, t } from '../i18n';
+import { interpolateSentence } from '../lib/rich-text';
 
 interface Props {
   locale: Locale;
@@ -16,7 +17,7 @@ const company = env.PUBLIC_COMPANY_LEGAL_NAME;
   <div class="mx-auto grid max-w-6xl gap-10 px-5 py-20 md:grid-cols-[1.2fr_1fr] md:items-center">
     <div>
       <h2 class="text-balance-safe font-display text-3xl font-semibold tracking-[-0.03em] text-ink-50 sm:text-4xl">{dict.about.title}</h2>
-      {dict.about.body.map((paragraph) => <p class="mt-4 max-w-xl text-lg leading-relaxed text-ink-300">{interpolate(paragraph, { company })}</p>)}
+      {dict.about.body.map((paragraph) => <p class="mt-4 max-w-xl text-lg leading-relaxed text-ink-300">{interpolateSentence(paragraph, { company })}</p>)}
     </div>
     <ul class="space-y-3">
       <li>

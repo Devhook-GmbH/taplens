@@ -35,8 +35,8 @@ const redirectScript = localeRedirectScript(locales, defaultLocale);
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <link rel="canonical" href={canonical} />
-    {noindex && <meta name="robots" content="noindex" />}
+    {/* A noindex page names no canonical: the two signals would contradict each other (404 is served at any URL). */}
+    {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}
     {alternates && <script is:inline set:html={redirectScript} />}
     {
       alternates && (

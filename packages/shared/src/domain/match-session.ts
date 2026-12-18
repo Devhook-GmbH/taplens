@@ -15,6 +15,11 @@ export type MatchObservation =
       readonly format?: Format;
       /** Games per match (1, 3, 5…), when the client says; otherwise `winsNeeded` from the deps. */
       readonly bestOf?: number;
+      /**
+       * The client's number of this game (its match score), when known: games the session never saw
+       * open (a game 1 conceded before its first turn) are skipped, never renumbered (ADR-0053).
+       */
+      readonly number?: number;
     }
   | { readonly type: 'opponent-card-seen'; readonly name: string }
   /** The match format, from the client (protocol) or the deck size (format-detection.ts). */
@@ -106,7 +111,12 @@ export class MatchSession {
   observe(observation: MatchObservation): SessionEvent | null {
     switch (observation.type) {
       case 'game-started':
-        return this.startGame(observation.onThePlay, observation.format, observation.bestOf);
+        return this.startGame(
+          observation.onThePlay,
+          observation.format,
+          observation.bestOf,
+          observation.number,
+        );
       case 'opponent-card-seen':
         this.recordCard(observation.name);
         return null;
@@ -135,6 +145,7 @@ export class MatchSession {
     onThePlay: boolean,
     format: Format | undefined,
     bestOf: number | undefined,
+    clientNumber?: number,
   ): SessionEvent | null {
     if (!this.match) {
       if (bestOf !== undefined && Number.isInteger(bestOf) && bestOf >= 1 && bestOf <= MAX_GAMES)
@@ -154,9 +165,16 @@ export class MatchSession {
       if (deck) this.recordDeck(deck);
     }
     const games = this.match.games;
+    const last = games.at(-1);
+    // The client's game already open (opened from a state, then its start event): the same game, whose
+    // start event tells who plays first.
+    if (this.gameOpen && last && clientNumber !== undefined && last.number >= clientNumber) {
+      last.onThePlay = onThePlay;
+      return null;
+    }
     // A new game while the previous one never ended: keep it, unfinished (no result).
-    if (games.length >= MAX_GAMES) return this.finish();
-    const number = games.length + 1;
+    const number = Math.max(clientNumber ?? 0, (last?.number ?? 0) + 1);
+    if (games.length >= MAX_GAMES || number > MAX_GAMES) return this.finish();
     const plan = this.pendingPlans.get(number);
     this.pendingPlans.delete(number);
     games.push({ number, onThePlay, opponentCardsSeen: [], ...(plan ? { sideboardPlan: plan } : {}) });

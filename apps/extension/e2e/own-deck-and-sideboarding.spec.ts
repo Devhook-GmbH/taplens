@@ -292,19 +292,33 @@ test.describe('own deck from the game client, Pauper classification, learnt side
     }
     await setTheme(popup, 'dark');
 
-    // The player answers the prompt in the page; game 2 runs on the sided list, with exact odds.
+    // The player answers the prompt in the page; game 2 runs on the sided list, with exact odds. Like the
+    // real client (ADR-0053), the page sends the answer on its MAIN socket, never on the game one.
+    const mainSent: string[] = [];
+    await context.routeWebSocket(/wss:\/\/endstep\.cc\/ws(\?.*)?$/, (main) => {
+      main.onMessage((message) => {
+        mainSent.push(String(message));
+      });
+    });
     await game.evaluate(
       (kept) =>
-        (window as unknown as { __game: WebSocket }).__game.send(
-          JSON.stringify({
-            type: 'GAME_ACTION',
-            payload: { matchId: 'm', type: 'SIDEBOARD_SUBMIT', orderedCards: kept },
-          }),
-        ),
+        new Promise<void>((resolve) => {
+          const main = new WebSocket('wss://endstep.cc/ws?mv=1');
+          main.addEventListener('open', () => {
+            main.send(
+              JSON.stringify({
+                type: 'GAME_ACTION',
+                payload: { matchId: 'm', type: 'SIDEBOARD_SUBMIT', orderedCards: kept, promptVersion: 1 },
+              }),
+            );
+            resolve();
+          });
+        }),
       KEPT,
     );
-    await expect.poll(() => submitted.length).toBe(1); // the page's frame reached the server untouched
-    expect(JSON.parse(submitted[0] ?? '{}')).toMatchObject({ payload: { type: 'SIDEBOARD_SUBMIT' } });
+    await expect.poll(() => mainSent.length).toBe(1); // the page's frame reached the server untouched
+    expect(JSON.parse(mainSent[0] ?? '{}')).toMatchObject({ payload: { type: 'SIDEBOARD_SUBMIT' } });
+    expect(submitted).toEqual([]); // nothing on the game socket
     await send(ws, gameStart(2, [1, 0]));
     await expect(myDeck.getByRole('listitem').filter({ hasText: 'Pyroblast' })).toContainText('2/2', {
       timeout: 10_000,

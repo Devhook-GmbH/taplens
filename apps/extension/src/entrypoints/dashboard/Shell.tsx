@@ -1,4 +1,4 @@
-import type { Locale } from '@taplens/shared/i18n';
+import { interpolate, type Locale } from '@taplens/shared/i18n';
 import { LensIcon, PublisherMark } from '@taplens/ui';
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
 import type { ExtensionMessages } from '../../locales';
@@ -7,6 +7,12 @@ type Strings = ExtensionMessages['dashboard'];
 
 export const VIEWS = ['overview', 'matches', 'decks', 'sideboard', 'settings'] as const;
 export type View = (typeof VIEWS)[number];
+
+/** A newer version held back by the browser, and this install's store listing (ADR-0052). */
+export interface AvailableUpdate {
+  readonly version: string;
+  readonly url: string;
+}
 
 /** Product and publisher links (validated env, composed in main.tsx). */
 export interface About {
@@ -71,12 +77,14 @@ const SidebarContent = ({
   s,
   view,
   about,
+  update,
   locale,
   onNavigate,
 }: {
   s: Strings;
   view: View;
   about: About;
+  update: AvailableUpdate | undefined;
   locale: Locale;
   onNavigate: (view: View) => void;
 }) => {
@@ -84,7 +92,7 @@ const SidebarContent = ({
   const privacyUrl = `${about.siteUrl}${locale === 'en' ? '' : `/${locale}`}/privacy`;
   return (
     <>
-      <div className="flex items-center gap-2.5 px-5 pt-5 pb-6">
+      <div className={cx('flex items-center gap-2.5 px-5 pt-5', update ? 'pb-2' : 'pb-6')}>
         {/* The logo leads to the public site: news, changelog and guides (the name keeps "TapLens"). */}
         <a
           href={about.siteUrl}
@@ -104,6 +112,25 @@ const SidebarContent = ({
           v{about.version}
         </span>
       </div>
+      {update && (
+        // Only while a newer version waits: one quiet line under the logo, to the store listing.
+        // Existing utilities only: the pages stylesheet is at its per-file budget.
+        <p className="px-5 pb-3">
+          <a
+            href={update.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={cx(
+              'inline-flex min-h-6 items-center gap-2 rounded-full text-xs text-lens-300 underline-offset-2 hover:underline',
+              ring,
+            )}
+          >
+            <span aria-hidden="true" className="size-1.5 rounded-full bg-lens-400" />
+            {interpolate(s.updateAvailable, { version: update.version })}
+            <span className="sr-only"> {s.newTab}</span>
+          </a>
+        </p>
+      )}
       <nav aria-label={s.navLabel} className="px-3">
         <ul className="space-y-1">
           {VIEWS.map((v) => (
@@ -163,6 +190,7 @@ export const Shell = ({
   view,
   onNavigate,
   about,
+  update,
   locale,
   title,
   subtitle,
@@ -174,6 +202,7 @@ export const Shell = ({
   view: View;
   onNavigate: (view: View) => void;
   about: About;
+  update?: AvailableUpdate | undefined;
   locale: Locale;
   title: string;
   subtitle: string;
@@ -204,7 +233,14 @@ export const Shell = ({
         {s.skipToContent}
       </a>
       <aside className="sticky top-0 hidden h-dvh flex-col overflow-y-auto border-r border-ink-50/8 bg-ink-900 md:flex">
-        <SidebarContent s={s} view={view} about={about} locale={locale} onNavigate={onNavigate} />
+        <SidebarContent
+          s={s}
+          view={view}
+          about={about}
+          update={update}
+          locale={locale}
+          onNavigate={onNavigate}
+        />
       </aside>
 
       <div className="flex min-w-0 flex-col">
@@ -282,6 +318,7 @@ export const Shell = ({
             s={s}
             view={view}
             about={about}
+            update={update}
             locale={locale}
             onNavigate={(v) => {
               closeDrawer();

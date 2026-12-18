@@ -25,7 +25,7 @@ import { type DecksApi, DecksPanel } from './DecksPanel';
 import { FilterBar, formatLabel } from './FilterBar';
 import { type GuidesApi, GuidesPanel } from './GuidesPanel';
 import { type MatchesApi, MatchesView } from './MatchesView';
-import { type About, Shell, VIEWS, type View } from './Shell';
+import { type About, type AvailableUpdate, Shell, VIEWS, type View } from './Shell';
 import { ThemePicker } from './ThemePicker';
 import { WinRateBars, type WinRateRow } from './WinRateBars';
 
@@ -76,6 +76,7 @@ export const Dashboard = ({
   theme: themePort,
   account,
   build,
+  update,
 }: {
   api: DashboardApi;
   language: LanguagePreference;
@@ -100,6 +101,11 @@ export const Dashboard = ({
     reloadExtension: () => void;
     reloadPage: () => void;
   };
+  /**
+   * A newer version the browser holds back while TapLens is busy, with this install's store listing
+   * (ADR-0052); composed in main.tsx for Chromium store installs only. Without it, no indicator.
+   */
+  update?: AvailableUpdate | undefined;
 }) => {
   const { locale, preference, setPreference } = useLocale(language, languages);
   const { theme, setTheme } = useDocumentTheme(themePort);
@@ -482,6 +488,7 @@ export const Dashboard = ({
       view={view}
       onNavigate={navigate}
       about={about}
+      update={update}
       locale={locale}
       title={title}
       subtitle={subtitle}

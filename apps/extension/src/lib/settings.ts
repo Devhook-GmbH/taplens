@@ -40,6 +40,15 @@ export const telemetryOptIn = storage.defineItem<boolean>('local:telemetry.optIn
  */
 export const localePreference = storage.defineItem<string>('local:ui.locale.v1', { fallback: 'auto' });
 
+/**
+ * Version number of a store update the browser downloaded but holds back while TapLens is busy
+ * (`runtime.onUpdateAvailable`, ADR-0052). Untrusted on read (`availableUpdate`): shown only while it
+ * is ahead of the running version, so it goes stale on its own once the update installs.
+ */
+export const pendingUpdateVersion = storage.defineItem<unknown>('local:update.available.v1', {
+  fallback: null,
+});
+
 /** The deck the player is playing (id of a stored deck, '' = none). Read by the background on save. */
 export const activeDeckId = storage.defineItem<string>('local:deck.active.v1', { fallback: '' });
 

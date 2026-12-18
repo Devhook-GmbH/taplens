@@ -68,6 +68,7 @@ export const PublicGameMessageSchema = z.discriminatedUnion('kind', [
     gameNumber: Count,
     gamesPerMatch: Count,
     winsBySeat: z.array(Count).check(z.minLength(1), z.maxLength(8)),
+    gamesPlayed: z.optional(Count),
     isMatchOver: z.boolean(),
     active: z.boolean(),
     turnNumber: z.nullable(z.int().check(z.minimum(0), z.maximum(999))),
