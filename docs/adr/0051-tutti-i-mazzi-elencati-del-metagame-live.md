@@ -2,7 +2,8 @@
 
 **Stato:** accettata · 2026-12-17 (implementata: `packages/shared/src/metagame/endstep-metagame.ts`,
 `apps/extension/src/lib/metagame/endstep-metagame-sync.ts`). Estende ADR-0048 (che lo faceva solo per
-Duel Commander) e ADR-0049.
+Duel Commander) e ADR-0049. Corretta da ADR-0054: Standard e Pioneer hanno mazzi, nelle partite
+libere (`population=casual`).
 
 **Contesto.** Nella dashboard (Sideboard → "Modifica un piano") il menu "Archetipo avversario" mostra
 gli archetipi del formato del mazzo scelto (ADR-0036). Per i formati da 60 carte tenevamo solo i primi

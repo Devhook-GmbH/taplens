@@ -195,14 +195,19 @@ export const API_CONTRACT = {
  * its data is rebuilt, used as the change marker. The window is the last 30 days
  * (`provenance.window.preset`); archetype lists are paged (`page`, `pageSize` ≤ 50, `total`;
  * verified 2026-12-17: 477 Duel Commander decks, 212 Pauper).
+ * Two populations (`population=rated|casual`, any other value is a 400; verified 2026-12-18): the
+ * default is `rated`, which a format without rated play (`hasRatedPlay: false`: Standard, Pioneer)
+ * leaves empty. Rated + casual = the format's `registrations`; a deck keeps its slug in both, and each
+ * page says its own population (`provenance.population`) and total (`totals.registrations`).
  */
+export type MetagamePopulation = 'rated' | 'casual';
 export const METAGAME_API = {
   formats: `${ENDSTEP_ORIGIN}/api/metagame/v1/formats`,
   pageSize: 50,
-  archetypes: (formatId: string, page = 1) =>
-    `${ENDSTEP_ORIGIN}/api/metagame/v1/${encodeURIComponent(formatId)}/decks?pageSize=50&page=${page}`,
-  cards: (formatId: string, slug: string) =>
-    `${ENDSTEP_ORIGIN}/api/metagame/v1/${encodeURIComponent(formatId)}/decks/${encodeURIComponent(slug)}/cards?pageSize=50`,
+  archetypes: (formatId: string, page: number, population: MetagamePopulation) =>
+    `${ENDSTEP_ORIGIN}/api/metagame/v1/${encodeURIComponent(formatId)}/decks?pageSize=50&page=${page}&population=${population}`,
+  cards: (formatId: string, slug: string, population: MetagamePopulation) =>
+    `${ENDSTEP_ORIGIN}/api/metagame/v1/${encodeURIComponent(formatId)}/decks/${encodeURIComponent(slug)}/cards?pageSize=50&population=${population}`,
   /** Requests per window always left to the client itself (the player may be on the site). */
   reserve: 150,
 } as const;

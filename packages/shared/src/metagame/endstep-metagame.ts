@@ -1,5 +1,6 @@
 import * as z from 'zod/mini';
 import { MAX_COMMAND_ZONE_CARDS } from '../domain/command-zone.ts';
+import type { MetagamePopulation } from '../endstep/contract.ts';
 import type { FormatName } from '../schemas/formats.ts';
 import { cardKey, isBasicLand } from './card-key.ts';
 import {
@@ -24,11 +25,13 @@ import { normalizeFormatName } from './format-detection.ts';
  */
 export const LIVE_ARCHETYPES_PER_FORMAT = 40;
 /**
- * Every deck the client lists for a format is kept (ADR-0048, ADR-0051): past the first
+ * Every deck the client lists for a format is kept (ADR-0048, ADR-0051, ADR-0054): past the first
  * `LIVE_ARCHETYPES_PER_FORMAT`, by its commander(s) in a Commander format, else by its key cards, so
- * every deck of the last 30 days can be named and picked; one list page per 50 decks.
+ * every deck of the last 30 days can be named and picked; one list page per 50 decks and population.
+ * Not a cut: a ceiling against a runaway list, ~3.5 times the largest format (Duel Commander, 573
+ * decks rated + casual on 2026-12-18).
  */
-export const LIVE_LISTED_ARCHETYPES = 500;
+export const LIVE_LISTED_ARCHETYPES = MAX_CATALOGUE_ARCHETYPES_PER_FORMAT;
 /**
  * Weight of a commander-only signature: next to nothing, so such a deck is never guessed from cards
  * (a commander is also a playable card elsewhere); once the opponent's commander is seen it is the
@@ -63,6 +66,8 @@ export const LiveFormatsSchema = z.looseObject({
       formatId: z.string().check(z.minLength(1), z.maxLength(40)),
       derivationVersion: z.optional(z.nullable(z.number())),
       registrations: z.optional(z.nullable(Num)),
+      /** A hint only (which populations to read): any odd value reads both. */
+      hasRatedPlay: z.optional(z.unknown()),
     }),
   ),
 });
@@ -71,7 +76,11 @@ export const LiveFormatsSchema = z.looseObject({
 const LiveArchetypeItemSchema = z.looseObject({
   slug: z.string().check(z.minLength(1), z.maxLength(120)),
   name: z.string().check(z.minLength(1), z.maxLength(120)),
-  share: z.optional(z.nullable(z.looseObject({ rate: z.optional(z.nullable(Num)) }))),
+  share: z.optional(
+    z.nullable(
+      z.looseObject({ rate: z.optional(z.nullable(Num)), registrations: z.optional(z.nullable(Num)) }),
+    ),
+  ),
   /** The cards the client names the deck by: in a Commander format, its commander(s). */
   keyCards: z.optional(z.nullable(z.array(z.unknown()))),
 });
@@ -97,7 +106,13 @@ export interface LiveFormat {
   /** Changes whenever the client rebuilds the format's data; null when not sent. */
   readonly derivationVersion: number | null;
   readonly registrations: number;
+  /** False: the client has no rated play for it (only its `casual` population has decks). */
+  readonly hasRatedPlay: boolean | null;
 }
+
+/** The populations whose decks make up a format's last 30 days (ADR-0054). */
+export const livePopulations = (format: Pick<LiveFormat, 'hasRatedPlay'>): readonly MetagamePopulation[] =>
+  format.hasRatedPlay === false ? ['casual'] : ['rated', 'casual'];
 
 /**
  * Formats with data, ours only, most played first. Duel Commander is our `commander` (the only
@@ -113,6 +128,7 @@ export const liveFormats = (raw: unknown): LiveFormat[] => {
       format: normalizeFormatName(f.formatId),
       derivationVersion: typeof f.derivationVersion === 'number' ? f.derivationVersion : null,
       registrations: f.registrations ?? 0,
+      hasRatedPlay: typeof f.hasRatedPlay === 'boolean' ? f.hasRatedPlay : null,
     }))
     .filter((f): f is LiveFormat => f.format !== null && f.format !== 'other' && f.registrations > 0)
     .sort((a, b) => b.registrations - a.registrations)
@@ -126,6 +142,8 @@ export interface LiveArchetypeRef {
   readonly share: number;
   /** The cards the client names the deck by (valid names only); absent or empty = none. */
   readonly keyCards?: readonly string[];
+  /** The population the deck has the most registrations in: its card list is read there. */
+  readonly population?: MetagamePopulation;
 }
 
 const MAX_KEY_CARDS = 4;
@@ -139,26 +157,59 @@ export const livePageSize = (raw: unknown): number => itemsOf(raw, 'decks').leng
 
 /**
  * The format's archetypes by share, the first `limit`, from one page of the client's list or several
- * (a slug listed twice across pages counts once).
+ * (a slug listed twice on a population's pages counts once). Pages of both populations (rated and
+ * casual, ADR-0054) are merged into one last-30-days list: a deck's share is its registrations in
+ * both over the format's registrations in both, and it keeps the population it is most played in.
+ * Without registration counts (an older response), the larger rate stands for the share.
  */
 export const liveArchetypes = (
   raw: unknown,
   limit: number = LIVE_ARCHETYPES_PER_FORMAT,
 ): LiveArchetypeRef[] => {
-  const slugs = new Set<string>();
-  const pages = Array.isArray(raw) ? raw : [raw];
-  return valid(
-    LiveArchetypeItemSchema,
-    pages.flatMap((page) => itemsOf(page, 'decks')),
-  )
-    .filter((a) => !slugs.has(a.slug) && Boolean(slugs.add(a.slug)))
-    .map((a) => ({
-      slug: a.slug,
-      name: a.name.trim(),
-      share: Math.min(1, a.share?.rate ?? 0),
-      keyCards: keyCardsOf(a.keyCards),
-    }))
-    .filter((a) => a.name.length > 0)
+  // NaN = unknown: it spreads to every sum it enters, and an unknown share falls back to the rate.
+  const totals: Partial<Record<MetagamePopulation, number>> = {};
+  const seen = new Set<string>();
+  const decks = new Map<string, LiveArchetypeRef & { n: number; top: number; rate: number }>();
+  for (const page of Array.isArray(raw) ? raw : [raw]) {
+    const meta = page as {
+      provenance?: { population?: unknown };
+      totals?: { registrations?: unknown };
+    } | null;
+    const population: MetagamePopulation = meta?.provenance?.population === 'casual' ? 'casual' : 'rated';
+    const total = meta?.totals?.registrations;
+    totals[population] = typeof total === 'number' && total >= 0 ? total : (totals[population] ?? Number.NaN);
+    for (const a of valid(LiveArchetypeItemSchema, itemsOf(page, 'decks'))) {
+      const name = a.name.trim();
+      if (name.length === 0 || seen.has(`${population} ${a.slug}`)) continue;
+      seen.add(`${population} ${a.slug}`);
+      const rate = Math.min(1, a.share?.rate ?? 0);
+      const own = a.share?.registrations ?? rate * (totals[population] as number);
+      const weight = Number.isNaN(own) ? rate : own;
+      const deck = decks.get(a.slug);
+      if (!deck)
+        decks.set(a.slug, {
+          slug: a.slug,
+          name,
+          share: rate,
+          keyCards: keyCardsOf(a.keyCards),
+          population,
+          n: own,
+          top: weight,
+          rate,
+        });
+      else {
+        deck.n += own;
+        deck.rate = Math.max(deck.rate, rate);
+        if (weight > deck.top) Object.assign(deck, { top: weight, population });
+      }
+    }
+  }
+  const grand = Object.values(totals).reduce((sum, t) => sum + t, 0);
+  return [...decks.values()]
+    .map(({ n, top: _top, rate, ...ref }) => {
+      const share = n / grand;
+      return { ...ref, share: Number.isFinite(share) ? Math.min(1, share) : rate };
+    })
     .sort((a, b) => b.share - a.share)
     .slice(0, Math.max(0, limit));
 };

@@ -12,11 +12,12 @@ import { LEGALITY_MAX } from './legality.ts';
  */
 export const CATALOGUE_SCHEMA_VERSION = 1 as const;
 /**
- * 500: a Commander format of the client's live metagame lists every deck by its commander(s)
- * (ADR-0048, ~480 in Duel Commander on 2026-12-17); every other format keeps far fewer. The catalogue
- * published on our site stays well under 80 per format while a supported extension checks 80.
+ * 2000: a Commander format of the client's live metagame lists every deck by its commander(s)
+ * (ADR-0048; Duel Commander, rated + casual, 573 on 2026-12-18, ADR-0054); every other format keeps
+ * far fewer. A ceiling against runaway data, not a cut. The catalogue published on our site stays
+ * well under 80 per format while a supported extension checks 80 (0.5.0 and older check 500).
  */
-export const MAX_CATALOGUE_ARCHETYPES_PER_FORMAT = 500;
+export const MAX_CATALOGUE_ARCHETYPES_PER_FORMAT = 2_000;
 /** Cards of one signature at most. */
 export const MAX_SIGNATURE_CARDS = 60;
 export const MAX_CATALOGUE_LEGALITY_ENTRIES = 6_000;

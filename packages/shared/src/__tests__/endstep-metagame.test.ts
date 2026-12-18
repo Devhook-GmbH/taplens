@@ -11,6 +11,7 @@ import {
   liveArchetypes,
   liveFormats,
   livePageSize,
+  livePopulations,
   liveSignature,
   toCatalogueArchetypes,
   withLiveFormats,
@@ -24,6 +25,7 @@ const formats = {
     { formatId: 'Pauper', derivationVersion: 68, hasRatedPlay: true, registrations: 577670 },
     { formatId: 'Premodern', derivationVersion: 76, registrations: 166125 },
     { formatId: 'duel-commander', derivationVersion: 78, registrations: 119912 },
+    { formatId: 'Standard', derivationVersion: 73, hasRatedPlay: false, registrations: 13751 },
     { formatId: 'canadian-highlander', derivationVersion: 72, registrations: 10686 },
     { formatId: 'Historic', derivationVersion: 1, registrations: 0 },
     { formatId: 'pauper', derivationVersion: 1, registrations: 5 },
@@ -54,9 +56,34 @@ const cards = (list: Array<[string, number | null]>) => ({
 describe('liveFormats', () => {
   it('keeps our formats with data, most played first; Duel Commander is commander', () => {
     expect(liveFormats(formats)).toEqual([
-      { formatId: 'Pauper', format: 'pauper', derivationVersion: 68, registrations: 577670 },
-      { formatId: 'Premodern', format: 'premodern', derivationVersion: 76, registrations: 166125 },
-      { formatId: 'duel-commander', format: 'commander', derivationVersion: 78, registrations: 119912 },
+      {
+        formatId: 'Pauper',
+        format: 'pauper',
+        derivationVersion: 68,
+        registrations: 577670,
+        hasRatedPlay: true,
+      },
+      {
+        formatId: 'Premodern',
+        format: 'premodern',
+        derivationVersion: 76,
+        registrations: 166125,
+        hasRatedPlay: null,
+      },
+      {
+        formatId: 'duel-commander',
+        format: 'commander',
+        derivationVersion: 78,
+        registrations: 119912,
+        hasRatedPlay: null,
+      },
+      {
+        formatId: 'Standard',
+        format: 'standard',
+        derivationVersion: 73,
+        registrations: 13751,
+        hasRatedPlay: false,
+      },
     ]);
   });
 
@@ -64,8 +91,25 @@ describe('liveFormats', () => {
     expect(liveFormats(null)).toEqual([]);
     expect(liveFormats({ formats: 'nope' })).toEqual([]);
     expect(liveFormats({ formats: [{ formatId: 'Modern', registrations: 3 }] })).toEqual([
-      { formatId: 'Modern', format: 'modern', derivationVersion: null, registrations: 3 },
+      { formatId: 'Modern', format: 'modern', derivationVersion: null, registrations: 3, hasRatedPlay: null },
     ]);
+    expect(liveFormats({ formats: [{ formatId: 'Modern', registrations: 3, hasRatedPlay: 'yes' }] })).toEqual(
+      [
+        {
+          formatId: 'Modern',
+          format: 'modern',
+          derivationVersion: null,
+          registrations: 3,
+          hasRatedPlay: null,
+        },
+      ],
+    );
+  });
+
+  it('reads rated and casual play, casual alone where the client has no rated play (ADR-0054)', () => {
+    expect(livePopulations({ hasRatedPlay: true })).toEqual(['rated', 'casual']);
+    expect(livePopulations({ hasRatedPlay: null })).toEqual(['rated', 'casual']);
+    expect(livePopulations({ hasRatedPlay: false })).toEqual(['casual']);
   });
 });
 
@@ -107,6 +151,87 @@ describe('liveArchetypes', () => {
     expect(new Set(refs.map((r) => r.slug)).size).toBe(99);
     expect(liveArchetypes([page(0, 50), page(50, 100)], 60)).toHaveLength(60);
     expect(liveArchetypes(page(0, 5), -1)).toEqual([]);
+  });
+});
+
+describe('liveArchetypes — rated and casual play merged (ADR-0054)', () => {
+  /** A list page as the client sends it on 2026-12-18: its population and total, then the decks. */
+  const page = (
+    population: string | null,
+    total: number | null,
+    decks: Array<[slug: string, registrations: number | null, rate?: number]>,
+  ) => ({
+    provenance: population === null ? {} : { population },
+    totals: total === null ? null : { registrations: total },
+    decks: {
+      items: decks.map(([slug, registrations, rate]) => ({
+        slug,
+        name: slug.toUpperCase(),
+        share: {
+          rate: rate ?? (registrations === null || total === null ? 0 : registrations / (total || 1)),
+          ...(registrations === null ? {} : { registrations }),
+        },
+        keyCards: ['Key'],
+      })),
+    },
+  });
+
+  it('one deck list for the whole format: shares over both populations, each deck in its main one', () => {
+    const refs = liveArchetypes([
+      page('rated', 1000, [
+        ['a', 600],
+        ['b', 300],
+        ['r', 100],
+      ]),
+      page('casual', 1000, [
+        ['b', 700],
+        ['a', 200],
+        ['c', 100],
+      ]),
+    ]);
+    expect(refs.map((r) => [r.slug, r.share, r.population])).toEqual([
+      ['b', 0.5, 'casual'],
+      ['a', 0.4, 'rated'],
+      ['r', 0.05, 'rated'], // listed in rated play only
+      ['c', 0.05, 'casual'], // listed in casual play only
+    ]);
+  });
+
+  it('a format with casual play only (Standard, Pioneer) gets its decks from it', () => {
+    const refs = liveArchetypes([
+      page('casual', 13_753, [
+        ['azorius-momo', 2000],
+        ['mono-red', 1000],
+      ]),
+    ]);
+    expect(refs.map((r) => [r.slug, r.population])).toEqual([
+      ['azorius-momo', 'casual'],
+      ['mono-red', 'casual'],
+    ]);
+    expect(refs[0]?.share).toBeCloseTo(2000 / 13_753, 6);
+  });
+
+  it('counts a deck once per population when pages shift, and falls back to rates without totals', () => {
+    const shifted = liveArchetypes([
+      page('rated', 100, [['a', 50]]),
+      page('rated', 100, [['a', 50]]), // the same deck again on the next page
+      page('casual', 100, [['a', 10]]),
+    ]);
+    expect(shifted.map((r) => r.share)).toEqual([0.3]);
+    // Registrations missing: derived from rate × total.
+    expect(liveArchetypes([page('rated', 200, [['a', null, 0.5]])])[0]?.share).toBe(0.5);
+    // An older response (no population, no totals): the larger rate stands for the share.
+    const old = liveArchetypes([
+      page(null, null, [['a', null, 0.2]]),
+      page('casual', null, [['a', null, 0.4]]),
+    ]);
+    expect(old.map((r) => [r.share, r.population])).toEqual([[0.4, 'casual']]);
+    // One population with a total, the other without: rates, never a share over the wrong total.
+    expect(
+      liveArchetypes([page('rated', 100, [['a', 50]]), page('casual', null, [['a', null, 0.1]])])[0]?.share,
+    ).toBe(0.5);
+    // Junk population names read as the default (rated).
+    expect(liveArchetypes([page('everyone', 10, [['a', 5]])])[0]?.population).toBe('rated');
   });
 });
 

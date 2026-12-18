@@ -21,12 +21,12 @@ import {
 const catalogue: MetagameCatalogue = MetagameCatalogueSchema.parse(seed);
 const T0 = Date.UTC(2026, 11, 15, 12);
 
-const formatsBody = (premodern = 76) => ({
+const formatsBody = (premodern = 76, only?: readonly string[]) => ({
   formats: [
     { formatId: 'Premodern', derivationVersion: premodern, registrations: 166125 },
     { formatId: 'Pauper', derivationVersion: 68, registrations: 577670 },
     { formatId: 'Modern', derivationVersion: 75, registrations: 158261 },
-  ],
+  ].filter((f) => !only || only.includes(f.formatId)),
 });
 const ARCH: Record<string, Array<[string, string[]]>> = {
   Premodern: [
@@ -47,10 +47,15 @@ const title = (slug: string) =>
     .map((w) => (w.length <= 2 ? w.toUpperCase() : w[0]?.toUpperCase() + w.slice(1)))
     .join(' ');
 
-/** A fake of the client's public API: routes by URL, counts requests, optional overrides. */
+/**
+ * A fake of the client's public API: routes by URL, counts requests, optional overrides. Decks are
+ * listed in the rated population (pages of 50); the casual one is empty unless `casual` lists some.
+ */
 const api = (
   options: {
     premodern?: number;
+    only?: readonly string[];
+    casual?: Record<string, Array<[string, string[]]>>;
     remaining?: (n: number) => number;
     status?: (url: string) => number;
     throwOn?: (url: string) => boolean;
@@ -67,18 +72,18 @@ const api = (
     const headers = { 'x-ratelimit-remaining': String(options.remaining?.(urls.length) ?? 290) };
     let body: unknown = {};
     const m = /metagame\/v1\/([^/]+)\/decks(?:\/([^/?]+)\/cards)?/.exec(url);
-    if (url.endsWith('/formats')) body = formatsBody(options.premodern);
+    const lists = url.includes('population=casual') ? (options.casual ?? {}) : ARCH;
+    const page = Number(/[?&]page=(\d+)/.exec(url)?.[1] ?? 1);
+    if (url.endsWith('/formats')) body = formatsBody(options.premodern, options.only);
     else if (m?.[2]) {
-      const [, cards = []] = ARCH[decodeURIComponent(m[1] ?? '')]?.find(([slug]) => slug === m[2]) ?? [];
+      const [, cards = []] = lists[decodeURIComponent(m[1] ?? '')]?.find(([slug]) => slug === m[2]) ?? [];
       body = { cards: { items: cards.map((name) => ({ name, playRate: { rate: 0.9 } })) } };
     } else if (m) {
       body = {
         decks: {
-          items: (ARCH[decodeURIComponent(m[1] ?? '')] ?? []).map(([slug], i) => ({
-            slug,
-            name: title(slug),
-            share: { rate: 0.3 - i / 1000 },
-          })),
+          items: (lists[decodeURIComponent(m[1] ?? '')] ?? [])
+            .map(([slug], i) => ({ slug, name: title(slug), share: { rate: 0.3 - i / 1000 } }))
+            .slice((page - 1) * 50, page * 50),
         },
       };
     }
@@ -86,6 +91,8 @@ const api = (
   });
   return { fetch: fetch as unknown as typeof globalThis.fetch, urls, inits };
 };
+
+const casual = (url: string) => url.includes('population=casual');
 
 const memory = (initial: unknown = null) => {
   let value = initial;
@@ -112,7 +119,12 @@ describe('EndstepMetagameSync', () => {
     });
     expect(await sync.refresh()).toEqual({ status: 'done', updated: ['premodern', 'pauper'], pending: 0 });
     expect(urls[1]).toContain('/Premodern/decks?'); // the player's format before the most played one
-    expect(urls).toHaveLength(1 + 2 * (1 + 3) + 1); // Modern: no archetypes in this fake
+    // Per format: a rated and a casual list page (ADR-0054), then 3 card lists; Modern: no archetypes.
+    expect(urls).toHaveLength(1 + 2 * (2 + 3) + 2);
+    expect(urls.filter((u) => u.includes('/decks?')).every((u) => /population=(rated|casual)/.test(u))).toBe(
+      true,
+    );
+    expect(urls.filter((u) => u.includes('/cards')).every((u) => u.includes('population=rated'))).toBe(true);
     expect(inits.every((i) => i.credentials === 'omit' && i.referrerPolicy === 'no-referrer')).toBe(true);
 
     const merged = await sync.apply(catalogue);
@@ -120,6 +132,63 @@ describe('EndstepMetagameSync', () => {
     expect(merged.formats.pauper?.[0]?.id).toBe('pauper-dimir-control');
     expect(merged.formats.modern).toEqual(catalogue.formats.modern);
     expect(await sync.apply(catalogue)).toBe(merged); // memoised while nothing changes
+  });
+
+  it('reads Standard and Pioneer from casual play, the only play they have on the client (ADR-0054)', async () => {
+    const original = { ...ARCH };
+    onTestFinished(() => {
+      for (const key of Object.keys(ARCH)) delete ARCH[key];
+      Object.assign(ARCH, original);
+    });
+    const standard: Array<[string, string[]]> = [
+      ['azorius-momo-1', ['Sage of the Skies', 'Momo, Friendly Flier', 'Stormchaser Talent']],
+      ['mono-red-2', ['Monastery Swiftspear', 'Burst Lightning', 'Heartfire Hero']],
+      ['golgari-3', ['Mosswood Dreadknight', 'Cut Down', 'Llanowar Elves']],
+    ];
+    const urls: string[] = [];
+    const base = api({ casual: { Standard: standard } });
+    const fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      urls.push(String(input));
+      return String(input).endsWith('/formats')
+        ? new Response(
+            JSON.stringify({
+              formats: [
+                { formatId: 'Standard', derivationVersion: 73, hasRatedPlay: false, registrations: 13751 },
+              ],
+            }),
+            { status: 200, headers: { 'x-ratelimit-remaining': '290' } },
+          )
+        : base.fetch(input, init);
+    }) as typeof globalThis.fetch;
+    const sync = new EndstepMetagameSync({ storage: memory(), fetch, now: () => T0 });
+    expect(await sync.refresh()).toEqual({ status: 'done', updated: ['standard'], pending: 0 });
+    // No rated page asked for: the client has none for Standard.
+    expect(urls.filter((u) => u.includes('/decks?'))).toEqual([expect.stringContaining('population=casual')]);
+    expect(urls.filter((u) => u.includes('/cards')).every((u) => u.includes('population=casual'))).toBe(true);
+    const merged = await sync.apply(catalogue);
+    expect(merged.formats.standard?.map((a) => a.name)).toEqual(['Azorius Momo', 'Mono Red', 'Golgari']);
+    expect(merged.formats.standard?.[1]?.signature.map((c) => c.name)).toContain('Heartfire Hero');
+  });
+
+  it('merges rated and casual play: decks of either, each card list from its main population', async () => {
+    const original = { ...ARCH };
+    onTestFinished(() => {
+      for (const key of Object.keys(ARCH)) delete ARCH[key];
+      Object.assign(ARCH, original);
+    });
+    // Pauper: two decks rated, one more listed in casual play only.
+    const { fetch, urls } = api({
+      only: ['Pauper'],
+      casual: { Pauper: [['spy-combo-9', ['Balustrade Spy', 'Lotleth Giant', 'Land Grant']]] },
+    });
+    const storage = memory();
+    const sync = new EndstepMetagameSync({ storage, fetch, now: () => T0 });
+    expect(await sync.refresh()).toEqual({ status: 'done', updated: ['pauper'], pending: 0 });
+    const names = (await sync.apply(catalogue)).formats.pauper?.map((a) => a.name) ?? [];
+    expect(names).toEqual(expect.arrayContaining(['Dimir Control', 'Affinity', 'Red Madness', 'Spy Combo']));
+    expect(urls.find((u) => u.includes('/spy-combo-9/cards'))).toContain('population=casual');
+    expect(urls.find((u) => u.includes('/affinity-5/cards'))).toContain('population=rated');
+    expect(storage.value?.formats.pauper?.revision).toBe(LIVE_REVISION);
   });
 
   it('runs at most once an hour and re-reads only changed or old formats', async () => {
@@ -155,9 +224,10 @@ describe('EndstepMetagameSync', () => {
   it('stops after MAX_PAUSES when the window never refills, keeps what it read, and waits the hour', async () => {
     const storage = memory();
     const sleep = vi.fn(async (_ms: number) => undefined);
-    const { fetch, urls } = api({ remaining: () => 100 });
+    const { fetch, urls } = api({ remaining: () => 100, only: ['Premodern', 'Pauper'] });
     const sync = new EndstepMetagameSync({ storage, fetch, now: () => T0, sleep });
-    // The small fake needs 10 requests: every one of them pauses, none past MAX_PAUSES.
+    // Two formats need 11 requests: every one of them pauses, none past MAX_PAUSES.
+    expect(1 + 2 * (2 + 3)).toBeLessThanOrEqual(MAX_PAUSES);
     expect(await sync.refresh()).toMatchObject({ status: 'done' });
     expect(sleep).toHaveBeenCalledTimes(urls.length);
 
@@ -269,8 +339,13 @@ describe('EndstepMetagameSync', () => {
       'Historic',
       'Timeless',
       'Alchemy',
+      'duel-commander',
+      'Brawl',
+      'Penny',
+      'Limited',
     ];
-    const many = Array.from({ length: 40 }, (_, i) => [`a${i}-${i}`, ['X', 'Y', 'Z']] as [string, string[]]);
+    // 50 decks: per format a full rated page, an empty second one, an empty casual page, 40 card lists.
+    const many = Array.from({ length: 50 }, (_, i) => [`a${i}-${i}`, ['X', 'Y', 'Z']] as [string, string[]]);
     const original = { ...ARCH };
     onTestFinished(() => {
       for (const key of Object.keys(ARCH)) delete ARCH[key];
@@ -293,10 +368,12 @@ describe('EndstepMetagameSync', () => {
         : base.fetch(input, init)) as typeof globalThis.fetch;
     const storage = memory();
     const result = await new EndstepMetagameSync({ storage, fetch, now: () => T0 }).refresh();
-    // 1 + 10 × (1 + 40) = 411 > MAX_REQUESTS: nine formats now, the tenth at the next run.
+    const perFormat = 3 + LIVE_ARCHETYPES_PER_FORMAT;
+    const fits = Math.floor((MAX_REQUESTS - 1) / perFormat);
+    expect(fits).toBeLessThan(ids.length); // 1 + 14 × 43 = 603 > MAX_REQUESTS
     expect(base.urls.length + 1).toBeLessThanOrEqual(MAX_REQUESTS);
-    expect(result).toMatchObject({ status: 'done', pending: 1 });
-    expect(result.status === 'done' && result.updated).toHaveLength(9);
+    expect(result).toMatchObject({ status: 'done', pending: ids.length - fits });
+    expect(result.status === 'done' && result.updated).toHaveLength(fits);
     // The rest waits for the next run, an hour later at the soonest (the privacy policy's promise).
     const soon = new EndstepMetagameSync({ storage, fetch, now: () => T0 + RUN_INTERVAL_MS - 1 });
     expect(await soon.refresh()).toEqual({ status: 'skipped' });
@@ -467,15 +544,18 @@ describe('EndstepMetagameSync — Duel Commander decks named by their commander 
             }
           : {
               decks: {
-                items: Array.from({ length: Math.max(0, Math.min(50, total - (page - 1) * 50)) }, (_, i) => {
-                  const n = (page - 1) * 50 + i;
-                  return {
-                    slug: `p-${n}`,
-                    name: `Pauper ${n}`,
-                    share: { rate: 0.5 / (n + 1) },
-                    keyCards: [`Key ${n}`, 'Island'],
-                  };
-                }),
+                items: Array.from(
+                  { length: casual(url) ? 0 : Math.max(0, Math.min(50, total - (page - 1) * 50)) },
+                  (_, i) => {
+                    const n = (page - 1) * 50 + i;
+                    return {
+                      slug: `p-${n}`,
+                      name: `Pauper ${n}`,
+                      share: { rate: 0.5 / (n + 1) },
+                      keyCards: [`Key ${n}`, 'Island'],
+                    };
+                  },
+                ),
               },
             };
       return new Response(JSON.stringify(body), { status: 200, headers: { 'x-ratelimit-remaining': '290' } });
@@ -487,7 +567,7 @@ describe('EndstepMetagameSync — Duel Commander decks named by their commander 
       now: () => T0,
     });
     expect(await sync.refresh()).toEqual({ status: 'done', updated: ['pauper'], pending: 0 });
-    expect(urls.filter((u) => u.includes('/decks?'))).toHaveLength(3);
+    expect(urls.filter((u) => u.includes('/decks?'))).toHaveLength(3 + 1); // + the empty casual page
     expect(urls.filter((u) => u.includes('/cards'))).toHaveLength(LIVE_ARCHETYPES_PER_FORMAT);
     const list = (await sync.apply(catalogue)).formats.pauper ?? [];
     expect(list).toHaveLength(total);
@@ -519,15 +599,18 @@ describe('EndstepMetagameSync — Duel Commander decks named by their commander 
             }
           : {
               decks: {
-                items: Array.from({ length: Math.max(0, Math.min(50, total - (page - 1) * 50)) }, (_, i) => {
-                  const n = (page - 1) * 50 + i;
-                  return {
-                    slug: `c-${n}`,
-                    name: `Commander ${n}`,
-                    share: { rate: 0.5 / (n + 1) },
-                    keyCards: [`Leader ${n}`],
-                  };
-                }),
+                items: Array.from(
+                  { length: casual(url) ? 0 : Math.max(0, Math.min(50, total - (page - 1) * 50)) },
+                  (_, i) => {
+                    const n = (page - 1) * 50 + i;
+                    return {
+                      slug: `c-${n}`,
+                      name: `Commander ${n}`,
+                      share: { rate: 0.5 / (n + 1) },
+                      keyCards: [`Leader ${n}`],
+                    };
+                  },
+                ),
               },
             };
       return new Response(JSON.stringify(body), { status: 200, headers: { 'x-ratelimit-remaining': '290' } });
@@ -539,10 +622,11 @@ describe('EndstepMetagameSync — Duel Commander decks named by their commander 
       now: () => T0,
     });
     expect(await sync.refresh()).toEqual({ status: 'done', updated: ['commander'], pending: 0 });
-    // formats + 3 list pages (50, 50, 20: the short one is the last) + 40 card lists.
-    expect(urls.filter((u) => u.includes('/decks?'))).toHaveLength(3);
+    // formats + 3 rated list pages (50, 50, 20: the short one is the last) + 1 empty casual page
+    // + 40 card lists.
+    expect(urls.filter((u) => u.includes('/decks?'))).toHaveLength(3 + 1);
     expect(urls.filter((u) => u.includes('/cards'))).toHaveLength(LIVE_ARCHETYPES_PER_FORMAT);
-    expect(urls).toHaveLength(1 + 3 + LIVE_ARCHETYPES_PER_FORMAT);
+    expect(urls).toHaveLength(1 + 3 + 1 + LIVE_ARCHETYPES_PER_FORMAT);
 
     const merged = await sync.apply(catalogue);
     expect(MetagameCatalogueSchema.safeParse(merged).success).toBe(true); // the dashboard validates it

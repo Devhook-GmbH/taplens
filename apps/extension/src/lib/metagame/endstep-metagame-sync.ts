@@ -8,6 +8,7 @@ import {
   liveArchetypes,
   liveFormats,
   livePageSize,
+  livePopulations,
   liveSignature,
   toCatalogueArchetypes,
   withLiveFormats,
@@ -27,16 +28,21 @@ import * as z from 'zod/mini';
  *   rate-limit window (300 a minute, refilled continuously) has fewer than `METAGAME_API.reserve` left,
  *   the run pauses `PAUSE_MS` and goes on, never taking what it leaves the page; after `MAX_PAUSES`, or
  *   on a 429/503, it stops and goes on at the next run.
- * - Card lists for the first `LIVE_ARCHETYPES_PER_FORMAT` archetypes of a format; every other deck the
- *   client lists is kept by its commander(s) or key cards, one page of 50 per request (ADR-0051).
+ * - Every deck of the last 30 days, rated and casual play merged (ADR-0054: Standard and Pioneer have
+ *   casual play only), one page of 50 per request. Card lists for the first
+ *   `LIVE_ARCHETYPES_PER_FORMAT` archetypes of a format, each from the population it is most played
+ *   in; every other deck is kept by its commander(s) or key cards (ADR-0051).
  * - Anonymous: no cookies (`credentials: 'omit'`), no referrer, nothing about the player is sent.
  * - Fail-safe: responses are validated; a format is replaced only by a usable list, never cleared.
  *   Any failure keeps the last good copy, and without one the catalogue alone is used. Never throws.
  */
 export const RUN_INTERVAL_MS = 60 * 60 * 1000;
 export const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
-/** Every format the client publishes in one run: ~260 requests on 2026-12-17 (ADR-0049). */
-export const MAX_REQUESTS = 400;
+/**
+ * Every format the client publishes in one run: ~260 requests on 2026-12-17 (ADR-0049), ~390 with
+ * both populations, Standard and Pioneer on 2026-12-18 (ADR-0054).
+ */
+export const MAX_REQUESTS = 600;
 /** The client's window refills ~5 requests a second: a short pause, well under a worker's idle stop. */
 export const PAUSE_MS = 10_000;
 /** Pauses per run at most (~2 minutes): past them the client is busier than its window says. */
@@ -45,14 +51,15 @@ export const MAX_PAUSES = 12;
  * How a format's archetypes are built; an entry read by an older revision is read once more.
  * 2 = basic lands in signatures, every Commander deck by its commander(s) (ADR-0048).
  * 3 = every listed deck of every format, past the first 40 by its key cards (ADR-0051).
+ * 4 = rated and casual play merged, Standard and Pioneer included (ADR-0054).
  */
-export const LIVE_REVISION = 3;
+export const LIVE_REVISION = 4;
 /** Card lists of one run that may fail (timeout, 5xx) and be skipped before the run backs off. */
 export const MAX_MISSES = 3;
 const CONCURRENCY = 2;
 /** The client builds an uncached list on demand (4–8 s seen); a worker is stopped past 30 s. */
 const TIMEOUT_MS = 25_000;
-/** List pages read per format at most (`LIVE_LISTED_ARCHETYPES` decks). */
+/** List pages read per format and population at most (`LIVE_LISTED_ARCHETYPES` decks): a ceiling. */
 const MAX_PAGES = Math.ceil(LIVE_LISTED_ARCHETYPES / METAGAME_API.pageSize);
 
 const EntrySchema = z.strictObject({
@@ -206,17 +213,24 @@ export class EndstepMetagameSync {
     for (; index < stale.length; index++) {
       const format = stale[index] as LiveFormat;
       const pages: unknown[] = [];
-      for (let page = 1; page <= MAX_PAGES && budget > 0; page++) {
-        pages.push(await this.get(METAGAME_API.archetypes(format.formatId, page)));
-        budget--;
-        if (livePageSize(pages[pages.length - 1]) < METAGAME_API.pageSize) break; // the last page
-      }
+      for (const population of livePopulations(format))
+        for (let page = 1; page <= MAX_PAGES && budget > 0; page++) {
+          const body = await this.get(METAGAME_API.archetypes(format.formatId, page, population));
+          // The population asked for is the page's, whatever its body says (or leaves out).
+          pages.push(
+            body !== null && typeof body === 'object' ? { ...body, provenance: { population } } : body,
+          );
+          budget--;
+          if (livePageSize(pages[pages.length - 1]) < METAGAME_API.pageSize) break; // the last page
+        }
       const refs = liveArchetypes(pages, LIVE_LISTED_ARCHETYPES);
       const listed = refs.slice(0, LIVE_ARCHETYPES_PER_FORMAT);
       if (listed.length > budget) break; // not enough left for this format: next run
       const withCards = await this.pool(listed, async (ref) => ({
         ...ref,
-        signature: liveSignature(await this.get(METAGAME_API.cards(format.formatId, ref.slug), true)),
+        signature: liveSignature(
+          await this.get(METAGAME_API.cards(format.formatId, ref.slug, ref.population ?? 'rated'), true),
+        ),
       }));
       budget -= listed.length;
       // Past the ones read in full, a deck is known by its commander(s) or key cards alone.
