@@ -10,9 +10,13 @@ import { ACCOUNT_SYNC, BUILD_ID, env } from '../../lib/env';
 import { browserLanguages, type LanguagePreference } from '../../lib/i18n';
 import { sendMessage } from '../../lib/messaging';
 import { useCatalogueArchetypes } from '../../lib/metagame/use-archetypes';
-import { localePreference, themePreference } from '../../lib/settings';
+import { isFirefox } from '../../lib/platform';
+import { localePreference, pendingUpdateVersion, themePreference } from '../../lib/settings';
+import { storeListingUrl } from '../../lib/update/available-update';
+import { useAvailableUpdate } from '../../lib/update/use-available-update';
 import { AccountSection } from '../popup/AccountSection';
 import { Dashboard, type DashboardApi } from './Dashboard';
+import type { AvailableUpdate } from './Shell';
 
 /** Extension page: app shell with history, charts, decks, sideboard guides and settings. Data only via the background. */
 const api: DashboardApi = {
@@ -50,6 +54,12 @@ const about = {
   companyUrl: env.WXT_COMPANY_URL,
 };
 
+/**
+ * A held-back store update (ADR-0052): only Chromium installs from a known store get a listing, and
+ * so the indicator. Firefox builds drop all of it at build time (no listener there, see background).
+ */
+const listingUrl = isFirefox ? null : storeListingUrl(browser.runtime.getManifest(), browser.runtime.id);
+
 /** Optional account (ADR-0017): a build-time constant, so builds with the flag off drop the panel. */
 const account = ACCOUNT_SYNC
   ? (locale: Locale, title: string) => (
@@ -62,6 +72,14 @@ const account = ACCOUNT_SYNC
     )
   : undefined;
 
+const usePendingUpdate = (): AvailableUpdate | undefined => {
+  const version = useAvailableUpdate(pendingUpdateVersion, about.version);
+  return listingUrl && version ? { version, url: listingUrl } : undefined;
+};
+const noUpdate = (): undefined => undefined;
+/** A build-time choice, the same on every render (rules of hooks hold). */
+const useUpdate = listingUrl ? usePendingUpdate : noUpdate;
+
 const Page = () => (
   <Dashboard
     api={api}
@@ -72,6 +90,7 @@ const Page = () => (
     build={build}
     theme={themePreference}
     {...(account ? { account } : {})}
+    update={useUpdate()}
   />
 );
 

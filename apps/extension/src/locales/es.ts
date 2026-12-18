@@ -208,6 +208,7 @@ export const es: ExtensionMessages = {
     linkWebsite: 'Web de TapLens',
     linkPrivacy: 'Política de privacidad',
     newTab: '(se abre en una pestaña nueva)',
+    updateAvailable: 'Actualización disponible: v{version}',
     theme: 'Tema',
     themeLight: 'Claro',
     themeDark: 'Oscuro',

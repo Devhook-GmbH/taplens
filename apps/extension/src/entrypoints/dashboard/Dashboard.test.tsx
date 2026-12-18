@@ -66,9 +66,23 @@ const themePort = (
   };
 };
 
+const LISTING = 'https://store.example.test/detail/taplens';
+
 const setup = (
   matches: Match[] = [match(1), match(2, { result: 'loss', format: 'modern', deckId: undefined as never })],
-  { failFirstLoad = false, view = '', theme = themePort(), lang = language } = {},
+  {
+    failFirstLoad = false,
+    view = '',
+    theme = themePort(),
+    lang = language,
+    update,
+  }: {
+    failFirstLoad?: boolean;
+    view?: string;
+    theme?: ReturnType<typeof themePort>;
+    lang?: LanguagePreference;
+    update?: { version: string; url: string };
+  } = {},
 ) => {
   if (view) history.replaceState(null, '', `#${view}`);
   let failNext = failFirstLoad;
@@ -132,6 +146,7 @@ const setup = (
       languages={['en-US']}
       about={about}
       theme={theme}
+      {...(update ? { update } : {})}
       archetypes={[
         { id: 'pauper-affinity', name: 'Affinity', format: 'pauper', signature: [] },
         { id: 'pauper-dimir-terror', name: 'Dimir Terror', format: 'pauper', signature: [] },
@@ -239,6 +254,23 @@ describe('<Dashboard /> app shell', () => {
       expect(link).toHaveAttribute('target', '_blank');
       expect(link).toHaveAttribute('rel', 'noopener noreferrer');
     }
+  });
+
+  it('links a held-back newer version to the store listing, quietly, in a new tab', async () => {
+    setup(undefined, { update: { version: '0.4.0', url: LISTING } });
+    const link = (
+      await screen.findAllByRole('link', { name: /Update available: v0\.4\.0/ })
+    )[0] as HTMLElement;
+    expect(link).toHaveAttribute('href', LISTING);
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(link).toHaveAccessibleName('Update available: v0.4.0 (opens in a new tab)');
+  });
+
+  it('shows no update indicator while up to date', async () => {
+    setup();
+    await screen.findByRole('heading', { level: 1, name: 'Overview' });
+    expect(screen.queryByRole('link', { name: /Update available/ })).toBeNull();
   });
 
   it('offers Dark / Light / Endstep / System in Settings, persists the choice and restores it', async () => {
