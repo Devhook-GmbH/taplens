@@ -1,4 +1,4 @@
-/** Minimal shape of `browser.permissions` used here (Firefox built-in data consent, FF ≥ 140). */
+/** Minimal shape of `browser.permissions` used here (Firefox built-in data consent, FF ≥ 142). */
 export interface PermissionsApi {
   contains(permissions: { data_collection: string[] }): Promise<boolean>;
   request?(permissions: { data_collection: string[] }): Promise<boolean>;

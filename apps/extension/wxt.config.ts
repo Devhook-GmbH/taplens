@@ -33,8 +33,13 @@ import { accountMessages } from './src/locales/account';
 // over every file. Never preload .env here: it would beat the mode's files, so a local production
 // build could not leave the local dev site.
 
-/** Firefox ≥ 140 (desktop): built-in data-consent API (`data_collection_permissions`). */
-const FIREFOX_MIN_VERSION = '140.0';
+/**
+ * Firefox ≥ 142: built-in data-consent API (`data_collection_permissions`). Desktop has it since 140,
+ * Android since 142; without `gecko_android` the AMO linter checks Android against this value too, so
+ * 140 warns (KEY_FIREFOX_ANDROID_UNSUPPORTED_BY_MIN_VERSION). 140/141 are out of support (ESR 140 ended
+ * 2026-09-29; ESR 153 follows).
+ */
+const FIREFOX_MIN_VERSION = '142.0';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 /** Offline seed of the metagame catalogue (ADR-0019), shipped as data (meta/archetypes.json), not JS. */

@@ -62,6 +62,9 @@
       },
       "a11y": {
         "preset": "recommended"
+      },
+      "security": {
+        "noDangerouslySetInnerHtml": "error"
       }
     }
   },

@@ -41,3 +41,11 @@ dependency needs an install script to build the add-on.
 - `src/entrypoints/background.ts` handles local storage (IndexedDB) and the only network calls:
   opt-in anonymous statistics and bug reports the user chooses to send.
 - The add-on runs no remote code and uses no `eval` or `new Function`.
+
+## Linter warnings
+
+`UNSAFE_VAR_ASSIGNMENT` (innerHTML) in the overlay bundle (`content-scripts/endstep.js` and the
+shared chunk used by the popup and dashboard) comes from React DOM (`react-dom`, see the lockfile).
+It is React's handling of the `dangerouslySetInnerHTML` prop. TapLens never uses that prop (the
+repository's lint gate rejects it), so this code path never runs. The add-on's own code does not
+assign `innerHTML` anywhere: it renders text through React only.
