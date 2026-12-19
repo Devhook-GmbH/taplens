@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -81,6 +82,98 @@ describe('backup.sh', () => {
     // Guards print names and rules, never the value they rejected.
     expect(result.stderr).not.toContain('user:pw');
   });
+});
+
+// A stand-in Supabase CLI (SUPABASE_BIN): `db dump` writes minimal files, `db query` prints
+// FAKE_QUERY_OUTPUT. The first nightly run failed because the real CLI prints a bare JSON array while
+// the script read `.rows`; both shapes must work for the dump manifest and the GDPR watchdog.
+describe('backup.sh against the Supabase CLI query output', () => {
+  const fakeCli = `#!/usr/bin/env bash
+set -eu
+if [[ "\${1:-}" == "--version" ]]; then echo "fake 0.0.0"; exit 0; fi
+if [[ "$1 $2" == "db query" ]]; then printf '%s\\n' "$FAKE_QUERY_OUTPUT"; exit 0; fi
+out="" data=0 prev=""
+for a in "$@"; do
+  [[ "$prev" == "-f" ]] && out=$a
+  [[ "$a" == "--data-only" ]] && data=1
+  prev=$a
+done
+if ((data)); then
+  printf 'COPY "public"."update_hash_key" ("k") FROM stdin;\\nk\\n\\\\.\\nCOPY "auth"."users" ("id") FROM stdin;\\n1\\n2\\n\\\\.\\n' >"$out"
+else
+  echo 'CREATE TABLE "public"."t" ();' >"$out"
+fi
+`;
+  const withCli = (test: (dir: string, bin: string) => void) => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'taplens-backup-test-'));
+    try {
+      const bin = path.join(dir, 'supabase');
+      writeFileSync(bin, fakeCli);
+      chmodSync(bin, 0o755);
+      test(dir, bin);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+  const shapes = {
+    'a bare array (Supabase CLI 3.x)': (rows: object[]) => JSON.stringify(rows, null, 2),
+    'a {rows} envelope': (rows: object[]) => JSON.stringify({ rows }, null, 2),
+  };
+  const checks = (failing = -1) =>
+    Array.from({ length: 9 }, (_, i) => ({
+      check_name: `check ${i}`,
+      ok: i !== failing,
+      detail: i === failing ? '3 row(s) past retention' : 'ok',
+    }));
+
+  it.each(Object.entries(shapes))('writes the dump manifest when the query prints %s', (_shape, print) =>
+    withCli((dir, bin) => {
+      const result = run(['dump', path.join(dir, 'out')], {
+        SUPABASE_BIN: bin,
+        GITHUB_SHA: 'abc123',
+        FAKE_QUERY_OUTPUT: print([{ version: '20261218120000' }]),
+      });
+      expect(result.stderr).not.toContain('::error');
+      expect(result.status).toBe(0);
+      const manifest = JSON.parse(readFileSync(path.join(dir, 'out/manifest.json'), 'utf8'));
+      expect(manifest).toMatchObject({
+        lastMigration: '20261218120000',
+        commit: 'abc123',
+        rows: { 'public.update_hash_key': 1, 'auth.users': 2 },
+      });
+    }),
+  );
+
+  it.each(Object.entries(shapes))('passes the GDPR watchdog when the query prints %s', (_shape, print) =>
+    withCli((_dir, bin) => {
+      const result = run(['retention-check'], { SUPABASE_BIN: bin, FAKE_QUERY_OUTPUT: print(checks()) });
+      expect(result.status).toBe(0);
+      expect(result.stdout).toContain('retention ok');
+    }),
+  );
+
+  it('fails the GDPR watchdog on a failing check, and on a query that drifted to fewer rows', () =>
+    withCli((_dir, bin) => {
+      const failing = run(['retention-check'], {
+        SUPABASE_BIN: bin,
+        FAKE_QUERY_OUTPUT: JSON.stringify(checks(4)),
+      });
+      expect(failing.status).toBe(1);
+      expect(failing.stdout).toContain('FAIL  check 4: 3 row(s) past retention');
+      expect(failing.stderr).toContain('retention check failed');
+      const drifted = run(['retention-check'], {
+        SUPABASE_BIN: bin,
+        FAKE_QUERY_OUTPUT: JSON.stringify(checks().slice(1)),
+      });
+      expect(drifted.status).toBe(1);
+    }));
+
+  it('refuses query output of any other shape', () =>
+    withCli((_dir, bin) => {
+      const result = run(['retention-check'], { SUPABASE_BIN: bin, FAKE_QUERY_OUTPUT: '{"error":"x"}' });
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain('retention query failed');
+    }));
 });
 
 describe('backup.yml', () => {

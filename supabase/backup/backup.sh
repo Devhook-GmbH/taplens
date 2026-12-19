@@ -53,6 +53,14 @@ supabase_cli() {
   "${SUPABASE_BIN:-supabase}" "${args[@]}"
 }
 
+# Read-only query → JSON array of row objects. The CLI prints a bare array (3.x); a {"rows": […]}
+# envelope is accepted too, so a CLI bump cannot silently break the dump or the GDPR watchdog.
+query_rows() {
+  supabase_cli db query --read-only --output-format json "$@" |
+    jq -c 'if type == "array" then . elif type == "object" and (.rows | type) == "array" then .rows
+      else error("unexpected db query output") end'
+}
+
 # Rows per table IN the dump (COPY text format: one line per row, `\.` ends a table), for the tables
 # COUNT_SQL counts after a restore. Read from the file, not the live database: rows inserted after the
 # pg_dump snapshot must not fail the restore check. JSON object {"schema.table": rows}.
@@ -81,9 +89,8 @@ cmd_dump() {
   local counts migration
   counts=$(dump_counts "$dir/data.sql") || die "row counts unavailable"
   jq -e 'has("public.update_hash_key") and has("auth.users")' >/dev/null <<<"$counts" || die "data.sql is missing tables"
-  migration=$(supabase_cli db query --read-only --output-format json \
-    'select max(version) as version from supabase_migrations.schema_migrations' | jq -er '.rows[0].version') ||
-    die "migration version unavailable"
+  migration=$(query_rows 'select max(version) as version from supabase_migrations.schema_migrations' |
+    jq -er '.[0].version') || die "migration version unavailable"
   jq -n --arg created "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg migration "$migration" \
     --arg commit "${GITHUB_SHA:-$(git rev-parse HEAD 2>/dev/null || echo unknown)}" \
     --argjson counts "$counts" \
@@ -184,15 +191,15 @@ cmd_upload() {
 cmd_retention_check() {
   local sql result
   sql="$(dirname "${BASH_SOURCE[0]}")/retention-check.sql"
-  result=$(supabase_cli db query --read-only --output-format json -f "$sql") || die "retention query failed"
+  result=$(query_rows -f "$sql") || die "retention query failed"
   local report
-  report=$(jq -r '.rows[] | "\(if .ok then "ok  " else "FAIL" end)  \(.check_name): \(.detail)"' <<<"$result")
+  report=$(jq -r '.[] | "\(if .ok then "ok  " else "FAIL" end)  \(.check_name): \(.detail)"' <<<"$result")
   echo "$report"
   if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
     { echo '### GDPR retention (pg_cron purges)'; echo '```'; echo "$report"; echo '```'; } >>"$GITHUB_STEP_SUMMARY"
   fi
   # 4 jobs + 5 tables: fewer rows means the query itself drifted from the migrations.
-  jq -e '(.rows | length) == 9 and (.rows | all(.ok == true))' >/dev/null <<<"$result" ||
+  jq -e 'length == 9 and all(.ok == true)' >/dev/null <<<"$result" ||
     die "retention check failed: a purge job did not run or data is kept past its window"
   log "retention ok: every purge job succeeded in the last 26 h, nothing past its window"
 }
