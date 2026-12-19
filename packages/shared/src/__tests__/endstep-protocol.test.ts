@@ -309,8 +309,9 @@ describe('projectFrame (strict allow-list before the bridge)', () => {
         { kind: 'card-public', seat: '0', card: 'Mountain', revealed: true },
       ]);
       expect(ev({ type: 'CARD_REVEALED', cardId: 3, playerIndex: 'me' })).toEqual([]);
+      // The kept hand size is a number (deck deep dive, ADR-0058); a player name never crosses.
       expect(ev({ type: 'HAND_KEPT', playerIndex: '1', amount: 7, playerName: 'Someone' })).toEqual([
-        { kind: 'hand-kept', seat: '1' },
+        { kind: 'hand-kept', seat: '1', handSize: 7 },
       ]);
       expect(ev({ type: 'HAND_KEPT', playerIndex: 9 })).toEqual([]);
       expect(ev({ type: 'CARD_ZONE_CHANGE', toZone: 'Library', zoneOwnerIndex: 'x' })).toEqual([]);

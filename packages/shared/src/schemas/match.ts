@@ -11,6 +11,9 @@ export const SideboardPlanSchema = z.strictObject({
 });
 export type SideboardPlan = z.infer<typeof SideboardPlanSchema>;
 
+/** Largest opening hand (and mulligan count) a game can record. */
+export const MAX_OPENING_HAND = 20;
+
 export const GameSchema = z.strictObject({
   number: z.number().check(z.int(), z.gte(1), z.lte(5)),
   onThePlay: z.boolean(),
@@ -19,6 +22,19 @@ export const GameSchema = z.strictObject({
   sideboardPlan: z.optional(SideboardPlanSchema),
   /** The player's OWN cards seen in this game (most copies at once), for deck recognition. Local only. */
   ownCardsSeen: z.optional(z.array(CardEntrySchema).check(z.maxLength(250))),
+  /**
+   * The player's OWN opening hand as kept (after the London mulligan bottom), for the deck deep dive
+   * (ADR-0058). Absent = not observed (game joined late, older version). Local only.
+   */
+  openingHand: z.optional(z.array(CardEntrySchema).check(z.maxLength(MAX_OPENING_HAND))),
+  /** Mulligans the player took before keeping, as the game client counts them. Local only. */
+  mulligans: z.optional(z.number().check(z.int(), z.gte(0), z.lte(MAX_OPENING_HAND))),
+  /**
+   * The player's OWN cards that were in their hand from the opening hand on (drawn, or put into the
+   * hand), most copies at once; never a hand mulliganed away. Recorded only with `openingHand`.
+   * Local only.
+   */
+  ownCardsInHand: z.optional(z.array(CardEntrySchema).check(z.maxLength(250))),
 });
 export type Game = z.infer<typeof GameSchema>;
 

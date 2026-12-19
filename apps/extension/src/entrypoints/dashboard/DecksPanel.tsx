@@ -12,16 +12,15 @@ import {
   parseDecklist,
   playDrawSplit,
   type RevisionStats,
-  summarizePerformance,
 } from '@taplens/shared';
 import { interpolate } from '@taplens/shared/i18n';
 import { isOtherArchetype } from '@taplens/shared/other-archetype';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ExtensionMessages } from '../../locales';
+import { DeckDeepDive } from './DeckDeepDive';
 import { type DeckRow, deckFormats, deckRows, filterDeckRows, winRateTrend } from './deck-insights';
 import { downloadDeckPdf, type PdfLoader, type PdfPublisher } from './deck-pdf';
 import { type ShareCardLoader, SharePanel } from './SharePanel';
-import { WinRateBars } from './WinRateBars';
 import { WinRateTrend } from './WinRateTrend';
 
 type Strings = ExtensionMessages['dashboard'];
@@ -52,7 +51,6 @@ export const diffLabel = (revision: Pick<RevisionStats, 'added' | 'removed'>): s
 /** "5–0", or "5–1–1" with draws: the record as players share it. */
 const shortRecord = (r: { wins: number; losses: number; draws: number }) =>
   r.draws > 0 ? `${r.wins}–${r.losses}–${r.draws}` : `${r.wins}–${r.losses}`;
-const gamesOf = (r: { wins: number; losses: number; draws: number }) => r.wins + r.losses + r.draws;
 /** "devhook.it" from the configured publisher URL (the URL itself when it cannot be read). */
 const hostOf = (url: string) => {
   try {
@@ -205,7 +203,6 @@ const DeckDetail = ({
 
   const own = useMemo(() => matches.filter((m) => m.deckId === deck.id), [matches, deck.id]);
   const trend = useMemo(() => winRateTrend(own), [own]);
-  const summary = useMemo(() => summarizePerformance(own.filter((m) => m.result !== undefined)), [own]);
   const split = useMemo(() => playDrawSplit(own), [own]);
   const archetypeName = (id: string) =>
     id === 'unassigned'
@@ -357,7 +354,7 @@ const DeckDetail = ({
         )}
       </div>
 
-      <dl className="grid grid-cols-2 gap-3 @3xl:grid-cols-4">
+      <dl className="grid grid-cols-3 gap-3">
         {[
           [s.statMatches, String(row.played)],
           [s.statWinRate, percent(record.winRate)],
@@ -368,37 +365,11 @@ const DeckDetail = ({
             <dd className="mt-1 font-display text-2xl font-semibold tabular-nums text-ink-50">{value}</dd>
           </div>
         ))}
-        <div className={card}>
-          <dt className="text-xs tracking-wide text-ink-300 uppercase">{s.statPlayDraw}</dt>
-          <dd className="mt-1 font-display text-2xl font-semibold tabular-nums text-ink-50">
-            {percent(split.onThePlay.winRate)} <span className="text-ink-300">/</span>{' '}
-            {percent(split.onTheDraw.winRate)}
-          </dd>
-          <dd className="mt-1 text-xs text-ink-300">
-            {interpolate(s.playDrawGames, {
-              play: String(gamesOf(split.onThePlay)),
-              draw: String(gamesOf(split.onTheDraw)),
-            })}
-            {split.unrecorded > 0 && (
-              <> · {interpolate(s.playDrawUnrecorded, { n: String(split.unrecorded) })}</>
-            )}
-          </dd>
-        </div>
       </dl>
 
-      <div className="grid gap-4 @3xl:grid-cols-2">
-        <WinRateTrend s={s} points={trend} percent={percent} formatDate={formatDate} />
-        <WinRateBars
-          title={s.byArchetype}
-          strings={s}
-          percent={percent}
-          rows={[...summary.byOpponentArchetype].map(([key, rec]) => ({
-            key,
-            name: archetypeName(key),
-            record: rec,
-          }))}
-        />
-      </div>
+      <WinRateTrend s={s} points={trend} percent={percent} formatDate={formatDate} />
+
+      <DeckDeepDive s={s} deck={deck} matches={own} percent={percent} archetypeName={archetypeName} />
 
       <section aria-labelledby={`${nameId}-list`} className={`${card} space-y-3`}>
         <h3 id={`${nameId}-list`} className="font-display text-sm font-semibold text-ink-50">

@@ -73,6 +73,17 @@ import { gzipSize, kb, listFiles } from './fs-utils.ts';
  * 311 351 B Chrome, 55 B over 304 KB. The extra 3 KB is reserved on purpose for the live metagame
  * from rated and casual play and the "Other…" custom archetype, landing in the same push. No new
  * dependency.
+ * Extension JS total raised 308 → 315 KB and per-file cap 114 → 115 KB on 2026-12-19 (owner decision,
+ * ADR-0058, deck deep dive). Measured by this
+ * gate 313.8 KB Chrome / 313.6 KB Firefox (main: 307.2 / 307.0 KB). Where the +6.6 KB goes: the
+ * dashboard's deep dive (card table, matchups, play/draw and mulligan rows, Wilson/Newcombe stats) and
+ * its strings in five dictionaries (≈ 30 keys each); the in-game script +0.65 KB (116 766 B, 30 B over
+ * 114 KB) for the opening-hand / mulligan capture. Trimmed first: legacy play/draw tile and archetype
+ * bars removed from the deck view (and their strings), capture state cut to two fields reusing the
+ * tracker's helpers, the deep dive built only from utilities the sheet already had (dashboard CSS back
+ * to 9 212 B, under its unchanged 9 KB cap). Lazy per-language dictionaries would not help here: this
+ * gate sums every shipped file, and the five dictionaries are already shipped once (pages' chunk).
+ * 1.2 KB of the total is headroom for CI's env values. No new dependency.
  * Extension CSS raised on 2026-12-15 (owner decision): total 16 → 18 KB, per file 8 → 9 KB. Measured
  * 15.9 KB (two sheets of ~8.1 KB) with three themes; the overlay sheet now scans only its own sources
  * (≈ 5.9 KB), and the headroom keeps the dashboard sheet free to grow with the Settings view.
@@ -94,8 +105,8 @@ const extension = (target: 'chrome-mv3' | 'firefox-mv3'): FileBudget[] => [
     label: `extension ${target} JS`,
     root: `apps/extension/.output/${target}`,
     include: /\.js$/,
-    maxFile: 114 * KB,
-    maxTotal: 308 * KB,
+    maxFile: 115 * KB,
+    maxTotal: 315 * KB,
   },
   {
     label: `extension ${target} CSS`,

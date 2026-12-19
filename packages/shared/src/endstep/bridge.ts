@@ -36,11 +36,14 @@ export { BRIDGE_SOURCE, BRIDGE_VERSION };
 const Seat = z.string().check(z.regex(/^[0-7]$/));
 const Count = z.int().check(z.minimum(0), z.maximum(99));
 const CardId = z.int().check(z.minimum(0), z.maximum(1_000_000));
+/** An opening hand size or a mulligan count (protocol.ts MAX_HAND). */
+const HandCount = z.int().check(z.minimum(0), z.maximum(20));
 const CardName = z.string().check(z.trim(), z.minLength(1), z.maxLength(200));
 
 export const PublicGameMessageSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('game-started'), firstSeat: Seat }),
-  z.strictObject({ kind: z.literal('hand-kept'), seat: Seat }),
+  z.strictObject({ kind: z.literal('hand-kept'), seat: Seat, handSize: z.optional(HandCount) }),
+  z.strictObject({ kind: z.literal('hand-settled'), seat: Seat, handSize: HandCount, mulligans: HandCount }),
   z.strictObject({
     kind: z.literal('turn-began'),
     seat: Seat,

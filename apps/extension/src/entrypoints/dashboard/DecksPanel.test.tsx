@@ -157,9 +157,13 @@ describe('<DecksPanel /> deck detail (ADR-0037)', () => {
     expect(screen.getByText('Win rate', { selector: 'dt' }).nextSibling).toHaveTextContent('67%');
     expect(screen.getByText('From 100% to 67% over 3 matches.')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'From 100% to 67% over 3 matches.' })).toBeInTheDocument();
-    expect(
-      screen.getByRole('listitem', { name: /Boros Energy: 67% win rate over 3 matches/ }),
-    ).toBeInTheDocument();
+    // Matchups live in the deep dive (no duplicate archetype bars, no play/draw tile).
+    expect(screen.queryByText('On the play / on the draw', { selector: 'dt' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: s.tabMatchups }));
+    const boros = within(screen.getByRole('tabpanel', { name: s.tabMatchups })).getByRole('row', {
+      name: /Boros Energy/,
+    });
+    expect(within(boros).getAllByRole('cell')[1]).toHaveTextContent(/^67%/);
     const decklist = screen.getByRole('region', { name: 'Decklist' });
     expect(within(decklist).getByText('Main deck (4)')).toBeInTheDocument();
     expect(within(decklist).getByText('Sideboard (3)')).toBeInTheDocument();
@@ -248,7 +252,7 @@ describe('<DecksPanel /> deck detail (ADR-0037)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(s.pdfError);
   });
 
-  it('splits the win rate on the play and on the draw, game by game, and counts matches it cannot place', async () => {
+  it('splits the win rate on the play and on the draw, game by game, in the deep dive', async () => {
     const user = userEvent.setup();
     const game = (number: number, onThePlay: boolean, result?: 'win' | 'loss') => ({
       number,
@@ -264,19 +268,9 @@ describe('<DecksPanel /> deck detail (ADR-0037)', () => {
       ],
     });
     await user.click(deckCard('Burn'));
-    const value = screen.getByText('On the play / on the draw', { selector: 'dt' }).nextSibling;
-    expect(value).toHaveTextContent('50% / 33%');
-    expect(value?.nextSibling).toHaveTextContent(
-      '2 games on the play · 3 on the draw · 1 matches without game results',
-    );
-  });
-
-  it('shows dashes on the play and on the draw before any game result', async () => {
-    const user = userEvent.setup();
-    renderPanel();
-    await user.click(deckCard('Burn'));
-    const value = screen.getByText('On the play / on the draw', { selector: 'dt' }).nextSibling;
-    expect(value).toHaveTextContent('— / —');
+    const dive = screen.getByRole('region', { name: s.deepDive });
+    expect(within(dive).getByText(/^On the play: 50% win rate over 2 games/)).toBeInTheDocument();
+    expect(within(dive).getByText(/^On the draw: 33% win rate over 3 games/)).toBeInTheDocument();
   });
 
   it('shares the deck as an image: preview, download and copy, built from the deck and its record', async () => {

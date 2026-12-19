@@ -47,8 +47,21 @@ export interface OwnCard {
 export type PublicGameMessage =
   /** A game began; `firstSeat` plays first. */
   | { readonly kind: 'game-started'; readonly firstSeat: string }
-  /** A player kept their opening hand (cards put back after this go to the bottom of the library). */
-  | { readonly kind: 'hand-kept'; readonly seat: string }
+  /**
+   * A player kept their opening hand (cards put back after this go to the bottom of the library);
+   * `handSize` = the hand they keep once those are put back (the client's `amount`), when it says.
+   */
+  | { readonly kind: 'hand-kept'; readonly seat: string; readonly handSize?: number | undefined }
+  /**
+   * Every player's opening hand is settled (mulligans over): the hand size kept and the number of
+   * mulligans taken, as the client counts them. Numbers only.
+   */
+  | {
+      readonly kind: 'hand-settled';
+      readonly seat: string;
+      readonly handSize: number;
+      readonly mulligans: number;
+    }
   /** A turn began (used to open a game when attaching mid-game). */
   | { readonly kind: 'turn-began'; readonly seat: string; readonly turnNumber: number }
   /**
@@ -164,6 +177,8 @@ const SIDEBOARD_ANSWER = /"type"\s*:\s*"(?:SIDEBOARD_SUBMIT|DECLINE)"/;
 /** Longest outgoing frame looked at (a sideboard answer is a few hundred bytes). */
 const MAX_OUTGOING = 20_000;
 const SEAT = /^[0-7]$/;
+/** Largest opening hand / mulligan count accepted (a hand of 7, room for variants). */
+const MAX_HAND = 20;
 const MAX_NAME = 200;
 /** Bounds of the own-cards message (a 250-card deck at most, see DeckSchema). */
 export const MAX_OWN_CARDS = 250;
@@ -187,6 +202,9 @@ const isDict = (v: unknown): v is Dict => typeof v === 'object' && v !== null &&
 const seat = (v: unknown): string | null => (typeof v === 'string' && SEAT.test(v) ? v : null);
 const count = (v: unknown): number | null =>
   typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 99 ? v : null;
+/** A hand size or a mulligan count: an opening hand never holds more than a few cards. */
+const handCount = (v: unknown): number | null =>
+  typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= MAX_HAND ? v : null;
 const publicCard = (v: unknown): string | null => {
   if (typeof v !== 'string') return null;
   const name = v.trim();
@@ -347,7 +365,16 @@ const projectEvent = (e: Dict, memory: NonCardObjects): PublicGameMessage[] => {
     }
     case 'HAND_KEPT': {
       const s = seat(e.playerIndex);
-      return s ? [{ kind: 'hand-kept', seat: s }] : [];
+      const handSize = handCount(e.amount);
+      return s ? [{ kind: 'hand-kept', seat: s, ...(handSize === null ? {} : { handSize }) }] : [];
+    }
+    case 'HAND_SETTLED': {
+      const s = seat(e.playerIndex);
+      const handSize = handCount(e.amount);
+      const mulligans = handCount(e.mulligans);
+      return s && handSize !== null && mulligans !== null
+        ? [{ kind: 'hand-settled', seat: s, handSize, mulligans }]
+        : [];
     }
     case 'TURN_BEGAN': {
       const s = seat(e.playerIndex);

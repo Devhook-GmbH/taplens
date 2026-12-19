@@ -4,6 +4,7 @@ import { formatFromDeckSize } from '../metagame/format-detection.ts';
 import type { CardEntry } from '../schemas/card.ts';
 import type { FormatName } from '../schemas/formats.ts';
 import type { DeckLink, SideboardPlan } from '../schemas/match.ts';
+import { OpeningHandCapture } from './opening-hand.ts';
 import { type Decklist, type LibraryView, OwnLibraryTracker } from './own-library.ts';
 import type { PublicGameMessage } from './protocol.ts';
 
@@ -137,6 +138,8 @@ export class EndstepMatchTracker {
   private gamesPerMatch: number | undefined;
   private gameNumber = 1;
   private library = new OwnLibraryTracker();
+  /** The viewer's opening hand, mulligans and cards in hand this game (deck deep dive, ADR-0058). */
+  private hand = new OpeningHandCapture();
   /** Sticky until the viewer leaves the game screen: a spectated match is never recorded. */
   private spectating = false;
   private watched: { gameNumber: number; playing: boolean; seats: Map<string, string[]> } | null = null;
@@ -197,6 +200,7 @@ export class EndstepMatchTracker {
     const playing = this.session.gameInProgress;
     this.session.abandon();
     this.library = new OwnLibraryTracker();
+    this.hand = new OpeningHandCapture();
     this.forgetClientDeck();
     this.watched = playing ? { gameNumber: this.gameNumber, playing: true, seats: this.seenThisGame } : null;
     this.seenThisGame = new Map();
@@ -233,6 +237,7 @@ export class EndstepMatchTracker {
         // A game under way closes the sideboarding prompt: a DECLINE now is another choice's.
         this.prompt = null;
         this.library.enterGame(this.gameNumber, 0);
+        this.hand.enterGame(this.gameNumber, 0);
         this.seenThisGame = new Map();
         this.emit(
           this.session.observe({
@@ -248,15 +253,29 @@ export class EndstepMatchTracker {
         // A turn is played: sideboarding is over, even when the game's start event was missed.
         if (message.turnNumber >= 1) this.prompt = null;
         this.library.turnBegan();
+        this.hand.turnBegan();
         this.attachMidGame(message.turnNumber, message.seat, viewer);
+        this.flushHand();
         return;
       case 'hand-kept':
-        if (message.seat === viewer) this.library.handKept();
+        if (message.seat !== viewer) return;
+        this.library.handKept();
+        this.hand.kept(message.handSize);
+        this.flushHand();
+        return;
+      case 'hand-settled':
+        if (message.seat !== viewer) return;
+        this.hand.settled(message.handSize, message.mulligans);
+        this.flushHand();
         return;
       case 'own-cards':
         if (message.seat === viewer) {
           this.library.observe(message);
           this.observeOwnCards(message.cards, message.complete ? message.librarySize : null);
+          const inHand = this.hand.observe(message.cards);
+          this.flushHand();
+          if (inHand?.length)
+            this.session.observe({ type: 'own-cards-in-hand', cards: entries(countNames(inHand)) });
         }
         return;
       case 'match-format':
@@ -329,6 +348,7 @@ export class EndstepMatchTracker {
           if (previous.open && !this.session.gameInProgress) this.settled = previous.game;
         }
         this.library.enterGame(message.gameNumber, message.turnNumber);
+        this.hand.enterGame(message.gameNumber, message.turnNumber);
         if (
           message.active &&
           !message.isMatchOver &&
@@ -533,6 +553,18 @@ export class EndstepMatchTracker {
     const ids = games.get(game) ?? new Set<number>();
     if (id !== undefined && ids.size < MAX_COPIES) ids.add(id);
     this.copies.set(key, games.set(game, ids));
+  }
+
+  /**
+   * Hands the session what the opening-hand capture learnt, once a game is open to hold it (the
+   * hand may be locked before the game is: a page that missed GAME_STARTED opens it at turn 1).
+   * Repeats are harmless: the session keeps the first opening hand, a count set again is the same.
+   */
+  private flushHand(): void {
+    const { opening, mulligans } = this.hand;
+    if (!this.session.gameInProgress) return;
+    if (opening) this.session.observe({ type: 'opening-hand', cards: entries(countNames(opening)) });
+    if (mulligans !== null) this.session.observe({ type: 'mulligans', count: mulligans });
   }
 
   /**

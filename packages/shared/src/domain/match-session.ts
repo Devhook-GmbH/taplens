@@ -1,7 +1,14 @@
 import { cardKey } from '../metagame/card-key.ts';
 import type { CardEntry, Format } from '../schemas/card.ts';
 import { isFormat } from '../schemas/formats.ts';
-import type { DeckLink, GameResult, Match, SideboardPlan } from '../schemas/match.ts';
+import {
+  type DeckLink,
+  type Game,
+  type GameResult,
+  MAX_OPENING_HAND,
+  type Match,
+  type SideboardPlan,
+} from '../schemas/match.ts';
 
 /**
  * What the detector reports about the game client, already translated from the DOM. Only PUBLIC
@@ -29,6 +36,12 @@ export type MatchObservation =
    * recognition. Local only: never part of telemetry.
    */
   | { readonly type: 'own-cards'; readonly cards: readonly CardEntry[] }
+  /** The player's OWN opening hand as kept (after the mulligan bottom), for the deck deep dive. Local only. */
+  | { readonly type: 'opening-hand'; readonly cards: readonly CardEntry[] }
+  /** Mulligans the player took before keeping this game's hand (the client's count). */
+  | { readonly type: 'mulligans'; readonly count: number }
+  /** The player's OWN cards in hand since the opening hand (drawn or put there). Local only. */
+  | { readonly type: 'own-cards-in-hand'; readonly cards: readonly CardEntry[] }
   /**
    * The deck the player plays in this match, as the game client registered it and the background
    * reconciled it with the saved decks (ADR-0025); wins over recognition when the match is saved.
@@ -66,6 +79,22 @@ export type SessionEvent =
 const MAX_GAMES = 5;
 const MAX_CARDS_PER_GAME = 200;
 const MAX_OWN_CARDS = 250;
+
+/** Bounded merge of card entries: per name, the most copies seen at once (names trimmed, invalid dropped). */
+const mergeMostCopies = (
+  current: readonly CardEntry[] | undefined,
+  cards: readonly CardEntry[],
+  maxNames: number,
+): CardEntry[] => {
+  const seen = new Map((current ?? []).map((e) => [e.name, e.count]));
+  for (const { name, count } of cards) {
+    const clean = name.trim();
+    if (clean.length === 0 || clean.length > 200 || !Number.isInteger(count) || count < 1) continue;
+    if (!seen.has(clean) && seen.size >= maxNames) continue;
+    seen.set(clean, Math.min(Math.max(seen.get(clean) ?? 0, count), 250));
+  }
+  return [...seen].map(([name, count]) => ({ name, count }));
+};
 const SOURCE_RANK = { 'deck-size': 1, protocol: 2 } as const;
 
 /**
@@ -125,6 +154,15 @@ export class MatchSession {
         return null;
       case 'own-cards':
         this.recordOwnCards(observation.cards);
+        return null;
+      case 'opening-hand':
+        this.recordOpeningHand(observation.cards);
+        return null;
+      case 'mulligans':
+        this.recordMulligans(observation.count);
+        return null;
+      case 'own-cards-in-hand':
+        this.recordInHand(observation.cards);
         return null;
       case 'deck':
         this.recordDeck(observation);
@@ -238,16 +276,32 @@ export class MatchSession {
   }
 
   private recordOwnCards(cards: readonly CardEntry[]): void {
-    const game = this.gameOpen ? this.match?.games.at(-1) : undefined;
-    if (!game) return;
-    const seen = new Map((game.ownCardsSeen ?? []).map((e) => [e.name, e.count]));
-    for (const { name, count } of cards) {
-      const clean = name.trim();
-      if (clean.length === 0 || clean.length > 200 || !Number.isInteger(count) || count < 1) continue;
-      if (!seen.has(clean) && seen.size >= MAX_OWN_CARDS) continue;
-      seen.set(clean, Math.min(Math.max(seen.get(clean) ?? 0, count), 250));
-    }
-    game.ownCardsSeen = [...seen].map(([name, count]) => ({ name, count }));
+    const game = this.openGame();
+    if (game) game.ownCardsSeen = mergeMostCopies(game.ownCardsSeen, cards, MAX_OWN_CARDS);
+  }
+
+  /** Once per game: the first opening hand reported wins (a replayed state never rewrites it). */
+  private recordOpeningHand(cards: readonly CardEntry[]): void {
+    const game = this.openGame();
+    if (!game || game.openingHand) return;
+    const hand = mergeMostCopies(undefined, cards, MAX_OPENING_HAND);
+    game.openingHand = hand;
+    game.ownCardsInHand = mergeMostCopies(game.ownCardsInHand, hand, MAX_OWN_CARDS);
+  }
+
+  private recordMulligans(count: number): void {
+    const game = this.openGame();
+    if (game && Number.isInteger(count) && count >= 0 && count <= MAX_OPENING_HAND) game.mulligans = count;
+  }
+
+  /** Cards in hand count only for a game whose opening hand is known (else "not drawn" would lie). */
+  private recordInHand(cards: readonly CardEntry[]): void {
+    const game = this.openGame();
+    if (game?.openingHand) game.ownCardsInHand = mergeMostCopies(game.ownCardsInHand, cards, MAX_OWN_CARDS);
+  }
+
+  private openGame(): Game | undefined {
+    return this.gameOpen ? this.match?.games.at(-1) : undefined;
   }
 
   private endGame(result: GameResult): SessionEvent | null {
