@@ -12,6 +12,7 @@ import {
 import { interpolate, LOCALE_NAMES, LOCALE_TAGS, LOCALES, type Locale } from '@taplens/shared/i18n';
 import { isCustomArchetype, isOtherArchetype } from '@taplens/shared/other-archetype';
 import { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import type { BugReportApi } from '../../components/BugReport';
 import { DeckImportDialog } from '../../components/DeckImportDialog';
 import { Select } from '../../components/Select';
 import { TelemetrySwitch } from '../../components/TelemetrySwitch';
@@ -26,6 +27,7 @@ import { type CustomArchetypesApi, CustomArchetypesSection } from './CustomArche
 import { type DecksApi, DecksPanel } from './DecksPanel';
 import { FilterBar, formatLabel } from './FilterBar';
 import { type GuidesApi, GuidesPanel } from './GuidesPanel';
+import { useHeaderActions } from './HeaderActions';
 import { type MatchesApi, MatchesView } from './MatchesView';
 import { type About, type AvailableUpdate, Shell, VIEWS, type View } from './Shell';
 import { ThemePicker } from './ThemePicker';
@@ -84,6 +86,7 @@ export const Dashboard = ({
   account,
   build,
   update,
+  bugReport,
 }: {
   api: DashboardApi;
   language: LanguagePreference;
@@ -113,11 +116,18 @@ export const Dashboard = ({
    * (ADR-0052); composed in main.tsx for Chromium store installs only. Without it, no indicator.
    */
   update?: AvailableUpdate | undefined;
+  /**
+   * "Report a bug" in the header: the popup's report (snapshot, delivery, support fallback), composed
+   * in main.tsx. Without it, only the share action shows.
+   */
+  bugReport?: (locale: Locale) => BugReportApi;
 }) => {
   const { locale, preference, setPreference } = useLocale(language, languages);
   const { theme, setTheme } = useDocumentTheme(themePort);
   const s = extensionMessages[locale].dashboard;
   const popupStrings = extensionMessages[locale].popup;
+  const reportApi = useMemo(() => bugReport?.(locale), [bugReport, locale]);
+  const header = useHeaderActions({ s, popup: popupStrings, siteUrl: about.siteUrl, bugReport: reportApi });
   const tag = LOCALE_TAGS[locale];
   const percent = useMemo(() => {
     const f = new Intl.NumberFormat(tag, { style: 'percent', maximumFractionDigits: 0 });
@@ -523,6 +533,7 @@ export const Dashboard = ({
       subtitle={subtitle}
       status={status}
       headingRef={headingRef}
+      actions={header.actions}
     >
       {buildState === 'background-stale' || buildState === 'page-stale' ? (
         <div
@@ -541,6 +552,7 @@ export const Dashboard = ({
           </button>
         </div>
       ) : null}
+      {header.feedback}
       {content()}
       {importing && (
         <DeckImportDialog
@@ -556,6 +568,7 @@ export const Dashboard = ({
           onClose={() => setImporting(false)}
         />
       )}
+      {header.dialog}
     </Shell>
   );
 };

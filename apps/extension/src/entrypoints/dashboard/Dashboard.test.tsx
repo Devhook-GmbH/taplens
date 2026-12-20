@@ -2,6 +2,7 @@ import type { Deck, Match } from '@taplens/shared';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { BugReportApi } from '../../components/BugReport';
 import { pickOption } from '../../components/test-utils';
 import type { LanguagePreference } from '../../lib/i18n';
 import type { ThemePort } from '../../lib/theme';
@@ -77,6 +78,7 @@ const setup = (
     lang = language,
     update,
     custom,
+    bugReport,
   }: {
     failFirstLoad?: boolean;
     view?: string;
@@ -84,6 +86,7 @@ const setup = (
     lang?: LanguagePreference;
     update?: { version: string; url: string };
     custom?: Array<{ id: string; name: string; format: string }>;
+    bugReport?: BugReportApi;
   } = {},
 ) => {
   if (view) history.replaceState(null, '', `#${view}`);
@@ -173,6 +176,7 @@ const setup = (
       about={about}
       theme={theme}
       {...(update ? { update } : {})}
+      {...(bugReport ? { bugReport: () => bugReport } : {})}
       archetypes={[
         { id: 'pauper-affinity', name: 'Affinity', format: 'pauper', signature: [] },
         { id: 'pauper-dimir-terror', name: 'Dimir Terror', format: 'pauper', signature: [] },
@@ -623,5 +627,106 @@ describe('opponent deck names in Settings (ADR-0055)', () => {
   it('says how to add one when there is none', async () => {
     setup(undefined, { view: 'settings', custom: [] });
     expect(await within(section()).findByText(/pick “Other…” as the opponent/)).toBeInTheDocument();
+  });
+});
+
+describe('<Dashboard /> header actions: share and report a bug', () => {
+  const snapshot = {
+    extensionVersion: '0.6.0',
+    browser: 'Chrome 143',
+    locale: 'en',
+    detector: 'idle',
+  } as unknown as Awaited<ReturnType<BugReportApi['snapshot']>>;
+  const reportApi = (overrides: Partial<BugReportApi> = {}): BugReportApi => ({
+    snapshot: vi.fn(async () => snapshot),
+    send: vi.fn(async () => ({ status: 'sent', reportId: 'r-42' }) as const),
+    openSupport: vi.fn(async () => undefined),
+    ...overrides,
+  });
+  const withShare = (share: ((data: ShareData) => Promise<void>) | undefined) =>
+    Object.defineProperty(navigator, 'share', { value: share, configurable: true, writable: true });
+  afterEach(() => withShare(undefined));
+
+  it('copies the site link when the browser has no share sheet, and confirms it', async () => {
+    const user = userEvent.setup();
+    withShare(undefined);
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+    setup();
+    await user.click(await screen.findByRole('button', { name: 'Share TapLens' }));
+    expect(writeText).toHaveBeenCalledWith(about.siteUrl);
+    expect(await screen.findByRole('status')).toHaveTextContent(/Link copied/);
+  });
+
+  it('opens the native share sheet when there is one; a cancelled sheet is not an error', async () => {
+    const user = userEvent.setup();
+    const share = vi.fn(async () => {
+      throw new DOMException('cancelled', 'AbortError');
+    });
+    withShare(share);
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+    setup();
+    await user.click(await screen.findByRole('button', { name: 'Share TapLens' }));
+    expect(share).toHaveBeenCalledWith(expect.objectContaining({ url: about.siteUrl, title: 'TapLens' }));
+    expect(writeText).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Link copied/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('shows the link to copy by hand when the clipboard is denied', async () => {
+    const user = userEvent.setup();
+    withShare(undefined);
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(
+      new DOMException('denied', 'NotAllowedError'),
+    );
+    setup();
+    await user.click(await screen.findByRole('button', { name: 'Share TapLens' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(`Copy failed. The link is ${about.siteUrl}`);
+  });
+
+  it('has no "Report a bug" button when the report is not wired', async () => {
+    setup();
+    await screen.findByRole('button', { name: 'Share TapLens' });
+    expect(screen.queryByRole('button', { name: 'Report a bug' })).not.toBeInTheDocument();
+  });
+
+  it('opens the popup report from the round bug button, shows the snapshot and sends it', async () => {
+    const user = userEvent.setup();
+    const bugReport = reportApi();
+    setup(undefined, { bugReport });
+    const open = await screen.findByRole('button', { name: 'Report a bug' });
+    expect(open).toHaveAttribute('aria-haspopup', 'dialog');
+    expect(open).toHaveAttribute('title', 'Report a bug');
+    await user.click(open);
+    const dialog = await screen.findByRole('dialog', { name: 'Report a bug' });
+    expect(within(dialog).getByText(/"extensionVersion": "0.6.0"/)).toBeInTheDocument();
+    await user.type(within(dialog).getByLabelText('What happened? (optional)'), '  Chart is empty ');
+    await user.click(within(dialog).getByRole('button', { name: 'Send report' }));
+    expect(bugReport.send).toHaveBeenCalledWith({ snapshot, description: 'Chart is empty' });
+    expect(await within(dialog).findByRole('status')).toHaveTextContent(/your report was sent/);
+    expect(within(dialog).getByText('r-42')).toBeInTheDocument();
+  });
+
+  it('offers the support page as fallback when sending fails', async () => {
+    const user = userEvent.setup();
+    const bugReport = reportApi({
+      send: vi.fn(async () => ({ status: 'failed', reason: 'network' }) as const),
+    });
+    vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+    setup(undefined, { bugReport });
+    await user.click(await screen.findByRole('button', { name: 'Report a bug' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Report a bug' });
+    await user.click(within(dialog).getByRole('button', { name: 'Send report' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/Sending failed/);
+    await user.click(within(dialog).getByRole('button', { name: 'Copy & open the support page' }));
+    expect(bugReport.openSupport).toHaveBeenCalled();
+  });
+
+  it('explains when the snapshot cannot be built, without opening an empty dialog', async () => {
+    const user = userEvent.setup();
+    const bugReport = reportApi({ snapshot: vi.fn(async () => Promise.reject(new Error('down'))) });
+    setup(undefined, { bugReport });
+    await user.click(await screen.findByRole('button', { name: 'Report a bug' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Could not build the diagnostic snapshot/);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });

@@ -119,7 +119,42 @@ test.describe('dashboard app shell', () => {
       await page.keyboard.press('Escape');
       await expect(dialog).toBeHidden();
       await expect(page.getByRole('button', { name: 'Import from text' })).toBeFocused(); // focus returns
+      await page.getByRole('button', { name: 'Report a bug' }).click();
+      await expect(page.getByRole('dialog', { name: 'Report a bug' })).toBeVisible();
+      await axe(page, `${theme} · bug-report dialog`);
+      await page.keyboard.press('Escape');
     }
+  });
+
+  test('header: share copies the site link with a confirmation; the round bug button opens the report', async ({
+    context,
+    extensionId,
+  }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    const page = await context.newPage();
+    await page.goto(`chrome-extension://${extensionId}/dashboard.html#matches`);
+    // No share sheet in headless Chromium on Linux: the clipboard fallback is what runs here.
+    const share = page.getByRole('button', { name: 'Share TapLens' });
+    await expect(share).toHaveAttribute('title', 'Share TapLens'); // tooltip
+    await share.click();
+    await expect(page.getByRole('status').filter({ hasText: 'Link copied' })).toBeVisible();
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    expect(copied).toMatch(/^https?:\/\//);
+
+    // The same report as the popup, from any section, keyboard only; Esc returns focus to the icon.
+    const bug = page.getByRole('button', { name: 'Report a bug' });
+    await bug.focus();
+    await page.keyboard.press('Enter');
+    const dialog = page.getByRole('dialog', { name: 'Report a bug' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText('Diagnostic snapshot (no personal data)')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Send report' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(bug).toBeFocused();
+    const box = await bug.boundingBox();
+    expect(box?.width).toBeGreaterThanOrEqual(44); // touch target
+    expect(box?.height).toBeGreaterThanOrEqual(44);
   });
 
   test('dark by default; Settings switches the theme, System follows the OS, the choice is remembered', async ({

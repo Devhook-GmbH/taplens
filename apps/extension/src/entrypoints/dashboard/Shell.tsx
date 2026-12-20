@@ -181,8 +181,8 @@ const SidebarContent = ({
 };
 
 /**
- * App shell: a 240px sidebar (a modal drawer below `md`), a sticky header with the view title and the
- * storage status, and the main region (theme and language live in Settings). Section changes move focus to the
+ * App shell: a 240px sidebar (a modal drawer below `md`), a sticky header with the view title, the
+ * storage status and the secondary actions, and the main region (theme and language live in Settings). Section changes move focus to the
  * new title so screen readers announce it.
  */
 export const Shell = ({
@@ -196,6 +196,7 @@ export const Shell = ({
   subtitle,
   status,
   headingRef,
+  actions,
   children,
 }: {
   s: Strings;
@@ -208,6 +209,8 @@ export const Shell = ({
   subtitle: string;
   status: { tone: 'ok' | 'busy' | 'error'; text: string };
   headingRef: RefObject<HTMLHeadingElement | null>;
+  /** Secondary icon actions after the storage status (share, report a bug). */
+  actions?: ReactNode;
   children: ReactNode;
 }) => {
   const [drawer, setDrawer] = useState(false);
@@ -289,6 +292,7 @@ export const Shell = ({
               />
               {status.text}
             </p>
+            {actions}
           </div>
         </header>
         <main id="main" tabIndex={-1} className="@container flex-1 space-y-6 px-4 py-6 outline-none md:px-8">

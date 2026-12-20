@@ -84,6 +84,11 @@ import { gzipSize, kb, listFiles } from './fs-utils.ts';
  * to 9 212 B, under its unchanged 9 KB cap). Lazy per-language dictionaries would not help here: this
  * gate sums every shipped file, and the five dictionaries are already shipped once (pages' chunk).
  * 1.2 KB of the total is headroom for CI's env values. No new dependency.
+ * Extension JS total raised 315 → 317 KB on 2026-12-20 (owner decision): dashboard header
+ * actions, "Share TapLens" (share sheet or clipboard) and "Report a bug" (the popup's report, now one
+ * shared component). Measured locally 315.7 KB Chrome / 315.5 KB Firefox (main: 314.2 / 314.0 KB):
+ * +1.5 KB, mostly 4 strings in five dictionaries and the share fallback; the report itself moved, it
+ * did not grow. Headroom for CI's env values kept at ~1.3 KB. No new dependency.
  * Extension CSS raised on 2026-12-15 (owner decision): total 16 → 18 KB, per file 8 → 9 KB. Measured
  * 15.9 KB (two sheets of ~8.1 KB) with three themes; the overlay sheet now scans only its own sources
  * (≈ 5.9 KB), and the headroom keeps the dashboard sheet free to grow with the Settings view.
@@ -106,7 +111,7 @@ const extension = (target: 'chrome-mv3' | 'firefox-mv3'): FileBudget[] => [
     root: `apps/extension/.output/${target}`,
     include: /\.js$/,
     maxFile: 115 * KB,
-    maxTotal: 315 * KB,
+    maxTotal: 317 * KB,
   },
   {
     label: `extension ${target} CSS`,

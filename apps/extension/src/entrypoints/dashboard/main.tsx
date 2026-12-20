@@ -5,6 +5,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { browser } from 'wxt/browser';
 import { accountApi } from '../../lib/account/account-client';
+import { bugReportApi } from '../../lib/bug-report/page-api';
 import { checkBackgroundBuild } from '../../lib/build-check';
 import { ACCOUNT_SYNC, BUILD_ID, env } from '../../lib/env';
 import { browserLanguages, type LanguagePreference } from '../../lib/i18n';
@@ -96,6 +97,7 @@ const Page = () => (
     theme={themePreference}
     {...(account ? { account } : {})}
     update={useUpdate()}
+    bugReport={bugReportApi}
   />
 );
 
