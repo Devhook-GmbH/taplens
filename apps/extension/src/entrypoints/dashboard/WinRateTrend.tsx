@@ -1,5 +1,5 @@
 import { interpolate } from '@taplens/shared/i18n';
-import { useId, useState } from 'react';
+import { useCallback, useId, useState } from 'react';
 import type { ExtensionMessages } from '../../locales';
 import type { TrendPoint } from './deck-insights';
 
@@ -7,14 +7,18 @@ type Strings = ExtensionMessages['dashboard'];
 
 /** The most recent matches the chart draws (the table lists them all). */
 const MAX_POINTS = 40;
-const W = 320;
-const H = 120;
+/** Drawing size until the chart is measured (and where ResizeObserver is missing). */
+const FALLBACK = { w: 320, h: 120 } as const;
 const PAD = { x: 10, top: 10, bottom: 14 };
 
 /**
  * A deck's win rate after each finished match (one series ⇒ one hue, lens-400, no legend). 2 px line,
  * 8 px markers with larger hit targets, the 50 % line as a recessive reference. Hover a match to read
  * it; the chart's accessible name is its summary, and the same data is always available as a table.
+ *
+ * The SVG is drawn at its measured size (1 unit = 1 CSS px): a fixed viewBox under a full-width,
+ * fixed-height box is scaled to fit the height, so on a wide card the matches would be squeezed into
+ * a ~340 px strip in the middle. Measuring keeps the line full width and markers and labels true size.
  */
 export const WinRateTrend = ({
   s,
@@ -29,6 +33,19 @@ export const WinRateTrend = ({
 }) => {
   const headingId = useId();
   const [active, setActive] = useState<number | null>(null);
+  const [size, setSize] = useState<{ w: number; h: number }>(FALLBACK);
+  // Callback ref with cleanup (React 19): the SVG only exists once there is a rated match.
+  const measure = useCallback((el: SVGSVGElement | null) => {
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(([entry]) => {
+      const w = Math.round(entry?.contentRect.width ?? 0);
+      const h = Math.round(entry?.contentRect.height ?? 0);
+      if (w > 0 && h > 0) setSize((old) => (old.w === w && old.h === h ? old : { w, h }));
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  const { w: W, h: H } = size;
   const shown = points.slice(-MAX_POINTS);
   const result = (r: TrendPoint['result']) =>
     r === 'win' ? s.resultWin : r === 'loss' ? s.resultLoss : s.resultDraw;
@@ -64,6 +81,7 @@ export const WinRateTrend = ({
             })}
           </p>
           <svg
+            ref={measure}
             viewBox={`0 0 ${W} ${H}`}
             className="w-full overflow-visible"
             style={{ height: '8rem' }}
