@@ -28,7 +28,7 @@ export const de: Dictionary = {
     eyebrow: 'Browser-Erweiterung · Kostenlos',
     compat: 'Kompatibel mit',
     title: ['Du spielst.', 'TapLens schreibt mit.'],
-    lede: 'Ziehwahrscheinlichkeiten, die Karten und der wahrscheinliche Archetyp des Gegners und wie du in diesem Matchup zuletzt gesidet hast — in einem Overlay, das zum Icon schrumpft, wenn du es nicht brauchst. Kostenlos für alle.',
+    lede: 'Ein Match-Tracker für Magic: The Gathering in deinem Browser: Ziehwahrscheinlichkeiten, die Karten und der wahrscheinliche Archetyp des Gegners und wie du in diesem Matchup zuletzt gesidet hast — in einem Overlay, das zum Icon schrumpft, wenn du es nicht brauchst. Kostenlos für alle.',
     cta: 'Zu deinem Browser hinzufügen — kostenlos',
     secondary: 'Funktionen ansehen',
     trust: ['Kein Konto nötig', 'Daten bleiben auf deinem Gerät', 'Chrome · Edge · Brave · Firefox bald'],

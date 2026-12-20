@@ -49,5 +49,11 @@ test.describe('language detection and switching', () => {
       /\/privacy$/,
     );
     await expect(page.locator('meta[property="og:locale"]')).toHaveAttribute('content', 'fr_FR');
+    // The support page exists in every language too: its head says so, like the sitemap.
+    await page.goto('/de/support');
+    await expect(page.locator('link[rel="alternate"][hreflang="x-default"]')).toHaveAttribute(
+      'href',
+      /\/support$/,
+    );
   });
 });

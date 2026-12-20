@@ -34,7 +34,7 @@ export const en = {
     eyebrow: 'Browser extension · Free',
     compat: 'Compatible with',
     title: ['Play the game.', 'TapLens keeps the notes.'],
-    lede: 'Draw odds, the opponent’s cards and likely archetype, and how you sided last time in this matchup — in an overlay that shrinks to an icon when you don’t need it. Free for everyone.',
+    lede: 'A Magic: The Gathering match tracker in your browser: draw odds, the opponent’s cards and likely archetype, and how you sided last time in this matchup — in an overlay that shrinks to an icon when you don’t need it. Free for everyone.',
     cta: 'Add to your browser — it’s free',
     secondary: 'See features',
     trust: ['No account needed', 'Data stays on your device', 'Chrome · Edge · Brave · Firefox soon'],

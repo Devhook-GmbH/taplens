@@ -34,7 +34,15 @@ describe('structured data', () => {
     const live = en.features.items.filter((_, i) => FEATURE_AVAILABILITY[i] === 'live');
     expect(live.length).toBeGreaterThan(0);
     expect(app.featureList).toEqual(live.map((f) => `${f.title}: ${f.body}`));
-    expect(app.offers).toEqual({ '@type': 'Offer', name: 'Free', price: '0', priceCurrency: 'EUR' });
+    expect(app.offers).toEqual({
+      '@type': 'Offer',
+      name: 'Free',
+      price: '0',
+      priceCurrency: 'EUR',
+      url: env.PUBLIC_CHROME_WEB_STORE_URL,
+      availability: 'https://schema.org/InStock',
+    });
+    expect(app.sameAs).toEqual([env.PUBLIC_CHROME_WEB_STORE_URL]);
     expect(app.softwareRequirements).toContain('https://endstep.cc');
     expect(graph[4]).toMatchObject({
       about: { '@id': app['@id'] },
@@ -101,6 +109,15 @@ describe('GEO: llms-full.txt and robots.txt', () => {
     expect(txt).toContain('(https://endstep.cc)');
     expect(txt).toContain('https://example.test/llms-full.txt');
     expect(txt).toContain('designed, developed and maintained by Example S.r.l.');
+    expect(txt).toContain('- [Support and bug reports](https://example.test/support)');
+  });
+
+  it('llms.txt answers what it is, who it is for and where it works, before the details', () => {
+    const txt = buildLlmsTxt(env, en);
+    const head = txt.slice(0, txt.indexOf('## Features'));
+    expect(head).toContain('- Category: browser extension');
+    expect(head).toContain('- For: Magic: The Gathering players');
+    expect(head).toContain('not on MTG Arena or Magic Online');
   });
 
   it('llms-full.txt carries the brief plus both legal texts with placeholders filled', () => {

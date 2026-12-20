@@ -20,7 +20,7 @@ const page = dict.support;
 const mailto = `mailto:${env.PUBLIC_CONTACT_EMAIL}?subject=${encodeURIComponent(page.emailSubject)}`;
 ---
 
-<Base title={page.title} description={page.description} locale={locale} path="/support">
+<Base title={page.title} description={page.description} locale={locale} path="/support" alternates>
   <SiteHeader locale={locale} />
   <main id="main" class="mx-auto min-h-[60vh] max-w-xl px-5 py-20">
     <h1 class="font-display text-4xl font-semibold tracking-[-0.03em] text-ink-50">{page.heading}</h1>

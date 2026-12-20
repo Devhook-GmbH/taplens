@@ -28,7 +28,7 @@ export const fr: Dictionary = {
     eyebrow: 'Extension de navigateur · Gratuite',
     compat: 'Compatible avec',
     title: ['Jouez la partie.', 'TapLens prend les notes.'],
-    lede: 'Probabilités de pioche, cartes et archétype probable de l’adversaire, et votre dernier sideboard dans ce matchup — dans un overlay qui se réduit à une icône quand vous n’en avez pas besoin. Gratuit pour tous.',
+    lede: 'Un tracker de parties de Magic: The Gathering dans votre navigateur : probabilités de pioche, cartes et archétype probable de l’adversaire, et votre dernier sideboard dans ce matchup — dans un overlay qui se réduit à une icône quand vous n’en avez pas besoin. Gratuit pour tous.',
     cta: 'Ajouter à votre navigateur — c’est gratuit',
     secondary: 'Voir les fonctionnalités',
     trust: [

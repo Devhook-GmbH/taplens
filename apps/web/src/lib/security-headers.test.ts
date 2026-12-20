@@ -133,3 +133,12 @@ describe('directive matching', () => {
     ).toBe("Default-Src 'self'; script-src 'self' 'sha256-a'; style-src 'self'; script-src-elem 'self'");
   });
 });
+
+describe('social preview image', () => {
+  it('/og.png is readable cross-origin (link previews), keeping every other site-wide header', () => {
+    const rule = headers.match(/^\/og\.png\n(?: {2}.*\n?)*/m)?.[0].trimEnd();
+    expect(rule).toBe(
+      '/og.png\n  ! Cross-Origin-Resource-Policy\n  Cross-Origin-Resource-Policy: cross-origin\n  Cache-Control: public, max-age=86400',
+    );
+  });
+});

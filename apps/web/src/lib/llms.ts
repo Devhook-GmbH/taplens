@@ -37,6 +37,10 @@ export const buildLlmsTxt = (env: WebEnv, dict: Dictionary): string => {
     `TapLens is a Manifest V3 browser extension by ${env.PUBLIC_COMPANY_LEGAL_NAME} (${env.PUBLIC_COMPANY_URL}).`,
     `It is a match tracker compatible with the endstep.cc web client (${ENDSTEP_ORIGIN}) and is not affiliated with Endstep or Wizards of the Coast.`,
     '',
+    '- Category: browser extension (game utility), a match tracker for Magic: The Gathering.',
+    '- For: Magic: The Gathering players who play on the endstep.cc web client in a desktop browser.',
+    '- Scope: it records matches played on endstep.cc only, not on MTG Arena or Magic Online.',
+    '',
     '## Features',
     'Everything is free: there is no paid plan. Items marked (coming soon) are not in the released extension yet.',
     ...withAvailability(dict.features.items, FEATURE_AVAILABILITY).map(
@@ -82,6 +86,7 @@ export const buildLlmsTxt = (env: WebEnv, dict: Dictionary): string => {
     `- [Install from the Chrome Web Store](${env.PUBLIC_CHROME_WEB_STORE_URL})`,
     `- [Privacy Policy](${url(env, '/privacy')})`,
     `- [Cookie Policy](${url(env, '/cookie')})`,
+    `- [Support and bug reports](${url(env, '/support')})`,
     `- [Contact](mailto:${env.PUBLIC_CONTACT_EMAIL})`,
     '',
   ];

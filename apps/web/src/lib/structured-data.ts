@@ -61,9 +61,18 @@ export const homeJsonLd = (env: WebEnv, dict: Dictionary, locale: Locale): JsonL
         operatingSystem: supportedPlatforms(),
         inLanguage: htmlLang[locale],
         installUrl: env.PUBLIC_CHROME_WEB_STORE_URL,
+        // The store listing is the same product: lets engines merge the two into one entity.
+        sameAs: [env.PUBLIC_CHROME_WEB_STORE_URL],
         publisher: { '@id': orgId },
-        // TapLens is entirely free: a single zero-price offer.
-        offers: { '@type': 'Offer', name: dict.pricing.free.name, price: '0', priceCurrency: 'EUR' },
+        // TapLens is entirely free: a single zero-price offer, installed from the store.
+        offers: {
+          '@type': 'Offer',
+          name: dict.pricing.free.name,
+          price: '0',
+          priceCurrency: 'EUR',
+          url: env.PUBLIC_CHROME_WEB_STORE_URL,
+          availability: 'https://schema.org/InStock',
+        },
       },
       {
         '@type': 'FAQPage',

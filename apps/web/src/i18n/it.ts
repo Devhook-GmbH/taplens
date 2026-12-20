@@ -28,7 +28,7 @@ export const it: Dictionary = {
     eyebrow: 'Estensione browser · Gratis',
     compat: 'Compatibile con',
     title: ['Gioca la partita.', 'Al resto pensa TapLens.'],
-    lede: 'Probabilità di pescata, carte e archetipo probabile dell’avversario, e come hai sidato l’ultima volta in questo matchup — in un overlay che si riduce a un’icona quando non ti serve. Gratis per tutti.',
+    lede: 'Un tracker delle partite di Magic: The Gathering nel tuo browser: probabilità di pescata, carte e archetipo probabile dell’avversario, e come hai sidato l’ultima volta in questo matchup — in un overlay che si riduce a un’icona quando non ti serve. Gratis per tutti.',
     cta: 'Aggiungi al tuo browser — è gratis',
     secondary: 'Scopri le funzioni',
     trust: [
