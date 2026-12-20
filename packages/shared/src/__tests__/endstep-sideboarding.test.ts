@@ -238,6 +238,53 @@ describe('the viewer’s deck as the client shows it (ADR-0025)', () => {
     expect(t.game).toMatchObject({ gameNumber: 2, swaps: { game: 2, in: [{ name: 'Duress', count: 1 }] } });
   });
 
+  it('a prompt read before any score never becomes game 1’s list: cards put back are no swap (ADR-0059)', () => {
+    // Game 2 was played −2 Galvanic Blast +2 Pyroblast; for game 3 the player puts the Blasts back.
+    const game2Main = ['Thoughtcast', 'Thoughtcast', 'Myr Enforcer', 'Island', 'Pyroblast', 'Pyroblast'];
+    const game2Side = ['Galvanic Blast', 'Galvanic Blast', 'Duress'];
+    const game3Prompt: PublicGameMessage = {
+      kind: 'sideboarding',
+      options: [...game2Main, ...game2Side],
+      mainCount: game2Main.length,
+    };
+    const backToGame1: PublicGameMessage = { kind: 'sideboard-submitted', kept: [0, 1, 2, 3, 6, 7] };
+
+    // A page reloaded between games 2 and 3: the prompt comes in a delta before the first full state.
+    const reloaded = setup();
+    reloaded.play(game3Prompt, backToGame1);
+    expect(reloaded.t.clientDeck).toBeNull(); // never game 1's deck
+    expect(reloaded.t.sideboardingFor).toBeNull(); // the game it prepares is not known yet…
+    expect(reloaded.t.sideboardingOpen).toBe(true);
+    reloaded.play({ ...reloaded.score(3, [1, 1]), gamesPlayed: 2, active: false }, started);
+    // …until the score: game 3's list, no swaps invented against a game 1 never seen.
+    expect(reloaded.t.currentMain).toEqual([
+      { name: 'Thoughtcast', count: 2 },
+      { name: 'Myr Enforcer', count: 1 },
+      { name: 'Island', count: 1 },
+      { name: 'Galvanic Blast', count: 2 },
+    ]);
+    expect(reloaded.t.game?.swaps).toBeUndefined();
+
+    // The registered list known (match details): game 3 = game 1's list, recorded as no swap at all.
+    const registered = setup();
+    registered.play(
+      {
+        kind: 'own-decklist',
+        mainboard: [
+          { name: 'Thoughtcast', count: 2 },
+          { name: 'Galvanic Blast', count: 2 },
+          { name: 'Myr Enforcer', count: 1 },
+          { name: 'Island', count: 1 },
+        ],
+      },
+      game3Prompt,
+      backToGame1,
+      { ...registered.score(3, [1, 1]), gamesPlayed: 2, active: false },
+      started,
+    );
+    expect(registered.t.game).toMatchObject({ gameNumber: 3, swaps: { game: 3, in: [], out: [] } });
+  });
+
   it('forgets the client deck in spectator mode', () => {
     const { t, play } = setup();
     play({ kind: 'own-decklist', mainboard: [{ name: 'Island', count: 1 }] });

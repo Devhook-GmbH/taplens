@@ -7,7 +7,7 @@
  *
  * Trademark note: "Endstep" may appear only in compatibility statements, never in product naming.
  */
-export const CONTRACT_VERSION = '2026.12.16.2';
+export const CONTRACT_VERSION = '2026.12.20.1';
 
 export const ENDSTEP_ORIGIN = 'https://endstep.cc';
 
@@ -56,6 +56,14 @@ export const GAME_SELECTORS: GameSelectors = {
 
 /** Attributes the detector watches on the game screen (seat and spectator changes, nothing else). */
 export const GAME_ATTRIBUTES = ['data-board-seat', 'data-board-view', 'data-spectate'] as const;
+
+/**
+ * The client's match route (`/game/{matchId}`, bundle read 2026-12-20). Between two games of a match
+ * the client swaps the game root for a "Sideboarding for game N…" screen (no hook of its own) whenever
+ * the finished game's state carries no sideboarding prompt for the viewer: on this route a game root
+ * that goes away means "between games", never "left the match" (ADR-0059).
+ */
+export const GAME_ROUTE = /^\/game\/[^/]+\/?$/;
 
 export const isGameContractMapped = (selectors: GameSelectors = GAME_SELECTORS): boolean =>
   Object.values(selectors).every((value) => typeof value === 'string' && value.length > 0);

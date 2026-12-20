@@ -1,5 +1,6 @@
 import {
   GAME_ATTRIBUTES,
+  GAME_ROUTE,
   GAME_SELECTORS,
   type GameSelectors,
   isGameContractMapped,
@@ -23,6 +24,13 @@ export interface DetectorOptions {
   readonly schedule?: (callback: () => void) => void;
   /** Frames to keep looking for the game screen after game activity before giving up. */
   readonly maxLookupFrames?: number;
+  /** The page's path (default: `location.pathname`), read only while the game screen is swapped out. */
+  readonly path?: () => string;
+  /**
+   * Schedules the next route check while the game screen is swapped out between games (default: in
+   * 1 s); returns its cancel.
+   */
+  readonly routeCheck?: (callback: () => void) => () => void;
 }
 
 const SEAT = /^[0-7]$/;
@@ -30,6 +38,12 @@ const defaultSchedule = (callback: () => void) =>
   typeof requestAnimationFrame === 'function'
     ? requestAnimationFrame(() => callback())
     : setTimeout(callback, 16);
+const ROUTE_CHECK_MS = 1000;
+const defaultRouteCheck = (callback: () => void) => {
+  const timer = setTimeout(callback, ROUTE_CHECK_MS);
+  return () => clearTimeout(timer);
+};
+const defaultPath = () => (typeof location === 'undefined' ? '' : location.pathname);
 
 /**
  * Knows whether a game screen is mounted and which seat is the viewer's (ADR-0015). Everything else
@@ -38,11 +52,20 @@ const defaultSchedule = (callback: () => void) =>
  * game activity, then observes nothing but that subtree (seat attributes) and its parent's direct
  * children (removal), batching to one evaluation per animation frame. It never guesses: an unmapped
  * contract keeps it passive; a broken one stops it.
+ *
+ * Between two games of a match the client swaps the game screen for a waiting screen while the page
+ * stays on the match route (ADR-0059): that is still the game. The detector then stays in-game, looks
+ * for the game screen again, and checks the route once a second (only while the screen is swapped
+ * out); leaving the route is leaving the game.
  */
 export class MatchDetector {
   private readonly listeners = new Set<Listener>();
   private readonly schedule: (callback: () => void) => void;
   private readonly maxLookupFrames: number;
+  private readonly path: () => string;
+  private readonly routeCheck: (callback: () => void) => () => void;
+  /** Cancels the pending route check while the game screen is swapped out between games. */
+  private cancelRouteCheck: (() => void) | null = null;
   private state: DetectorState;
   private gameRoot: Element | null = null;
   private inner: MutationObserver | undefined;
@@ -58,6 +81,8 @@ export class MatchDetector {
   ) {
     this.schedule = options.schedule ?? defaultSchedule;
     this.maxLookupFrames = options.maxLookupFrames ?? 120;
+    this.path = options.path ?? defaultPath;
+    this.routeCheck = options.routeCheck ?? defaultRouteCheck;
     this.state = isGameContractMapped(selectors) ? { kind: 'idle' } : { kind: 'unmapped' };
   }
 
@@ -87,6 +112,7 @@ export class MatchDetector {
 
   stop(): void {
     this.detach();
+    this.stopRouteCheck();
     this.started = false;
     this.lookupFramesLeft = 0;
     this.listeners.clear();
@@ -111,6 +137,7 @@ export class MatchDetector {
   private attach(gameRoot: Element): void {
     this.gameRoot = gameRoot;
     this.lookupFramesLeft = 0;
+    this.stopRouteCheck();
     this.inner = new MutationObserver(() => this.queueEvaluation());
     this.inner.observe(gameRoot, {
       childList: true,
@@ -147,7 +174,9 @@ export class MatchDetector {
     if (!gameRoot) return;
     if (!gameRoot.isConnected) {
       this.detach();
-      this.emit({ kind: 'idle' });
+      // Still on the match route: the screen between two games, not the end of the match.
+      if (this.state.kind === 'in-game' && this.onGameRoute()) this.awaitNextGame();
+      else this.emit({ kind: 'idle' });
       return;
     }
     const own = this.query(gameRoot, this.selectors.ownBoard);
@@ -161,6 +190,37 @@ export class MatchDetector {
       viewerSeat: !spectator && seat !== null && SEAT.test(seat) ? seat : null,
       spectator,
     });
+  }
+
+  private onGameRoute(): boolean {
+    try {
+      return GAME_ROUTE.test(this.path());
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * The game screen is swapped out on the match route: stays in-game, looks for the screen again (the
+   * tap's game activity does too) and leaves the game only when the page leaves the route.
+   */
+  private awaitNextGame(): void {
+    this.stopRouteCheck();
+    this.cancelRouteCheck = this.routeCheck(() => {
+      this.cancelRouteCheck = null;
+      if (!this.started || this.gameRoot) return;
+      if (!this.onGameRoute()) {
+        this.emit({ kind: 'idle' });
+        return;
+      }
+      if (this.lookup() && this.gameRoot) return; // attached (and evaluated), or the contract broke
+      if (this.state.kind === 'in-game') this.awaitNextGame();
+    });
+  }
+
+  private stopRouteCheck(): void {
+    this.cancelRouteCheck?.();
+    this.cancelRouteCheck = null;
   }
 
   /** querySelector that degrades instead of throwing: `undefined` = contract broken (now stopped). */

@@ -410,12 +410,13 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
       if (disabled) return;
       deps.detector.noteGameActivity();
       for (const message of messages) {
-        const open = tracker.sideboardingFor ?? undefined;
+        const open = tracker.sideboardingOpen;
+        const game = tracker.sideboardingFor ?? undefined;
         tracker.handle(message);
         if (message.kind === 'sideboarding') step('prompt', tracker.sideboardingFor ?? undefined);
         // An answer with no prompt open: a DECLINE of an in-game choice, or a prompt that was missed.
         else if (message.kind === 'sideboard-submitted')
-          step(open ? 'answer' : message.kept ? 'unpaired-submit' : 'unpaired-decline', open);
+          step(open ? 'answer' : message.kept ? 'unpaired-submit' : 'unpaired-decline', game);
       }
       const current = tracker.game;
       if (current?.matchId !== stepsMatch) {

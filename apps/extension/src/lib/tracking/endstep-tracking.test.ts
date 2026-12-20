@@ -1042,6 +1042,79 @@ describe('sideboarding between games (ADR-0025, ADR-0047)', () => {
     tracking.dispose();
   });
 
+  it('the board swapped out between games is no leaving: one match, and cards put back are no swap (ADR-0059)', async () => {
+    // Reported live: 4 cards of the main deck recorded as "in". Between games the client renders its
+    // waiting screen instead of the game root (same route); the detector read it as leaving, the match
+    // was closed and the client deck forgotten, and game 3's prompt (game 2's list, read from a delta)
+    // became game 1's list: putting the boarded-out cards back looked like bringing them in.
+    const app = document.createElement('div');
+    document.body.append(app);
+    const detector = new MatchDetector(document, undefined, {
+      schedule: (cb) => queueMicrotask(cb),
+      path: () => '/game/00000000-0000-4000-8000-000000000007',
+      routeCheck: () => () => undefined,
+    });
+    const saved: Match[] = [];
+    const tracking = createEndstepTracking({
+      win: window,
+      detector,
+      saveMatch: async (match) => {
+        saved.push(match);
+      },
+      report: vi.fn(),
+      now: () => new Date('2026-12-20T21:00:00.000Z'),
+      newId: () => '00000000-0000-4000-8000-000000000043',
+    });
+    detector.start();
+    const board = async (on: boolean) => {
+      if (on) app.insertAdjacentHTML('beforeend', GAME_HTML);
+      else app.querySelector('[data-testid="game-root"]')?.remove();
+      detector.noteGameActivity();
+      await flush();
+    };
+    const between = (gameNumber: number, winsBySeat: [number, number]) => ({
+      ...score(gameNumber, winsBySeat),
+      gamesPlayed: winsBySeat[0] + winsBySeat[1],
+      active: false,
+    });
+
+    await board(true);
+    msg({ kind: 'own-decklist', mainboard: MAIN }, score(1, [0, 0]), {
+      kind: 'game-started',
+      firstSeat: '0',
+    });
+    msg({ kind: 'game-outcome', winnerSeat: '1' }, between(2, [0, 1]));
+    await board(false); // no prompt in the finished game's state yet: the waiting screen
+    expect(detector.current.kind).toBe('in-game');
+    // Game 2: −2 Lava Spike, +2 Kor Firewalker.
+    msg({ kind: 'sideboarding', options: OPTIONS, mainCount: 6 });
+    await board(true);
+    msg({ kind: 'sideboard-submitted', kept: [2, 3, 4, 5, 6, 7] }, { kind: 'game-started', firstSeat: '1' });
+    msg({ kind: 'game-outcome', winnerSeat: '0' }, between(3, [1, 1]));
+    await board(false);
+    // Game 3: the Lava Spikes go back in, the Firewalkers out: game 1's list again.
+    const game2 = ['Lava Spike', 'Lava Spike', 'Mountain', 'Mountain', 'Kor Firewalker', 'Kor Firewalker'];
+    msg({
+      kind: 'sideboarding',
+      options: [...game2, 'Lava Spike', 'Lava Spike', 'Kor Firewalker'],
+      mainCount: 6,
+    });
+    await board(true);
+    msg({ kind: 'sideboard-submitted', kept: [0, 1, 2, 3, 6, 7] }, { kind: 'game-started', firstSeat: '0' });
+    expect(tracking.game.current).toMatchObject({ gameNumber: 3, swaps: { game: 3, in: [], out: [] } });
+    msg({ kind: 'game-outcome', winnerSeat: '0' });
+    await flush();
+
+    expect(saved).toHaveLength(1);
+    expect(saved[0]?.games.map((g) => [g.number, g.result, g.sideboardPlan])).toEqual([
+      [1, 'loss', undefined],
+      [2, 'win', { in: [{ name: 'Kor Firewalker', count: 2 }], out: [{ name: 'Lava Spike', count: 2 }] }],
+      [3, 'win', { in: [], out: [] }],
+    ]);
+    tracking.dispose();
+    detector.stop();
+  });
+
   it('logs an answer the tracker could not use (no prompt seen): the step that broke shows', () => {
     const { report, tracking } = setup();
     msg({ kind: 'own-decklist', mainboard: MAIN }, score(1, [0, 0]), {

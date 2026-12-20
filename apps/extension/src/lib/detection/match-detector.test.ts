@@ -70,6 +70,76 @@ describe('MatchDetector (DOM side of the adapter)', () => {
     ]);
   });
 
+  it('stays in-game while the match route swaps the game screen for the between-games screen (ADR-0059)', async () => {
+    const app = page();
+    let path = '/game/00000000-0000-4000-8000-000000000001';
+    const checks: Array<() => void> = [];
+    const detector = new MatchDetector(document, undefined, {
+      schedule: microtask,
+      path: () => path,
+      routeCheck: (cb) => {
+        checks.push(cb);
+        return () => {
+          const i = checks.indexOf(cb);
+          if (i >= 0) checks.splice(i, 1);
+        };
+      },
+    });
+    const fire = () => checks.shift()?.();
+    const states: string[] = [];
+    detector.subscribe((s) => states.push(s.kind === 'in-game' ? `in-game:${s.viewerSeat}` : s.kind));
+    detector.start();
+    let root = mountGame(app);
+    detector.noteGameActivity();
+    await flush();
+    // Game over, no prompt yet: the client renders its waiting screen instead of the game root.
+    root.remove();
+    app.insertAdjacentHTML('beforeend', '<div class="min-h-screen">Sideboarding for game 3…</div>');
+    await flush();
+    expect(detector.current.kind).toBe('in-game');
+    expect(checks).toHaveLength(1); // one pending route check, nothing else
+    fire(); // a second later: still on the route, screen still swapped out
+    expect(checks).toHaveLength(1);
+    // The prompt arrives: the game root is back, found by the next check (or by game activity).
+    app.innerHTML = '';
+    root = mountGame(app);
+    fire();
+    await flush();
+    expect(checks).toHaveLength(0);
+    // Swapped out again, then the player leaves the match route: now the game is left.
+    root.remove();
+    await flush();
+    path = '/lobby';
+    fire();
+    expect(states).toEqual(['idle', 'in-game:0', 'idle']);
+    expect(checks).toHaveLength(0);
+  });
+
+  it('game activity re-attaches the game screen before the route check, and stop cancels the check', async () => {
+    const app = page();
+    const cancel = vi.fn();
+    const detector = new MatchDetector(document, undefined, {
+      schedule: microtask,
+      path: () => '/game/abc',
+      routeCheck: () => cancel,
+    });
+    detector.start();
+    const root = mountGame(app);
+    detector.noteGameActivity();
+    await flush();
+    root.remove();
+    await flush();
+    mountGame(app);
+    detector.noteGameActivity();
+    await flush();
+    expect(cancel).toHaveBeenCalledTimes(1); // attached: the pending check is dropped
+    expect(detector.current).toEqual({ kind: 'in-game', viewerSeat: '0', spectator: false });
+    app.querySelector('[data-testid="game-root"]')?.remove();
+    await flush();
+    detector.stop();
+    expect(cancel).toHaveBeenCalledTimes(2);
+  });
+
   it('follows a seat change and coalesces a burst of mutations into one evaluation per frame', async () => {
     const root = mountGame(page());
     const frames: Array<() => void> = [];

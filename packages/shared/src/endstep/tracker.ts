@@ -152,8 +152,18 @@ export class EndstepMatchTracker {
   private mains = new Map<number, Counts>();
   private clientSideboard: CardEntry[] | null = null;
   private clientSource: ClientDeck['source'] | null = null;
-  /** The sideboarding prompt waiting for the viewer's answer. */
-  private prompt: { options: readonly string[]; mainCount: number; nextGame: number } | null = null;
+  /**
+   * The sideboarding prompt waiting for the viewer's answer. `nextGame` null = not known yet: no score
+   * seen since the match (or the page) was picked up, so the prompt and its answer wait for one.
+   */
+  private prompt: {
+    options: readonly string[];
+    mainCount: number;
+    nextGame: number | null;
+    answer?: { kept: readonly number[] | null };
+  } | null = null;
+  /** A score of the client was seen for this match: its count of games played is known. */
+  private scoreSeen = false;
   private winsSoFar = 0;
   /** Games the client counts as finished in this match (`gamesPlayed`), from its last score. */
   private gamesPlayed = 0;
@@ -339,6 +349,7 @@ export class EndstepMatchTracker {
         this.winsSoFar = wins;
         this.gamesPlayed = message.gamesPlayed ?? wins;
         this.matchOver = message.isMatchOver;
+        this.scoreSeen = true;
         if (wins < previous.wins) this.settled = null; // another match
         // The running score settles a game whose outcome event never came (ADR-0031).
         const mine = message.winsBySeat[Number(viewer)];
@@ -356,6 +367,7 @@ export class EndstepMatchTracker {
           message.activeSeat !== null
         )
           this.attachMidGame(message.turnNumber, message.activeSeat, viewer);
+        this.placePrompt();
         return;
       }
     }
@@ -483,6 +495,13 @@ export class EndstepMatchTracker {
     // Games finished: the client's own count (`gamesPlayed`, games never seen open included), else ours,
     // where one in progress (opened early by a state that already named the next game) is not.
     const games = (this.session.current?.games.length ?? 0) - Number(this.session.gameInProgress);
+    // A prompt before any score or game (a delta read first after a reload or a reset) prepares an
+    // unknown game: taking it for game 1's would make a later game's main deck the baseline of every
+    // swap (ADR-0059). It waits for the client's score.
+    if (!this.scoreSeen && games <= 0) {
+      this.prompt = { options, mainCount, nextGame: null };
+      return;
+    }
     const played = Math.max(games, this.gamesPlayed, this.winsSoFar, 1);
     const shown = countNames(options.slice(0, mainCount));
     const side = entries(countNames(options.slice(mainCount))).slice(0, 30);
@@ -496,9 +515,23 @@ export class EndstepMatchTracker {
     this.prompt = { options, mainCount, nextGame: played + 1 };
   }
 
-  /** The game the open sideboarding prompt prepares, or null when none is open (diagnostics). */
+  /** The game the open sideboarding prompt prepares, or null when none is open or not known yet (diagnostics). */
   get sideboardingFor(): number | null {
     return this.prompt?.nextGame ?? null;
+  }
+
+  /** A sideboarding prompt is open, whether or not the game it prepares is known yet (diagnostics). */
+  get sideboardingOpen(): boolean {
+    return this.prompt !== null;
+  }
+
+  /** A prompt (and the answer to it) waiting for a score: the score says which game it prepares. */
+  private placePrompt(): void {
+    const waiting = this.prompt;
+    if (!waiting || waiting.nextGame !== null) return;
+    this.prompt = null;
+    this.onPrompt(waiting.options, waiting.mainCount);
+    if (waiting.answer) this.onSubmitted(waiting.answer.kept);
   }
 
   /**
@@ -508,6 +541,10 @@ export class EndstepMatchTracker {
   private onSubmitted(kept: readonly number[] | null): void {
     const prompt = this.prompt;
     if (!prompt) return; // a DECLINE of anything else than sideboarding
+    if (prompt.nextGame === null) {
+      prompt.answer = { kept }; // the latest answer, read once a score places the prompt
+      return;
+    }
     const names =
       kept === null ? prompt.options.slice(0, prompt.mainCount) : kept.map((i) => prompt.options[i]);
     if (names.some((n) => n === undefined)) return;
@@ -535,6 +572,7 @@ export class EndstepMatchTracker {
     this.clientSideboard = null;
     this.clientSource = null;
     this.prompt = null;
+    this.scoreSeen = false;
     this.winsSoFar = 0;
     this.gamesPlayed = 0;
     this.matchOver = true;
