@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.7.0](https://github.com/Devhook-GmbH/taplens/compare/extension-v0.6.0...extension-v0.7.0) (2026-12-20)
+
+
+### Features
+
+* **extension:** deck deep dive with opening hand and mulligan capture ([4146eb0](https://github.com/Devhook-GmbH/taplens/commit/4146eb07a2b0c927e537837e1eea89378c7239f4))
+* **extension:** report a bug and share TapLens from the dashboard header ([e6b2d91](https://github.com/Devhook-GmbH/taplens/commit/e6b2d91d01113723ca922cbae1a4595cac905fe4))
+
+
+### Bug Fixes
+
+* **extension:** clean AMO validation warnings for Firefox ([9545fd3](https://github.com/Devhook-GmbH/taplens/commit/9545fd38d5f42def228a346fcdad251482dc928b))
+* **extension:** keep the match across the between-games screen ([444c882](https://github.com/Devhook-GmbH/taplens/commit/444c882ef3b0132126957f7ddf5a46a9df5fce9a))
+* **extension:** win rate trend chart uses the full card width ([6071f9e](https://github.com/Devhook-GmbH/taplens/commit/6071f9e3e2c918857763eab0654673e804c18262))
+
 ## [0.6.0](https://github.com/Devhook-GmbH/taplens/compare/extension-v0.5.0...extension-v0.6.0) (2026-12-18)
 
 
