@@ -107,7 +107,8 @@ test.describe('mobile touch usability', () => {
       await page.goto(path);
       await hydrateIslands(page);
       await expectNoHorizontalOverflow(page);
-      expect(await touchTargetProblems(page)).toEqual([]);
+      // Polled: the demo hydrates on scroll (client:visible) and measures 42 px mid scale-in.
+      await expect.poll(() => touchTargetProblems(page)).toEqual([]);
     });
   }
 
