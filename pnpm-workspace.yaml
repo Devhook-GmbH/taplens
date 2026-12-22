@@ -44,6 +44,9 @@ overrides:
 # htmlparser2) and astro (svgo > css-select). They only parse our own HTML/SVG at build/lint time,
 # never untrusted input, and nothing of domutils ships in the extension or the landing. Remove
 # these IDs once upstream wxt/astro/svgo/web-ext accept domutils 4.x (then `pnpm audit` re-checks).
+# Added 2026-12-23: GHSA-67qx-9g9r-35qr (getFeed() media objects multiplied on nested feed items),
+# same consumers and same fix; nothing in our build/lint tooling parses RSS/Atom feeds (getFeed is
+# only re-exported or bundled, never called on our files).
 auditConfig:
   ignoreGhsas:
     - GHSA-42h4-gpjh-8xhf # high: removeSubsets() CPU on many nodes
@@ -51,3 +54,4 @@ auditConfig:
     - GHSA-f3vc-4w2g-4762 # moderate: text extraction stack overflow
     - GHSA-5pwf-qwq7-cwxj # moderate: findOne()/existsOne()/getElementById() stack overflow
     - GHSA-pvqx-4ghw-x6gp # moderate: compareDocumentPosition quadratic time
+    - GHSA-67qx-9g9r-35qr # high: getFeed() media objects multiplied on nested feed items
