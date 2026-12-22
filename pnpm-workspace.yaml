@@ -29,8 +29,25 @@ ignoredBuiltDependencies:
 # Security overrides for transitive build/test tooling (Dependabot alerts). Only same-API upgrades:
 # css-what < 8.1.0 (GHSA-4x64-245j-54h4, GHSA-2xp8-p559-r942, GHSA-9j36-46c5-8qff) via svgo/cheerio,
 # minimatch 10.x < 11.0.8 (GHSA-c859-jr93-m5j4) via web-ext, ws 8.x < 8.23.0 (GHSA-37g9-w4hg-h9qr)
-# pinned exactly by miniflare (wrangler). Remove once upstream ranges include them.
+# pinned exactly by miniflare (wrangler), parse5 7.x < 8.1.1 (GHSA-wp8c-jm64-5g84) via
+# cheerio/addons-linter (web-ext lint; parse5 8 keeps the 7.x API and is ESM-only, loaded through
+# Node 22's require(esm)). Remove once upstream ranges include them.
 overrides:
   "css-what@<8.1.0": "^8.1.0"
   "minimatch@>=10.0.0 <11.0.8": "^11.0.10"
   "ws@>=8.0.0 <8.23.0": "^8.23.1"
+  "parse5@>=7.0.0 <8.1.1": "^8.1.1"
+
+# Audit exceptions (reviewed 2026-12-22). domutils <= 4.0.2: CPU/stack-exhaustion DoS on deeply
+# nested documents. The fix (4.1.x) is a major that needs domhandler 6 / dom-serializer 3, while
+# every consumer still pins domutils 3: web-ext (addons-linter > cheerio), wxt (linkedom >
+# htmlparser2) and astro (svgo > css-select). They only parse our own HTML/SVG at build/lint time,
+# never untrusted input, and nothing of domutils ships in the extension or the landing. Remove
+# these IDs once upstream wxt/astro/svgo/web-ext accept domutils 4.x (then `pnpm audit` re-checks).
+auditConfig:
+  ignoreGhsas:
+    - GHSA-42h4-gpjh-8xhf # high: removeSubsets() CPU on many nodes
+    - GHSA-qx47-vpjg-465w # moderate: find()/findAll() quadratic time
+    - GHSA-f3vc-4w2g-4762 # moderate: text extraction stack overflow
+    - GHSA-5pwf-qwq7-cwxj # moderate: findOne()/existsOne()/getElementById() stack overflow
+    - GHSA-pvqx-4ghw-x6gp # moderate: compareDocumentPosition quadratic time
