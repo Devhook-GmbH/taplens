@@ -222,6 +222,9 @@ export class EndstepMatchTracker {
    * another card (a second opponent card, a signature missed, a card of the viewer's never drawn).
    */
   private faces = new Map<number, string>();
+  /** The viewer's own cards' land types seen so far (ADR-0062), and those not handed out yet. */
+  private landTypes = new Map<string, boolean>();
+  private learntLands: Array<readonly [string, boolean]> = [];
   /**
    * The client's number of the last game seen ending (outcome or score): a replayed or late state
    * of that game never opens it again (ADR-0031). Cleared when a game starts or the viewer leaves.
@@ -434,6 +437,7 @@ export class EndstepMatchTracker {
         return;
       case 'own-cards':
         if (message.seat === viewer) {
+          this.learnLands(message.cards);
           this.library.observe(message);
           this.observeOwnCards(message.cards, message.complete ? message.librarySize : null);
           const inHand = this.hand.observe(message.cards);
@@ -737,6 +741,23 @@ export class EndstepMatchTracker {
     const game1 = this.mains.get(1);
     if (gameNumber >= 2 && game1)
       this.session.observe({ type: 'sideboard', gameNumber, plan: sideboardDiff(game1, main) });
+  }
+
+  /** The land types learnt since the last call (ADR-0062), for the player's local card memory. */
+  takeLearntLands(): Array<readonly [string, boolean]> {
+    const learnt = this.learntLands;
+    this.learntLands = [];
+    return learnt;
+  }
+
+  private learnLands(cards: readonly { name: string; land?: boolean | undefined }[]): void {
+    for (const { name, land } of cards) {
+      if (land === undefined || this.landTypes.size >= MAX_FACES) continue;
+      const known = this.landTypes.get(name);
+      if (known === true || known === land) continue; // a land stays one (an MDFC played as land)
+      this.landTypes.set(name, land);
+      this.learntLands.push([name, land]);
+    }
   }
 
   /** Each card instance under the name it was first seen with in this game (`faces`). */

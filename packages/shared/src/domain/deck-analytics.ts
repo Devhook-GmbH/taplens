@@ -134,6 +134,8 @@ export interface GameSample {
   readonly mulligans: number | null;
   /** Cards in the hand kept (7 = no mulligan); null = not recorded. */
   readonly keptSize: number | null;
+  /** Lands in the hand kept (ADR-0062); null = hand not recorded, or one of its cards not known. */
+  readonly openingLands: number | null;
 }
 
 /**
@@ -161,7 +163,12 @@ const nameResolver = (lists: readonly (readonly CardEntry[])[]) => {
  * library. Cards seen that belong to no list of the deck (tokens, a spelling never matched) are
  * dropped; a deck card seen is always in that game's library.
  */
-export const deckGameSamples = (deck: Deck, matches: readonly Match[]): GameSample[] => {
+export const deckGameSamples = (
+  deck: Deck,
+  matches: readonly Match[],
+  /** Is this own card a land (landLookup)? undefined = not known: that hand's lands are not counted. */
+  isLand: (name: string) => boolean | undefined = () => undefined,
+): GameSample[] => {
   const revisions = deck.revisions ?? [];
   const resolve = nameResolver([deck.mainboard, deck.sideboard, ...revisions.map((r) => r.added)]);
   const resolveAll = (names: readonly string[]): Set<string> => {
@@ -210,6 +217,12 @@ export const deckGameSamples = (deck: Deck, matches: readonly Match[]): GameSamp
       if (inHand && inDeck) for (const name of inHand) inDeck.add(name);
       const mulligans = game.mulligans ?? null;
       const handSize = game.openingHand?.reduce((n, e) => n + e.count, 0);
+      const kinds = game.openingHand?.length
+        ? game.openingHand.map((e) => [isLand(e.name), e.count] as const)
+        : null;
+      const openingLands = kinds?.every(([land]) => land !== undefined)
+        ? kinds.reduce((n, [land, count]) => n + (land ? count : 0), 0)
+        : null;
       samples.push({
         matchId: match.id,
         number: game.number,
@@ -223,6 +236,7 @@ export const deckGameSamples = (deck: Deck, matches: readonly Match[]): GameSamp
         mulligans,
         // The hand kept: counted when recorded, else 7 minus the mulligans (London mulligan).
         keptSize: handSize ?? (mulligans === null ? null : Math.max(0, 7 - mulligans)),
+        openingLands,
       });
     }
   }
@@ -369,6 +383,30 @@ export const mulliganCurve = (samples: readonly GameSample[]): MulliganCurve => 
   return {
     recorded,
     buckets: MULLIGAN_BUCKETS.map((hand, i) => ({ hand, stat: (tallies[i] ?? new Tally()).stat() })),
+  };
+};
+
+/** Lands in the hand kept: 0–1, 2, 3, 4 or more (ADR-0062). */
+export const LAND_BUCKETS = ['0–1', '2', '3', '4+'] as const;
+export type LandBucket = (typeof LAND_BUCKETS)[number];
+
+export interface LandCurve {
+  /** Games whose kept hand is recorded with every card's land type known. */
+  readonly recorded: number;
+  readonly buckets: readonly { readonly lands: LandBucket; readonly stat: RateStat }[];
+}
+
+export const landCurve = (samples: readonly GameSample[]): LandCurve => {
+  const tallies = LAND_BUCKETS.map(() => new Tally());
+  let recorded = 0;
+  for (const g of samples) {
+    if (g.openingLands === null) continue;
+    recorded++;
+    tallies[Math.min(Math.max(g.openingLands - 1, 0), LAND_BUCKETS.length - 1)]?.add(g.result);
+  }
+  return {
+    recorded,
+    buckets: LAND_BUCKETS.map((lands, i) => ({ lands, stat: (tallies[i] ?? new Tally()).stat() })),
   };
 };
 

@@ -63,6 +63,9 @@ interface ProtocolMap {
   'match:draft-take'(): DraftHandle | null;
   'match:draft-claim'(key: string): boolean;
   'match:draft-release'(key: string): void;
+  /** Which of the player's own cards are lands, learnt in play (ADR-0062): read, and add to. */
+  'cards:land-types'(): Record<string, boolean>;
+  'cards:learn-lands'(learnt: unknown): void;
   /** The overlay's header logo: opens the dashboard in a new tab, next to the game. */
   'dashboard:open'(): void;
   'deck:list'(): Deck[];

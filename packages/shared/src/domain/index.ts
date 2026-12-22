@@ -14,6 +14,7 @@ export * from './deck-text-analysis.ts';
 export * from './decklist.ts';
 export * from './guide.ts';
 export * from './history.ts';
+export * from './land-types.ts';
 export * from './match-session.ts';
 export * from './matchup-plans.ts';
 export * from './probability.ts';

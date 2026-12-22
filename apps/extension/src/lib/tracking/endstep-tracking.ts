@@ -169,6 +169,8 @@ export interface EndstepTrackingDeps {
   readonly clearDraft?: () => Promise<unknown>;
   /** Injected into a page already open (an install or update of the extension, ADR-0060). */
   readonly lateStart?: boolean;
+  /** Adds what was learnt of the player's own cards' land types to the local memory (ADR-0062). */
+  readonly learnLands?: (learnt: ReadonlyArray<readonly [string, boolean]>) => Promise<unknown>;
 }
 
 export interface EndstepTracking {
@@ -482,6 +484,8 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
       if (current?.swaps) step('recorded', current.swaps.game);
       publish();
       scheduleDraft();
+      const learnt = tracker.takeLearntLands();
+      if (learnt.length > 0) void deps.learnLands?.(learnt).catch(() => undefined);
     },
     onRejected(kinds) {
       deps.report('warn', 'tap.rejected', kinds.join(','));

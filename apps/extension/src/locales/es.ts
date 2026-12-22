@@ -293,6 +293,10 @@ export const es: ExtensionMessages = {
     mulliganTitle: 'Winrate según la mano que te quedas',
     mulliganMissing:
       'Los mulligans se registran desde esta versión: el gráfico se llenará con tus próximas partidas.',
+    landsTitle: 'Porcentaje de victorias por tierras en la mano inicial',
+    landsMissing:
+      'Se llena a medida que TapLens ve tus cartas en juego: aprende del propio juego cuáles son tierras.',
+    landsOf: '{n} tierras',
     handOf: 'Mano de {n}',
     tabCards: 'Cartas',
     tabMatchups: 'Enfrentamientos',

@@ -220,6 +220,52 @@ describe('DeckDeepDive', () => {
   });
 });
 
+describe('DeckDeepDive: lands in the opening hand (ADR-0062)', () => {
+  const hand = (lands: number) => ({
+    opening: [
+      { name: 'Mountain', count: lands },
+      { name: 'Lightning Bolt', count: 7 - lands },
+    ].filter((e) => e.count > 0),
+    inHand: [],
+    mulligans: 0,
+  });
+
+  it('shows the win rate by lands kept once the land types of the hand are known', async () => {
+    render(
+      <DeckDeepDive
+        s={s}
+        deck={deck}
+        matches={[
+          match([game('win', hand(2))]),
+          match([game('loss', hand(1))]),
+          match([game('win', hand(4))]),
+        ]}
+        percent={percent}
+        archetypeName={() => 'Boros Energy'}
+        landTypes={async () => ({ 'Lightning Bolt': false })}
+      />,
+    );
+    const strip = (await screen.findByRole('heading', { name: s.landsTitle })).parentElement as HTMLElement;
+    expect(await within(strip).findByText('2 lands')).toBeVisible();
+    expect(within(strip).getByText('0–1 lands')).toBeVisible();
+    expect(within(strip).getByText('4+ lands')).toBeVisible();
+    expect(within(strip).queryByText(s.landsMissing)).not.toBeInTheDocument();
+  });
+
+  it('says it fills in when no hand can be counted yet (nothing guessed)', () => {
+    render(
+      <DeckDeepDive
+        s={s}
+        deck={deck}
+        matches={[match([game('win', hand(2))])]}
+        percent={percent}
+        archetypeName={() => 'Boros Energy'}
+      />,
+    );
+    expect(screen.getByText(s.landsMissing)).toBeVisible();
+  });
+});
+
 describe('sortCards', () => {
   const sample = (result: GameResult, inHand: string[]): GameSample => ({
     matchId: 'm',
@@ -233,6 +279,7 @@ describe('sortCards', () => {
     openingHand: null,
     mulligans: null,
     keptSize: null,
+    openingLands: null,
   });
 
   it('sinks cards without a value to the bottom in both directions', () => {

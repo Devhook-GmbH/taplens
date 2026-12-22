@@ -292,6 +292,10 @@ export const fr: ExtensionMessages = {
     mulliganTitle: 'Taux de victoire selon la main gardée',
     mulliganMissing:
       'Les mulligans sont enregistrés depuis cette version : le graphique se remplira avec vos prochaines parties.',
+    landsTitle: 'Taux de victoire selon les terrains en main de départ',
+    landsMissing:
+      'Se remplit à mesure que TapLens voit vos cartes en jeu : il apprend du jeu lui-même lesquelles sont des terrains.',
+    landsOf: '{n} terrains',
     handOf: 'Main de {n}',
     tabCards: 'Cartes',
     tabMatchups: 'Matchups',

@@ -72,6 +72,7 @@ const sample = (result: GameResult, extra: Partial<GameSample> = {}): GameSample
   openingHand: null,
   mulligans: null,
   keptSize: null,
+  openingLands: null,
   ...extra,
 });
 const times = <T>(n: number, make: () => T): T[] => Array.from({ length: n }, make);

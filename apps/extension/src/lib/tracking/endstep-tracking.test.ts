@@ -1407,3 +1407,49 @@ describe('the match in progress outlives its page (drafts, ADR-0060)', () => {
     tracking.dispose();
   });
 });
+
+describe('land types learnt in play (ADR-0062)', () => {
+  it('hands what it learnt of the viewer’s own cards to the local memory, once', async () => {
+    const app = document.createElement('div');
+    document.body.append(app);
+    app.insertAdjacentHTML('beforeend', GAME_HTML);
+    const detector = new MatchDetector(document, undefined, { schedule: (cb) => queueMicrotask(cb) });
+    const learnLands = vi.fn(async () => undefined);
+    const tracking = createEndstepTracking({
+      win: window,
+      detector,
+      saveMatch: async () => undefined,
+      report: vi.fn(),
+      learnLands,
+    });
+    detector.start();
+    const own = (cards: Array<{ id: number; name: string; land?: boolean }>) =>
+      fromTap({
+        source: BRIDGE_SOURCE,
+        version: 1,
+        kind: 'messages',
+        messages: [
+          {
+            kind: 'own-cards',
+            seat: '0',
+            librarySize: 50,
+            handSize: cards.length,
+            complete: true,
+            cards: cards.map((c) => ({ ...c, zone: 'hand' })),
+          },
+        ],
+      });
+    own([
+      { id: 1, name: 'Mountain', land: true },
+      { id: 2, name: 'Lightning Bolt', land: false },
+      { id: 3, name: 'Opt' },
+    ]);
+    own([{ id: 1, name: 'Mountain', land: true }]); // nothing new
+    await flush();
+    expect(learnLands).toHaveBeenCalledExactlyOnceWith([
+      ['Mountain', true],
+      ['Lightning Bolt', false],
+    ]);
+    tracking.dispose();
+  });
+});

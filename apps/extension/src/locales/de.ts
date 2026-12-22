@@ -290,6 +290,10 @@ export const de: ExtensionMessages = {
     mulliganTitle: 'Winrate nach behaltener Hand',
     mulliganMissing:
       'Mulligans werden ab dieser Version erfasst: Das Diagramm füllt sich mit deinen nächsten Spielen.',
+    landsTitle: 'Siegquote nach Ländern auf der Starthand',
+    landsMissing:
+      'Füllt sich, sobald TapLens deine Karten im Spiel sieht: Welche Länder sind, lernt es aus dem Spiel selbst.',
+    landsOf: '{n} Länder',
     handOf: 'Hand mit {n}',
     tabCards: 'Karten',
     tabMatchups: 'Matchups',

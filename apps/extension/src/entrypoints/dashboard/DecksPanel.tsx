@@ -31,6 +31,8 @@ export interface DecksApi {
   setRevisionRemoved(input: { deckId: string; revisionId: string; removed: CardEntry[] }): Promise<void>;
   /** The deck's matchup plans, for its PDF (saved guides and recorded swaps). */
   listMatchups(deckId: string): Promise<DeckMatchups>;
+  /** Which of the player's cards are lands, as learnt in play (ADR-0062). */
+  landTypes?(): Promise<Readonly<Record<string, boolean>>>;
 }
 
 const control = 'min-h-11 rounded-xl border border-ink-50/10 bg-ink-800 px-3 text-sm text-ink-50';
@@ -369,7 +371,14 @@ const DeckDetail = ({
 
       <WinRateTrend s={s} points={trend} percent={percent} formatDate={formatDate} />
 
-      <DeckDeepDive s={s} deck={deck} matches={own} percent={percent} archetypeName={archetypeName} />
+      <DeckDeepDive
+        s={s}
+        deck={deck}
+        matches={own}
+        percent={percent}
+        archetypeName={archetypeName}
+        {...(api.landTypes ? { landTypes: api.landTypes } : {})}
+      />
 
       <section aria-labelledby={`${nameId}-list`} className={`${card} space-y-3`}>
         <h3 id={`${nameId}-list`} className="font-display text-sm font-semibold text-ink-50">

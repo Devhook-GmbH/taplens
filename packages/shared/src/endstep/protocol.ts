@@ -47,7 +47,13 @@ export interface OwnCard {
   readonly id: number;
   readonly name: string;
   readonly zone: OwnZone;
+  /** Whether the card is a land, when the state gives its types (ADR-0062). */
+  readonly land?: boolean | undefined;
 }
+
+/** A land among a card's types ("Land", "Basic Land", "Land Creature"); undefined = no types given. */
+const isLandCard = (c: Dict): boolean | undefined =>
+  Array.isArray(c.types) ? c.types.some((t) => typeof t === 'string' && /\bland\b/i.test(t)) : undefined;
 
 /** Facts about a match the bridge may carry: public ones, plus the viewer's own cards. */
 export type PublicGameMessage =
@@ -522,8 +528,9 @@ const projectOwnCards = (p: Dict, memory: NonCardObjects): PublicGameMessage[] =
       if (!c || c.ownerId !== s) return;
       const id = cardId(c.id);
       const name = c.faceDown === true ? null : publicCard(c.name);
+      const land = isLandCard(c);
       if (id === null || name === null) complete = false;
-      else cards.push({ id, name, zone });
+      else cards.push({ id, name, zone, ...(land === undefined ? {} : { land }) });
     };
     for (const c of player.hand) add(zoneCard(c, 'hand', memory), 'hand');
     for (const holder of players)

@@ -7,7 +7,10 @@ import {
   filterGames,
   type GameFilter,
   type Interval,
+  type LandTypes,
   LOW_SAMPLE,
+  landCurve,
+  landLookup,
   type Match,
   matchupBreakdown,
   mulliganCurve,
@@ -15,7 +18,7 @@ import {
   type RateStat,
 } from '@taplens/shared';
 import { interpolate } from '@taplens/shared/i18n';
-import { type KeyboardEvent, type ReactNode, useId, useMemo, useRef, useState } from 'react';
+import { type KeyboardEvent, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ExtensionMessages } from '../../locales';
 
 type Strings = ExtensionMessages['dashboard'];
@@ -164,6 +167,33 @@ const MulliganStrip = ({
         rows={curve.buckets.map(({ hand, stat }) => ({
           key: hand,
           label: interpolate(s.handOf, { n: hand }),
+          stat,
+        }))}
+      />
+    )}
+  </div>
+);
+
+const LandStrip = ({
+  s,
+  percent,
+  curve,
+}: {
+  s: Strings;
+  percent: Percent;
+  curve: ReturnType<typeof landCurve>;
+}) => (
+  <div className={panel}>
+    <h4 className="text-xs font-semibold text-ink-100">{s.landsTitle}</h4>
+    {curve.recorded === 0 ? (
+      <p className="text-xs text-ink-300">{s.landsMissing}</p>
+    ) : (
+      <RateRows
+        s={s}
+        percent={percent}
+        rows={curve.buckets.map(({ lands, stat }) => ({
+          key: lands,
+          label: interpolate(s.landsOf, { n: lands }),
           stat,
         }))}
       />
@@ -478,17 +508,32 @@ export const DeckDeepDive = ({
   matches,
   percent,
   archetypeName,
+  landTypes,
 }: {
   s: Strings;
   deck: Deck;
   matches: readonly Match[];
   percent: Percent;
   archetypeName: (id: string) => string;
+  /** Which of the player's cards are lands, as learnt in play (ADR-0062); absent = basics only. */
+  landTypes?: () => Promise<LandTypes>;
 }) => {
   const id = useId();
   const [tab, setTab] = useState<Tab>('cards');
   const tabRefs = useRef(new Map<Tab, HTMLButtonElement>());
-  const samples = useMemo(() => deckGameSamples(deck, matches), [deck, matches]);
+  const [lands, setLands] = useState<LandTypes>({});
+  useEffect(() => {
+    let live = true;
+    landTypes?.()
+      .then((types) => live && setLands(types))
+      .catch(() => undefined); // basics only
+    return () => {
+      live = false;
+    };
+  }, [landTypes]);
+  const isLand = useMemo(() => landLookup(lands), [lands]);
+  const samples = useMemo(() => deckGameSamples(deck, matches, isLand), [deck, matches, isLand]);
+  const landsCurve = useMemo(() => landCurve(samples), [samples]);
   const rates = useMemo(() => playDrawRates(samples), [samples]);
   const curve = useMemo(() => mulliganCurve(samples), [samples]);
   const matchups = useMemo(() => matchupBreakdown(deck.id, matches), [deck.id, matches]);
@@ -537,6 +582,7 @@ export const DeckDeepDive = ({
             <div className="grid gap-3 @2xl:grid-cols-2">
               <PlayDrawStrip s={s} percent={percent} rates={rates} />
               <MulliganStrip s={s} percent={percent} curve={curve} />
+              <LandStrip s={s} percent={percent} curve={landsCurve} />
             </div>
           )}
           <div role="tablist" aria-label={s.deepDive} className="flex gap-2">

@@ -13,8 +13,10 @@ import {
   type MetagameCatalogue,
   MetagameClassifier,
   mergeCustomArchetypes,
+  mergeLandTypes,
   parseBackup,
   parseCustomArchetypes,
+  parseLandTypes,
   removeCustomArchetype,
   renameCustomArchetype,
   telemetryEventsFor,
@@ -81,6 +83,7 @@ import {
   type PermissionsApi,
 } from '../lib/telemetry/firefox-consent';
 import { TelemetryClient } from '../lib/telemetry/telemetry-client';
+import { landTypesItem } from '../lib/tracking/land-types-storage';
 import { createMatchDrafts, type DraftStoragePort } from '../lib/tracking/match-drafts';
 import { matchDraftsItem } from '../lib/tracking/match-drafts-storage';
 import { probeLiveContentScript, reattachOpenTabs } from '../lib/tracking/reattach';
@@ -269,6 +272,22 @@ export default defineBackground({
         : drafts.release(sender.tab.id, data),
     );
     browser.tabs.onRemoved.addListener((tabId) => void drafts.orphanTab(tabId).catch(() => undefined));
+
+    // Which of the player's own cards are lands, learnt in play (ADR-0062): one write at a time.
+    const readLandTypes = async () => parseLandTypes(await landTypesItem.getValue().catch(() => ({})));
+    let landWrites: Promise<unknown> = Promise.resolve();
+    onMessage('cards:land-types', readLandTypes);
+    onMessage('cards:learn-lands', ({ data }) => {
+      if (!Array.isArray(data) || data.length === 0 || data.length > 500) return;
+      const learnt = data.filter(
+        (e): e is [string, boolean] =>
+          Array.isArray(e) && typeof e[0] === 'string' && typeof e[1] === 'boolean',
+      );
+      landWrites = landWrites
+        .then(async () => landTypesItem.setValue(mergeLandTypes(await readLandTypes(), learnt)))
+        .catch(() => undefined);
+      return landWrites.then(() => undefined);
+    });
     browser.runtime.onStartup.addListener(() => void drafts.orphanAll().catch(() => undefined));
     // Each start of this worker: a closed tab's match that no tab took back in time is ended as left.
     void drafts.sweep().catch(() => undefined);

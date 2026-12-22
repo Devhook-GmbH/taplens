@@ -73,6 +73,11 @@ export default defineContentScript({
       releaseDraft: (key) => sendMessage('match:draft-release', key),
       saveDraft: (draft) => sendMessage('match:draft-save', draft),
       clearDraft: () => sendMessage('match:draft-clear', undefined),
+      learnLands: (learnt) =>
+        sendMessage(
+          'cards:learn-lands',
+          learnt.map(([name, land]) => [name, land]),
+        ),
       lateStart,
       report,
     });

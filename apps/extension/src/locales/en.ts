@@ -288,6 +288,10 @@ export const en = {
     rateOver: '{label}: {rate} win rate over {n} games, 95% range {low} to {high}',
     mulliganTitle: 'Win rate by hand kept',
     mulliganMissing: 'Mulligans are recorded from this version on: the chart fills in with your next games.',
+    landsTitle: 'Win rate by lands in opening hand',
+    landsMissing:
+      'Fills in as TapLens sees your cards in play: it learns which ones are lands from the game itself.',
+    landsOf: '{n} lands',
     handOf: 'Hand of {n}',
     tabCards: 'Cards',
     tabMatchups: 'Matchups',

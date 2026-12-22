@@ -35,6 +35,7 @@ const api: DashboardApi = {
   setMatchDeck: (input) => sendMessage('match:set-deck', input),
   setMatchNote: (input) => sendMessage('match:set-note', input),
   renameDeck: (input) => sendMessage('deck:rename', input),
+  landTypes: () => sendMessage('cards:land-types', undefined),
   customArchetypes: {
     list: () => sendMessage('archetypes:custom', undefined),
     renameCustomArchetype: (input) => sendMessage('archetypes:rename-custom', input),

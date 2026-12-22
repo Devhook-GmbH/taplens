@@ -100,6 +100,7 @@ export const PublicGameMessageSchema = z.discriminatedUnion('kind', [
           id: CardId,
           name: z.string().check(z.trim(), z.minLength(1), z.maxLength(200)),
           zone: z.enum(['hand', 'battlefield', 'graveyard', 'exile', 'stack', 'command']),
+          land: z.optional(z.boolean()),
         }),
       )
       .check(z.maxLength(MAX_OWN_CARDS)),
