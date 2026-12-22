@@ -211,6 +211,7 @@ describe('projectMatchDetails (match details response, allow-list)', () => {
           { name: 'Plains', count: 1 },
         ],
       },
+      { kind: 'match-setup', gamesPerMatch: 3 },
       { kind: 'match-players', vsBot: false },
     ]);
     const text = JSON.stringify(projected);

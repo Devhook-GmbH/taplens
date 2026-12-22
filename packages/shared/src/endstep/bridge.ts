@@ -68,8 +68,13 @@ export const PublicGameMessageSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('game-outcome'), winnerSeat: z.nullable(Seat) }),
   z.strictObject({ kind: z.literal('spectator'), reason: z.enum(['seat', 'flag', 'hidden-hands']) }),
   z.strictObject({ kind: z.literal('viewer'), seat: Seat }),
+  z.strictObject({ kind: z.literal('match-ended'), reason: z.enum(['over', 'gone']) }),
   z.strictObject({ kind: z.literal('match-format'), format: z.enum(FORMATS) }),
   z.strictObject({ kind: z.literal('match-players'), vsBot: z.boolean() }),
+  z.strictObject({
+    kind: z.literal('match-setup'),
+    gamesPerMatch: z.optional(z.int().check(z.minimum(1), z.maximum(5))),
+  }),
   z.strictObject({ kind: z.literal('viewer-acted') }),
   z.strictObject({
     kind: z.literal('score'),

@@ -139,6 +139,7 @@ const MATCH_DETAILS: ReadonlySet<PublicGameMessage['kind']> = new Set([
   'match-format',
   'own-decklist',
   'match-players',
+  'match-setup',
 ]);
 /** Game messages held at most until the first full state (then they go on without a draft). */
 const MAX_HELD = 500;
@@ -447,6 +448,17 @@ export class EndstepMatchTracker {
         return;
       case 'match-players':
         this.session.observe({ type: 'players', vsBot: message.vsBot });
+        return;
+      case 'match-setup':
+        // The client's score, when it comes, says the same and wins (game-started's own count).
+        if (message.gamesPerMatch !== undefined)
+          this.emit(this.session.observe({ type: 'best-of', games: message.gamesPerMatch }));
+        return;
+      case 'match-ended':
+        // Its last state or the game gone from the server: decided games stand, as when leaving.
+        this.settled = null;
+        this.matchOver = true;
+        this.emit(this.session.observe({ type: 'left' }));
         return;
       case 'library-touched':
         if (message.seat === viewer) this.library.touched(message);
@@ -847,6 +859,9 @@ export class EndstepMatchTracker {
       case 'board':
         if (this.watched?.playing)
           for (const card of message.cards) addSeen(this.watched.seats, message.seat, card);
+        return;
+      case 'match-ended':
+        this.watched = null;
         return;
       case 'game-outcome':
         // The game is over: everything seen in it is dropped.

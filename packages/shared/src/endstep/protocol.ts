@@ -103,6 +103,8 @@ export type PublicGameMessage =
    * participants' bot flags are read, never who they are.
    */
   | { readonly kind: 'match-players'; readonly vsBot: boolean }
+  /** From the match details (ADR-0061): how the match is played. */
+  | { readonly kind: 'match-setup'; readonly gamesPerMatch?: number | undefined }
   /**
    * The viewer sent a game action from this page (ADR-0060): this tab plays the match. The client
    * sends every match to every open tab of the account; one that only shows it never acts. Nothing of
@@ -114,6 +116,11 @@ export type PublicGameMessage =
    * `hidden-hands` = every player's hand arrived as hidden placeholders only.
    */
   | { readonly kind: 'spectator'; readonly reason: 'seat' | 'flag' | 'hidden-hands' }
+  /**
+   * The match is over without a word of its result (ADR-0061): its last state (`over`, after the
+   * score it carries) or the server dropped the game (`gone`). Decided games stand, as when leaving.
+   */
+  | { readonly kind: 'match-ended'; readonly reason: 'over' | 'gone' }
   /** The stream's own word on the viewer's seat (`viewerSeat` of a full state, ADR-0061). */
   | { readonly kind: 'viewer'; readonly seat: string }
   /** A game ended; `winnerSeat` null = draw. */
@@ -187,7 +194,7 @@ export type FrameProjection =
   | { readonly kind: 'ignored' };
 
 const IGNORED: FrameProjection = { kind: 'ignored' };
-const GAME_TYPE = /"type"\s*:\s*"(?:GAME_(?:EVENT|STATE|OVER)|ATTACH)"/;
+const GAME_TYPE = /"type"\s*:\s*"(?:GAME_(?:EVENT|STATE|OVER|GONE)|ATTACH)"/;
 const STATUS_TYPE = /"type"\s*:\s*"MATCH_STATUS"/;
 /** A delta is parsed only when it may carry the sideboarding prompt (deltas are frequent). */
 const SIDEBOARD_DELTA = /"type"\s*:\s*"GAME_DELTA"/;
@@ -760,6 +767,8 @@ const projectObject = (frame: Dict, memory: NonCardObjects, guard: ReplayGuard):
   // A match status carries no protocol version: only its format is ever read.
   if (frame.type === PROTOCOL_CONTRACT.statusType)
     return isDict(frame.payload) ? one(projectFormat(frame.payload)) : IGNORED;
+  // The game is gone from the server: its type alone says so, whatever else it carries (ADR-0061).
+  if (frame.type === PROTOCOL_CONTRACT.goneType) return one({ kind: 'match-ended', reason: 'gone' });
   const delta = frame.type === PROTOCOL_CONTRACT.sideboardPrompt.deltaType;
   if (!delta && !(PROTOCOL_CONTRACT.messageTypes as readonly unknown[]).includes(frame.type)) return IGNORED;
   if (frame.protocolVersion !== PROTOCOL_CONTRACT.supportedVersion) return { kind: 'unsupported-protocol' };
@@ -771,6 +780,8 @@ const projectObject = (frame: Dict, memory: NonCardObjects, guard: ReplayGuard):
     frame.type === 'GAME_EVENT'
       ? projectEvent(frame.payload, memory)
       : projectState(frame.payload, memory, guard, viewerSeatOf(frame));
+  // The match's last state: after its score (which settles what it can), the match is over.
+  if (frame.type === PROTOCOL_CONTRACT.overType) messages.push({ kind: 'match-ended', reason: 'over' });
   return messages.length > 0 ? { kind: 'messages', messages } : IGNORED;
 };
 

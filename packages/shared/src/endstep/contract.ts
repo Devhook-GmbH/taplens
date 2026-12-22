@@ -88,6 +88,14 @@ export const PROTOCOL_CONTRACT = {
   supportedVersion: 1,
   messageTypes: ['GAME_EVENT', 'GAME_STATE', 'GAME_OVER'],
   /**
+   * The match is over (ADR-0061): `overType` is the match's last full state (our 2026-12-13 Bo3
+   * capture: one, after game 2, `isMatchOver: true`); `goneType` = the server no longer has the game
+   * (aborted, expired). Only their type is read for this, and `goneType` needs no protocol version.
+   * `goneType` is mapped from an open-source tracker of the same client, not in our captures yet.
+   */
+  overType: 'GAME_OVER',
+  goneType: 'GAME_GONE',
+  /**
    * A reconnected socket's replay bundle (`{ type: 'ATTACH', payload: { frames: [...] } }`), and the
    * events' position in their game (`sequenceNumber`, restarting with each game; hash-like values
    * above 1e12 on reveals are no position). Not in our captures (shapes read from an open-source
@@ -171,7 +179,8 @@ export const PROTOCOL_CONTRACT = {
  * a strict allow-list projection in the page before the bridge:
  *  - match details: `formatKeys` (the format), `ownDeckKey` (the viewer's own registered main deck,
  *    one card name per copy) and, of `participantsKey`, only the boolean `botFlagKey` of each entry
- *    (a practice match against a bot, ADR-0060). Never usernames, ratings, ids or the server's state
+ *    (a practice match against a bot, ADR-0060), and `gamesPerMatchKey` (ADR-0061). Never usernames,
+ *    ratings, ids or the server's state
  *    fingerprint (it covers the opponent's hidden hand);
  *  - one saved deck of the viewer: id, title, format, folder, card names and copies
  *    (deck-library-projection.ts).
@@ -204,6 +213,8 @@ export const API_CONTRACT = {
   ownDeckKey: 'myDeck',
   participantsKey: 'participants',
   botFlagKey: 'isBot',
+  /** Games per match (1, 3, 5…): ends a Bo1 whose stream says no score (ADR-0061). */
+  gamesPerMatchKey: 'gamesPerMatch',
 } as const;
 
 /**

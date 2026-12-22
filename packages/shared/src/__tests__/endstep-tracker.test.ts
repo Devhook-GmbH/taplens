@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { SessionEvent } from '../domain/match-session.ts';
+import { BRIDGE_SOURCE, BridgeEnvelopeSchema } from '../endstep/bridge.ts';
 import fixture from '../endstep/fixtures/game-stream-bo3.json' with { type: 'json' };
+import { projectMatchDetails } from '../endstep/match-details-projection.ts';
 import { type NonCardObjects, type PublicGameMessage, projectFrame } from '../endstep/protocol.ts';
 import { EndstepMatchTracker } from '../endstep/tracker.ts';
 import { MatchSchema } from '../schemas/match.ts';
@@ -321,5 +323,93 @@ describe('transformed double-faced cards (same instance id, other face, ADR-0061
     t.handle({ kind: 'card-public', seat: '1', card: 'Lightning Bolt', id: 41 });
     expect(t.game?.opponentEarlier).toEqual([{ name: 'Delver of Secrets', games: [1] }]);
     expect(t.game?.opponentCards).toEqual(['Delver of Secrets', 'Lightning Bolt']);
+  });
+});
+
+describe('a match that ends without its score (ADR-0061)', () => {
+  const project = (frame: unknown): PublicGameMessage[] => {
+    const p = projectFrame(JSON.stringify(frame));
+    return p.kind === 'messages' ? [...p.messages] : [];
+  };
+  const bo1 = () => {
+    const { t, events } = tracker();
+    t.setViewerSeat('0');
+    t.handle({ kind: 'game-started', firstSeat: '0' }); // no score: the stream never says Bo1
+    t.handle({ kind: 'card-public', seat: '1', card: 'Counterspell' });
+    return { t, events };
+  };
+
+  it('the server dropping the game (GAME_GONE, no protocol version) ends it; never disables tracking', () => {
+    expect(projectFrame(JSON.stringify({ type: 'GAME_GONE', matchId: 'm-1' }))).toEqual({
+      kind: 'messages',
+      messages: [{ kind: 'match-ended', reason: 'gone' }],
+    });
+    const { t, events } = bo1();
+    t.handle({ kind: 'game-outcome', winnerSeat: '0' });
+    for (const m of project({ type: 'GAME_GONE', payload: { matchId: 'm-1' } })) t.handle(m);
+    expect(events).toEqual([
+      expect.objectContaining({ type: 'match-completed', match: expect.objectContaining({ result: 'win' }) }),
+    ]);
+    // Gone before any game was decided: nothing worth saving.
+    const early = bo1();
+    early.t.handle({ kind: 'match-ended', reason: 'gone' });
+    expect(early.events).toEqual([{ type: 'match-discarded' }]);
+  });
+
+  it('the match’s last state (GAME_OVER) ends it after the score it carries', () => {
+    const over = project({
+      type: 'GAME_OVER',
+      protocolVersion: 1,
+      payload: { status: 'COMPLETE', players: [{ id: '0' }, { id: '1' }] },
+    });
+    expect(over.at(-1)).toEqual({ kind: 'match-ended', reason: 'over' });
+    const { t, events } = bo1();
+    t.handle({ kind: 'game-outcome', winnerSeat: '1' });
+    expect(events).toEqual([]); // regression: a Bo1 without a score waited for a second game
+    for (const m of over) t.handle(m);
+    expect(events).toEqual([
+      expect.objectContaining({
+        type: 'match-completed',
+        match: expect.objectContaining({ result: 'loss' }),
+      }),
+    ]);
+    // The recorded Bo3 (its GAME_OVER after the deciding score) still saves exactly once.
+    const replay = tracker();
+    replay.t.setViewerSeat(fixture.viewerSeat);
+    for (const m of fixture.frames.flatMap(project)) replay.t.handle(m);
+    expect(replay.events.map((e) => e.type)).toEqual(['match-completed']);
+  });
+
+  it('a Bo1 ends with its game when the match details say one game', () => {
+    expect(projectMatchDetails({ gamesPerMatch: 1 })).toEqual([{ kind: 'match-setup', gamesPerMatch: 1 }]);
+    for (const gamesPerMatch of [0, 6, 1.5, '1', null])
+      expect(projectMatchDetails({ gamesPerMatch })).toEqual([]);
+    const { t, events } = tracker();
+    t.setViewerSeat('0');
+    t.handle({ kind: 'match-setup', gamesPerMatch: 1 }); // read before the match starts
+    t.handle({ kind: 'game-started', firstSeat: '0' });
+    t.handle({ kind: 'game-outcome', winnerSeat: '0' });
+    expect(events.map((e) => e.type)).toEqual(['match-completed']);
+  });
+
+  it('crosses the bridge with its reason and count only', () => {
+    const ok = (m: unknown) =>
+      BridgeEnvelopeSchema.safeParse({ source: BRIDGE_SOURCE, version: 1, kind: 'messages', messages: [m] })
+        .success;
+    expect(ok({ kind: 'match-ended', reason: 'gone' })).toBe(true);
+    expect(ok({ kind: 'match-ended', reason: 'conceded' })).toBe(false);
+    expect(ok({ kind: 'match-setup', gamesPerMatch: 3 })).toBe(true);
+    expect(ok({ kind: 'match-setup', gamesPerMatch: 9 })).toBe(false);
+    expect(ok({ kind: 'match-setup', gamesPerMatch: 3, matchId: 'x' })).toBe(false);
+  });
+
+  it('a watched game is dropped when its match ends', () => {
+    const { t } = tracker();
+    t.setSpectator();
+    t.handle({ kind: 'game-started', firstSeat: '0' });
+    t.handle({ kind: 'card-public', seat: '1', card: 'Opt' });
+    expect(t.spectated).not.toBeNull();
+    t.handle({ kind: 'match-ended', reason: 'over' });
+    expect(t.spectated).toEqual({ gameNumber: 1, phase: 'waiting', seats: [] });
   });
 });

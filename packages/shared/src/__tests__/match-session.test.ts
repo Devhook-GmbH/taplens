@@ -184,4 +184,26 @@ describe('MatchSession (match lifecycle, DOM-agnostic)', () => {
     t.observe({ type: 'format', format: 'commander', source: 'deck-size' });
     expect(t.current).toMatchObject({ format: 'commander', formatSource: 'deck-size' });
   });
+
+  it('takes the games per match from the match details when the stream says none (ADR-0061)', () => {
+    // A Bo1 decided before the details came: it ends then.
+    const late = session();
+    play(late, [
+      { type: 'game-started', onThePlay: true },
+      { type: 'game-ended', result: 'win' },
+    ]);
+    expect(late.observe({ type: 'best-of', games: 1 })).toMatchObject({ type: 'match-completed' });
+    // The client's own count at game start wins over the details'.
+    const both = session();
+    both.observe({ type: 'best-of', games: 1 });
+    play(both, [{ type: 'game-started', onThePlay: true, bestOf: 3 }]);
+    expect(both.observe({ type: 'game-ended', result: 'win' })).toBeNull();
+    // Nonsense is ignored; a count said for a match that never started is dropped on leaving.
+    const odd = session();
+    expect(odd.observe({ type: 'best-of', games: 0 })).toBeNull();
+    odd.observe({ type: 'best-of', games: 1 });
+    odd.observe({ type: 'left' });
+    play(odd, [{ type: 'game-started', onThePlay: true }]);
+    expect(odd.observe({ type: 'game-ended', result: 'win' })).toBeNull();
+  });
 });

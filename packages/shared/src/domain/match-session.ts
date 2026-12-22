@@ -65,6 +65,8 @@ export type MatchObservation =
    * but flagged, and never counted in win rates.
    */
   | { readonly type: 'players'; readonly vsBot: boolean }
+  /** Games per match from the client's match details (ADR-0061), when its stream says no score. */
+  | { readonly type: 'best-of'; readonly games: number }
   /** The player left the match screen (navigation, concession, closed tab). */
   | { readonly type: 'left' };
 
@@ -139,6 +141,8 @@ const resultOfGames = (games: readonly { readonly result?: GameResult | undefine
 
 const MAX_GAMES = 5;
 const MAX_CARDS_PER_GAME = 200;
+const isBestOf = (games: number | undefined): games is number =>
+  games !== undefined && Number.isInteger(games) && games >= 1 && games <= MAX_GAMES;
 const MAX_OWN_CARDS = 250;
 
 /** Bounded merge of card entries: per name, the most copies seen at once (names trimmed, invalid dropped). */
@@ -173,6 +177,8 @@ export class MatchSession {
   private pendingDeck: Extract<MatchObservation, { type: 'deck' }> | null = null;
   /** Whether a bot sits at the table, said before the match object exists (applied when it starts). */
   private pendingVsBot: boolean | null = null;
+  /** Games per match said before the match object exists (a game start without its own count). */
+  private pendingBestOf: number | null = null;
   /** Sideboard plans for games not started yet, by game number. */
   private pendingPlans = new Map<number, SideboardPlan>();
   /** Client score minus the games seen decided here, when they last agreed (null: no score yet). */
@@ -266,6 +272,8 @@ export class MatchSession {
       case 'players':
         this.recordPlayers(observation.vsBot);
         return null;
+      case 'best-of':
+        return this.recordBestOf(observation.games);
       case 'left':
         return this.leave();
     }
@@ -278,9 +286,9 @@ export class MatchSession {
     clientNumber?: number,
   ): SessionEvent | null {
     if (!this.match) {
-      if (bestOf !== undefined && Number.isInteger(bestOf) && bestOf >= 1 && bestOf <= MAX_GAMES)
-        this.winsNeeded = Math.floor(bestOf / 2) + 1;
-      else this.winsNeeded = this.deps.winsNeeded ?? 2;
+      const games = isBestOf(bestOf) ? bestOf : this.pendingBestOf;
+      this.pendingBestOf = null;
+      this.winsNeeded = games === null ? (this.deps.winsNeeded ?? 2) : Math.floor(games / 2) + 1;
       this.match = {
         id: this.deps.newId(),
         startedAt: this.deps.now().toISOString(),
@@ -356,6 +364,18 @@ export class MatchSession {
       deckLink: observation.link,
       ...(observation.revisionId === undefined ? {} : { deckRevisionId: observation.revisionId }),
     };
+  }
+
+  /** The client's games per match: a Bo1 then ends with its game (ADR-0061). */
+  private recordBestOf(games: number): SessionEvent | null {
+    if (!isBestOf(games)) return null;
+    if (!this.match) {
+      this.pendingBestOf = games;
+      return null;
+    }
+    this.winsNeeded = Math.floor(games / 2) + 1;
+    const { wins, losses } = this.tally();
+    return !this.gameOpen && (wins >= this.winsNeeded || losses >= this.winsNeeded) ? this.finish() : null;
   }
 
   private recordPlayers(vsBot: boolean): void {
@@ -449,7 +469,8 @@ export class MatchSession {
 
   private leave(): SessionEvent | null {
     if (!this.match) {
-      this.pendingVsBot = null; // said for a match that never started here (ADR-0060)
+      this.pendingVsBot = null; // said for a match that never started here (ADR-0060, ADR-0061)
+      this.pendingBestOf = null;
       return null;
     }
     return this.tally().decided > 0 ? this.finish() : this.discard();
@@ -486,6 +507,7 @@ export class MatchSession {
     this.pendingFormat = null;
     this.pendingDeck = null;
     this.pendingVsBot = null;
+    this.pendingBestOf = null;
     this.pendingPlans = new Map();
   }
 }
