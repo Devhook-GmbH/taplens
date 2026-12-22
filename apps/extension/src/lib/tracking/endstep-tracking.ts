@@ -13,6 +13,7 @@ import {
   type BridgeDeckIndexEntry,
   type BridgeExternalDeck,
   READ_DECKS_KIND,
+  READ_RATING_KIND,
   TAP_HELLO_KIND,
 } from '@taplens/shared/endstep/bridge';
 import type { Decklist, LibraryView } from '@taplens/shared/endstep/own-library';
@@ -498,6 +499,7 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
           continue;
         }
         if (message.kind === 'match-identity') participants = message.participants;
+        else if (message.kind === 'match-setup' && message.ranked !== undefined) ranked = message.ranked;
         else if (message.kind === 'seat-names')
           for (const { seat, name } of message.names) seatNames.set(seat, name);
         const open = tracker.sideboardingOpen;
@@ -528,6 +530,21 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
     },
     onTapReady() {
       tapReportsActions = true;
+    },
+    onLadders(ladders) {
+      // The ladder of this match's format, once per match: the standing as it started (ADR-0063).
+      const matchId = tracker.game?.matchId ?? null;
+      const format = tracker.format;
+      const ladder = ladders.find((l) => l.format === format);
+      if (!matchId || rated === matchId || !ladder || disabled || spectating()) return;
+      rated = matchId;
+      tracker.addDeviceFacts({
+        rating: {
+          rating: ladder.rating,
+          ...(ladder.rank === undefined ? {} : { rank: ladder.rank }),
+          ...(ladder.provisional === undefined ? {} : { provisional: ladder.provisional }),
+        },
+      });
     },
     onDeckLibrary(decks) {
       // Independent of game tracking: the deck list is read on the client's deck pages too. Never
@@ -582,6 +599,9 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
    * match details, the in-game name. A bot has no fingerprint.
    */
   let participants: ReadonlyArray<{ readonly name: string; readonly bot: boolean }> = [];
+  /** This match is ranked (match details): the player's own standing is read at its start. */
+  let ranked = false;
+  let rated: string | null = null;
   const seatNames = new Map<string, string>();
   let identified: string | null = null;
   const same = (account: string, inGame: string) => {
@@ -600,6 +620,17 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
     const rest = mine ? participants.filter((p) => !same(p.name, mine)) : [];
     const opponent = named ?? (rest.length === 1 ? rest[0] : undefined);
     identified = matchId;
+    // The player's own standing as the ranked match starts: their own username, asked of the tap.
+    const self = mine
+      ? participants.find((p) => same(p.name, mine))
+      : opponent && participants.length === 2
+        ? participants.find((p) => p !== opponent)
+        : undefined;
+    if (ranked && self && !self.bot)
+      deps.win.postMessage(
+        { source: BRIDGE_SOURCE, version: BRIDGE_VERSION, kind: READ_RATING_KIND, username: self.name },
+        deps.win.location.origin,
+      );
     if (opponent?.bot) return;
     const name = opponent?.name ?? inGame;
     deps

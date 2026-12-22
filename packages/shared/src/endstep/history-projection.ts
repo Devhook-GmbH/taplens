@@ -78,3 +78,39 @@ export const projectHistoryPage = (raw: unknown): { rows: HistoryRow[]; next: st
     return null;
   }
 };
+
+/** The player's own standing on one ladder (ADR-0063, device only). */
+export interface Ladder {
+  readonly format: FormatName;
+  /** The number the client shows (its score, else its rating). */
+  readonly rating: number;
+  readonly rank?: number | undefined;
+  readonly provisional?: boolean | undefined;
+}
+
+const MAX_LADDERS = 20;
+const finite = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+
+/** Strict projection of the player's ranked standing, in the page: per format, the numbers only. */
+export const projectLadders = (raw: unknown): Ladder[] => {
+  try {
+    if (!isDict(raw) || !Array.isArray(raw.ladders)) return [];
+    return raw.ladders.slice(0, MAX_LADDERS).flatMap((l): Ladder[] => {
+      if (!isDict(l)) return [];
+      const format = normalizeFormatName(l.formatId);
+      const rating = finite(l.score) ?? finite(l.rating);
+      if (!format || format === 'other' || rating === null || rating < 0 || rating > 100_000) return [];
+      const rank = finite(l.rank);
+      return [
+        {
+          format,
+          rating,
+          ...(rank !== null && Number.isInteger(rank) && rank >= 1 ? { rank } : {}),
+          ...(typeof l.provisional === 'boolean' ? { provisional: l.provisional } : {}),
+        },
+      ];
+    });
+  } catch {
+    return [];
+  }
+};

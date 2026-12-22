@@ -31,6 +31,7 @@ import { type GuidesApi, GuidesPanel } from './GuidesPanel';
 import { useHeaderActions } from './HeaderActions';
 import { HistoryImport, type HistoryImportApi } from './HistoryImport';
 import { type MatchesApi, MatchesView } from './MatchesView';
+import { RatingTrend } from './RatingTrend';
 import { type About, type AvailableUpdate, Shell, VIEWS, type View } from './Shell';
 import { ThemePicker } from './ThemePicker';
 import { WinRateBars, type WinRateRow } from './WinRateBars';
@@ -442,6 +443,7 @@ export const Dashboard = ({
                 ))}
               </dl>
             </section>
+            <RatingTrend s={s} matches={filtered} />
             <div className="grid gap-4 @2xl:grid-cols-2 @5xl:grid-cols-3">
               <WinRateBars
                 title={s.byDeck}

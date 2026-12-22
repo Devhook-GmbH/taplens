@@ -7,7 +7,7 @@
  *
  * Trademark note: "Endstep" may appear only in compatibility statements, never in product naming.
  */
-export const CONTRACT_VERSION = '2026.12.22.4';
+export const CONTRACT_VERSION = '2026.12.22.5';
 
 export const ENDSTEP_ORIGIN = 'https://endstep.cc';
 
@@ -234,6 +234,13 @@ export const API_CONTRACT = {
    * Mapped from an open-source tracker of the same client: a live import must confirm it.
    */
   historyPath: /^\/api\/me\/matches$/,
+  /**
+   * The player's OWN ladder standing (ADR-0063): read by the tap itself at the start of a ranked match,
+   * GET, same origin, cookies only, for the player's own username. Of the answer only each ladder's
+   * format, score (else rating), rank and provisional flag. Mapped from an open-source tracker of the
+   * same client: a live ranked match must confirm it.
+   */
+  rankedPlayersUrl: (username: string) => `/api/ranked/players?username=${encodeURIComponent(username)}`,
   historyCursorParam: 'before',
   historyPage: '/history',
   /** The client's bots ("Forge AI", "Bot (…)"): never an opponent to fingerprint (ADR-0063). */

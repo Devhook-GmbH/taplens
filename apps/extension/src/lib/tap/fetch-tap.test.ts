@@ -354,4 +354,46 @@ describe('installFetchTap: the deck selected to play (ADR-0030)', () => {
     await settle();
     expect(calls).toHaveLength(2);
   });
+
+  it('reads the player’s own standing when asked: cookies only, numbers only back (ADR-0063)', async () => {
+    const posted: unknown[] = [];
+    const calls: Array<{ url: string; init: RequestInit | undefined }> = [];
+    let listener: ((event: MessageEvent) => void) | undefined;
+    const win: FetchTapWindow = {
+      fetch: (async (input: RequestInfo | URL, init?: RequestInit) => {
+        calls.push({ url: String(input), init });
+        return new Response(
+          JSON.stringify({ username: 'Viewer', ladders: [{ formatId: 'Pauper', score: 1611 }] }),
+          {
+            status: 200,
+          },
+        );
+      }) as typeof fetch,
+      postMessage: (message) => posted.push(message),
+      addEventListener: (_type, l) => {
+        listener = l;
+      },
+      location: { origin: 'https://endstep.cc', href: 'https://endstep.cc/game/x' },
+    };
+    installFetchTap(win, async () => undefined);
+    listener?.({
+      source: win,
+      data: { source: 'taplens:endstep-tap', version: 1, kind: 'read-rating', username: 'Viewer Name' },
+    } as unknown as MessageEvent);
+    await vi.waitFor(() => expect(posted).toHaveLength(1));
+    expect(calls).toEqual([
+      {
+        url: '/api/ranked/players?username=Viewer%20Name',
+        init: { method: 'GET', credentials: 'same-origin', headers: { Accept: 'application/json' } },
+      },
+    ]);
+    expect(posted).toEqual([
+      {
+        source: 'taplens:endstep-tap',
+        version: 1,
+        kind: 'ladders',
+        ladders: [{ format: 'pauper', rating: 1611 }],
+      },
+    ]);
+  });
 });

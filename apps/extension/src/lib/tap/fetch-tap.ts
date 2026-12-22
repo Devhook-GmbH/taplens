@@ -4,7 +4,7 @@ import {
   projectDeckLibrary,
   projectFolders,
 } from '@taplens/shared/endstep/deck-library-projection';
-import { projectHistoryPage } from '@taplens/shared/endstep/history-projection';
+import { projectHistoryPage, projectLadders } from '@taplens/shared/endstep/history-projection';
 import { projectMatchDetails } from '@taplens/shared/endstep/match-details-projection';
 import { BRIDGE_SOURCE, BRIDGE_VERSION } from '@taplens/shared/endstep/protocol';
 
@@ -175,6 +175,27 @@ export const installFetchTap = (
     }
   };
 
+  /**
+   * The player's own ladder standing (ADR-0063): one read at a time, GET, same origin, cookies only,
+   * for the username the isolated script names (its own); only the numbers go back.
+   */
+  let rating = false;
+  const readRating = async (username: string) => {
+    if (rating || stopped || username.length === 0 || username.length > 64) return;
+    rating = true;
+    try {
+      const response = await Reflect.apply(native, win, [
+        API_CONTRACT.rankedPlayersUrl(username),
+        { method: 'GET', credentials: 'same-origin', headers: { Accept: 'application/json' } },
+      ]).catch(() => null);
+      if (!response?.ok) return;
+      const ladders = projectLadders(await response.json().catch(() => null));
+      if (ladders.length > 0) post({ kind: 'ladders', ladders });
+    } finally {
+      rating = false;
+    }
+  };
+
   /** The next page of the player's history, as the client itself would ask for it (ADR-0063). */
   const readHistory = (cursor: string) => {
     if (!history || cursor.length === 0 || cursor.length > 200) return;
@@ -197,6 +218,17 @@ export const installFetchTap = (
         typeof data.cursor === 'string'
       ) {
         readHistory(data.cursor);
+        return;
+      }
+      if (
+        event.source === (win as unknown) &&
+        isDict(data) &&
+        data.source === BRIDGE_SOURCE &&
+        data.version === BRIDGE_VERSION &&
+        data.kind === 'read-rating' &&
+        typeof data.username === 'string'
+      ) {
+        void readRating(data.username);
         return;
       }
       if (

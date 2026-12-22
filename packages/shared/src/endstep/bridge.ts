@@ -205,6 +205,22 @@ export const BridgeEnvelopeSchema = z.discriminatedUnion('kind', [
     rows: z.array(HistoryRowSchema).check(z.maxLength(MAX_HISTORY_ROWS)),
     next: z.nullable(z.string().check(z.minLength(1), z.maxLength(200))),
   }),
+  /** The player's own ladder standing, per format, numbers only (ADR-0063). */
+  z.strictObject({
+    source: z.literal(BRIDGE_SOURCE),
+    version: z.literal(BRIDGE_VERSION),
+    kind: z.literal('ladders'),
+    ladders: z
+      .array(
+        z.strictObject({
+          format: z.enum(FORMATS),
+          rating: z.number().check(z.gte(0), z.lte(100_000)),
+          rank: z.optional(z.int().check(z.minimum(1))),
+          provisional: z.optional(z.boolean()),
+        }),
+      )
+      .check(z.maxLength(20)),
+  }),
   /** The viewer's deck list without cards (ADR-0026): which saved decks exist on the client. */
   z.strictObject({
     source: z.literal(BRIDGE_SOURCE),
@@ -216,6 +232,8 @@ export const BridgeEnvelopeSchema = z.discriminatedUnion('kind', [
 
 /** The other direction (ADR-0063): the isolated script asks the tap for the next history page. */
 export const HISTORY_NEXT_KIND = 'history-next';
+/** The other direction (ADR-0063): the isolated script asks the tap for the player's own standing. */
+export const READ_RATING_KIND = 'read-rating';
 
 /**
  * The other direction (ADR-0026): the isolated script asks the tap to read these saved decks in full

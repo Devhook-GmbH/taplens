@@ -1577,6 +1577,70 @@ describe('who plays: the opponent as a keyed fingerprint only (ADR-0063)', () =>
     tracking.dispose();
   });
 
+  it('reads the player’s own standing at the start of a ranked match, and keeps the match format’s', async () => {
+    const posted = vi.spyOn(window, 'postMessage');
+    const { saved, tracking } = start();
+    tapReady();
+    acted();
+    send({ kind: 'match-format', format: 'pauper' });
+    send({ kind: 'match-setup', gamesPerMatch: 1, ranked: true });
+    send({
+      kind: 'match-identity',
+      id: ID,
+      participants: [
+        { name: 'Viewer', bot: false },
+        { name: 'Malpelo96', bot: false },
+      ],
+    });
+    send({ kind: 'game-started', firstSeat: '0' });
+    send({
+      kind: 'seat-names',
+      names: [
+        { seat: '0', name: 'Viewer' },
+        { seat: '1', name: 'Malpelo96 LPO' },
+      ],
+    });
+    await flush();
+    expect(posted).toHaveBeenCalledWith(
+      { source: BRIDGE_SOURCE, version: 1, kind: 'read-rating', username: 'Viewer' },
+      window.location.origin,
+    );
+    const ladders = (list: unknown[]) =>
+      fromTap({ source: BRIDGE_SOURCE, version: 1, kind: 'ladders', ladders: list });
+    ladders([
+      { format: 'modern', rating: 1400 },
+      { format: 'pauper', rating: 1611, rank: 88, provisional: false },
+    ]);
+    ladders([{ format: 'pauper', rating: 1700 }]); // a later answer never replaces the start's
+    send({ kind: 'game-outcome', winnerSeat: '0' });
+    await flush();
+    expect(saved[0]?.rating).toEqual({ rating: 1611, rank: 88, provisional: false });
+    expect(JSON.stringify(saved)).not.toMatch(/Viewer|Malpelo/);
+    tracking.dispose();
+    posted.mockRestore();
+  });
+
+  it('never asks for a standing in a casual match', async () => {
+    const posted = vi.spyOn(window, 'postMessage');
+    const { tracking } = start();
+    send({ kind: 'match-setup', ranked: false });
+    send({
+      kind: 'match-identity',
+      participants: [
+        { name: 'Viewer', bot: false },
+        { name: 'Malpelo96', bot: false },
+      ],
+    });
+    play();
+    await flush();
+    expect(posted).not.toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'read-rating' }),
+      expect.anything(),
+    );
+    tracking.dispose();
+    posted.mockRestore();
+  });
+
   it('a bot has no fingerprint; without match details, the in-game name is keyed', async () => {
     const bot = start();
     send({

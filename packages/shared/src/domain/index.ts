@@ -21,6 +21,7 @@ export * from './land-types.ts';
 export * from './match-session.ts';
 export * from './matchup-plans.ts';
 export * from './probability.ts';
+export * from './rating.ts';
 export * from './sanitize.ts';
 export * from './sideboard-learning.ts';
 export * from './stats.ts';
