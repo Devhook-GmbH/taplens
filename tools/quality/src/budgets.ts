@@ -94,6 +94,10 @@ import { gzipSize, kb, listFiles } from './fs-utils.ts';
  * in progress, re-attachment to open tabs after an update, practice matches against bots out of the
  * stats). Measured locally 319.6 KB Chrome (main: 315.7 KB): +3.9 KB, of which content-scripts/
  * endstep.js +1.4 KB (115.8 KB) and the background +1.4 KB. No new dependency.
+ * Extension JS total raised 321 → 324 KB on 2026-12-22 (owner decision, ADR-0062): ranked filter,
+ * land odds in the overlay, win rate by lands in the opening hand, deck management (merge, format,
+ * bulk assign), five languages each. Measured locally 323.5 KB Chrome / 322.9 KB Firefox (main:
+ * 320.3 KB). The per-file cap stays 117 KB: content-scripts/endstep.js is 116.8 KB. No new dependency.
  * Extension CSS raised on 2026-12-15 (owner decision): total 16 → 18 KB, per file 8 → 9 KB. Measured
  * 15.9 KB (two sheets of ~8.1 KB) with three themes; the overlay sheet now scans only its own sources
  * (≈ 5.9 KB), and the headroom keeps the dashboard sheet free to grow with the Settings view.
@@ -116,7 +120,7 @@ const extension = (target: 'chrome-mv3' | 'firefox-mv3'): FileBudget[] => [
     root: `apps/extension/.output/${target}`,
     include: /\.js$/,
     maxFile: 117 * KB,
-    maxTotal: 321 * KB,
+    maxTotal: 324 * KB,
   },
   {
     label: `extension ${target} CSS`,
