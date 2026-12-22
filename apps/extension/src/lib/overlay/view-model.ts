@@ -53,7 +53,22 @@ export interface OverlayExtras {
     readonly guide: SideboardGuide | null;
     readonly learned: LearnedPlan | null;
   } | null;
+  /** Is this card of the player's a land, as learnt in play (landLookup, ADR-0062)? */
+  readonly isLand?: (name: string) => boolean | undefined;
 }
+
+/** The chance the next draw is a land: only when every card left in the library is known (ADR-0062). */
+const landOdds = (library: LibraryView, isLand: OverlayExtras['isLand']): number | undefined => {
+  if (!isLand || library.status === 'unavailable' || library.librarySize <= 0) return undefined;
+  let lands = 0;
+  for (const [name, copies] of library.pool) {
+    if (copies <= 0) continue;
+    const land = isLand(name);
+    if (land === undefined) return undefined;
+    if (land) lands += copies;
+  }
+  return lands / library.librarySize;
+};
 
 /**
  * One row per card of the main deck, in a stable order (most copies, then name): copies left and,
@@ -164,6 +179,7 @@ export const toOverlayViewModel = (
         }
       : {};
   const own = deck && deck.mainboard.length > 0 ? deckRows(deck, game, library) : null;
+  const lands = own ? landOdds(library, extras.isLand) : undefined;
   return {
     status: 'in-game',
     gameNumber: game.gameNumber,
@@ -177,6 +193,7 @@ export const toOverlayViewModel = (
             // A revision (+X/−Y) stays in the dashboard: no badge for it during a game.
             ...(deck.badge && deck.badge.kind !== 'revision' ? { badge: { kind: deck.badge.kind } } : {}),
             ...own,
+            ...(lands === undefined ? {} : { landOdds: lands }),
           },
         }
       : { ownCards: game.ownCards.map(({ name, count }) => ({ name, count })) }),

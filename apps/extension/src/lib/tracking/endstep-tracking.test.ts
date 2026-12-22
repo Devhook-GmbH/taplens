@@ -1452,4 +1452,37 @@ describe('land types learnt in play (ADR-0062)', () => {
     ]);
     tracking.dispose();
   });
+
+  it('keeps the land memory for the overlay: what was stored plus what this page learns', async () => {
+    const app = document.createElement('div');
+    document.body.append(app);
+    app.insertAdjacentHTML('beforeend', GAME_HTML);
+    const detector = new MatchDetector(document, undefined, { schedule: (cb) => queueMicrotask(cb) });
+    const tracking = createEndstepTracking({
+      win: window,
+      detector,
+      saveMatch: async () => undefined,
+      report: vi.fn(),
+      landTypes: async () => ({ 'Urza’s Saga': true }),
+    });
+    detector.start();
+    await flush();
+    fromTap({
+      source: BRIDGE_SOURCE,
+      version: 1,
+      kind: 'messages',
+      messages: [
+        {
+          kind: 'own-cards',
+          seat: '0',
+          librarySize: 50,
+          handSize: 1,
+          complete: true,
+          cards: [{ id: 1, name: 'Opt', zone: 'hand', land: false }],
+        },
+      ],
+    });
+    expect(tracking.lands.current).toEqual({ 'Urza’s Saga': true, Opt: false });
+    tracking.dispose();
+  });
 });

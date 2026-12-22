@@ -19,6 +19,7 @@ export const de: OverlayLabels = {
   oddsAttachedLate: 'Dafür braucht es das Spiel ab der Starthand: ab dem nächsten Spiel wieder da.',
   oddsDeckMismatch: 'Dein aktives Deck passt nicht zum Deck in diesem Spiel: keine Werte.',
   oddsApproximate: 'Reihenfolge der Bibliothek teils bekannt: Werte geschätzt (~).',
+  landOdds: 'Land beim nächsten Ziehen: {p}',
   oddsWaiting: 'Wird aktualisiert…',
   unavailable: 'TapLens ist vorübergehend nicht verfügbar',
   betweenGames: 'Zwischen den Games',

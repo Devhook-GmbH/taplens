@@ -18,6 +18,7 @@ export const en = {
   oddsAttachedLate: 'Exact odds need the game from its opening hand: they return next game.',
   oddsDeckMismatch: 'Your active deck doesn’t match the deck in this game: no odds shown.',
   oddsApproximate: 'Library order partly known: odds are approximate (~).',
+  landOdds: 'Land on the next draw: {p}',
   oddsWaiting: 'Updating…',
   unavailable: 'TapLens is temporarily unavailable',
   betweenGames: 'Between games',

@@ -78,6 +78,7 @@ export default defineContentScript({
           'cards:learn-lands',
           learnt.map(([name, land]) => [name, land]),
         ),
+      landTypes: () => sendMessage('cards:land-types', undefined),
       lateStart,
       report,
     });
@@ -131,6 +132,7 @@ export default defineContentScript({
             <OverlayApp
               game={tracking.game}
               library={tracking.library}
+              lands={tracking.lands}
               spectator={tracking.spectator}
               sideboard={{
                 suggest: (input) => sendMessage('sideboard:suggest', input),

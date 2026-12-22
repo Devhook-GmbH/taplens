@@ -37,6 +37,11 @@ export interface OverlayViewModel {
     readonly badge?: DeckBadge;
     /** Cards left in the library, when known. */
     readonly librarySize?: number;
+    /**
+     * Chance the next draw is a land (ADR-0062): only with draw odds and once every card left in the
+     * library is known as land or not (never a guess).
+     */
+    readonly landOdds?: number;
     /** Cards in the main deck. */
     readonly total: number;
     readonly rows: readonly DeckRow[];

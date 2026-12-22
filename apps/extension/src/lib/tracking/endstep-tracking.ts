@@ -1,4 +1,12 @@
-import type { CardEntry, DeckBadge, Format, Match, MatchDraft } from '@taplens/shared';
+import {
+  type CardEntry,
+  type DeckBadge,
+  type Format,
+  type LandTypes,
+  type Match,
+  type MatchDraft,
+  mergeLandTypes,
+} from '@taplens/shared';
 import {
   BRIDGE_SOURCE,
   BRIDGE_VERSION,
@@ -171,6 +179,8 @@ export interface EndstepTrackingDeps {
   readonly lateStart?: boolean;
   /** Adds what was learnt of the player's own cards' land types to the local memory (ADR-0062). */
   readonly learnLands?: (learnt: ReadonlyArray<readonly [string, boolean]>) => Promise<unknown>;
+  /** The local memory of the player's land types, read once when the page starts (ADR-0062). */
+  readonly landTypes?: () => Promise<LandTypes>;
 }
 
 export interface EndstepTracking {
@@ -179,6 +189,8 @@ export interface EndstepTracking {
   readonly library: LibraryStore;
   readonly spectator: SpectatorStore;
   readonly confirmation: Store<PendingConfirmation | null>;
+  /** Which of the player's cards are lands: the local memory plus what this page learnt (ADR-0062). */
+  readonly lands: Store<LandTypes>;
   /** Confirms the opponent archetype of the pending match, then closes the question. */
   /** Resolves true once the answer is saved with the match; false if it could not be. */
   confirm(opponentArchetypeId: string): Promise<boolean>;
@@ -207,6 +219,11 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
   const confirmation = createStore<PendingConfirmation | null>(null);
   const library = createStore<LibraryView>({ status: 'unavailable', reason: 'no-deck' });
   const spectator = createStore<SpectatedGame | null>(null);
+  const lands = createStore<LandTypes>({});
+  deps
+    .landTypes?.()
+    .then((stored) => lands.set(mergeLandTypes(stored, Object.entries(lands.store.current))))
+    .catch(() => undefined); // basics, and what this page learns
   let disabled = false;
   /**
    * The tap of this page reports the viewer's own actions (ADR-0060). An older tap (a page loaded before
@@ -485,7 +502,10 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
       publish();
       scheduleDraft();
       const learnt = tracker.takeLearntLands();
-      if (learnt.length > 0) void deps.learnLands?.(learnt).catch(() => undefined);
+      if (learnt.length > 0) {
+        lands.set(mergeLandTypes(lands.store.current, learnt));
+        void deps.learnLands?.(learnt).catch(() => undefined);
+      }
     },
     onRejected(kinds) {
       deps.report('warn', 'tap.rejected', kinds.join(','));
@@ -626,6 +646,7 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
     library: library.store,
     spectator: spectator.store,
     confirmation: confirmation.store,
+    lands: lands.store,
     async confirm(opponentArchetypeId) {
       const pending = confirmation.store.current;
       confirmation.set(null);
@@ -657,6 +678,7 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
       library.clear();
       spectator.clear();
       confirmation.clear();
+      lands.clear();
     },
   };
 };

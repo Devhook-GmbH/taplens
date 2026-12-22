@@ -2,6 +2,8 @@ import {
   type ArchetypeEstimator,
   type EstimateOptions,
   type FormatName,
+  type LandTypes,
+  landLookup,
   liveScope,
   type MetagameCatalogue,
   MetagameClassifier,
@@ -166,6 +168,7 @@ export interface CollapsedPreference {
 export const OverlayApp = ({
   game,
   library,
+  lands,
   spectator,
   sideboard,
   catalogue,
@@ -185,6 +188,8 @@ export const OverlayApp = ({
   game: GameStore;
   /** The viewer's library for exact draw odds (ADR-0016); optional: without it, no odds. */
   library?: LibraryStore;
+  /** Which of the viewer's cards are lands (ADR-0062); optional: without it, no land odds. */
+  lands?: Store<LandTypes>;
   /** The game being watched in spectator mode (never recorded); optional. */
   spectator?: SpectatorStore;
   /** Sideboard plans between games (guide + learnt swaps); optional. */
@@ -280,6 +285,9 @@ export const OverlayApp = ({
   }, [customArchetypes, current !== null]);
   const [libraryView, setLibraryView] = useState(library?.current);
   useEffect(() => library?.subscribe(setLibraryView), [library]);
+  const [landTypes, setLandTypes] = useState(lands?.current);
+  useEffect(() => lands?.subscribe(setLandTypes), [lands]);
+  const isLand = useMemo(() => (landTypes ? landLookup(landTypes) : undefined), [landTypes]);
 
   const [stored, savePosition] = useStored(position, parseOverlayPosition);
   const [storedSize, saveSize] = useStored(size, parseOverlaySize);
@@ -427,6 +435,7 @@ export const OverlayApp = ({
           override: chosen,
           options,
           sideboard: plan,
+          ...(isLand ? { isLand } : {}),
         }),
       // Without the extras (estimates, odds, plan): the game itself is still shown.
       safely(() => toOverlayViewModel(current, NO_ESTIMATES), IDLE),
@@ -488,6 +497,7 @@ export const OverlayApp = ({
     options,
     custom,
     fail,
+    isLand,
   ]);
 
   // The match is over and its question is on screen: a collapsed overlay opens to ask it, without

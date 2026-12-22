@@ -19,6 +19,7 @@ export const it: OverlayLabels = {
   oddsAttachedLate: 'Servono la partita dalla mano iniziale: le probabilità tornano dal prossimo game.',
   oddsDeckMismatch: 'Il mazzo attivo non corrisponde a quello in gioco: nessuna probabilità.',
   oddsApproximate: 'Ordine del grimorio in parte noto: probabilità approssimate (~).',
+  landOdds: 'Terra alla prossima pescata: {p}',
   oddsWaiting: 'Aggiornamento…',
   unavailable: 'TapLens non è disponibile al momento',
   betweenGames: 'Tra un game e l’altro',

@@ -19,6 +19,7 @@ export const es: OverlayLabels = {
   oddsAttachedLate: 'Hace falta la partida desde la mano inicial: vuelven en el próximo game.',
   oddsDeckMismatch: 'Tu mazo activo no coincide con el de esta partida: sin probabilidades.',
   oddsApproximate: 'Orden de la biblioteca en parte conocido: probabilidades aproximadas (~).',
+  landOdds: 'Tierra en el próximo robo: {p}',
   oddsWaiting: 'Actualizando…',
   unavailable: 'TapLens no está disponible temporalmente',
   betweenGames: 'Entre games',

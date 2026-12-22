@@ -19,6 +19,7 @@ export const fr: OverlayLabels = {
   oddsAttachedLate: 'Il faut la partie depuis la main de départ : retour à la prochaine game.',
   oddsDeckMismatch: 'Votre deck actif ne correspond pas à celui de cette partie : aucune probabilité.',
   oddsApproximate: 'Ordre de la bibliothèque en partie connu : probabilités approximatives (~).',
+  landOdds: 'Terrain à la prochaine pioche : {p}',
   oddsWaiting: 'Mise à jour…',
   unavailable: 'TapLens est momentanément indisponible',
   betweenGames: 'Entre deux manches',

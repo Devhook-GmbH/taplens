@@ -172,6 +172,22 @@ describe('<Overlay />', () => {
     }
   });
 
+  it('says the chance of a land on the next draw when known, approximate with the odds (ADR-0062)', () => {
+    const deck = demoOverlayModel.deck;
+    if (!deck) throw new Error('the demo model has a deck');
+    const { rerender } = render(
+      <Overlay model={{ ...demoOverlayModel, deck: { ...deck, landOdds: 0.4 } }} />,
+    );
+    const column = () => screen.getByRole('region', { name: 'My deck' });
+    expect(within(column()).getByText('Land on the next draw: 40%')).toBeVisible();
+    rerender(
+      <Overlay model={{ ...demoOverlayModel, orderPartlyKnown: true, deck: { ...deck, landOdds: 0.4 } }} />,
+    );
+    expect(within(column()).getByText('Land on the next draw: ~40%')).toBeVisible();
+    rerender(<Overlay model={demoOverlayModel} />);
+    expect(within(column()).queryByText(/Land on the next draw/)).not.toBeInTheDocument();
+  });
+
   it('marks opponent cards only revealed so far, in words for assistive tech', () => {
     render(
       <Overlay

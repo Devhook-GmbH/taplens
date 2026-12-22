@@ -662,6 +662,13 @@ const DeckColumn = ({ model, labels, percent }: PanelProps) => {
           {notice}
         </p>
       )}
+      {deck.landOdds !== undefined && (
+        <p className="mb-1.5 font-mono text-xs text-lens-300 tabular-nums">
+          {interpolate(labels.landOdds, {
+            p: (model.orderPartlyKnown ? '~' : '') + percent.format(deck.landOdds),
+          })}
+        </p>
+      )}
       <ul className="space-y-px">
         {deck.rows.map((row) => {
           const gone = row.left === 0;

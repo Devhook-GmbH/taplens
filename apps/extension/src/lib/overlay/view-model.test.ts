@@ -1,4 +1,4 @@
-import { MetagameClassifier } from '@taplens/shared';
+import { landLookup, MetagameClassifier } from '@taplens/shared';
 import type { GameSnapshot } from '@taplens/shared/endstep/tracker';
 import { describe, expect, it } from 'vitest';
 import { seedCatalogue } from '../metagame/seed';
@@ -88,6 +88,43 @@ describe('toOverlayViewModel', () => {
     });
     expect(model.drawsUnavailable).toBeUndefined();
     expect(model.ownCards).toBeUndefined();
+  });
+
+  it('the chance the next draw is a land, once every card left is known (ADR-0062)', () => {
+    const library = {
+      status: 'exact' as const,
+      librarySize: 9,
+      pool: [
+        ['Counterspell', 4],
+        ['island', 5],
+      ] as Array<[string, number]>,
+    };
+    const known = toOverlayViewModel(game(), estimator, library, {
+      deck: deck(),
+      isLand: landLookup({ Counterspell: false }),
+    });
+    expect(known.deck?.landOdds).toBe(5 / 9);
+    // Counterspell not learnt yet: no number at all rather than a guess.
+    const unknown = toOverlayViewModel(game(), estimator, library, { deck: deck(), isLand: landLookup({}) });
+    expect(unknown.deck).not.toHaveProperty('landOdds');
+    // No draw odds, no land odds either.
+    const none = toOverlayViewModel(
+      game(),
+      estimator,
+      { status: 'unavailable', reason: 'attached-late' },
+      { deck: deck(), isLand: landLookup({ Counterspell: false }) },
+    );
+    expect(none.deck).not.toHaveProperty('landOdds');
+    const empty = toOverlayViewModel(
+      game(),
+      estimator,
+      { ...library, librarySize: 0, pool: [] },
+      {
+        deck: deck(),
+        isLand: landLookup({}),
+      },
+    );
+    expect(empty.deck).not.toHaveProperty('landOdds');
   });
 
   it('never carries a revision (+X/−Y) badge into the overlay; exact and synced stay', () => {
