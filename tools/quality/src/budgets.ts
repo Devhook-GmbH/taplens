@@ -98,8 +98,8 @@ import { gzipSize, kb, listFiles } from './fs-utils.ts';
  * land odds in the overlay, win rate by lands in the opening hand, deck management (merge, format,
  * bulk assign), five languages each. Measured locally 323.5 KB Chrome / 322.9 KB Firefox (main:
  * 320.3 KB). The per-file cap stays 117 KB: content-scripts/endstep.js is 116.8 KB. No new dependency.
- * Extension JS total raised 324 → 334 KB and per-file cap 117 → 119 KB on 2026-12-22 (to be confirmed
- * by the owner, ADR-0063): history import, head-to-head, rating over time and the device-only plumbing
+ * Extension JS total raised 324 → 334 KB and per-file cap 117 → 119 KB on 2026-12-22 (confirmed by
+ * the owner on 2026-12-22, ADR-0063): history import, head-to-head, rating over time and the device-only plumbing
  * (opponent fingerprints, match ids, sync stripping), five languages each. Measured locally 333.0 KB
  * Chrome / 332.4 KB Firefox (main: 323.5 KB); endstep.js 118.8 KB, background +3.4 KB, the tap +1.4 KB.
  * No new dependency.
