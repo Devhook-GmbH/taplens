@@ -165,6 +165,10 @@ export const DeckImportDialog = ({
           value={format}
           options={FORMATS.map((f) => ({ value: f, label: formatLabel(f, strings) }))}
           onChange={pickFormat}
+          // Picking the preselected format is a choice too: smart import must not replace it.
+          onPick={() => {
+            chosen.current.format = true;
+          }}
         />
         <Select
           label={strings.deckArchetype}

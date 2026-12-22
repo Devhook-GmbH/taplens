@@ -12,6 +12,8 @@ export interface SelectProps<T extends string> {
   readonly value: T;
   readonly options: readonly SelectOption<T>[];
   readonly onChange: (value: T) => void;
+  /** Every explicit choice, the current value included (`onChange` fires only on a change). */
+  readonly onPick?: (value: T) => void;
   /** `field`: label above a full-width control. `pill`: compact filter pill reading "Label: value". */
   readonly variant?: 'field' | 'pill';
   /** Keeps the label for assistive tech only (`field`). */
@@ -53,6 +55,7 @@ export const Select = <T extends string>({
   value,
   options,
   onChange,
+  onPick,
   variant = 'field',
   hideLabel = false,
   disabled = false,
@@ -113,7 +116,9 @@ export const Select = <T extends string>({
   const pick = (index: number) => {
     const option = options[index];
     setOpen(false);
-    if (option && option.value !== value) onChange(option.value);
+    if (!option) return;
+    onPick?.(option.value);
+    if (option.value !== value) onChange(option.value);
   };
 
   /** Next option whose label starts with what was typed (repeated letter cycles through matches). */

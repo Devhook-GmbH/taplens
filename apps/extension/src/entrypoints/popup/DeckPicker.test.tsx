@@ -189,4 +189,26 @@ describe('<DeckPicker />', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Save deck' }));
     expect(api.import).toHaveBeenCalledWith({ name: 'Mono Red', format: 'pauper', text: '4 Lightning Bolt' });
   });
+
+  it('picking the preselected format is a choice too: a later guess never replaces it', async () => {
+    const user = userEvent.setup();
+    const analyze = vi.fn(async () => ({
+      mainboard: 24,
+      sideboard: 3,
+      problems: 0,
+      format: 'limited' as const,
+      source: 'deck-size' as const,
+      candidates: ['limited'] as const,
+    }));
+    const { api } = setup([], '', analyze);
+    await user.click(screen.getByRole('button', { name: 'Import from text' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Import from text' });
+    await user.type(within(dialog).getByLabelText('Name'), 'Mono Red');
+    await pickOption(user, within(dialog).getByRole('combobox', { name: 'Format' }), 'Modern');
+    await user.type(within(dialog).getByLabelText('Decklist'), '20 Mountain');
+    await waitFor(() => expect(analyze).toHaveBeenCalled());
+    await screen.findByText('24 main deck · 3 sideboard');
+    await user.click(within(dialog).getByRole('button', { name: 'Save deck' }));
+    expect(api.import).toHaveBeenCalledWith({ name: 'Mono Red', format: 'modern', text: '20 Mountain' });
+  });
 });
