@@ -113,7 +113,9 @@ export type PublicGameMessage =
    * The viewer is watching, not playing: no seat is theirs. `flag` = the client said so;
    * `hidden-hands` = every player's hand arrived as hidden placeholders only.
    */
-  | { readonly kind: 'spectator'; readonly reason: 'flag' | 'hidden-hands' }
+  | { readonly kind: 'spectator'; readonly reason: 'seat' | 'flag' | 'hidden-hands' }
+  /** The stream's own word on the viewer's seat (`viewerSeat` of a full state, ADR-0061). */
+  | { readonly kind: 'viewer'; readonly seat: string }
   /** A game ended; `winnerSeat` null = draw. */
   | { readonly kind: 'game-outcome'; readonly winnerSeat: string | null }
   /** Match score and turn snapshot (from full states, e.g. when attaching mid-game). */
@@ -670,9 +672,28 @@ export const projectSideboarding = (pa: unknown): PublicGameMessage | null => {
   return mainCount === null ? null : { kind: 'sideboarding', options, mainCount };
 };
 
-const projectState = (p: Dict, memory: NonCardObjects, guard: ReplayGuard): PublicGameMessage[] => {
+/**
+ * The frame's own `viewerSeat` (ADR-0061): a seat (0–7, number or digit) = the viewer plays it; a
+ * negative number = the viewer has no seat (spectating); anything else says nothing.
+ */
+const viewerSeatOf = (frame: Dict): string | 'none' | null => {
+  const v = frame[PROTOCOL_CONTRACT.viewerSeatKey];
+  if (typeof v === 'number' && Number.isInteger(v)) return v < 0 ? 'none' : v <= 7 ? String(v) : null;
+  return seat(v);
+};
+
+const projectState = (
+  p: Dict,
+  memory: NonCardObjects,
+  guard: ReplayGuard,
+  viewer: string | 'none' | null,
+): PublicGameMessage[] => {
   learnNonCards(p, memory);
-  const spectator = projectSpectator(p);
+  // The stream's own seat decides; the guessed flags and the hidden hands only when it says nothing.
+  const spectator: PublicGameMessage | null =
+    viewer === 'none' ? { kind: 'spectator', reason: 'seat' } : viewer === null ? projectSpectator(p) : null;
+  const seated: PublicGameMessage[] =
+    viewer !== null && viewer !== 'none' ? [{ kind: 'viewer', seat: viewer }] : [];
   const score = projectScore(p);
   if (score) followState(score, guard);
   const format = projectFormat(p);
@@ -680,6 +701,7 @@ const projectState = (p: Dict, memory: NonCardObjects, guard: ReplayGuard): Publ
   // Spectator first: the tracker must know before it reads anything else of this state.
   return [
     ...(spectator ? [spectator] : []),
+    ...seated,
     ...(score ? [score] : []),
     ...(format ? [format] : []),
     ...(spectator ? [] : projectOwnCards(p, memory)),
@@ -748,7 +770,7 @@ const projectObject = (frame: Dict, memory: NonCardObjects, guard: ReplayGuard):
   const messages =
     frame.type === 'GAME_EVENT'
       ? projectEvent(frame.payload, memory)
-      : projectState(frame.payload, memory, guard);
+      : projectState(frame.payload, memory, guard, viewerSeatOf(frame));
   return messages.length > 0 ? { kind: 'messages', messages } : IGNORED;
 };
 

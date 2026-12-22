@@ -7,7 +7,7 @@
  *
  * Trademark note: "Endstep" may appear only in compatibility statements, never in product naming.
  */
-export const CONTRACT_VERSION = '2026.12.22.1';
+export const CONTRACT_VERSION = '2026.12.22.2';
 
 export const ENDSTEP_ORIGIN = 'https://endstep.cc';
 
@@ -140,8 +140,9 @@ export const PROTOCOL_CONTRACT = {
    */
   outgoing: { frameType: 'GAME_ACTION', submit: 'SIDEBOARD_SUBMIT', decline: 'DECLINE' },
   /**
-   * Spectator mode (the viewer is not one of the players). Not present in the 2026-12-13 captures
-   * (played matches): kept as an allow-list so an explicit flag wins when the client sends one —
+   * Spectator mode (the viewer is not one of the players), when the frame has no `viewerSeatKey`
+   * (below, read first). Not present in the 2026-12-13 captures (played matches): kept as an
+   * allow-list so an explicit flag wins when the client sends one —
    * a boolean `true` under one of `spectatorFlagKeys`, or a role under `viewerRoleKeys` equal to
    * one of `spectatorRoles` (case-insensitive). Without them, a full state in which EVERY player's
    * hand is sent only as hidden placeholders means no seat is the viewer's: spectator as well.
@@ -150,6 +151,14 @@ export const PROTOCOL_CONTRACT = {
    * never evidence on its own (deduced shapes, not yet captured: ADR-0024).
    */
   spectatorFlagKeys: ['isSpectator', 'spectator', 'spectating', 'isSpectating'],
+  /**
+   * The viewer's seat, on the full state frame itself (beside `type` and `payload`, ADR-0061): a seat
+   * number = the viewer plays it (no spectator heuristic then); a negative number = no seat, the viewer
+   * is spectating. Read first; the keys above and the hidden hands apply only when it is absent. Mapped
+   * from an open-source tracker of the same client (2026-12), not in our own captures yet (their
+   * frames were anonymised): a live session must confirm it.
+   */
+  viewerSeatKey: 'viewerSeat',
   viewerRoleKeys: ['viewerRole', 'role'],
   spectatorRoles: ['spectator', 'spectating', 'observer'],
   spectatorScopeKeys: ['room', 'match', 'game', 'table'],

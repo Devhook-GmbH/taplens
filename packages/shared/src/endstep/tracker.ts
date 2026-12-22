@@ -166,6 +166,8 @@ const addSeen = (seats: Map<string, string[]>, seat: string, card: string): void
 export class EndstepMatchTracker {
   private readonly session: MatchSession;
   private viewer: string | null = null;
+  /** The viewer's seat came from the stream itself (`viewer`, ADR-0061): the page's no longer counts. */
+  private seatFromStream = false;
   private pending: PublicGameMessage[] = [];
   private gamesPerMatch: number | undefined;
   private gameNumber = 1;
@@ -356,7 +358,12 @@ export class EndstepMatchTracker {
     return true;
   }
 
+  /** The viewer's seat as the page shows it; the stream's own word (`viewer` messages) wins. */
   setViewerSeat(seat: string): void {
+    if (!this.seatFromStream) this.seatAt(seat);
+  }
+
+  private seatAt(seat: string): void {
     if (this.viewer === seat) return;
     this.viewer = seat;
     const queued = this.pending;
@@ -365,6 +372,12 @@ export class EndstepMatchTracker {
   }
 
   handle(incoming: PublicGameMessage): void {
+    if (incoming.kind === 'viewer') {
+      if (this.spectating) return;
+      this.seatFromStream = true;
+      this.seatAt(incoming.seat);
+      return;
+    }
     if (incoming.kind === 'spectator') {
       this.setSpectator();
       return;
@@ -563,6 +576,7 @@ export class EndstepMatchTracker {
   /** The viewer left the game screen (navigation, concession, closed tab). */
   left(): void {
     this.giveUpWaiting();
+    this.seatFromStream = false; // the next game screen says its own
     if (this.spectating) {
       // Nothing to save: forget the watched game, and read the next game's seat from scratch.
       this.spectating = false;

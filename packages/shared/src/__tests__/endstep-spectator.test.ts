@@ -322,3 +322,76 @@ describe('EndstepMatchTracker in spectator mode (shown, never recorded)', () => 
     expect(events.map((e) => e.type)).toEqual(['match-completed']);
   });
 });
+
+describe('the stream’s own seat, `viewerSeat` (ADR-0061)', () => {
+  const withSeat = (frame: unknown, viewerSeat: unknown): unknown => {
+    const f = frame as Frame;
+    return f.type === 'GAME_STATE' || f.type === 'GAME_OVER' ? { ...f, viewerSeat } : f;
+  };
+
+  it('a seat says the viewer plays it, and overrides the hidden-hands inference', () => {
+    const p = { players: players(hiddenHand(7), hiddenHand(7)) };
+    expect(project({ ...state(p), viewerSeat: 1 })).toEqual(
+      expect.arrayContaining([{ kind: 'viewer', seat: '1' }]),
+    );
+    expect(project({ ...state(p), viewerSeat: 1 }).some((m) => m.kind === 'spectator')).toBe(false);
+    expect(project({ ...state(p), viewerSeat: '0' })[0]).toEqual({ kind: 'viewer', seat: '0' });
+    // Without it, the inference applies as before.
+    expect(project(state(p))[0]).toEqual({ kind: 'spectator', reason: 'hidden-hands' });
+  });
+
+  it('a negative seat says the viewer has none: spectator, no own cards', () => {
+    const named = {
+      handSize: 2,
+      hand: [
+        { id: 1, name: 'Opt' },
+        { id: 2, name: 'Island' },
+      ],
+    };
+    const out = project({ ...state({ players: players(named, hiddenHand(7)) }), viewerSeat: -1 });
+    expect(out[0]).toEqual({ kind: 'spectator', reason: 'seat' });
+    expect(out.some((m) => m.kind === 'own-cards' || m.kind === 'viewer')).toBe(false);
+  });
+
+  it('anything else says nothing: out of range, fractional, text, null', () => {
+    for (const viewerSeat of [8, 1.5, 'x', '-1', null, true, {}])
+      expect(
+        project({ ...state({ players: players(hiddenHand(1), { handSize: 0 }) }), viewerSeat }),
+      ).not.toEqual(expect.arrayContaining([expect.objectContaining({ kind: 'viewer' })]));
+  });
+
+  it('crosses the bridge as a seat only', () => {
+    const envelope = (m: unknown) => ({ source: BRIDGE_SOURCE, version: 1, kind: 'messages', messages: [m] });
+    expect(BridgeEnvelopeSchema.safeParse(envelope({ kind: 'viewer', seat: '1' })).success).toBe(true);
+    expect(BridgeEnvelopeSchema.safeParse(envelope({ kind: 'spectator', reason: 'seat' })).success).toBe(
+      true,
+    );
+    expect(BridgeEnvelopeSchema.safeParse(envelope({ kind: 'viewer', seat: '9' })).success).toBe(false);
+    expect(BridgeEnvelopeSchema.safeParse(envelope({ kind: 'viewer', seat: '1', name: 'x' })).success).toBe(
+      false,
+    );
+  });
+
+  it('records the played Bo3 from the stream’s seat alone, the page saying nothing', () => {
+    const { t, events } = tracker();
+    for (const m of fixture.frames.map((f) => withSeat(f, 0)).flatMap(project)) t.handle(m);
+    expect(events.map((e) => e.type)).toEqual(['match-completed']);
+  });
+
+  it('the stream’s seat wins over the page’s', () => {
+    const { t, events } = tracker();
+    t.setViewerSeat('1'); // the page shows another seat (its own board view)
+    for (const m of fixture.frames.map((f) => withSeat(f, 0)).flatMap(project)) t.handle(m);
+    t.setViewerSeat('1');
+    const done = events[0];
+    expect(done?.type === 'match-completed' && done.match.result).toBe('loss'); // seat 0 lost 0–2
+  });
+
+  it('a negative seat in the stream: the Bo3 is watched, never recorded', () => {
+    const { t, events } = tracker();
+    t.setViewerSeat('0');
+    for (const m of fixture.frames.map((f) => withSeat(f, -1)).flatMap(project)) t.handle(m);
+    expect(events).toEqual([]);
+    expect(t.isSpectating).toBe(true);
+  });
+});
