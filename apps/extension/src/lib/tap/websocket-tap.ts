@@ -3,13 +3,18 @@ import {
   BRIDGE_VERSION,
   isActionSocketUrl,
   isGameSocketUrl,
+  isViewerAction,
   MAX_BRIDGE_MESSAGES,
   type NonCardObjects,
+  type PublicGameMessage,
   projectFrame,
   projectOutgoingFrame,
   type ReplayGuard,
   replayGuard,
 } from '@taplens/shared/endstep/protocol';
+
+/** At most one "the viewer acted" message this often: actions come at every priority pass. */
+export const ACTED_EVERY_MS = 2_000;
 
 /** The slice of `window` the tap needs (a fake in tests). */
 export interface TapWindow {
@@ -35,12 +40,15 @@ export interface TapWindow {
  *   own answer to the sideboarding prompt is read (option positions only); every other outgoing frame
  *   is dropped by a cheap pattern test, unparsed. The client sends that answer on its main socket,
  *   never on the game one: the main socket's `send` is read the same way, its incoming frames never.
+ *   Any game action of the viewer (its type tested, nothing read) also says that this page plays the
+ *   match: the client shows each match in every open tab of the account (ADR-0060).
  * - Unsupported protocol version ⇒ the listener removes itself and tracking stops, silently.
  * - Never throws into the page and never writes to the console.
  */
 export const installWebSocketTap = (win: TapWindow): void => {
   const Native = win.WebSocket;
   let disabled = false;
+  let lastActed = Number.NEGATIVE_INFINITY;
 
   /** One replay guard per match stream (socket path), across its reconnects. */
   const guards = new Map<string, ReplayGuard>();
@@ -64,8 +72,15 @@ export const installWebSocketTap = (win: TapWindow): void => {
       const result = Reflect.apply(nativeSend, this, arguments);
       if (!disabled) {
         try {
+          const messages: PublicGameMessage[] = [];
           const answer = projectOutgoingFrame(data);
-          if (answer) post({ kind: 'messages', messages: [answer] });
+          if (answer) messages.push(answer);
+          const now = Date.now();
+          if (now - lastActed >= ACTED_EVERY_MS && isViewerAction(data)) {
+            lastActed = now;
+            messages.push({ kind: 'viewer-acted' });
+          }
+          if (messages.length > 0) post({ kind: 'messages', messages });
         } catch {
           // Never let tracking affect the game.
         }

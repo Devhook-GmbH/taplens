@@ -3,7 +3,12 @@ import { BRIDGE_SOURCE, BridgeEnvelopeSchema } from '../endstep/bridge.ts';
 import { API_CONTRACT } from '../endstep/contract.ts';
 import { projectDeckLibrary } from '../endstep/deck-library-projection.ts';
 import { projectMatchDetails } from '../endstep/match-details-projection.ts';
-import { type PublicGameMessage, projectFrame, projectOutgoingFrame } from '../endstep/protocol.ts';
+import {
+  isViewerAction,
+  type PublicGameMessage,
+  projectFrame,
+  projectOutgoingFrame,
+} from '../endstep/protocol.ts';
 
 const messages = (frame: unknown): PublicGameMessage[] => {
   const p = projectFrame(JSON.stringify(frame));
@@ -152,6 +157,30 @@ describe('projectOutgoingFrame (the viewer’s own sideboarding answer only)', (
       new ArrayBuffer(8),
     ])
       expect(projectOutgoingFrame(frame)).toBeNull();
+  });
+});
+
+describe('isViewerAction (this page plays the match, ADR-0060)', () => {
+  it('is true for any game action frame of the viewer, whatever its key order', () => {
+    expect(isViewerAction('{"type":"GAME_ACTION","payload":{"type":"KEEP_HAND"}}')).toBe(true);
+    expect(isViewerAction('{"payload":{"type":"PASS_PRIORITY"},"type" : "GAME_ACTION"}')).toBe(true);
+  });
+
+  it('is false for anything else: other frames, binary, oversized, a mention in text', () => {
+    expect(isViewerAction('{"type":"PING"}')).toBe(false);
+    expect(isViewerAction('{"type":"CHAT_SEND","payload":{"text":"GAME_ACTION"}}')).toBe(false);
+    expect(isViewerAction(new ArrayBuffer(8))).toBe(false);
+    expect(isViewerAction(null)).toBe(false);
+    expect(isViewerAction(`{"type":"GAME_ACTION","payload":"${'x'.repeat(20_001)}"}`)).toBe(false);
+  });
+
+  it('crosses the bridge as its kind alone; the tap announces itself the same way', () => {
+    expect(BridgeEnvelopeSchema.safeParse(envelope([{ kind: 'viewer-acted' }])).success).toBe(true);
+    const leaky = envelope([{ kind: 'viewer-acted', matchId: 'm' } as never]);
+    expect(BridgeEnvelopeSchema.safeParse(leaky).success).toBe(false);
+    const ready = { source: BRIDGE_SOURCE, version: 1, kind: 'tap-ready' };
+    expect(BridgeEnvelopeSchema.safeParse(ready).success).toBe(true);
+    expect(BridgeEnvelopeSchema.safeParse({ ...ready, tab: 2 }).success).toBe(false);
   });
 });
 

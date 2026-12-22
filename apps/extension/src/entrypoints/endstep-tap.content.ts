@@ -1,6 +1,7 @@
 import { ENDSTEP_MATCH_PATTERNS } from '@taplens/shared/endstep';
 import { defineContentScript } from 'wxt/utils/define-content-script';
 import { installFetchTap } from '../lib/tap/fetch-tap';
+import { claimTap } from '../lib/tap/tap-presence';
 import { installWebSocketTap } from '../lib/tap/websocket-tap';
 
 /**
@@ -13,6 +14,8 @@ export default defineContentScript({
   runAt: 'document_start',
   world: 'MAIN',
   main() {
+    // Already tapped (the page outlived an update of the extension): one tap per page (ADR-0060).
+    if (!claimTap(window)) return;
     installWebSocketTap(window);
     installFetchTap(window);
   },

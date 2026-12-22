@@ -50,6 +50,12 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
+/** The tap of this page says it reports the viewer's own actions (ADR-0060). */
+const tapReady = () => fromTap({ source: BRIDGE_SOURCE, version: 1, kind: 'tap-ready' });
+/** The viewer sent a game action from this page. */
+const acted = () =>
+  fromTap({ source: BRIDGE_SOURCE, version: 1, kind: 'messages', messages: [{ kind: 'viewer-acted' }] });
+
 describe('endstep.cc tracking (bridge → detector → tracker → local history)', () => {
   it('saves the recorded Bo3 as one schema-valid match from the viewer’s seat', async () => {
     const { saved, report, tracking } = setup();
@@ -61,6 +67,61 @@ describe('endstep.cc tracking (bridge → detector → tracker → local history
     expect(match).toMatchObject({ id: '00000000-0000-4000-8000-000000000042', result: 'loss' });
     expect(match?.games.map((g) => g.onThePlay)).toEqual([false, true]);
     expect(report).not.toHaveBeenCalled();
+    tracking.dispose();
+  });
+
+  it('greets the tap when it starts, so a tap already in the page says what it reports', () => {
+    const posted = vi.spyOn(window, 'postMessage');
+    const { tracking } = setup();
+    expect(posted).toHaveBeenCalledWith(
+      { source: BRIDGE_SOURCE, version: 1, kind: 'hello' },
+      window.location.origin,
+    );
+    tracking.dispose();
+    posted.mockRestore();
+  });
+
+  it('saves a match only in the tab that plays it: one shown in another open tab is not saved (ADR-0060)', async () => {
+    // Regression: the client sends each match to every open tab of the account; both tabs saved it.
+    const watching = setup();
+    tapReady();
+    replay();
+    await flush();
+    expect(watching.saved).toEqual([]);
+    expect(watching.tracking.confirmation.current).toBeNull();
+    expect(watching.report).toHaveBeenCalledWith('info', 'match.played-elsewhere', expect.any(String));
+    watching.tracking.dispose();
+    document.body.innerHTML = '';
+
+    const playing = setup();
+    tapReady();
+    acted();
+    replay();
+    await flush();
+    expect(playing.saved).toHaveLength(1);
+    expect(playing.report).not.toHaveBeenCalled();
+    playing.tracking.dispose();
+  });
+
+  it('asks for an action of the viewer again for each match', async () => {
+    const { saved, report, tracking } = setup();
+    tapReady();
+    acted();
+    replay();
+    await flush();
+    expect(saved).toHaveLength(1);
+    replay(); // the next match, shown here but never played here
+    await flush();
+    expect(saved).toHaveLength(1);
+    expect(report).toHaveBeenCalledWith('info', 'match.played-elsewhere', expect.any(String));
+    tracking.dispose();
+  });
+
+  it('saves as before behind an older tap that never reports actions (a page open across an update)', async () => {
+    const { saved, tracking } = setup();
+    replay();
+    await flush();
+    expect(saved).toHaveLength(1);
     tracking.dispose();
   });
 
@@ -523,7 +584,11 @@ describe('deck list from the game client (ADR-0026)', () => {
     });
     fromTap({ source: BRIDGE_SOURCE, version: 1, kind: 'deck-index', decks: [entry] });
     await flush();
-    expect(posted).not.toHaveBeenCalled();
+    // Only the greeting to the tap (ADR-0060): no deck read asked.
+    expect(posted).not.toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'read-decks' }),
+      expect.anything(),
+    );
     answer = () => Promise.reject(new Error('background restarting'));
     fromTap({ source: BRIDGE_SOURCE, version: 1, kind: 'deck-index', decks: [entry] });
     await flush();

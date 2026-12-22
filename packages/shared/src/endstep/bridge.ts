@@ -13,6 +13,8 @@ import {
   MAX_BRIDGE_MESSAGES,
   MAX_COMMANDERS,
   MAX_OWN_CARDS,
+  TAP_HELLO_KIND,
+  TAP_READY_KIND,
 } from './protocol.ts';
 
 export {
@@ -23,7 +25,7 @@ export {
   MAX_DECK_READS,
   MAX_LIBRARY_DECKS,
 } from './deck-library.ts';
-export { BRIDGE_SOURCE, BRIDGE_VERSION };
+export { BRIDGE_SOURCE, BRIDGE_VERSION, TAP_HELLO_KIND, TAP_READY_KIND };
 
 /**
  * The bridge between the MAIN-world tap and the isolated content script (window.postMessage).
@@ -67,6 +69,7 @@ export const PublicGameMessageSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('spectator'), reason: z.enum(['flag', 'hidden-hands']) }),
   z.strictObject({ kind: z.literal('match-format'), format: z.enum(FORMATS) }),
   z.strictObject({ kind: z.literal('match-players'), vsBot: z.boolean() }),
+  z.strictObject({ kind: z.literal('viewer-acted') }),
   z.strictObject({
     kind: z.literal('score'),
     gameNumber: Count,
@@ -135,6 +138,12 @@ export const BridgeEnvelopeSchema = z.discriminatedUnion('kind', [
     source: z.literal(BRIDGE_SOURCE),
     version: z.literal(BRIDGE_VERSION),
     kind: z.literal('unsupported-protocol'),
+  }),
+  /** The tap runs in this page and reports the viewer's own actions (ADR-0060). */
+  z.strictObject({
+    source: z.literal(BRIDGE_SOURCE),
+    version: z.literal(BRIDGE_VERSION),
+    kind: z.literal(TAP_READY_KIND),
   }),
   /**
    * The viewer's saved decks, when the client loads one (ADR-0022, ADR-0025): posted by the fetch tap

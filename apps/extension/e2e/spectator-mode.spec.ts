@@ -44,6 +44,8 @@ const gamePage = (spectate: boolean) =>
   setTimeout(() => {
     const game = new WebSocket('wss://c1.endstep.cc/play/forge-b-m-1/ws');
     game.addEventListener('message', () => { window.__framesSeenByPage = (window.__framesSeenByPage || 0) + 1; });
+    // The page acts like a player (ADR-0060): even so, a stream that gives a spectator away is never saved.
+    if (!${spectate}) game.addEventListener('open', () => game.send('{"type":"GAME_ACTION","payload":{"type":"KEEP_HAND"}}'));
   }, 300);
 </script></body></html>`;
 

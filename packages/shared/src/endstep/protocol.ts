@@ -32,6 +32,12 @@ import { PROTOCOL_CONTRACT } from './contract.ts';
 /** Tag of the window messages the tap posts to the isolated content script (see bridge.ts). */
 export const BRIDGE_SOURCE = 'taplens:endstep-tap';
 export const BRIDGE_VERSION = 1;
+/**
+ * The isolated script greets the tap when it starts (ADR-0060); a tap that reports the viewer's own
+ * actions answers `TAP_READY_KIND`, and announces itself the same way when it is installed.
+ */
+export const TAP_HELLO_KIND = 'hello';
+export const TAP_READY_KIND = 'tap-ready';
 
 /** Zones of a player's own cards, as they appear in a full state. */
 export type OwnZone = 'hand' | 'battlefield' | 'graveyard' | 'exile' | 'stack' | 'command';
@@ -97,6 +103,12 @@ export type PublicGameMessage =
    * participants' bot flags are read, never who they are.
    */
   | { readonly kind: 'match-players'; readonly vsBot: boolean }
+  /**
+   * The viewer sent a game action from this page (ADR-0060): this tab plays the match. The client
+   * sends every match to every open tab of the account; one that only shows it never acts. Nothing of
+   * the action itself is read.
+   */
+  | { readonly kind: 'viewer-acted' }
   /**
    * The viewer is watching, not playing: no seat is theirs. `flag` = the client said so;
    * `hidden-hands` = every player's hand arrived as hidden placeholders only.
@@ -739,6 +751,16 @@ const projectObject = (frame: Dict, memory: NonCardObjects, guard: ReplayGuard):
       : projectState(frame.payload, memory, guard);
   return messages.length > 0 ? { kind: 'messages', messages } : IGNORED;
 };
+
+/** Any game action of the viewer (keep, cast, pass, sideboard…), tested, never parsed (ADR-0060). */
+const VIEWER_ACTION = /"type"\s*:\s*"GAME_ACTION"/;
+
+/**
+ * Whether an OUTGOING frame is one of the viewer's game actions: proof that this page plays the match
+ * it shows (ADR-0060). Only the frame type is tested; nothing of the frame is read or kept.
+ */
+export const isViewerAction = (data: unknown): boolean =>
+  typeof data === 'string' && data.length <= MAX_OUTGOING && VIEWER_ACTION.test(data);
 
 /**
  * Projects one OUTGOING frame of the game socket (ADR-0025): only the viewer's answer to the

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { BridgeEnvelopeSchema } from '@taplens/shared/endstep/bridge';
 import { describe, expect, it, vi } from 'vitest';
-import { installWebSocketTap, type TapWindow } from './websocket-tap';
+import { ACTED_EVERY_MS, installWebSocketTap, type TapWindow } from './websocket-tap';
 
 const fixture = JSON.parse(
   readFileSync(resolve('../../packages/shared/src/endstep/fixtures/game-stream-bo3.json'), 'utf8'),
@@ -181,6 +181,8 @@ describe('installWebSocketTap (MAIN world, passive)', () => {
     game.send(new ArrayBuffer(4));
     expect(game.sent).toEqual([cast, submit, expect.any(ArrayBuffer)]);
     expect(posted.map((p) => p.message)).toEqual([
+      // The cast says only that this page plays (ADR-0060); the answer comes within ACTED_EVERY_MS.
+      { source: 'taplens:endstep-tap', version: 1, kind: 'messages', messages: [{ kind: 'viewer-acted' }] },
       {
         source: 'taplens:endstep-tap',
         version: 1,
@@ -188,7 +190,7 @@ describe('installWebSocketTap (MAIN world, passive)', () => {
         messages: [{ kind: 'sideboard-submitted', kept: [0, 2, 3] }],
       },
     ]);
-    expect(BridgeEnvelopeSchema.safeParse(posted[0]?.message).success).toBe(true);
+    for (const p of posted) expect(BridgeEnvelopeSchema.safeParse(p.message).success).toBe(true);
     expect(JSON.stringify(posted)).not.toContain('secret-match');
   });
 
@@ -218,10 +220,40 @@ describe('installWebSocketTap (MAIN world, passive)', () => {
         source: 'taplens:endstep-tap',
         version: 1,
         kind: 'messages',
-        messages: [{ kind: 'sideboard-submitted', kept: [0, 1, 5] }],
+        messages: [{ kind: 'sideboard-submitted', kept: [0, 1, 5] }, { kind: 'viewer-acted' }],
       },
     ]);
     expect(JSON.stringify(posted)).not.toMatch(/secret/);
+  });
+
+  it('says that this page plays the match on any game action, at most every ACTED_EVERY_MS (ADR-0060)', () => {
+    vi.useFakeTimers({ now: new Date('2026-12-22T20:00:00.000Z') });
+    try {
+      const { open, posted } = setup();
+      const main = open('wss://endstep.cc/ws?mv=1&cap=reauth');
+      const game = open('wss://c1.endstep.cc/play/x/ws');
+      const keep = '{"type":"GAME_ACTION","payload":{"matchId":"secret-match","type":"KEEP_HAND"}}';
+      const pass = '{"payload":{"type":"PASS_PRIORITY","matchId":"secret-match"},"type":"GAME_ACTION"}';
+      main.send('{"type":"CHAT_SEND","payload":{"text":"GAME_ACTION"}}'); // only a frame of that type counts
+      main.send('{"type":"PING"}');
+      game.send(keep);
+      game.send(pass); // within the interval: nothing more
+      vi.advanceTimersByTime(ACTED_EVERY_MS);
+      main.send(pass); // the key order of the client does not matter
+      game.send(`{"type":"GAME_ACTION","payload":"${'x'.repeat(20_001)}"}`); // oversized: never read
+      expect(game.sent).toHaveLength(3);
+      const acted = {
+        source: 'taplens:endstep-tap',
+        version: 1,
+        kind: 'messages',
+        messages: [{ kind: 'viewer-acted' }],
+      };
+      expect(posted.map((p) => p.message)).toEqual([acted, acted]);
+      expect(BridgeEnvelopeSchema.safeParse(acted).success).toBe(true);
+      expect(JSON.stringify(posted)).not.toMatch(/secret|KEEP|PASS/);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('lets a failing send throw as it would without the tap, and reads nothing then', () => {

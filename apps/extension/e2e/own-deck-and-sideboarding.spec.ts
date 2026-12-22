@@ -110,6 +110,8 @@ const gamePage = `<!doctype html><html><head><title>Game</title></head><body><di
 <script>
   fetch('/api/matches/${MATCH_ID}').then((r) => r.json()).then(() => { window.__details = true; });
   window.__game = new WebSocket('wss://c1.endstep.cc/play/forge-b-m-1/ws');
+  // The player keeps their hand: this tab plays the match (ADR-0060).
+  window.__game.addEventListener('open', () => window.__game.send('{"type":"GAME_ACTION","payload":{"type":"KEEP_HAND"}}'));
 </script></body></html>`;
 
 /** Calls the real background through the @webext-core/messaging wire format. */
@@ -318,7 +320,8 @@ test.describe('own deck from the game client, Pauper classification, learnt side
     );
     await expect.poll(() => mainSent.length).toBe(1); // the page's frame reached the server untouched
     expect(JSON.parse(mainSent[0] ?? '{}')).toMatchObject({ payload: { type: 'SIDEBOARD_SUBMIT' } });
-    expect(submitted).toEqual([]); // nothing on the game socket
+    // Nothing on the game socket but the player's own hand keep (the page's, ADR-0060).
+    expect(submitted.filter((frame) => !frame.includes('KEEP_HAND'))).toEqual([]);
     await send(ws, gameStart(2, [1, 0]));
     await expect(myDeck.getByRole('listitem').filter({ hasText: 'Pyroblast' })).toContainText('2/2', {
       timeout: 10_000,

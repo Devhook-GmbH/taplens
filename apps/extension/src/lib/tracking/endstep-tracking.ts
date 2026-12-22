@@ -5,6 +5,7 @@ import {
   type BridgeDeckIndexEntry,
   type BridgeExternalDeck,
   READ_DECKS_KIND,
+  TAP_HELLO_KIND,
 } from '@taplens/shared/endstep/bridge';
 import type { Decklist, LibraryView } from '@taplens/shared/endstep/own-library';
 import { EndstepMatchTracker, type GameSnapshot, type SpectatedGame } from '@taplens/shared/endstep/tracker';
@@ -178,6 +179,17 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
   const library = createStore<LibraryView>({ status: 'unavailable', reason: 'no-deck' });
   const spectator = createStore<SpectatedGame | null>(null);
   let disabled = false;
+  /**
+   * The tap of this page reports the viewer's own actions (ADR-0060). An older tap (a page loaded before
+   * an update of the extension) never does: its matches are saved as before, unchecked.
+   */
+  let tapReportsActions = false;
+  /**
+   * The viewer sent a game action from this page since the last match ended: this tab plays the match
+   * it shows. The client sends each match to every open tab of the account (on every device); a tab that
+   * only shows it records nothing, so a match is saved once, by the tab that played it (ADR-0060).
+   */
+  let acted = false;
   /** The opponent archetype the player set during this match (`choose`), saved with it. */
   let chosen: string | null = null;
   /** The page itself says the viewer is spectating (the stream may say so too, via the tracker). */
@@ -352,8 +364,20 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
       newId: deps.newId ?? (() => crypto.randomUUID()),
     },
     (event) => {
+      const playedHere = acted || !tapReportsActions;
+      acted = false; // the next match must be played here too
       // Second lock: a spectated match never reaches storage, whatever the session emitted.
       if (event.type !== 'match-completed' || spectating()) return;
+      if (!playedHere) {
+        // Shown here, played elsewhere (another tab, another device): that one saves it (ADR-0060).
+        chosen = null;
+        deps.report(
+          'info',
+          'match.played-elsewhere',
+          'match shown in this tab was played elsewhere: not saved',
+        );
+        return;
+      }
       const match = chosen ? { ...event.match, opponentArchetypeId: chosen } : event.match;
       chosen = null;
       // The tracker forgets the match as it ends: its last snapshot still names the commanders.
@@ -410,6 +434,10 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
       if (disabled) return;
       deps.detector.noteGameActivity();
       for (const message of messages) {
+        if (message.kind === 'viewer-acted') {
+          if (!spectating()) acted = true;
+          continue;
+        }
         const open = tracker.sideboardingOpen;
         const game = tracker.sideboardingFor ?? undefined;
         tracker.handle(message);
@@ -428,6 +456,9 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
     },
     onRejected(kinds) {
       deps.report('warn', 'tap.rejected', kinds.join(','));
+    },
+    onTapReady() {
+      tapReportsActions = true;
     },
     onDeckLibrary(decks) {
       // Independent of game tracking: the deck list is read on the client's deck pages too. Never
@@ -473,6 +504,16 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
       library.set({ status: 'unavailable', reason: 'waiting' });
     },
   });
+
+  // Greets the tap: one already in the page answers that it reports the viewer's actions (ADR-0060).
+  try {
+    deps.win.postMessage(
+      { source: BRIDGE_SOURCE, version: BRIDGE_VERSION, kind: TAP_HELLO_KIND },
+      deps.win.location.origin,
+    );
+  } catch {
+    // A closed or navigating window: nothing to greet.
+  }
 
   return {
     game: game.store,

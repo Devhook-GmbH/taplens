@@ -19,6 +19,8 @@ export interface TapHandlers {
   onDeckSelected?(id: string): void;
   /** Messages of a projection the strict schema refused, by kind only (diagnostics); absent = ignored. */
   onRejected?(kinds: readonly string[]): void;
+  /** The tap runs in this page and reports the viewer's own actions (ADR-0060); absent = ignored. */
+  onTapReady?(): void;
 }
 
 /**
@@ -55,6 +57,7 @@ export const listenToTap = (win: Window, handlers: TapHandlers): (() => void) =>
     else if (parsed.data.kind === 'deck-library') handlers.onDeckLibrary?.(parsed.data.decks);
     else if (parsed.data.kind === 'deck-index') handlers.onDeckIndex?.(parsed.data.decks);
     else if (parsed.data.kind === 'deck-selected') handlers.onDeckSelected?.(parsed.data.id);
+    else if (parsed.data.kind === 'tap-ready') handlers.onTapReady?.();
     else handlers.onUnsupportedProtocol();
   };
   win.addEventListener('message', onMessage);

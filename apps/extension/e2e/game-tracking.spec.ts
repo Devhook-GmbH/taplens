@@ -24,6 +24,8 @@ const gamePage = `<!doctype html><html><head><title>Game</title></head><body><di
   setTimeout(() => {
     const game = new WebSocket('wss://c1.endstep.cc/play/forge-b-m-1/ws');
     game.addEventListener('message', (e) => { window.__framesSeenByPage = (window.__framesSeenByPage || 0) + 1; });
+    // The player keeps their hand: this tab plays the match (ADR-0060). ?watch = a tab that only shows it.
+    if (!location.search.includes('watch')) game.addEventListener('open', () => game.send('{"type":"GAME_ACTION","payload":{"type":"KEEP_HAND"}}'));
   }, 300);
 </script></body></html>`;
 
@@ -462,4 +464,49 @@ test.describe('match tracking on the game client (ADR-0015)', () => {
       expect(ingested).toEqual([]);
     });
   }
+
+  /*
+   * ADR-0060: one match, one record. The client sends each match to every open tab of the account,
+   * and a page may go (reload, closed tab) while the match goes on.
+   */
+  type Saved = Array<{ id: string; games: Array<{ number: number; result?: string }> }>;
+  const savedMatches = async (popup: Page) => (await rpc<Saved>(popup, 'matches:list')).res ?? [];
+  const openGame = async (context: import('@playwright/test').BrowserContext, url: string, sent: number) => {
+    const page = await context.newPage();
+    await page.route(`${ENDSTEP_ORIGIN}/game/**`, (route) =>
+      route.fulfill({ status: 200, contentType: 'text/html', body: gamePage }),
+    );
+    await page.goto(url);
+    await expect
+      .poll(() =>
+        page.evaluate(() => (window as unknown as { __framesSeenByPage?: number }).__framesSeenByPage ?? 0),
+      )
+      .toBe(sent);
+    return page;
+  };
+
+  test('the same match open in two tabs is saved once, by the tab that plays it', async ({
+    context,
+    extensionId,
+  }) => {
+    await context.routeWebSocket(/wss:\/\/endstep\.cc\/ws/, () => undefined);
+    await context.routeWebSocket(/wss:\/\/c1\.endstep\.cc\/play\/.*\/ws/, async (ws) => {
+      for (const frame of frames) {
+        ws.send(JSON.stringify(frame));
+        await new Promise((r) => setTimeout(r, 5));
+      }
+    });
+    // Regression: both tabs saved the match (the client shows it in every open tab).
+    await openGame(
+      context,
+      `${ENDSTEP_ORIGIN}/game/00000000-0000-4000-8000-000000000005?watch`,
+      frames.length,
+    );
+    await openGame(context, `${ENDSTEP_ORIGIN}/game/00000000-0000-4000-8000-000000000005`, frames.length);
+    const popup = await context.newPage();
+    await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+    await expect.poll(() => savedMatches(popup).then((m) => m.length), { timeout: 10_000 }).toBe(1);
+    await popup.waitForTimeout(1_500); // the watching tab had every chance to save its copy
+    expect(await savedMatches(popup)).toHaveLength(1);
+  });
 });
