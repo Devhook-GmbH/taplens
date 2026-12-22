@@ -126,10 +126,12 @@ export default defineConfig({
       short_name: 'TapLens',
       description: '__MSG_extDescription__',
       default_locale: DEFAULT_LOCALE,
-      // Least privilege: one API permission and one host. The host is the content scripts' own origin
-      // (no new install warning): the background reads the client's public metagame there (ADR-0026),
-      // which does not answer cross-origin requests from an extension page without it.
-      permissions: ['storage'],
+      // Least privilege: one host, the content scripts' own origin (no new install warning): the
+      // background reads the client's public metagame there (ADR-0026), which does not answer
+      // cross-origin requests from an extension page without it. `scripting` (Chromium only, no
+      // warning of its own): open game tabs get TapLens back after an install or update (ADR-0060);
+      // Firefox injects into open tabs itself.
+      permissions: browser === 'firefox' ? ['storage'] : ['storage', 'scripting'],
       host_permissions: [...ENDSTEP_MATCH_PATTERNS],
       // 128: 96×96 artwork + 16 px transparent padding (Chrome Web Store); 64/96 for Firefox (AMO).
       icons: {

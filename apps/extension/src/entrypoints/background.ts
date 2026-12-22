@@ -9,6 +9,7 @@ import {
   currentList,
   type FormatName,
   FormatSchema,
+  type Match,
   type MetagameCatalogue,
   MetagameClassifier,
   mergeCustomArchetypes,
@@ -80,6 +81,9 @@ import {
   type PermissionsApi,
 } from '../lib/telemetry/firefox-consent';
 import { TelemetryClient } from '../lib/telemetry/telemetry-client';
+import { createMatchDrafts, type DraftStoragePort } from '../lib/tracking/match-drafts';
+import { matchDraftsItem } from '../lib/tracking/match-drafts-storage';
+import { probeLiveContentScript, reattachOpenTabs } from '../lib/tracking/reattach';
 
 /** Bundled seed catalogue: a public asset of the build (build:publicAssets), read locally. */
 const BUNDLED_CATALOGUE_PATH = '/meta/archetypes.json';
@@ -207,7 +211,7 @@ export default defineBackground({
         .catch(() => undefined);
     };
 
-    onMessage('match:save', async ({ data }) => {
+    const saveCompletedMatch = async (data: Match) => {
       try {
         const deckId = await activeDeckId.getValue().catch(() => '');
         const activeDeck = deckId ? await decks.get(deckId) : undefined;
@@ -237,7 +241,37 @@ export default defineBackground({
         throw error;
       }
       refreshCatalogue(); // the match is over: a good moment for the daily check
+    };
+    onMessage('match:save', ({ data }) => saveCompletedMatch(data));
+
+    // The match in progress of each tab (ADR-0060): survives a reload, an update, a tab closed by mistake.
+    const drafts = createMatchDrafts({
+      storage: matchDraftsItem as unknown as DraftStoragePort,
+      now: () => Date.now(),
+      saveMatch: saveCompletedMatch,
+      report: (level, code, message) => void logger.log(level, code, message),
     });
+    onMessage('match:draft-save', ({ data, sender }) =>
+      sender.tab?.id === undefined ? undefined : drafts.save(sender.tab.id, data),
+    );
+    onMessage('match:draft-clear', ({ sender }) =>
+      sender.tab?.id === undefined ? undefined : drafts.clear(sender.tab.id),
+    );
+    onMessage('match:draft-take', ({ sender }) =>
+      sender.tab?.id === undefined ? null : drafts.take(sender.tab.id),
+    );
+    onMessage('match:draft-claim', ({ data, sender }) =>
+      sender.tab?.id === undefined || typeof data !== 'string' ? false : drafts.claim(sender.tab.id, data),
+    );
+    onMessage('match:draft-release', ({ data, sender }) =>
+      sender.tab?.id === undefined || typeof data !== 'string'
+        ? undefined
+        : drafts.release(sender.tab.id, data),
+    );
+    browser.tabs.onRemoved.addListener((tabId) => void drafts.orphanTab(tabId).catch(() => undefined));
+    browser.runtime.onStartup.addListener(() => void drafts.orphanAll().catch(() => undefined));
+    // Each start of this worker: a closed tab's match that no tab took back in time is ended as left.
+    void drafts.sweep().catch(() => undefined);
     // The player's own deck names (ADR-0045): device only, re-validated on every read and write.
     const readCustom = async () => parseCustomArchetypes(await customArchetypes.getValue().catch(() => []));
     onMessage('archetypes:custom', readCustom);
@@ -594,6 +628,30 @@ export default defineBackground({
       void logger.log('info', 'lifecycle.installed', `reason=${reason}`);
       if (reason === 'update') void pendingUpdateVersion.removeValue().catch(() => undefined);
       refreshCatalogue();
+      // Open game tabs get TapLens back without a reload (ADR-0060). Chromium only: Firefox injects
+      // the content scripts into open tabs itself.
+      if (!isFirefox && (reason === 'install' || reason === 'update') && browser.scripting)
+        void reattachOpenTabs(
+          {
+            contentScripts: () => browser.runtime.getManifest().content_scripts ?? [],
+            queryTabs: (url) => browser.tabs.query({ url }),
+            isAttached: async (tabId) => {
+              const [probe] = await browser.scripting.executeScript({
+                target: { tabId },
+                func: probeLiveContentScript,
+              });
+              return probe?.result === true;
+            },
+            // Paths read from our own built manifest: WXT's public-path type cannot know them.
+            executeScript: (tabId, files, world) =>
+              browser.scripting.executeScript({ target: { tabId }, files: files as never[], world }),
+          },
+          { withTap: reason === 'install' },
+        )
+          .then(({ attached, failed }) =>
+            logger.log('info', 'lifecycle.reattached', `tabs=${attached} failed=${failed}`),
+          )
+          .catch(() => undefined);
     });
     // A store update held back while TapLens is busy (ADR-0052): the dashboard shows its number.
     // Chromium only: there a MV3 worker's update waits for idle with or without this listener, while

@@ -1,11 +1,18 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { type Match, MatchSchema } from '@taplens/shared';
+import { type Match, type MatchDraft, MatchSchema } from '@taplens/shared';
 import { BRIDGE_SOURCE } from '@taplens/shared/endstep/bridge';
 import { projectFrame } from '@taplens/shared/endstep/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MatchDetector } from '../detection/match-detector';
-import { createEndstepTracking, SELECTED_DECK_TTL_MS } from './endstep-tracking';
+import {
+  createEndstepTracking,
+  DRAFT_EVERY_MS,
+  DRAFT_WAIT_MS,
+  type DraftHandle,
+  type EndstepTrackingDeps,
+  SELECTED_DECK_TTL_MS,
+} from './endstep-tracking';
 
 const fixture = JSON.parse(
   readFileSync(resolve('../../packages/shared/src/endstep/fixtures/game-stream-bo3.json'), 'utf8'),
@@ -1208,6 +1215,195 @@ describe('sideboarding between games (ADR-0025, ADR-0047)', () => {
     expect(steps).toEqual([['info', 'sideboard.unpaired-submit', 'unpaired-submit']]);
     // Without the answer the client's list for game 2 is unknown: game 1's is still the one shown.
     expect(tracking.game.current?.swaps).toBeUndefined();
+    tracking.dispose();
+  });
+});
+
+describe('the match in progress outlives its page (drafts, ADR-0060)', () => {
+  type Msg = Record<string, unknown>;
+  const send = (...messages: Msg[]) =>
+    fromTap({ source: BRIDGE_SOURCE, version: 1, kind: 'messages', messages });
+  const score = (gameNumber: number, winsBySeat: number[], extra: Msg = {}): Msg => ({
+    kind: 'score',
+    gameNumber,
+    gamesPerMatch: 3,
+    winsBySeat,
+    gamesPlayed: winsBySeat.reduce((t, w) => t + w, 0),
+    isMatchOver: false,
+    active: true,
+    turnNumber: 1,
+    activeSeat: '0',
+    ...extra,
+  });
+  /** Game 1 of a Bo3 won by the viewer, Counterspell seen: the page is between games. */
+  const gameOne = () => {
+    send(score(1, [0, 0], { turnNumber: 0 }));
+    send({ kind: 'game-started', firstSeat: '0' }, { kind: 'card-public', seat: '1', card: 'Counterspell' });
+    send(
+      { kind: 'game-outcome', winnerSeat: '0' },
+      score(2, [1, 0], { active: false, turnNumber: null, activeSeat: null }),
+    );
+  };
+
+  const start = (extra: Partial<EndstepTrackingDeps>) => {
+    const app = document.createElement('div');
+    document.body.append(app);
+    app.insertAdjacentHTML('beforeend', GAME_HTML);
+    const detector = new MatchDetector(document, undefined, { schedule: (cb) => queueMicrotask(cb) });
+    const saved: Match[] = [];
+    const report = vi.fn();
+    const tracking = createEndstepTracking({
+      win: window,
+      detector,
+      saveMatch: async (match) => {
+        saved.push(match);
+      },
+      report,
+      now: () => new Date('2026-12-22T21:00:00.000Z'),
+      newId: () => '00000000-0000-4000-8000-0000000000a1',
+      ...extra,
+    });
+    detector.start();
+    return { saved, report, tracking };
+  };
+
+  afterEach(() => vi.useRealTimers());
+
+  it('writes the draft of a match played here, at most every DRAFT_EVERY_MS; clears it once saved', async () => {
+    vi.useFakeTimers();
+    const drafts: MatchDraft[] = [];
+    const clearDraft = vi.fn(async () => undefined);
+    const { saved, tracking } = start({
+      saveDraft: async (d) => {
+        drafts.push(structuredClone(d));
+      },
+      clearDraft,
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    tapReady();
+    acted();
+    gameOne();
+    expect(drafts).toEqual([]); // not yet: one write per interval
+    await vi.advanceTimersByTimeAsync(DRAFT_EVERY_MS);
+    expect(drafts).toHaveLength(1);
+    expect(drafts[0]?.session.match.games).toEqual([
+      expect.objectContaining({ number: 1, result: 'win', opponentCardsSeen: ['Counterspell'] }),
+    ]);
+    send(score(2, [1, 0], { active: false, turnNumber: null, activeSeat: null })); // nothing new
+    await vi.advanceTimersByTimeAsync(DRAFT_EVERY_MS);
+    expect(drafts).toHaveLength(1);
+    send({ kind: 'game-started', firstSeat: '1' }, { kind: 'game-outcome', winnerSeat: '0' });
+    await vi.advanceTimersByTimeAsync(DRAFT_EVERY_MS);
+    expect(saved).toHaveLength(1);
+    expect(clearDraft).toHaveBeenCalled();
+    expect(drafts).toHaveLength(1); // nothing written for a match already saved
+    tracking.dispose();
+  });
+
+  it('never writes a draft in a tab that only shows the match (played elsewhere)', async () => {
+    vi.useFakeTimers();
+    const saveDraft = vi.fn(async () => undefined);
+    const { tracking } = start({ saveDraft });
+    tapReady();
+    gameOne();
+    await vi.advanceTimersByTimeAsync(DRAFT_EVERY_MS * 2);
+    expect(saveDraft).not.toHaveBeenCalled();
+    tracking.dispose();
+  });
+
+  const handle = (own: boolean, draft: MatchDraft): DraftHandle => ({
+    key: draft.session.match.id,
+    draft,
+    ageMs: 3_000,
+    own,
+  });
+  /** The draft tab 1 wrote between games, as the background would give it back. */
+  const draftAfterGameOne = async (): Promise<MatchDraft> => {
+    vi.useFakeTimers();
+    let last: MatchDraft | null = null;
+    const first = start({
+      saveDraft: async (d) => {
+        last = structuredClone(d);
+      },
+    });
+    tapReady();
+    acted();
+    gameOne();
+    await vi.advanceTimersByTimeAsync(DRAFT_EVERY_MS);
+    first.tracking.dispose();
+    document.body.innerHTML = '';
+    vi.useRealTimers();
+    if (!last) throw new Error('expected a draft');
+    return last;
+  };
+
+  it('a reloaded tab continues its match: game 1 kept, saved once, as played here', async () => {
+    const draft = await draftAfterGameOne();
+    const claimDraft = vi.fn(async () => true);
+    const releaseDraft = vi.fn(async () => undefined);
+    const { saved, report, tracking } = start({
+      takeDraft: async () => handle(true, draft),
+      claimDraft,
+      releaseDraft,
+    });
+    tapReady(); // the reloaded page's tap; no action of the viewer yet
+    await flush();
+    send(score(2, [1, 0], { turnNumber: 1, activeSeat: '1' }));
+    send({ kind: 'card-public', seat: '1', card: 'Pyroblast' }, { kind: 'game-outcome', winnerSeat: '0' });
+    await flush();
+    expect(saved).toHaveLength(1);
+    expect(saved[0]?.id).toBe(draft.session.match.id);
+    expect(saved[0]?.games.map((g) => [g.number, g.opponentCardsSeen])).toEqual([
+      [1, ['Counterspell']],
+      [2, ['Pyroblast']],
+    ]);
+    expect(claimDraft).toHaveBeenCalledWith(draft.session.match.id);
+    expect(releaseDraft).not.toHaveBeenCalled();
+    expect(report).toHaveBeenCalledWith('info', 'match.resumed', 'games=1');
+    tracking.dispose();
+  });
+
+  it('a closed tab’s match counts in a new tab only once claimed there (one tab wins)', async () => {
+    const draft = await draftAfterGameOne();
+    const { saved, tracking } = start({
+      takeDraft: async () => handle(false, draft),
+      claimDraft: async () => false, // another open tab claimed it first
+    });
+    tapReady();
+    await flush();
+    send(score(2, [1, 0], { turnNumber: 1, activeSeat: '1' }));
+    await flush();
+    send({ kind: 'game-outcome', winnerSeat: '0' });
+    await flush();
+    expect(saved).toEqual([]);
+    tracking.dispose();
+  });
+
+  it('hands the draft back when the client shows another match: the background ends it', async () => {
+    const draft = await draftAfterGameOne();
+    const releaseDraft = vi.fn(async () => undefined);
+    const { tracking } = start({ takeDraft: async () => handle(true, draft), releaseDraft });
+    await flush();
+    send(score(1, [0, 0], { turnNumber: 2 }));
+    expect(releaseDraft).toHaveBeenCalledExactlyOnceWith(draft.session.match.id);
+    tracking.dispose();
+  });
+
+  it('goes on without a draft when the background does not answer in DRAFT_WAIT_MS', async () => {
+    vi.useFakeTimers();
+    const { tracking } = start({ takeDraft: () => new Promise<DraftHandle | null>(() => undefined) });
+    send(score(1, [0, 0], { turnNumber: 1 }), { kind: 'card-public', seat: '1', card: 'Opt' });
+    expect(tracking.game.current).toBeNull();
+    await vi.advanceTimersByTimeAsync(DRAFT_WAIT_MS);
+    expect(tracking.game.current?.opponentCards).toEqual(['Opt']);
+    tracking.dispose();
+  });
+
+  it('injected into an open page (an update): drops a game under way until a state comes', async () => {
+    const { tracking } = start({ lateStart: true });
+    send({ kind: 'card-public', seat: '1', card: 'Brainstorm' });
+    send(score(1, [0, 0], { turnNumber: 4 }), { kind: 'card-public', seat: '1', card: 'Daze' });
+    expect(tracking.game.current?.opponentCards).toEqual(['Daze']);
     tracking.dispose();
   });
 });

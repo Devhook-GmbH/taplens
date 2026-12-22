@@ -204,4 +204,46 @@ test.describe('TapLens extension — unhappy paths', () => {
     await page.waitForTimeout(4_000); // longer than the error boundary's retry delay
     expect(failures.filter((text) => /context invalidated|TapLens/i.test(text))).toEqual([]);
   });
+
+  test('the content script injected again into an open game tab (after an update) replaces the old one', async ({
+    context,
+  }) => {
+    // What the background does after an install or update (ADR-0060, reattach.ts). A command-line
+    // extension does not come back from runtime.reload() here, so the injection itself is exercised.
+    const page = await context.newPage();
+    const failures: string[] = [];
+    page.on('pageerror', (error) => failures.push(error.message));
+    page.on('console', (message) => {
+      if (message.type() === 'error') failures.push(message.text());
+    });
+    await page.goto(`${ENDSTEP_ORIGIN}/`);
+    await expect(page.getByRole('region', { name: 'TapLens' })).toBeVisible();
+    let [worker] = context.serviceWorkers();
+    worker ??= await context.waitForEvent('serviceworker');
+    const files = await worker.evaluate(async () => {
+      const chrome = (globalThis as unknown as { chrome: ChromeForTest }).chrome;
+      const isolated = (chrome.runtime.getManifest().content_scripts ?? [])
+        .filter((c) => c.world !== 'MAIN')
+        .flatMap((c) => c.js ?? []);
+      const [tab] = await chrome.tabs.query({ url: ['https://endstep.cc/*'] });
+      await chrome.scripting.executeScript({ target: { tabId: tab?.id ?? -1 }, files: isolated });
+      return isolated;
+    });
+    expect(files).toEqual(['content-scripts/endstep.js']);
+    await page.waitForTimeout(2_500);
+    // One overlay, the new one, working; the page untouched and no error.
+    await expect(page.locator('taplens-overlay')).toHaveCount(1);
+    await page.getByRole('button', { name: 'Collapse TapLens' }).click(); // answers: collapses to its icon
+    await expect(page.getByRole('region', { name: 'TapLens' })).toBeHidden();
+    await expect(page.locator('taplens-overlay')).toHaveCount(1);
+    await expect(page.getByRole('heading', { name: 'Lobby fixture' })).toBeVisible();
+    expect(failures).toEqual([]);
+  });
 });
+
+/** The slice of the extension API the injection test drives from the service worker. */
+interface ChromeForTest {
+  runtime: { getManifest(): { content_scripts?: Array<{ js?: string[]; world?: string }> } };
+  tabs: { query(q: { url: string[] }): Promise<Array<{ id?: number }>> };
+  scripting: { executeScript(i: { target: { tabId: number }; files: string[] }): Promise<unknown> };
+}

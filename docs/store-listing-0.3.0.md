@@ -323,10 +323,16 @@ TapLens is a match tracker for Magic: The Gathering games played on the endstep.
 
 ### 2.2 Giustificazione dei permessi
 
-Il manifest chiede **un solo permesso API**, `storage`, e **un solo host**, `https://endstep.cc/*`:
-i content script e, dallo stesso host, `host_permissions` per leggere dal background il metagame
-pubblico del client (ADR-0026, nessun nuovo avviso all'installazione). Non ci sono `tabs`, `scripting`,
-`webRequest`, `cookies` né `<all_urls>`.
+Il manifest chiede **un solo host**, `https://endstep.cc/*`: i content script e, dallo stesso host,
+`host_permissions` per leggere dal background il metagame pubblico del client (ADR-0026, nessun nuovo
+avviso all'installazione). Permessi API: `storage` e, solo su Chromium da ADR-0060, `scripting` (nessun
+avviso proprio). Non ci sono `tabs`, `webRequest`, `cookies` né `<all_urls>`.
+
+**`scripting`** (Chrome Web Store, campo di giustificazione; da incollare al primo invio che lo include)
+
+```text
+Used only after TapLens is installed or updated, to put its own content script back into endstep.cc tabs that are already open, so the in-game overlay and match tracking keep working without the user reloading the page. It injects only the extension's own packaged files, only into endstep.cc pages (the single host permission), never code from elsewhere, and reads nothing from the page.
+```
 
 **`storage`**
 

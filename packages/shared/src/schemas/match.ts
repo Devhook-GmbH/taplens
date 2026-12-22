@@ -74,3 +74,31 @@ export const MatchSchema = z.strictObject({
   vsBot: z.optional(z.literal(true)),
 });
 export type Match = z.infer<typeof MatchSchema>;
+
+const GameNumberSchema = z.number().check(z.int(), z.gte(1), z.lte(5));
+
+/**
+ * A match in progress (ADR-0060), as the background keeps it for the tab playing it: the session
+ * (`SessionSnapshot`, match-session.ts), the viewer's main deck of each game the client showed, and the
+ * opponent archetype set during the match. Local only: never synced, exported or sent; dropped once the
+ * match is saved. Validated whenever it is read back.
+ */
+export const MatchDraftSchema = z.strictObject({
+  session: z.strictObject({
+    match: MatchSchema,
+    gameOpen: z.boolean(),
+    winsNeeded: z.number().check(z.int(), z.gte(1), z.lte(5)),
+    offset: z.nullable(
+      z.strictObject({
+        wins: z.number().check(z.int(), z.gte(-99), z.lte(99)),
+        losses: z.number().check(z.int(), z.gte(-99), z.lte(99)),
+      }),
+    ),
+    pendingPlans: z.array(z.tuple([GameNumberSchema, SideboardPlanSchema])).check(z.maxLength(5)),
+  }),
+  mains: z
+    .array(z.tuple([GameNumberSchema, z.array(CardEntrySchema).check(z.maxLength(250))]))
+    .check(z.maxLength(5)),
+  chosen: z.optional(z.string().check(z.minLength(1), z.maxLength(80))),
+});
+export type MatchDraft = z.infer<typeof MatchDraftSchema>;

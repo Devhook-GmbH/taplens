@@ -89,6 +89,11 @@ import { gzipSize, kb, listFiles } from './fs-utils.ts';
  * shared component). Measured locally 315.7 KB Chrome / 315.5 KB Firefox (main: 314.2 / 314.0 KB):
  * +1.5 KB, mostly 4 strings in five dictionaries and the share fallback; the report itself moved, it
  * did not grow. Headroom for CI's env values kept at ~1.3 KB. No new dependency.
+ * Extension JS total raised 317 → 321 KB and per-file cap 115 → 117 KB on 2026-12-22 (owner
+ * decision, ADR-0060): one match, one record (saved only by the tab that plays it, drafts of the match
+ * in progress, re-attachment to open tabs after an update, practice matches against bots out of the
+ * stats). Measured locally 319.6 KB Chrome (main: 315.7 KB): +3.9 KB, of which content-scripts/
+ * endstep.js +1.4 KB (115.8 KB) and the background +1.4 KB. No new dependency.
  * Extension CSS raised on 2026-12-15 (owner decision): total 16 → 18 KB, per file 8 → 9 KB. Measured
  * 15.9 KB (two sheets of ~8.1 KB) with three themes; the overlay sheet now scans only its own sources
  * (≈ 5.9 KB), and the headroom keeps the dashboard sheet free to grow with the Settings view.
@@ -110,8 +115,8 @@ const extension = (target: 'chrome-mv3' | 'firefox-mv3'): FileBudget[] => [
     label: `extension ${target} JS`,
     root: `apps/extension/.output/${target}`,
     include: /\.js$/,
-    maxFile: 115 * KB,
-    maxTotal: 317 * KB,
+    maxFile: 117 * KB,
+    maxTotal: 321 * KB,
   },
   {
     label: `extension ${target} CSS`,

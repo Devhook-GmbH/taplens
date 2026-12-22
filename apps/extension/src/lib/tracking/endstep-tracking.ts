@@ -1,4 +1,4 @@
-import type { CardEntry, DeckBadge, Format, Match } from '@taplens/shared';
+import type { CardEntry, DeckBadge, Format, Match, MatchDraft } from '@taplens/shared';
 import {
   BRIDGE_SOURCE,
   BRIDGE_VERSION,
@@ -66,6 +66,20 @@ export type OwnDeckStore = Store<OwnDeckState | null>;
  * client's deck id then does not decide which saved deck the match is played with.
  */
 export const SELECTED_DECK_TTL_MS = 6 * 3600_000;
+
+/** How long a page joining a match waits for the background's draft before going on without. */
+export const DRAFT_WAIT_MS = 2_000;
+/** The draft of the match in progress is written at most this often (ADR-0060). */
+export const DRAFT_EVERY_MS = 1_000;
+
+/** A draft the background holds for this tab, or one of a closed tab (ADR-0060). */
+export interface DraftHandle {
+  readonly key: string;
+  readonly draft: MatchDraft;
+  readonly ageMs: number;
+  /** This tab's own draft (a reload, an update); false = a closed tab's, claimed before it counts. */
+  readonly own: boolean;
+}
 
 /** A live recognition is asked again only once this many new card names were seen. */
 const RECOGNITION_STEP = 2;
@@ -142,6 +156,19 @@ export interface EndstepTrackingDeps {
   readonly indexDecks?: (decks: readonly BridgeDeckIndexEntry[]) => Promise<readonly string[]>;
   readonly now?: () => Date;
   readonly newId?: () => string;
+  /**
+   * The match in progress survives this page (ADR-0060): the background keeps a draft of it for the
+   * tab that plays it. `takeDraft` = the draft of this tab (a reload, an update), else of a tab closed
+   * meanwhile; the one taken is then claimed (it is this match) or released (it is not: the background
+   * ends it as left). `saveDraft` and `clearDraft` keep this tab's draft up to date.
+   */
+  readonly takeDraft?: () => Promise<DraftHandle | null>;
+  readonly claimDraft?: (key: string) => Promise<boolean>;
+  readonly releaseDraft?: (key: string) => Promise<unknown>;
+  readonly saveDraft?: (draft: MatchDraft) => Promise<unknown>;
+  readonly clearDraft?: () => Promise<unknown>;
+  /** Injected into a page already open (an install or update of the extension, ADR-0060). */
+  readonly lateStart?: boolean;
 }
 
 export interface EndstepTracking {
@@ -366,6 +393,7 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
     (event) => {
       const playedHere = acted || !tapReportsActions;
       acted = false; // the next match must be played here too
+      dropDraft(); // saved below, or nothing to keep
       // Second lock: a spectated match never reaches storage, whatever the session emitted.
       if (event.type !== 'match-completed' || spectating()) return;
       if (!playedHere) {
@@ -453,6 +481,7 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
       }
       if (current?.swaps) step('recorded', current.swaps.game);
       publish();
+      scheduleDraft();
     },
     onRejected(kinds) {
       deps.report('warn', 'tap.rejected', kinds.join(','));
@@ -505,6 +534,78 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
     },
   });
 
+  /*
+   * The match in progress outlives this page (ADR-0060). Written (at most every DRAFT_EVERY_MS, only
+   * when it changed) for a match played here; dropped when the match is saved or discarded. A page that
+   * joins a match first waits for its first full state, then continues the draft if it is this match.
+   */
+  let draftTimer: ReturnType<typeof setTimeout> | null = null;
+  let lastDraft = '';
+  const dropDraft = () => {
+    if (draftTimer !== null) clearTimeout(draftTimer);
+    draftTimer = null;
+    if (lastDraft === '') return;
+    lastDraft = '';
+    void deps.clearDraft?.().catch(() => undefined);
+  };
+  const writeDraft = () => {
+    draftTimer = null;
+    if (disabled || !deps.saveDraft) return;
+    const snapshot = spectating() || !(acted || !tapReportsActions) ? null : tracker.snapshot();
+    if (!snapshot) {
+      if (spectating()) dropDraft();
+      return;
+    }
+    const draft: MatchDraft = {
+      session: {
+        ...snapshot.session,
+        pendingPlans: snapshot.session.pendingPlans.map(([n, plan]) => [n, plan]),
+      },
+      mains: snapshot.mains.map(([n, list]) => [n, [...list]]),
+      ...(chosen ? { chosen } : {}),
+    };
+    const text = JSON.stringify(draft);
+    if (text === lastDraft) return;
+    lastDraft = text;
+    deps.saveDraft(draft).catch(() => {
+      lastDraft = ''; // try again at the next change
+    });
+  };
+  const scheduleDraft = () => {
+    if (deps.saveDraft && draftTimer === null && !disabled)
+      draftTimer = setTimeout(writeDraft, DRAFT_EVERY_MS);
+  };
+  if (deps.takeDraft || deps.lateStart) tracker.awaitState(deps.lateStart === true);
+  if (deps.takeDraft) {
+    let answered = false;
+    const answer = (handle: DraftHandle | null) => {
+      if (answered || disabled) return;
+      answered = true;
+      tracker.offerDraft(handle ? { draft: handle.draft, ageMs: handle.ageMs } : null, (adopted) => {
+        if (!handle) return;
+        if (!adopted) {
+          void deps.releaseDraft?.(handle.key).catch(() => undefined);
+          return;
+        }
+        chosen = handle.draft.chosen ?? null;
+        lastDraft = '';
+        deps.report('info', 'match.resumed', `games=${handle.draft.session.match.games.length}`);
+        // Only a match played here was ever drafted: this tab (reloaded, updated) plays it. A closed
+        // tab's match counts here once claimed: other tabs open on it may try too, one wins.
+        if (handle.own) acted = true;
+        void deps
+          .claimDraft?.(handle.key)
+          .then((claimed) => {
+            if (claimed && !disabled) acted = true;
+          })
+          .catch(() => undefined);
+      });
+      publish();
+    };
+    deps.takeDraft().then(answer, () => answer(null));
+    setTimeout(() => answer(null), DRAFT_WAIT_MS);
+  } else if (deps.lateStart) tracker.offerDraft(null);
+
   // Greets the tap: one already in the page answers that it reports the viewer's actions (ADR-0060).
   try {
     deps.win.postMessage(
@@ -538,8 +639,12 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
     },
     choose(opponentArchetypeId) {
       chosen = opponentArchetypeId && opponentArchetypeId.length <= 80 ? opponentArchetypeId : null;
+      scheduleDraft();
     },
     dispose() {
+      // The draft stays: this page may be going away with the match still on (ADR-0060).
+      if (draftTimer !== null) clearTimeout(draftTimer);
+      draftTimer = null;
       unsubscribe();
       stopListening();
       stopWatchingDeck();

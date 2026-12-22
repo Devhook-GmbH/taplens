@@ -24,7 +24,7 @@ import type { SideboardSuggestion } from './decks/client-deck-service';
 import type { DeckImportInput, DeckImportResult } from './decks/deck-service';
 import type { GuideInput, GuideSaveResult } from './decks/guide-service';
 import type { TelemetryResult } from './telemetry/telemetry-client';
-import type { ActiveDeck, ResolvedDeck } from './tracking/endstep-tracking';
+import type { ActiveDeck, DraftHandle, ResolvedDeck } from './tracking/endstep-tracking';
 
 export interface StatsSummary {
   readonly matches: number;
@@ -57,6 +57,12 @@ interface ProtocolMap {
   /** The background's build id (ADR-0037): pages check they talk to the same build. */
   'runtime:build'(): string;
   'match:save'(match: Match): void;
+  /** The match in progress of the sending tab (ADR-0060): kept, cleared, taken back, claimed, released. */
+  'match:draft-save'(draft: unknown): void;
+  'match:draft-clear'(): void;
+  'match:draft-take'(): DraftHandle | null;
+  'match:draft-claim'(key: string): boolean;
+  'match:draft-release'(key: string): void;
   /** The overlay's header logo: opens the dashboard in a new tab, next to the game. */
   'dashboard:open'(): void;
   'deck:list'(): Deck[];

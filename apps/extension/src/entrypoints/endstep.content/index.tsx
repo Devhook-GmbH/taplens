@@ -21,6 +21,7 @@ import {
   themePreference,
 } from '../../lib/settings';
 import { createEndstepTracking } from '../../lib/tracking/endstep-tracking';
+import { LIVE_CONTENT_SCRIPT } from '../../lib/tracking/reattach';
 import { OverlayApp } from './OverlayApp';
 
 const report = (level: 'info' | 'warn' | 'error', code: string, message: string) => {
@@ -50,6 +51,10 @@ export default defineContentScript({
     // Updated, reloaded or disabled under the open page: retire quietly (overlay removed, tracking
     // and detector stopped) instead of crashing and retrying against a dead runtime.
     const orphan = guardOrphan(ctx);
+    // Says that this copy is alive, so the background never injects a second one here (ADR-0060).
+    (globalThis as unknown as Record<symbol, unknown>)[LIVE_CONTENT_SCRIPT] = () => !ctx.isInvalid;
+    // A page already loaded: injected again after an install or update of the extension (ADR-0060).
+    const lateStart = document.readyState !== 'loading';
     const detector = new MatchDetector(document);
     const tracking = createEndstepTracking({
       win: window,
@@ -63,6 +68,12 @@ export default defineContentScript({
       recognizeDeck: (input) => sendMessage('deck:match-live', input),
       syncDeckLibrary: (decks) => sendMessage('deck:sync-library', [...decks]),
       indexDecks: (decks) => sendMessage('deck:index', [...decks]),
+      takeDraft: () => sendMessage('match:draft-take', undefined),
+      claimDraft: (key) => sendMessage('match:draft-claim', key),
+      releaseDraft: (key) => sendMessage('match:draft-release', key),
+      saveDraft: (draft) => sendMessage('match:draft-save', draft),
+      clearDraft: () => sendMessage('match:draft-clear', undefined),
+      lateStart,
       report,
     });
     detector.subscribe((state) => {

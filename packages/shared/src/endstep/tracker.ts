@@ -1,4 +1,10 @@
-import { MatchSession, type MatchSessionDeps, type SessionEvent } from '../domain/match-session.ts';
+import {
+  continuesSnapshot,
+  MatchSession,
+  type MatchSessionDeps,
+  type SessionEvent,
+  type SessionSnapshot,
+} from '../domain/match-session.ts';
 import { cardKey } from '../metagame/card-key.ts';
 import { formatFromDeckSize } from '../metagame/format-detection.ts';
 import type { CardEntry } from '../schemas/card.ts';
@@ -112,6 +118,30 @@ export interface SpectatedGame {
 }
 
 const MAX_PENDING = 500;
+
+/**
+ * A match in progress as this tracker holds it (ADR-0060): the session, and the viewer's main deck of
+ * each game the client showed (game 1 = the registered list), for the sideboarding still to come.
+ */
+export interface TrackerDraft {
+  readonly session: SessionSnapshot;
+  readonly mains: ReadonlyArray<readonly [number, readonly CardEntry[]]>;
+}
+
+/** A draft offered to a page that joins a match, and how long ago it was written. */
+export interface DraftOffer {
+  readonly draft: TrackerDraft;
+  readonly ageMs: number;
+}
+
+/** The match details (format, own list, bot at the table): never held, they precede the match. */
+const MATCH_DETAILS: ReadonlySet<PublicGameMessage['kind']> = new Set([
+  'match-format',
+  'own-decklist',
+  'match-players',
+]);
+/** Game messages held at most until the first full state (then they go on without a draft). */
+const MAX_HELD = 500;
 /** Opponent cards whose copies are counted per match, and instance ids kept per card and game. */
 const MAX_COUNTED_CARDS = 400;
 const MAX_COPIES = 60;
@@ -186,6 +216,16 @@ export class EndstepMatchTracker {
    * of that game never opens it again (ADR-0031). Cleared when a game starts or the viewer leaves.
    */
   private settled: number | null = null;
+  /**
+   * Until the first full state after this page joined (ADR-0060): the game messages held meanwhile, the
+   * draft on offer (undefined = not known yet), and who hears whether it was taken.
+   */
+  private awaiting: {
+    late: boolean;
+    held: PublicGameMessage[];
+    offer: DraftOffer | null | undefined;
+    decided: (adopted: boolean) => void;
+  } | null = null;
 
   constructor(
     deps: MatchSessionDeps,
@@ -207,6 +247,8 @@ export class EndstepMatchTracker {
   setSpectator(): void {
     if (this.spectating) return;
     this.spectating = true;
+    // Held until the first state: the watched game's own messages, shown like any other below.
+    const held = this.giveUpWaiting();
     const playing = this.session.gameInProgress;
     this.session.abandon();
     this.library = new OwnLibraryTracker();
@@ -216,7 +258,94 @@ export class EndstepMatchTracker {
     this.seenThisGame = new Map();
     const queued = this.pending;
     this.pending = [];
-    for (const message of queued) this.watch(message);
+    for (const message of [...queued, ...held]) this.watch(message);
+  }
+
+  /**
+   * A page joining a match cannot tell which match, nor which game, it is in until the client's first
+   * full state (its score) comes (ADR-0060). Until then game messages are held, and played in their
+   * order once it is known whether `offerDraft` continues a match saved before (a reload, a script
+   * injected again after an update, another tab). `late` = injected into a page already open: what it
+   * catches of a game under way is dropped until a game starts or a state comes.
+   */
+  awaitState(late: boolean): void {
+    this.awaiting = { late, held: [], offer: undefined, decided: () => undefined };
+  }
+
+  /**
+   * The draft of the match this tab (or a closed one) was playing, or null. `decided` hears once
+   * whether it was taken — never if no state ever comes (a page that shows no match).
+   */
+  offerDraft(offer: DraftOffer | null, decided: (adopted: boolean) => void = () => undefined): void {
+    const waiting = this.awaiting;
+    if (!waiting || waiting.offer !== undefined) {
+      if (offer) decided(false);
+      return;
+    }
+    waiting.offer = offer;
+    waiting.decided = decided;
+    if (waiting.held.some((m) => m.kind === 'score')) this.settle();
+  }
+
+  /** The match in progress as it stands, to continue it in another copy (ADR-0060); null if none. */
+  snapshot(): TrackerDraft | null {
+    const session = this.spectating ? null : this.session.snapshot();
+    if (!session) return null;
+    return { session, mains: [...this.mains].map(([n, main]) => [n, entries(main)] as const) };
+  }
+
+  /** The first state came (or too long a wait): continue the offered draft if it is this match. */
+  private settle(): void {
+    const waiting = this.awaiting;
+    if (!waiting) return;
+    this.awaiting = null;
+    const offer = waiting.offer ?? null;
+    const score = waiting.held.find((m) => m.kind === 'score');
+    const mine = score && this.viewer !== null ? score.winsBySeat[Number(this.viewer)] : undefined;
+    let adopted = false;
+    if (offer && score && mine !== undefined) {
+      const total = score.winsBySeat.reduce((t, w) => t + w, 0);
+      adopted = continuesSnapshot(
+        offer.draft.session,
+        {
+          wins: mine,
+          losses: total - mine,
+          gamesPlayed: score.gamesPlayed ?? total,
+          gamesPerMatch: score.gamesPerMatch,
+          active: score.active,
+          turnNumber: score.turnNumber,
+        },
+        offer.ageMs,
+      );
+    }
+    if (adopted && offer) {
+      this.session.resume(offer.draft.session);
+      this.mains = new Map(
+        offer.draft.mains.map(([n, list]) => [n, new Map(list.map((e) => [e.name, e.count]))]),
+      );
+    }
+    if (offer) waiting.decided(adopted);
+    for (const message of waiting.held) this.handle(message);
+  }
+
+  /** Holds a game message until the first state; true when held (or dropped) here. */
+  private hold(message: PublicGameMessage): boolean {
+    const waiting = this.awaiting;
+    if (!waiting || MATCH_DETAILS.has(message.kind)) return false;
+    // Injected mid-game: fragments of a game under way say nothing reliable; a start or a state does.
+    if (
+      waiting.late &&
+      waiting.held.length === 0 &&
+      message.kind !== 'game-started' &&
+      message.kind !== 'score'
+    )
+      return true;
+    waiting.held.push(message);
+    if (message.kind === 'score' ? waiting.offer !== undefined : waiting.held.length >= MAX_HELD) {
+      if (waiting.offer === undefined) waiting.offer = null; // waited long enough: no draft
+      this.settle();
+    }
+    return true;
   }
 
   setViewerSeat(seat: string): void {
@@ -240,6 +369,7 @@ export class EndstepMatchTracker {
       if (this.pending.length < MAX_PENDING) this.pending.push(message);
       return;
     }
+    if (this.hold(message)) return;
     const viewer = this.viewer;
     switch (message.kind) {
       case 'game-started':
@@ -421,6 +551,7 @@ export class EndstepMatchTracker {
 
   /** The viewer left the game screen (navigation, concession, closed tab). */
   left(): void {
+    this.giveUpWaiting();
     if (this.spectating) {
       // Nothing to save: forget the watched game, and read the next game's seat from scratch.
       this.spectating = false;
@@ -682,6 +813,18 @@ export class EndstepMatchTracker {
         // Own cards, mulligans, library changes, format: a spectator has none of their own.
         return;
     }
+  }
+
+  /**
+   * No match of the viewer's will be continued (spectating, left): no draft is taken. Returns the
+   * messages held meanwhile (a spectator shows them; leaving drops them).
+   */
+  private giveUpWaiting(): PublicGameMessage[] {
+    const waiting = this.awaiting;
+    if (!waiting) return [];
+    this.awaiting = null;
+    if (waiting.offer) waiting.decided(false);
+    return waiting.held;
   }
 
   private emit(event: SessionEvent | null): void {

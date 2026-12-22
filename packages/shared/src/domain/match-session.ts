@@ -81,6 +81,62 @@ export type SessionEvent =
   /** A match was left before any game finished: nothing worth saving. */
   | { readonly type: 'match-discarded' };
 
+/**
+ * A match in progress as it stands (ADR-0060): what a reloaded page, a script injected again after an
+ * update or another tab needs to continue it. Local only, never sent anywhere.
+ */
+export interface SessionSnapshot {
+  readonly match: Match;
+  readonly gameOpen: boolean;
+  readonly winsNeeded: number;
+  readonly offset: { readonly wins: number; readonly losses: number } | null;
+  readonly pendingPlans: ReadonlyArray<readonly [number, SideboardPlan]>;
+}
+
+/** The client's running score from the viewer's side, as a page that joins the match reads it first. */
+export interface ClientScore {
+  readonly wins: number;
+  readonly losses: number;
+  readonly gamesPlayed: number;
+  readonly gamesPerMatch: number;
+  readonly active: boolean;
+  readonly turnNumber: number | null;
+}
+
+/** A snapshot with no game decided yet continues only the very same first game, this recently. */
+export const FIRST_GAME_RESUME_MS = 10 * 60_000;
+
+/**
+ * Whether the match the client shows now is the one of `snapshot` (ADR-0060), from its score alone:
+ * no id of the match is kept. Every game decided in the snapshot must be in the client's score, with
+ * the same number of games to win. Without any decided game, only a first game still under way, and a
+ * recent snapshot, are taken for the same match. A new match (score back to 0–0) never is.
+ */
+export const continuesSnapshot = (snapshot: SessionSnapshot, score: ClientScore, ageMs: number): boolean => {
+  const results = snapshot.match.games.map((g) => g.result);
+  const wins = results.filter((r) => r === 'win').length;
+  const losses = results.filter((r) => r === 'loss').length;
+  const decided = results.filter((r) => r !== undefined).length;
+  if (score.gamesPerMatch > 0 && Math.floor(score.gamesPerMatch / 2) + 1 !== snapshot.winsNeeded)
+    return false;
+  if (score.wins < wins || score.losses < losses || score.gamesPlayed < decided) return false;
+  if (decided > 0) return true;
+  return (
+    ageMs <= FIRST_GAME_RESUME_MS &&
+    score.gamesPlayed === 0 &&
+    score.active &&
+    (score.turnNumber ?? 0) >= 1 &&
+    snapshot.match.games.length === 1
+  );
+};
+
+/** A match's result from its decided games: the side with more wins, else a draw. */
+const resultOfGames = (games: readonly { readonly result?: GameResult | undefined }[]): GameResult => {
+  const wins = games.filter((g) => g.result === 'win').length;
+  const losses = games.filter((g) => g.result === 'loss').length;
+  return wins > losses ? 'win' : losses > wins ? 'loss' : 'draw';
+};
+
 const MAX_GAMES = 5;
 const MAX_CARDS_PER_GAME = 200;
 const MAX_OWN_CARDS = 250;
@@ -134,6 +190,32 @@ export class MatchSession {
   /** The match in progress (a copy), or null between matches. */
   get current(): Match | null {
     return this.match ? structuredClone(this.match) : null;
+  }
+
+  /** The match in progress as it stands, to continue it elsewhere (ADR-0060); null between matches. */
+  snapshot(): SessionSnapshot | null {
+    if (!this.match) return null;
+    return structuredClone({
+      match: this.match,
+      gameOpen: this.gameOpen,
+      winsNeeded: this.winsNeeded,
+      offset: this.offset,
+      pendingPlans: [...this.pendingPlans],
+    });
+  }
+
+  /**
+   * Continues a match from its snapshot (a reloaded page, ADR-0060): whatever this session held is
+   * replaced, including anything said for a match not started yet (the snapshot's match has it).
+   */
+  resume(snapshot: SessionSnapshot): void {
+    const copy = structuredClone(snapshot);
+    this.reset();
+    this.match = copy.match;
+    this.gameOpen = copy.gameOpen;
+    this.winsNeeded = copy.winsNeeded;
+    this.offset = copy.offset;
+    this.pendingPlans = new Map(copy.pendingPlans.map(([n, plan]) => [n, plan]));
   }
 
   /**
@@ -380,11 +462,10 @@ export class MatchSession {
   }
 
   private finish(result?: GameResult): SessionEvent {
-    const { wins, losses } = this.tally();
     const match: Match = {
       ...(this.match as Match),
       endedAt: this.deps.now().toISOString(),
-      result: result ?? (wins > losses ? 'win' : losses > wins ? 'loss' : 'draw'),
+      result: result ?? resultOfGames(this.match?.games ?? []),
     };
     this.reset();
     // Valid by construction (guards above); persistence validates again with MatchSchema before any
@@ -406,3 +487,18 @@ export class MatchSession {
     this.pendingPlans = new Map();
   }
 }
+
+/**
+ * A match whose page is gone for good (a tab closed and not reopened in time, ADR-0060): it ends as if
+ * the player had left it — saved with the games already decided, or nothing at all without one. The
+ * same rule as `MatchSession` on 'left', without the session itself (the background needs only this).
+ */
+export const finishSnapshot = (snapshot: SessionSnapshot, endedAt: Date): SessionEvent => {
+  const { games } = snapshot.match;
+  if (!games.some((g) => g.result !== undefined)) return { type: 'match-discarded' };
+  const match = structuredClone(snapshot.match);
+  return {
+    type: 'match-completed',
+    match: { ...match, endedAt: endedAt.toISOString(), result: resultOfGames(games) },
+  };
+};

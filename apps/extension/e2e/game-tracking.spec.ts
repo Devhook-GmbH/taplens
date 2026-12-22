@@ -484,6 +484,24 @@ test.describe('match tracking on the game client (ADR-0015)', () => {
       .toBe(sent);
     return page;
   };
+  /** The recorded Bo3 in two parts: up to game 1's end, then from game 2's first state. */
+  const gameTwoState = frames.findIndex(
+    (f, i) =>
+      i > 0 &&
+      (f as { type?: string; payload?: { matchScore?: { gameNumber?: number } } }).type === 'GAME_STATE' &&
+      (f as { payload?: { matchScore?: { gameNumber?: number } } }).payload?.matchScore?.gameNumber === 2,
+  );
+  const splitStream = async (context: import('@playwright/test').BrowserContext) => {
+    let connections = 0;
+    await context.routeWebSocket(/wss:\/\/endstep\.cc\/ws/, () => undefined);
+    await context.routeWebSocket(/wss:\/\/c1\.endstep\.cc\/play\/.*\/ws/, async (ws) => {
+      const part = connections++ === 0 ? frames.slice(0, gameTwoState) : frames.slice(gameTwoState);
+      for (const frame of part) {
+        ws.send(JSON.stringify(frame));
+        await new Promise((r) => setTimeout(r, 5));
+      }
+    });
+  };
 
   test('the same match open in two tabs is saved once, by the tab that plays it', async ({
     context,
@@ -508,5 +526,48 @@ test.describe('match tracking on the game client (ADR-0015)', () => {
     await expect.poll(() => savedMatches(popup).then((m) => m.length), { timeout: 10_000 }).toBe(1);
     await popup.waitForTimeout(1_500); // the watching tab had every chance to save its copy
     expect(await savedMatches(popup)).toHaveLength(1);
+  });
+
+  test('a page reloaded between games keeps game 1: one match, both games', async ({
+    context,
+    extensionId,
+  }) => {
+    await splitStream(context);
+    const url = `${ENDSTEP_ORIGIN}/game/00000000-0000-4000-8000-000000000007`;
+    const page = await openGame(context, url, gameTwoState);
+    await page.waitForTimeout(2_000); // the draft of the match in progress is written (DRAFT_EVERY_MS)
+    // Same tab, page loaded again; no action of the player after it (?watch): the draft says who plays.
+    await page.goto(`${url}?watch`);
+    await expect
+      .poll(() =>
+        page.evaluate(() => (window as unknown as { __framesSeenByPage?: number }).__framesSeenByPage ?? 0),
+      )
+      .toBe(frames.length - gameTwoState);
+    const popup = await context.newPage();
+    await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+    await expect.poll(() => savedMatches(popup).then((m) => m.length), { timeout: 10_000 }).toBe(1);
+    const [match] = await savedMatches(popup);
+    expect(match?.games.map((g) => [g.number, g.result])).toEqual([
+      [1, 'loss'],
+      [2, 'loss'],
+    ]);
+  });
+
+  test('a tab closed mid-match: a new tab continues it, saved once with both games', async ({
+    context,
+    extensionId,
+  }) => {
+    await splitStream(context);
+    const url = `${ENDSTEP_ORIGIN}/game/00000000-0000-4000-8000-000000000008`;
+    const first = await openGame(context, url, gameTwoState);
+    await first.waitForTimeout(2_000);
+    await first.close();
+    await new Promise((r) => setTimeout(r, 500)); // the background hears the tab is gone
+    await openGame(context, url, frames.length - gameTwoState);
+    const popup = await context.newPage();
+    await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+    await expect.poll(() => savedMatches(popup).then((m) => m.length), { timeout: 10_000 }).toBe(1);
+    const [match] = await savedMatches(popup);
+    expect(match?.games.map((g) => g.number)).toEqual([1, 2]);
   });
 });
