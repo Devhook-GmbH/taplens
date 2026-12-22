@@ -29,6 +29,7 @@ import { type DecksApi, DecksPanel } from './DecksPanel';
 import { FilterBar, formatLabel } from './FilterBar';
 import { type GuidesApi, GuidesPanel } from './GuidesPanel';
 import { useHeaderActions } from './HeaderActions';
+import { HistoryImport, type HistoryImportApi } from './HistoryImport';
 import { type MatchesApi, MatchesView } from './MatchesView';
 import { type About, type AvailableUpdate, Shell, VIEWS, type View } from './Shell';
 import { ThemePicker } from './ThemePicker';
@@ -43,6 +44,8 @@ export interface DashboardApi extends GuidesApi, DecksApi, MatchesApi {
   analyzeDeck?(text: string): Promise<DeckTextAnalysis>;
   exportBackup(): Promise<Backup>;
   importBackup(text: string): Promise<BackupImportResult>;
+  /** Import of past matches from the client's history (ADR-0063); absent = not offered. */
+  historyImport?: HistoryImportApi;
   /**
    * The player's own opponent deck names (ADR-0055), managed in Settings; optional: without them,
    * no section. Read again after a change, so every name on the page follows.
@@ -380,6 +383,7 @@ export const Dashboard = ({
             />
           </label>
         </div>
+        {api.historyImport && <HistoryImport s={s} api={api.historyImport} onImported={refresh} />}
         {notice && (
           <p
             role={notice.tone === 'ok' ? 'status' : 'alert'}

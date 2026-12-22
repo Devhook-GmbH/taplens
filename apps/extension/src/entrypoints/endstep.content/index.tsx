@@ -9,6 +9,7 @@ import { createShadowRootUi } from 'wxt/utils/content-script-ui/shadow-root';
 import { defineContentScript } from 'wxt/utils/define-content-script';
 import { MatchDetector } from '../../lib/detection/match-detector';
 import { guardOrphan, isExtensionContextGone, isOrphanFailure } from '../../lib/extension-context';
+import { captureHistory } from '../../lib/history/history-capture';
 import { browserLanguages, parsePreference } from '../../lib/i18n';
 import { sendMessage } from '../../lib/messaging';
 import { watchSafely } from '../../lib/safe-watch';
@@ -83,6 +84,12 @@ export default defineContentScript({
       lateStart,
       report,
     });
+    // The player's history, page by page, while an import they started runs (ADR-0063).
+    const stopHistory = captureHistory({
+      win: window,
+      importPage: (rows, next) => sendMessage('history:page', { rows: [...rows], next }),
+    });
+    ctx.onInvalidated(stopHistory);
     detector.subscribe((state) => {
       if (state.kind === 'unmapped') {
         report(

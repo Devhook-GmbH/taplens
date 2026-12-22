@@ -226,6 +226,16 @@ export const API_CONTRACT = {
    */
   matchIdKey: 'id',
   usernameKey: 'username',
+  /**
+   * The player's match history (ADR-0063), read only while an import the player started runs: the
+   * client's own GET of `historyPath` (cursor-paged: `nextCursor`, the next page with `before`),
+   * shown at `historyPage`. Each row: id (not the match's), createdAt, endedAt, result
+   * (won/lost/draw), formatId, stakes ('ranked'), score { you, opponent }, deckId, opponent.username.
+   * Mapped from an open-source tracker of the same client: a live import must confirm it.
+   */
+  historyPath: /^\/api\/me\/matches$/,
+  historyCursorParam: 'before',
+  historyPage: '/history',
   /** The client's bots ("Forge AI", "Bot (…)"): never an opponent to fingerprint (ADR-0063). */
   botName: /^(?:forge ai|bot \(.+\))$/i,
 } as const;

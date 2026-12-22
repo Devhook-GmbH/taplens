@@ -4,6 +4,7 @@ import {
   projectDeckLibrary,
   projectFolders,
 } from '@taplens/shared/endstep/deck-library-projection';
+import { projectHistoryPage } from '@taplens/shared/endstep/history-projection';
 import { projectMatchDetails } from '@taplens/shared/endstep/match-details-projection';
 import { BRIDGE_SOURCE, BRIDGE_VERSION } from '@taplens/shared/endstep/protocol';
 
@@ -15,7 +16,7 @@ export interface FetchTapWindow {
   readonly location: { readonly origin: string; readonly href: string };
 }
 
-type Route = 'match' | 'deck' | 'deck-list' | 'folders';
+type Route = 'match' | 'deck' | 'deck-list' | 'folders' | 'history';
 
 /** Most saved decks read after one request of the isolated script (MAX_DECK_READS). */
 const MAX_READS = 60;
@@ -37,6 +38,7 @@ const routeOf = (
   if (API_CONTRACT.deckPath.test(url.pathname)) return 'deck';
   if (API_CONTRACT.deckListPath.test(url.pathname)) return 'deck-list';
   if (API_CONTRACT.foldersPath.test(url.pathname)) return 'folders';
+  if (API_CONTRACT.historyPath.test(url.pathname)) return 'history';
   return null;
 };
 
@@ -75,6 +77,9 @@ const selectedDeck = (
  *   play (`selectedDeck`, ADR-0030). Only GET responses of same-origin routes are read,
  *   from a clone: match details (format + the viewer's own registered main deck), one saved deck,
  *   the deck list (no cards) and the folder names.
+ * - The player's match history (ADR-0063): the client's own pages, and the next ones when the
+ *   isolated script asks during an import — the client's last history request again with the
+ *   cursor, its options handed back to the page's fetch untouched.
  * - Its only requests of its own (ADR-0026): when the isolated script asks for them, the viewer's
  *   own saved decks that are new or changed since the last visit, GET, same origin, one at a time,
  *   at most MAX_READS per request, with the browser's cookies only — no header of the page, no
@@ -94,6 +99,11 @@ export const installFetchTap = (
   let lastList: unknown = null;
   let stopped = false;
   let reading = false;
+  /**
+   * The client's last request for the player's history (ADR-0063): the next page is that very
+   * request again with the cursor, its options passed back to the page's own fetch, never read.
+   */
+  let history: { url: string; init: RequestInit | undefined } | null = null;
 
   const post = (payload: object) => {
     try {
@@ -127,6 +137,9 @@ export const installFetchTap = (
         if (route === 'match') {
           const messages = projectMatchDetails(json);
           if (messages.length > 0) post({ kind: 'messages', messages });
+        } else if (route === 'history') {
+          const page = projectHistoryPage(json);
+          if (page) post({ kind: 'history-page', rows: page.rows, next: page.next });
         } else if (route === 'deck') postDeck(json);
         else if (route === 'deck-list') {
           lastList = json;
@@ -162,9 +175,30 @@ export const installFetchTap = (
     }
   };
 
+  /** The next page of the player's history, as the client itself would ask for it (ADR-0063). */
+  const readHistory = (cursor: string) => {
+    if (!history || cursor.length === 0 || cursor.length > 200) return;
+    const url = new URL(history.url);
+    url.searchParams.set(API_CONTRACT.historyCursorParam, cursor);
+    const init = history.init ? { ...history.init, signal: null } : undefined;
+    const pending = Reflect.apply(native, win, init ? [url.href, init] : [url.href]) as Promise<Response>;
+    pending.then((response) => read('history', response)).catch(() => undefined);
+  };
+
   win.addEventListener?.('message', (event: MessageEvent) => {
     try {
       const data: unknown = event.data;
+      if (
+        event.source === (win as unknown) &&
+        isDict(data) &&
+        data.source === BRIDGE_SOURCE &&
+        data.version === BRIDGE_VERSION &&
+        data.kind === 'history-next' &&
+        typeof data.cursor === 'string'
+      ) {
+        readHistory(data.cursor);
+        return;
+      }
       if (
         event.source !== (win as unknown) ||
         !isDict(data) ||
@@ -188,6 +222,10 @@ export const installFetchTap = (
     const pending = Reflect.apply(native, this, arguments) as Promise<Response>;
     try {
       const route = routeOf(input, init, win);
+      if (route === 'history') {
+        const request = typeof Request !== 'undefined' && input instanceof Request ? input : null;
+        history = { url: new URL(request ? request.url : String(input), win.location.href).href, init };
+      }
       if (route) pending.then((response) => read(route, response)).catch(() => undefined);
       else {
         const id = selectedDeck(input, init, win);

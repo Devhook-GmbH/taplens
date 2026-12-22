@@ -77,6 +77,13 @@ export const fr: ExtensionMessages = {
     all: 'Tous',
     noDeck: 'Sans deck',
     vsBot: 'Contre un bot · hors statistiques',
+    historyImport: 'Importer les matchs passés depuis endstep.cc',
+    historyImportHint:
+      'Ouvre votre historique de matchs sur endstep.cc dans un nouvel onglet : TapLens le lit page par page et ajoute les matchs qu’il n’a pas enregistrés (résultats seulement, sans le détail des parties). Gardez cet onglet ouvert jusqu’à la fin.',
+    historyImportProgress: 'Lecture de l’historique… {read} lus, {added} ajoutés, {completed} complétés',
+    historyImportDone: 'Import terminé : {read} lus, {added} ajoutés, {completed} complétés',
+    historyImportStop: 'Arrêter l’import',
+    importedFromHistory: 'Importé depuis endstep.cc',
     resultWin: 'Victoire',
     resultLoss: 'Défaite',
     resultDraw: 'Égalité',

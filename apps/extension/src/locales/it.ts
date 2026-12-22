@@ -76,6 +76,13 @@ export const it: ExtensionMessages = {
     all: 'Tutti',
     noDeck: 'Nessun mazzo',
     vsBot: 'Contro un bot · fuori dalle statistiche',
+    historyImport: 'Importa le partite passate da endstep.cc',
+    historyImportHint:
+      'Apre lo storico delle tue partite su endstep.cc in una nuova scheda: TapLens lo legge pagina per pagina e aggiunge le partite che non ha registrato (solo i risultati, senza i dettagli dei game). Tieni aperta quella scheda finché non ha finito.',
+    historyImportProgress: 'Lettura dello storico… {read} lette, {added} aggiunte, {completed} completate',
+    historyImportDone: 'Importazione finita: {read} lette, {added} aggiunte, {completed} completate',
+    historyImportStop: 'Interrompi',
+    importedFromHistory: 'Importata da endstep.cc',
     resultWin: 'Vittoria',
     resultLoss: 'Sconfitta',
     resultDraw: 'Pareggio',

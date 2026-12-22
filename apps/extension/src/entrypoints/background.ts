@@ -22,7 +22,7 @@ import {
   renameCustomArchetype,
   telemetryEventsFor,
 } from '@taplens/shared';
-import { CONTRACT_VERSION } from '@taplens/shared/endstep';
+import { API_CONTRACT, CONTRACT_VERSION, ENDSTEP_ORIGIN } from '@taplens/shared/endstep';
 import { isLoopbackUrl } from '@taplens/shared/env';
 import { isFormat } from '@taplens/shared/formats';
 import { customArchetypeFormat } from '@taplens/shared/other-archetype';
@@ -61,6 +61,8 @@ import { enrichCompletedMatch } from '../lib/decks/match-enrichment';
 import { buildSnapshot, DiagnosticLogger } from '../lib/diagnostics/logger';
 import { ACCOUNT_SYNC, BUILD_ID, env } from '../lib/env';
 import { StorageFullError } from '../lib/errors';
+import { createHistoryImport } from '../lib/history/history-import';
+import { historyImportItem, historyTombstonesItem } from '../lib/history/history-storage';
 import { normalizeMatchNote } from '../lib/match-note';
 import { onMessage } from '../lib/messaging';
 import { CatalogueSync, loadBundledCatalogue } from '../lib/metagame/catalogue-sync';
@@ -287,6 +289,27 @@ export default defineBackground({
       crypto,
     });
     onMessage('opponent:key', ({ data }) => opponentKeys.keyFor(data).catch(() => null));
+
+    // The player's past matches, from the client's history, only when they ask (ADR-0063).
+    const historyImport = createHistoryImport({
+      state: historyImportItem,
+      tombstones: historyTombstonesItem,
+      matches,
+      decks,
+      keyFor: (name) => opponentKeys.keyFor(name).catch(() => null),
+      now: () => Date.now(),
+      newId: () => crypto.randomUUID(),
+      changed: (ids) => changed('matches', ids),
+    });
+    onMessage('history:start', async () => {
+      await historyImport.start();
+      await browser.tabs.create({ url: `${ENDSTEP_ORIGIN}${API_CONTRACT.historyPage}` });
+    });
+    onMessage('history:stop', () => historyImport.stop());
+    onMessage('history:status', () => historyImport.status());
+    onMessage('history:page', ({ data }) =>
+      historyImport.page(typeof data === 'object' && data !== null ? data : {}).catch(() => false),
+    );
 
     // Which of the player's own cards are lands, learnt in play (ADR-0062): one write at a time.
     const readLandTypes = async () => parseLandTypes(await landTypesItem.getValue().catch(() => ({})));
@@ -555,6 +578,9 @@ export default defineBackground({
       }
     });
     onMessage('match:delete', async ({ data }) => {
+      const doomed = await matches.get(data);
+      // An import never brings back a match the player deleted (ADR-0063).
+      if (doomed) await historyImport.tombstone(doomed).catch(() => undefined);
       await matches.remove(data);
       changed('matches', [data]);
     });

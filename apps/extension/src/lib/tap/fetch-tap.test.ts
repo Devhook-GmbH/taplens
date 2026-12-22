@@ -286,4 +286,72 @@ describe('installFetchTap: the deck selected to play (ADR-0030)', () => {
       expect(posted, `${String(input)} ${JSON.stringify(init).slice(0, 60)}`).toEqual([]);
     }
   });
+
+  it('reads the player’s history pages and, when asked, the next one as the client asks it (ADR-0063)', async () => {
+    const history = {
+      matches: [
+        {
+          id: 'h-1',
+          createdAt: '2026-12-20T20:00:00Z',
+          result: 'won',
+          formatId: 'Pauper',
+          stakes: 'casual',
+          opponent: { username: 'Malpelo96', userId: 'u-9' },
+        },
+      ],
+      nextCursor: 'cursor-2',
+    };
+    const posted: unknown[] = [];
+    const calls: Array<{ url: string; init: RequestInit | undefined }> = [];
+    let listener: ((event: MessageEvent) => void) | undefined;
+    const win: FetchTapWindow = {
+      fetch: (async (input: RequestInfo | URL, init?: RequestInit) => {
+        calls.push({ url: String(input), init });
+        return new Response(JSON.stringify(history), { status: 200 });
+      }) as typeof fetch,
+      postMessage: (message) => posted.push(message),
+      addEventListener: (_type, l) => {
+        listener = l;
+      },
+      location: { origin: 'https://endstep.cc', href: 'https://endstep.cc/history' },
+    };
+    installFetchTap(win, async () => undefined);
+    const init = { headers: { Authorization: 'page-own-token' }, credentials: 'include' as const };
+    await win.fetch('https://endstep.cc/api/me/matches?limit=25', init);
+    await settle();
+    expect(posted).toEqual([
+      {
+        source: 'taplens:endstep-tap',
+        version: 1,
+        kind: 'history-page',
+        rows: [
+          {
+            id: 'h-1',
+            startedAt: '2026-12-20T20:00:00.000Z',
+            result: 'win',
+            format: 'pauper',
+            ranked: false,
+            opponent: 'Malpelo96',
+          },
+        ],
+        next: 'cursor-2',
+      },
+    ]);
+    expect(JSON.stringify(posted)).not.toMatch(/u-9|page-own-token/);
+    listener?.({
+      source: win,
+      data: { source: 'taplens:endstep-tap', version: 1, kind: 'history-next', cursor: 'cursor-2' },
+    } as unknown as MessageEvent);
+    await settle();
+    expect(calls.at(-1)?.url).toBe('https://endstep.cc/api/me/matches?limit=25&before=cursor-2');
+    // The page's own options, handed back to its own fetch untouched (never read or moved out).
+    expect(calls.at(-1)?.init).toMatchObject({ headers: { Authorization: 'page-own-token' }, signal: null });
+    // Not ours, or no history request seen yet: nothing asked.
+    listener?.({
+      source: null,
+      data: { source: 'taplens:endstep-tap', version: 1, kind: 'history-next', cursor: 'x' },
+    } as unknown as MessageEvent);
+    await settle();
+    expect(calls).toHaveLength(2);
+  });
 });

@@ -6,6 +6,7 @@ import {
   MAX_DECK_READS,
   MAX_LIBRARY_DECKS,
 } from './deck-library.ts';
+import { MAX_HISTORY_ROWS } from './history-projection.ts';
 import {
   BRIDGE_SOURCE,
   BRIDGE_VERSION,
@@ -41,8 +42,23 @@ const CardId = z.int().check(z.minimum(0), z.maximum(1_000_000));
 /** An opening hand size or a mulligan count (protocol.ts MAX_HAND). */
 const HandCount = z.int().check(z.minimum(0), z.maximum(20));
 const CardName = z.string().check(z.trim(), z.minLength(1), z.maxLength(200));
+const IsoDate = z.iso.datetime();
 /** A username or in-game name (ADR-0063, device only). */
 const Username = z.string().check(z.trim(), z.minLength(1), z.maxLength(64));
+const GamesWon = z.int().check(z.minimum(0), z.maximum(9));
+/** One row of the player's history (history-projection.ts), re-validated. */
+export const HistoryRowSchema = z.strictObject({
+  id: z.string().check(z.minLength(1), z.maxLength(128)),
+  startedAt: IsoDate,
+  endedAt: z.optional(IsoDate),
+  result: z.enum(['win', 'loss', 'draw']),
+  format: z.enum(FORMATS),
+  ranked: z.boolean(),
+  won: z.optional(GamesWon),
+  lost: z.optional(GamesWon),
+  clientDeckId: z.optional(z.string().check(z.regex(/^[0-9a-f-]{36}$/))),
+  opponent: z.optional(Username),
+});
 
 export const PublicGameMessageSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('game-started'), firstSeat: Seat }),
@@ -181,6 +197,14 @@ export const BridgeEnvelopeSchema = z.discriminatedUnion('kind', [
     kind: z.literal('deck-selected'),
     id: z.string().check(z.regex(/^[0-9a-f-]{36}$/)),
   }),
+  /** A page of the player's match history, during an import they started (ADR-0063). */
+  z.strictObject({
+    source: z.literal(BRIDGE_SOURCE),
+    version: z.literal(BRIDGE_VERSION),
+    kind: z.literal('history-page'),
+    rows: z.array(HistoryRowSchema).check(z.maxLength(MAX_HISTORY_ROWS)),
+    next: z.nullable(z.string().check(z.minLength(1), z.maxLength(200))),
+  }),
   /** The viewer's deck list without cards (ADR-0026): which saved decks exist on the client. */
   z.strictObject({
     source: z.literal(BRIDGE_SOURCE),
@@ -189,6 +213,9 @@ export const BridgeEnvelopeSchema = z.discriminatedUnion('kind', [
     decks: z.array(BridgeDeckIndexEntrySchema).check(z.maxLength(MAX_LIBRARY_DECKS)),
   }),
 ]);
+
+/** The other direction (ADR-0063): the isolated script asks the tap for the next history page. */
+export const HISTORY_NEXT_KIND = 'history-next';
 
 /**
  * The other direction (ADR-0026): the isolated script asks the tap to read these saved decks in full

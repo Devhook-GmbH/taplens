@@ -76,6 +76,13 @@ export const en = {
     all: 'All',
     noDeck: 'No deck',
     vsBot: 'Vs a bot · not in stats',
+    historyImport: 'Import past matches from endstep.cc',
+    historyImportHint:
+      'Opens your endstep.cc match history in a new tab: TapLens reads it page by page and adds the matches it has not recorded (results only, no game details). Keep that tab open until it is done.',
+    historyImportProgress: 'Reading your history… {read} read, {added} added, {completed} completed',
+    historyImportDone: 'Import done: {read} read, {added} added, {completed} completed',
+    historyImportStop: 'Stop import',
+    importedFromHistory: 'Imported from endstep.cc',
     resultWin: 'Win',
     resultLoss: 'Loss',
     resultDraw: 'Draw',

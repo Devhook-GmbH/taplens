@@ -6,6 +6,7 @@ import {
   type BridgeExternalDeck,
   PublicGameMessageSchema,
 } from '@taplens/shared/endstep/bridge';
+import type { HistoryRow } from '@taplens/shared/endstep/history-projection';
 import { MAX_BRIDGE_MESSAGES, type PublicGameMessage } from '@taplens/shared/endstep/protocol';
 
 export interface TapHandlers {
@@ -21,6 +22,8 @@ export interface TapHandlers {
   onRejected?(kinds: readonly string[]): void;
   /** The tap runs in this page and reports the viewer's own actions (ADR-0060); absent = ignored. */
   onTapReady?(): void;
+  /** A page of the player's match history (ADR-0063); absent = ignored. */
+  onHistoryPage?(rows: readonly HistoryRow[], next: string | null): void;
 }
 
 /**
@@ -58,6 +61,8 @@ export const listenToTap = (win: Window, handlers: TapHandlers): (() => void) =>
     else if (parsed.data.kind === 'deck-index') handlers.onDeckIndex?.(parsed.data.decks);
     else if (parsed.data.kind === 'deck-selected') handlers.onDeckSelected?.(parsed.data.id);
     else if (parsed.data.kind === 'tap-ready') handlers.onTapReady?.();
+    else if (parsed.data.kind === 'history-page')
+      handlers.onHistoryPage?.(parsed.data.rows, parsed.data.next);
     else handlers.onUnsupportedProtocol();
   };
   win.addEventListener('message', onMessage);

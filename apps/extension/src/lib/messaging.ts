@@ -23,6 +23,7 @@ import type { BugReportResult } from './bug-report/bug-report-client';
 import type { SideboardSuggestion } from './decks/client-deck-service';
 import type { DeckImportInput, DeckImportResult } from './decks/deck-service';
 import type { GuideInput, GuideSaveResult } from './decks/guide-service';
+import type { ImportStatus } from './history/history-import';
 import type { TelemetryResult } from './telemetry/telemetry-client';
 import type { ActiveDeck, DraftHandle, ResolvedDeck } from './tracking/endstep-tracking';
 
@@ -63,6 +64,11 @@ interface ProtocolMap {
   'match:draft-take'(): DraftHandle | null;
   'match:draft-claim'(key: string): boolean;
   'match:draft-release'(key: string): void;
+  /** Import of the player's past matches from the client's history (ADR-0063). */
+  'history:start'(): void;
+  'history:stop'(): void;
+  'history:status'(): ImportStatus | null;
+  'history:page'(page: { rows: unknown; next: unknown }): boolean;
   /** The keyed fingerprint of an opponent's username (ADR-0063); null for no usable name or a bot. */
   'opponent:key'(name: string): string | null;
   /** Which of the player's own cards are lands, learnt in play (ADR-0062): read, and add to. */

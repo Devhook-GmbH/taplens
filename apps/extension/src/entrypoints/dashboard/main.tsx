@@ -39,6 +39,11 @@ const api: DashboardApi = {
   mergeDecks: (input) => sendMessage('deck:merge', input),
   assignDeck: (input) => sendMessage('matches:assign-deck', input),
   landTypes: () => sendMessage('cards:land-types', undefined),
+  historyImport: {
+    start: () => sendMessage('history:start', undefined),
+    stop: () => sendMessage('history:stop', undefined),
+    status: () => sendMessage('history:status', undefined),
+  },
   customArchetypes: {
     list: () => sendMessage('archetypes:custom', undefined),
     renameCustomArchetype: (input) => sendMessage('archetypes:rename-custom', input),

@@ -14,6 +14,7 @@
     "./endstep/deck-library": "./src/endstep/deck-library.ts",
     "./endstep/deck-library-projection": "./src/endstep/deck-library-projection.ts",
     "./endstep/match-details-projection": "./src/endstep/match-details-projection.ts",
+    "./endstep/history-projection": "./src/endstep/history-projection.ts",
     "./endstep/tracker": "./src/endstep/tracker.ts",
     "./endstep/own-library": "./src/endstep/own-library.ts",
     "./pdf": "./src/pdf/text-pdf.ts",
