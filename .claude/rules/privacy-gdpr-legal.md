@@ -11,6 +11,10 @@
   switch (`telemetry.optIn.v1`, fallback `false`; the legacy `telemetry.optOut.v1` is never read).
   Consent is checked before any network call and fails closed. Rows in `sideboard_events` are
   purged 12 months after their ISO week (pg_cron `purge-expired-sideboard-events`).
+- **Device-only fields (ADR-0063):** `Match.endstepMatchId`, `endstepHistoryId`, `opponentKey` (HMAC of
+  the opponent's username with a device key kept only in the background) and `rating` (the player's
+  own). Never synced, never in telemetry, diagnostics or bug reports; `opponentKey` never in backups.
+  Plaintext usernames are hashed on arrival in the background and never stored (no drafts, no logs).
 - **Bug reports:** only the allow-listed `DiagnosticSnapshotSchema`; free text passes through
   `redactText`; the user sees the snapshot before sending.
 - **Logs:** never log request bodies, headers, IPs, tokens or env values (client or server).
