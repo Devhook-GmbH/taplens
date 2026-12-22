@@ -73,6 +73,10 @@ interface ProtocolMap {
   /** Smart import: title, section sizes and likely format of a pasted list, before saving. */
   'deck:analyze'(text: string): DeckTextAnalysis;
   'deck:delete'(id: string): void;
+  /** Deck management by the player (ADR-0062): file under a format, merge two, assign matches. */
+  'deck:set-format'(input: { id: string; format: Format }): void;
+  'deck:merge'(input: { from: string; into: string }): void;
+  'matches:assign-deck'(input: { ids: string[]; deckId: string }): number;
   /** One deck's plans per matchup in its format: saved guides and latest recorded swaps (ADR-0036). */
   'sideboard:matchups'(deckId: string): DeckMatchups;
   'guide:save'(input: GuideInput): GuideSaveResult;

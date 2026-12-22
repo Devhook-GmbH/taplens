@@ -26,6 +26,8 @@ export interface MatchesApi {
   deleteMatch(id: string): Promise<void>;
   /** The player's short note on a match; empty text removes it. */
   setMatchNote(input: { id: string; note: string }): Promise<void>;
+  /** Files matches without a deck under one, in one go (ADR-0062); answers how many. */
+  assignDeck?(input: { ids: string[]; deckId: string }): Promise<number>;
 }
 
 const noteButtonId = (matchId: string) => `note-${matchId}`;
@@ -107,6 +109,9 @@ export const MatchesView = ({
   const [open, setOpen] = useState<string | null>(null);
   const [noting, setNoting] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Match | null>(null);
+  const [assignTo, setAssignTo] = useState('');
+  // Every match listed has no deck (the "No deck" filter): offer to file them all at once.
+  const unassigned = matches.length > 0 && matches.every((m) => !m.deckId) ? matches : [];
   const dialogRef = useRef<HTMLDialogElement>(null);
   const ids = { history: useId(), dialog: useId() };
   const deckName = new Map(decks.map((d) => [d.id, d.name]));
@@ -137,6 +142,12 @@ export const MatchesView = ({
     if (dialog?.open && typeof dialog.close === 'function') dialog.close();
     else setPendingDelete(null);
   };
+  const assign = async () => {
+    if (!assignTo || !api.assignDeck) return;
+    await api.assignDeck({ ids: unassigned.map((m) => m.id), deckId: assignTo }).catch(() => 0);
+    setAssignTo('');
+    await onChanged();
+  };
   const confirmDelete = async () => {
     const target = pendingDelete;
     closeDialog();
@@ -150,6 +161,23 @@ export const MatchesView = ({
       <h2 id={ids.history} className="font-display text-lg font-semibold text-ink-50">
         {s.history}
       </h2>
+      {api.assignDeck && unassigned.length > 0 && decks.length > 0 && (
+        <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-ink-50/8 bg-ink-900 p-3">
+          <p className="text-sm text-ink-100">
+            {interpolate(s.assignTitle, { n: String(unassigned.length) })}
+          </p>
+          <Select
+            label={s.assignTo}
+            value={assignTo}
+            options={[{ value: '', label: '—' }, ...decks.map((d) => ({ value: d.id, label: d.name }))]}
+            onChange={setAssignTo}
+            className="w-56"
+          />
+          <button type="button" className={button} disabled={!assignTo} onClick={() => void assign()}>
+            {s.assignAction}
+          </button>
+        </div>
+      )}
       {matches.length === 0 ? (
         <p className="text-sm text-ink-300">{s.emptyFiltered}</p>
       ) : (

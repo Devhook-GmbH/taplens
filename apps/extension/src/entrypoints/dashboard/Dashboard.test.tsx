@@ -115,6 +115,10 @@ const setup = (
     deleteMatch: vi.fn(async (matchId: string) => {
       stored = stored.filter((m) => m.id !== matchId);
     }),
+    assignDeck: vi.fn(async ({ ids, deckId }: { ids: string[]; deckId: string }) => {
+      stored = stored.map((m) => (ids.includes(m.id) && !m.deckId ? { ...m, deckId } : m));
+      return ids.length;
+    }),
     exportBackup: vi.fn(
       async () =>
         ({
@@ -404,6 +408,27 @@ describe('<Dashboard /> overview and history', () => {
     expect(screen.getByLabelText('No deck: 0% win rate over 1 matches, record 0–1–0')).toBeInTheDocument();
     expect(screen.getByLabelText('Pauper: 100% win rate over 1 matches, record 1–0–0')).toBeInTheDocument();
     expect(screen.getAllByText('Show as table')).toHaveLength(3);
+  });
+
+  it('files every match without a deck under one, from the "No deck" filter (ADR-0062)', async () => {
+    const user = userEvent.setup();
+    const { api } = setup(
+      [match(1), match(2, { deckId: undefined as never }), match(3, { deckId: undefined as never })],
+      {
+        view: 'matches',
+      },
+    );
+    await screen.findByRole('heading', { name: 'History' });
+    expect(screen.queryByText(/matches without a deck/)).not.toBeInTheDocument(); // a mixed list
+    await pickOption(user, pill('Deck'), 'No deck');
+    expect(screen.getByText('2 matches without a deck')).toBeVisible();
+    const assign = screen.getByRole('button', { name: 'Assign' });
+    expect(assign).toBeDisabled();
+    await pickOption(user, screen.getByRole('combobox', { name: 'Assign to deck' }), 'Mono Red');
+    await user.click(assign);
+    await waitFor(() =>
+      expect(api.assignDeck).toHaveBeenCalledWith({ ids: [id(2), id(3)], deckId: deck.id }),
+    );
   });
 
   it('filters ranked or casual matches, offered once a match says which (ADR-0062)', async () => {

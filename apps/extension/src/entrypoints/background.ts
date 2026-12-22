@@ -52,6 +52,7 @@ import {
 } from '../lib/decks/client-deck-service';
 import { decksToRead, markDecksRead } from '../lib/decks/deck-index';
 import { syncDeckLibrary } from '../lib/decks/deck-library-sync';
+import { assignDeck, mergeDecks, setDeckFormat } from '../lib/decks/deck-management';
 import { importDeck, MAX_DECKLIST_TEXT } from '../lib/decks/deck-service';
 import { buildGuide } from '../lib/decks/guide-service';
 import { liveSideboardSwaps } from '../lib/decks/live-swaps-storage';
@@ -595,6 +596,25 @@ export default defineBackground({
         guides: parsed.guides.length,
         skipped: parsed.skipped + custom.skipped,
       } as const;
+    });
+    const management = { matches, decks, guides, now: () => new Date() };
+    onMessage('deck:set-format', async ({ data }) => {
+      const id = await setDeckFormat(data, management);
+      if (id) changed('decks', [id]);
+    });
+    onMessage('deck:merge', async ({ data }) => {
+      const merged = await mergeDecks(data, management);
+      if (!merged) return;
+      changed('matches', merged.matches);
+      changed('guides', merged.guides);
+      changed('decks', [merged.removed, data.into]);
+      if ((await activeDeckId.getValue().catch(() => '')) === merged.removed)
+        await activeDeckId.setValue(data.into);
+    });
+    onMessage('matches:assign-deck', async ({ data }) => {
+      const assigned = await assignDeck(data, management);
+      if (assigned.length > 0) changed('matches', assigned);
+      return assigned.length;
     });
     onMessage('deck:delete', async ({ data }) => {
       const deckGuides = await guides.listForDeck(data);

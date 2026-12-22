@@ -7,6 +7,7 @@ import {
   deckRevisionStats,
   deckSize,
   type Format,
+  FormatSchema,
   formatDisplayName,
   type Match,
   parseDecklist,
@@ -16,6 +17,7 @@ import {
 import { interpolate } from '@taplens/shared/i18n';
 import { isOtherArchetype } from '@taplens/shared/other-archetype';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Select } from '../../components/Select';
 import type { ExtensionMessages } from '../../locales';
 import { DeckDeepDive } from './DeckDeepDive';
 import { type DeckRow, deckFormats, deckRows, filterDeckRows, winRateTrend } from './deck-insights';
@@ -33,6 +35,9 @@ export interface DecksApi {
   listMatchups(deckId: string): Promise<DeckMatchups>;
   /** Which of the player's cards are lands, as learnt in play (ADR-0062). */
   landTypes?(): Promise<Readonly<Record<string, boolean>>>;
+  /** Deck management (ADR-0062): file a deck under another format; merge it into another deck. */
+  setDeckFormat?(input: { id: string; format: Format }): Promise<void>;
+  mergeDecks?(input: { from: string; into: string }): Promise<void>;
 }
 
 const control = 'min-h-11 rounded-xl border border-ink-50/10 bg-ink-800 px-3 text-sm text-ink-50';
@@ -170,6 +175,7 @@ const CardList = ({
 const DeckDetail = ({
   s,
   row,
+  decks,
   matches,
   archetypes,
   percent,
@@ -183,6 +189,8 @@ const DeckDetail = ({
 }: {
   s: Strings;
   row: DeckRow;
+  /** Every deck: the ones this deck can be merged into. */
+  decks: readonly Deck[];
   matches: readonly Match[];
   archetypes: readonly Archetype[];
   percent: (rate: number | null) => string;
@@ -201,6 +209,9 @@ const DeckDetail = ({
   const [name, setName] = useState(deck.name);
   const [pdfState, setPdfState] = useState<'idle' | 'busy' | 'error'>('idle');
   const [sharing, setSharing] = useState(false);
+  const [managing, setManaging] = useState(false);
+  const [mergeInto, setMergeInto] = useState('');
+  const [confirmingMerge, setConfirmingMerge] = useState(false);
   useEffect(() => headingRef.current?.focus(), []);
 
   const own = useMemo(() => matches.filter((m) => m.deckId === deck.id), [matches, deck.id]);
@@ -228,6 +239,20 @@ const DeckDetail = ({
     await api.renameDeck({ id: deck.id, name: next }).catch(() => undefined);
     setRenaming(false);
     await onChanged();
+  };
+  // Deck management (ADR-0062): the format the deck is filed under; merging it into another deck.
+  const others = decks.filter((d) => d.id !== deck.id).sort((a, b) => a.name.localeCompare(b.name));
+  const target = others.find((d) => d.id === mergeInto);
+  const changeFormat = async (format: Format) => {
+    await api.setDeckFormat?.({ id: deck.id, format }).catch(() => undefined);
+    await onChanged();
+  };
+  const merge = async () => {
+    if (!target) return;
+    setConfirmingMerge(false);
+    await api.mergeDecks?.({ from: deck.id, into: target.id }).catch(() => undefined);
+    await onChanged();
+    onBack();
   };
   const exportPdf = async () => {
     setPdfState('busy');
@@ -319,6 +344,73 @@ const DeckDetail = ({
             >
               {s.rename}
             </button>
+            {(api.setDeckFormat || api.mergeDecks) && (
+              <button
+                type="button"
+                className={button}
+                aria-expanded={managing}
+                onClick={() => setManaging(!managing)}
+              >
+                {s.manageDeck}
+              </button>
+            )}
+          </div>
+        )}
+        {managing && (
+          <div className="flex flex-wrap items-end gap-3 rounded-xl border border-ink-50/8 p-3">
+            {api.setDeckFormat && (
+              <Select
+                label={s.filterFormat}
+                value={deck.format}
+                options={FormatSchema.options.map((f) => ({ value: f, label: formatDisplayName(f) }))}
+                onChange={(f) => void changeFormat(f)}
+                className="w-48"
+              />
+            )}
+            {api.mergeDecks && others.length > 0 && (
+              <>
+                <Select
+                  label={s.mergeInto}
+                  value={mergeInto}
+                  options={[
+                    { value: '', label: '—' },
+                    ...others.map((d) => ({ value: d.id, label: d.name })),
+                  ]}
+                  onChange={(id) => {
+                    setMergeInto(id);
+                    setConfirmingMerge(false);
+                  }}
+                  className="w-56"
+                />
+                <button
+                  type="button"
+                  className={button}
+                  disabled={!target}
+                  onClick={() => setConfirmingMerge(true)}
+                >
+                  {s.mergeAction}
+                </button>
+              </>
+            )}
+            {confirmingMerge && target && (
+              <div role="alert" className="w-full space-y-2">
+                <p className="text-sm text-ink-100">
+                  {interpolate(s.mergeConfirm, {
+                    n: String(row.played),
+                    into: target.name,
+                    name: deck.name,
+                  })}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" className={primary} onClick={() => void merge()}>
+                    {s.mergeConfirmAction}
+                  </button>
+                  <button type="button" className={button} onClick={() => setConfirmingMerge(false)}>
+                    {s.cancel}
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
         {pdfState === 'error' && (
@@ -511,6 +603,7 @@ export const DecksPanel = ({
       <DeckDetail
         s={s}
         row={open}
+        decks={decks}
         matches={matches}
         archetypes={archetypes}
         percent={percent}

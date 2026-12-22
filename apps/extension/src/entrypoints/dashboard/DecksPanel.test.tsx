@@ -2,6 +2,7 @@ import type { Deck, DeckMatchups, Match } from '@taplens/shared';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { pickOption } from '../../components/test-utils';
 import { seedArchetypes } from '../../lib/metagame/seed';
 import { extensionMessages } from '../../locales';
 import { DecksPanel, diffLabel } from './DecksPanel';
@@ -58,6 +59,8 @@ const renderPanel = (
     renameDeck: vi.fn(async () => undefined),
     setRevisionRemoved: vi.fn(async () => undefined),
     listMatchups: vi.fn(async () => matchups),
+    setDeckFormat: vi.fn(async () => undefined),
+    mergeDecks: vi.fn(async () => undefined),
   };
   const buildTextPdf = vi.fn(() => new Uint8Array([37, 80, 68, 70]));
   const loadPdf = vi.fn(async () => ({ buildTextPdf }));
@@ -329,5 +332,38 @@ describe('<DecksPanel /> deck detail (ADR-0037)', () => {
     await user.click(screen.getByRole('button', { name: 'Share image' }));
     await user.click(screen.getByRole('button', { name: 'Share image' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(s.shareError);
+  });
+});
+
+describe('<DecksPanel /> deck management (ADR-0062)', () => {
+  it('files the deck under another format from Manage', async () => {
+    const user = userEvent.setup();
+    const { api, onChanged } = renderPanel();
+    await user.click(deckCard('Burn'));
+    const manage = screen.getByRole('button', { name: s.manageDeck });
+    await user.click(manage);
+    expect(manage).toHaveAttribute('aria-expanded', 'true');
+    await pickOption(user, screen.getByRole('combobox', { name: s.filterFormat }), 'Premodern');
+    expect(api.setDeckFormat).toHaveBeenCalledWith({ id: deck.id, format: 'premodern' });
+    expect(onChanged).toHaveBeenCalled();
+  });
+
+  it('merges the deck into another only after confirming, then goes back to the list', async () => {
+    const user = userEvent.setup();
+    const { api } = renderPanel();
+    await user.click(deckCard('Burn'));
+    await user.click(screen.getByRole('button', { name: s.manageDeck }));
+    const mergeButton = screen.getByRole('button', { name: s.mergeAction });
+    expect(mergeButton).toBeDisabled(); // no target picked yet
+    await pickOption(user, screen.getByRole('combobox', { name: s.mergeInto }), 'Faeries');
+    await user.click(mergeButton);
+    const confirm = screen.getByRole('alert');
+    expect(confirm).toHaveTextContent('Move 3 matches to “Faeries” and delete “Burn”?');
+    await user.click(within(confirm).getByRole('button', { name: s.cancel }));
+    expect(api.mergeDecks).not.toHaveBeenCalled();
+    await user.click(mergeButton);
+    await user.click(screen.getByRole('button', { name: s.mergeConfirmAction }));
+    await waitFor(() => expect(api.mergeDecks).toHaveBeenCalledWith({ from: deck.id, into: faeries.id }));
+    expect(await screen.findByRole('button', { name: /^Faeries/ })).toBeInTheDocument(); // back to the list
   });
 });
