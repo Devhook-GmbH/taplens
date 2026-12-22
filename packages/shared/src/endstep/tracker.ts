@@ -144,6 +144,8 @@ const MATCH_DETAILS: ReadonlySet<PublicGameMessage['kind']> = new Set([
 const MAX_HELD = 500;
 /** Opponent cards whose copies are counted per match, and instance ids kept per card and game. */
 const MAX_COUNTED_CARDS = 400;
+/** Card instances whose first name is remembered per game (both decks, tokens never reported). */
+const MAX_FACES = 600;
 const MAX_COPIES = 60;
 const MAX_SPECTATED_CARDS = 200;
 const MAX_SEATS = 8;
@@ -211,6 +213,12 @@ export class EndstepMatchTracker {
    * Ids are per game, so games never mix; a sighting without an id is one copy (an empty set).
    */
   private copies = new Map<string, Map<number, Set<number>>>();
+  /**
+   * The name each card instance (its per-game id) was first seen under in this game (ADR-0061): a
+   * double-faced card that transforms keeps its id but shows its other face, which would count as
+   * another card (a second opponent card, a signature missed, a card of the viewer's never drawn).
+   */
+  private faces = new Map<number, string>();
   /**
    * The client's number of the last game seen ending (outcome or score): a replayed or late state
    * of that game never opens it again (ADR-0031). Cleared when a game starts or the viewer leaves.
@@ -356,23 +364,25 @@ export class EndstepMatchTracker {
     for (const message of queued) this.handle(message);
   }
 
-  handle(message: PublicGameMessage): void {
-    if (message.kind === 'spectator') {
+  handle(incoming: PublicGameMessage): void {
+    if (incoming.kind === 'spectator') {
       this.setSpectator();
       return;
     }
     if (this.spectating) {
-      this.watch(message);
+      this.watch(incoming);
       return;
     }
     if (this.viewer === null) {
-      if (this.pending.length < MAX_PENDING) this.pending.push(message);
+      if (this.pending.length < MAX_PENDING) this.pending.push(incoming);
       return;
     }
-    if (this.hold(message)) return;
+    if (this.hold(incoming)) return;
     const viewer = this.viewer;
+    const message = this.firstFaces(incoming);
     switch (message.kind) {
       case 'game-started':
+        this.faces = new Map();
         this.settled = null;
         // A game under way closes the sideboarding prompt: a DECLINE now is another choice's.
         this.prompt = null;
@@ -477,6 +487,7 @@ export class EndstepMatchTracker {
       case 'score': {
         const previous = { game: this.gameNumber, open: this.session.gameInProgress, wins: this.winsSoFar };
         this.gamesPerMatch = message.gamesPerMatch;
+        if (message.gameNumber !== this.gameNumber) this.faces = new Map(); // ids are per game
         this.gameNumber = message.gameNumber;
         const wins = message.winsBySeat.reduce((t, w) => t + w, 0);
         this.winsSoFar = wins;
@@ -701,7 +712,26 @@ export class EndstepMatchTracker {
       this.session.observe({ type: 'sideboard', gameNumber, plan: sideboardDiff(game1, main) });
   }
 
+  /** Each card instance under the name it was first seen with in this game (`faces`). */
+  private firstFaces(message: PublicGameMessage): PublicGameMessage {
+    const face = (id: number | undefined, name: string): string => {
+      if (id === undefined) return name;
+      const first = this.faces.get(id);
+      if (first !== undefined) return first;
+      if (this.faces.size < MAX_FACES) this.faces.set(id, name);
+      return name;
+    };
+    if (message.kind === 'card-public' && message.id !== undefined) {
+      const card = face(message.id, message.card);
+      return card === message.card ? message : { ...message, card };
+    }
+    if (message.kind === 'own-cards')
+      return { ...message, cards: message.cards.map((c) => ({ ...c, name: face(c.id, c.name) })) };
+    return message;
+  }
+
   private forgetClientDeck(): void {
+    this.faces = new Map();
     this.mains = new Map();
     this.clientSideboard = null;
     this.clientSource = null;

@@ -260,3 +260,66 @@ describe('EndstepMatchTracker on the recorded Bo3 (viewer seat 0, conceded 0–2
     expect(events).toEqual([]);
   });
 });
+
+describe('transformed double-faced cards (same instance id, other face, ADR-0061)', () => {
+  const start = (gamesPerMatch = 1) => {
+    const { t, events } = tracker();
+    t.setViewerSeat('0');
+    t.handle({
+      kind: 'score',
+      gameNumber: 1,
+      gamesPerMatch,
+      winsBySeat: [0, 0],
+      isMatchOver: false,
+      active: true,
+      turnNumber: 0,
+      activeSeat: '0',
+    });
+    t.handle({ kind: 'game-started', firstSeat: '1' });
+    return { t, events };
+  };
+  const saved = (events: SessionEvent[]) => {
+    const done = events.find((e) => e.type === 'match-completed');
+    if (done?.type !== 'match-completed') throw new Error('expected a completed match');
+    return done.match;
+  };
+
+  it('counts the opponent’s card once, under the face it was first seen with', () => {
+    // Regression: "Insectile Aberration" became a second card, and a Delver signature was missed.
+    const { t, events } = start();
+    t.handle({ kind: 'card-public', seat: '1', card: 'Delver of Secrets', id: 41 });
+    t.handle({ kind: 'board', seat: '1', cards: ['Insectile Aberration'], ids: [41] });
+    t.handle({ kind: 'card-public', seat: '1', card: 'Insectile Aberration', id: 41 });
+    expect(t.game?.opponentCards).toEqual(['Delver of Secrets']);
+    expect(t.game?.opponentCopies).toBeUndefined(); // one copy
+    t.handle({ kind: 'game-outcome', winnerSeat: '1' });
+    expect(saved(events).games[0]?.opponentCardsSeen).toEqual(['Delver of Secrets']);
+  });
+
+  it('counts the viewer’s own transformed card once too, as drawn', () => {
+    const { t, events } = start();
+    const own = (name: string, zone: 'hand' | 'battlefield') =>
+      t.handle({
+        kind: 'own-cards',
+        seat: '0',
+        librarySize: 52,
+        handSize: 7,
+        complete: false,
+        cards: [{ id: 3, name, zone }],
+      });
+    own('Delver of Secrets', 'hand');
+    own('Insectile Aberration', 'battlefield');
+    t.handle({ kind: 'game-outcome', winnerSeat: '0' });
+    expect(saved(events).games[0]?.ownCardsSeen).toEqual([{ name: 'Delver of Secrets', count: 1 }]);
+  });
+
+  it('reads ids per game: the same id in the next game is another card', () => {
+    const { t } = start(3);
+    t.handle({ kind: 'card-public', seat: '1', card: 'Delver of Secrets', id: 41 });
+    t.handle({ kind: 'game-outcome', winnerSeat: '0' });
+    t.handle({ kind: 'game-started', firstSeat: '0' });
+    t.handle({ kind: 'card-public', seat: '1', card: 'Lightning Bolt', id: 41 });
+    expect(t.game?.opponentEarlier).toEqual([{ name: 'Delver of Secrets', games: [1] }]);
+    expect(t.game?.opponentCards).toEqual(['Delver of Secrets', 'Lightning Bolt']);
+  });
+});
