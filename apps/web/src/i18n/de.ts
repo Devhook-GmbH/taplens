@@ -12,8 +12,11 @@ export const de: Dictionary = {
     description:
       'Kostenloser Match-Tracker für Magic: The Gathering für Chrome, Edge, Brave und Firefox, kompatibel mit endstep.cc. In-Game-Overlay mit Ziehwahrscheinlichkeiten, den Karten und dem Archetyp des Gegners und deinem Sideboard-Gedächtnis.',
     trust: 'Chrome · Edge · Brave · Firefox',
+    installFrom: 'Installieren über',
+    chromeStore: 'Chrome Web Store',
+    firefoxStore: 'Add-ons für Firefox',
     faqBrowsers:
-      'Chrome, Microsoft Edge, Brave und andere Chromium-basierte Browser, die Manifest-V3-Erweiterungen unterstützen, sowie Firefox ab Version 140. Safari wird noch nicht unterstützt.',
+      'Chrome, Microsoft Edge, Brave und andere Chromium-basierte Browser, die Manifest-V3-Erweiterungen unterstützen, sowie Firefox ab Version 142. Safari wird noch nicht unterstützt.',
   },
   skipLink: 'Zum Inhalt springen',
   nav: {

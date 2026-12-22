@@ -43,7 +43,7 @@ describe('structured data', () => {
       url: env.PUBLIC_CHROME_WEB_STORE_URL,
       availability: 'https://schema.org/InStock',
     });
-    expect(app.sameAs).toEqual([env.PUBLIC_CHROME_WEB_STORE_URL]);
+    expect(app.sameAs).toEqual([env.PUBLIC_CHROME_WEB_STORE_URL, env.PUBLIC_FIREFOX_ADD_ONS_URL]);
     expect(app.softwareRequirements).toContain('https://endstep.cc');
     expect(graph[4]).toMatchObject({
       about: { '@id': app['@id'] },
@@ -89,7 +89,9 @@ describe('llms.txt browser support and formats', () => {
     expect(soon).toContain('Safari: not supported yet');
     expect(soon).toContain(env.PUBLIC_CHROME_WEB_STORE_URL);
     const live = browserSupportLines(env, 'live').join('\n');
-    expect(live).toContain('Firefox 140+');
+    expect(live).toContain('Firefox 142+');
+    expect(live).toContain(env.PUBLIC_FIREFOX_ADD_ONS_URL);
+    expect(soon).not.toContain(env.PUBLIC_FIREFOX_ADD_ONS_URL);
     expect(live).not.toContain('coming soon');
     expect(live).toContain('Safari: not supported yet');
   });

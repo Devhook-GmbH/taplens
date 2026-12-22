@@ -2,7 +2,7 @@ import { ENDSTEP_ORIGIN } from '@taplens/shared/endstep';
 import type { WebEnv } from '@taplens/shared/env';
 import type { Dictionary, Locale } from '../i18n';
 import { htmlLang, localePath } from '../i18n';
-import { FEATURE_AVAILABILITY, supportedPlatforms, withAvailability } from './availability';
+import { FEATURE_AVAILABILITY, FIREFOX_ADDON, supportedPlatforms, withAvailability } from './availability';
 
 type JsonLd = Record<string, unknown>;
 
@@ -61,8 +61,11 @@ export const homeJsonLd = (env: WebEnv, dict: Dictionary, locale: Locale): JsonL
         operatingSystem: supportedPlatforms(),
         inLanguage: htmlLang[locale],
         installUrl: env.PUBLIC_CHROME_WEB_STORE_URL,
-        // The store listing is the same product: lets engines merge the two into one entity.
-        sameAs: [env.PUBLIC_CHROME_WEB_STORE_URL],
+        // The store listings are the same product: lets engines merge them into one entity.
+        sameAs: [
+          env.PUBLIC_CHROME_WEB_STORE_URL,
+          ...(FIREFOX_ADDON === 'live' ? [env.PUBLIC_FIREFOX_ADD_ONS_URL] : []),
+        ],
         publisher: { '@id': orgId },
         // TapLens is entirely free: a single zero-price offer, installed from the store.
         offers: {

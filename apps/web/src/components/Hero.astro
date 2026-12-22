@@ -2,7 +2,8 @@
 import { ENDSTEP_ORIGIN } from '@taplens/shared/endstep';
 import { env } from '../config/env';
 import { type Locale, t } from '../i18n';
-import { storeCampaignUrl } from '../lib/campaign';
+import { FIREFOX_ADDON } from '../lib/availability';
+import { storeCampaignUrl, storeCtaAttributes } from '../lib/campaign';
 import { OverlayDemo } from './OverlayDemo';
 
 interface Props {
@@ -17,7 +18,23 @@ const board = [
   [0, 1, 1, 0, 1],
   [1, 1, 0, 1, 1],
 ];
-const storeUrl = storeCampaignUrl(env.PUBLIC_CHROME_WEB_STORE_URL, env.PUBLIC_SITE_URL, 'hero', locale);
+const store = storeCtaAttributes(env, 'hero', locale);
+// Both stores named under the button once Firefox is live: the button guesses, these never do.
+const storeLinks =
+  FIREFOX_ADDON === 'live'
+    ? [
+        {
+          placement: 'hero-chrome',
+          name: dict.firefox.chromeStore,
+          href: storeCampaignUrl(env.PUBLIC_CHROME_WEB_STORE_URL, env.PUBLIC_SITE_URL, 'hero-chrome', locale),
+        },
+        {
+          placement: 'hero-firefox',
+          name: dict.firefox.firefoxStore,
+          href: storeCampaignUrl(env.PUBLIC_FIREFOX_ADD_ONS_URL, env.PUBLIC_SITE_URL, 'hero-firefox', locale),
+        },
+      ]
+    : [];
 ---
 
 <!-- overflow-clip, not -hidden: a clipped box that is still a scroll container can be scrolled
@@ -54,7 +71,7 @@ const storeUrl = storeCampaignUrl(env.PUBLIC_CHROME_WEB_STORE_URL, env.PUBLIC_SI
       <p class="reveal mt-7 max-w-xl text-lg leading-relaxed text-ink-300 [--i:2]">{dict.hero.lede}</p>
       <div class="reveal mt-10 flex flex-wrap items-center gap-4 [--i:3]">
         <a
-          href={storeUrl}
+          {...store}
           rel="noopener"
           data-cta="hero"
           class="group inline-flex items-center gap-2 rounded-full bg-lens-400 px-6 py-3.5 font-semibold text-ink-950 transition duration-300 ease-lens hover:bg-lens-300 hover:shadow-glow active:scale-[0.97]"
@@ -64,6 +81,24 @@ const storeUrl = storeCampaignUrl(env.PUBLIC_CHROME_WEB_STORE_URL, env.PUBLIC_SI
         </a>
         <a href="#features" class="rounded-full px-5 py-3.5 font-medium text-ink-200 transition hover:bg-white/5 hover:text-ink-50">{dict.hero.secondary}</a>
       </div>
+      {storeLinks.length > 0 && (
+        <p class="reveal mt-3 flex flex-wrap items-center gap-x-1 text-sm text-ink-400 [--i:3]" data-testid="store-links">
+          <span class="mr-1">{dict.firefox.installFrom}</span>
+          {storeLinks.map((link, i) => (
+            <>
+              {i > 0 && <span aria-hidden="true">·</span>}
+              <a
+                href={link.href}
+                rel="noopener"
+                data-cta={link.placement}
+                class="inline-flex min-h-11 items-center px-1 font-medium text-ink-200 underline decoration-ink-500 underline-offset-4 transition hover:text-ink-50 hover:decoration-lens-300"
+              >
+                {link.name}
+              </a>
+            </>
+          ))}
+        </p>
+      )}
       <ul class="reveal mt-10 flex flex-wrap gap-x-6 gap-y-2 text-sm text-ink-400 [--i:4]">
         {dict.hero.trust.map((item) => (
           <li class="flex items-center gap-2">

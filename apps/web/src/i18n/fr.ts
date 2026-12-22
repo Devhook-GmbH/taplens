@@ -12,8 +12,11 @@ export const fr: Dictionary = {
     description:
       'Tracker gratuit de parties de Magic: The Gathering pour Chrome, Edge, Brave et Firefox, compatible avec endstep.cc. Overlay en jeu avec probabilités de pioche, cartes et archétype de l’adversaire, et votre mémoire de sideboard.',
     trust: 'Chrome · Edge · Brave · Firefox',
+    installFrom: 'Installer depuis',
+    chromeStore: 'Chrome Web Store',
+    firefoxStore: 'Modules complémentaires pour Firefox',
     faqBrowsers:
-      'Chrome, Microsoft Edge, Brave et les autres navigateurs basés sur Chromium compatibles avec les extensions Manifest V3, ainsi que Firefox 140 ou ultérieur. Safari n’est pas encore pris en charge.',
+      'Chrome, Microsoft Edge, Brave et les autres navigateurs basés sur Chromium compatibles avec les extensions Manifest V3, ainsi que Firefox 142 ou ultérieur. Safari n’est pas encore pris en charge.',
   },
   skipLink: 'Aller au contenu',
   nav: {

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { FEATURE_AVAILABILITY, FREE_PLAN_AVAILABILITY } from '../src/lib/availability';
+import { CTA_PLACEMENTS } from '../src/lib/campaign';
 import { expectNoHorizontalOverflow, hydrateIslands, isMobileViewport } from './helpers';
 
 test.describe('landing page', () => {
@@ -19,9 +20,9 @@ test.describe('landing page', () => {
     await expect(page.getByTestId('company-legal')).toContainText(/P\.IVA IT\d{11}/);
   });
 
-  test('store CTAs carry campaign attribution in plain links: no script, no cookie', async ({ page }) => {
+  test('store CTAs carry campaign attribution in plain links: no cookie', async ({ page }) => {
     await page.goto('/es');
-    for (const placement of ['header', 'hero', 'pricing-free']) {
+    for (const placement of CTA_PLACEMENTS) {
       const href = await page.locator(`[data-cta="${placement}"]`).getAttribute('href');
       const url = new URL(href ?? '');
       expect(url.protocol, placement).toBe('https:');
@@ -30,6 +31,30 @@ test.describe('landing page', () => {
       expect(url.searchParams.get('utm_content'), placement).toBe('es');
     }
     expect(await page.context().cookies()).toEqual([]);
+  });
+
+  test('add-to-browser buttons open the store of the visitor’s browser; both stores stay named', async ({
+    page,
+    browserName,
+  }) => {
+    await page.goto('/de');
+    // Firefox installs from Firefox Add-ons; Chromium (and the unsupported WebKit) from the Chrome Web Store.
+    const host = browserName === 'firefox' ? 'addons.mozilla.org' : 'chromewebstore.google.com';
+    for (const placement of ['header', 'hero', 'pricing-free']) {
+      await expect
+        .poll(
+          async () =>
+            new URL((await page.locator(`[data-cta="${placement}"]`).getAttribute('href')) ?? '').host,
+        )
+        .toBe(host);
+    }
+    const stores = page.getByTestId('store-links');
+    await expect(stores.locator('[data-cta="hero-chrome"]')).toHaveAttribute(
+      'href',
+      /chromewebstore\.google\.com/,
+    );
+    await expect(stores.locator('[data-cta="hero-firefox"]')).toHaveAttribute('href', /addons\.mozilla\.org/);
+    await expect(stores.locator('[data-cta="hero-firefox"]')).toHaveText('Add-ons für Firefox');
   });
 
   test('support page: steps, e-mail fallback and the way back, in every language', async ({ page }) => {

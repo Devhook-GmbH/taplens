@@ -18,8 +18,11 @@ export const en = {
     description:
       'Free Magic: The Gathering match tracker for Chrome, Edge, Brave and Firefox, compatible with endstep.cc. In-game overlay with draw odds, the opponent’s cards and archetype, and your sideboard memory.',
     trust: 'Chrome · Edge · Brave · Firefox',
+    installFrom: 'Install from',
+    chromeStore: 'Chrome Web Store',
+    firefoxStore: 'Firefox Add-ons',
     faqBrowsers:
-      'Chrome, Microsoft Edge, Brave and other Chromium-based browsers that support Manifest V3 extensions, plus Firefox 140 or later. Safari is not supported yet.',
+      'Chrome, Microsoft Edge, Brave and other Chromium-based browsers that support Manifest V3 extensions, plus Firefox 142 or later. Safari is not supported yet.',
   },
   skipLink: 'Skip to content',
   nav: {

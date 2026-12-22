@@ -17,9 +17,10 @@ import {
 const raw = { en, it: itDict, de, es, fr };
 
 describe('Firefox release switch (store doc B6)', () => {
-  it('ships off: Firefox is named only once the add-on is live on AMO', () => {
-    expect(FIREFOX_ADDON).toBe('soon');
-    expect(supportedPlatforms()).not.toMatch(/Firefox/);
+  it('is live: Firefox is on AMO, so the site names it (0.6.0 public since 2026-12-22)', () => {
+    expect(FIREFOX_ADDON).toBe('live');
+    expect(supportedPlatforms()).toMatch(/Firefox 142\+/);
+    expect(supportedPlatforms('soon')).not.toMatch(/Firefox/);
   });
 
   /** "Coming soon" in each language, as the browser copy says it. */
@@ -65,7 +66,7 @@ describe('Firefox release switch (store doc B6)', () => {
         dict.faq.items.filter((_, i) => i !== FAQ_BROWSERS),
       );
       expect({ ...shown, meta: dict.meta, hero: dict.hero, faq: dict.faq }).toEqual(dict);
-      expect(supportedPlatforms('live')).toMatch(/Firefox 140\+/);
+      expect(supportedPlatforms('live')).toMatch(/Firefox 142\+/);
     },
   );
 });

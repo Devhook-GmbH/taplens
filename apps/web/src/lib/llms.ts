@@ -23,7 +23,9 @@ const url = (env: WebEnv, path: string) => `${env.PUBLIC_SITE_URL}${path === '/'
 export const browserSupportLines = (env: WebEnv, firefox: Availability = FIREFOX_ADDON): string[] => [
   `- Supported: ${supportedPlatforms(firefox)}.`,
   `- Install: ${env.PUBLIC_CHROME_WEB_STORE_URL} (Chrome Web Store; Edge and Brave install from it too).`,
-  ...(firefox === 'live' ? [] : ['- Firefox: coming soon (not on addons.mozilla.org yet).']),
+  firefox === 'live'
+    ? `- Install on Firefox: ${env.PUBLIC_FIREFOX_ADD_ONS_URL} (Firefox Add-ons).`
+    : '- Firefox: coming soon (not on addons.mozilla.org yet).',
   '- Safari: not supported yet.',
   '- Mobile browsers: not supported (endstep.cc is played on desktop).',
 ];
@@ -84,6 +86,9 @@ export const buildLlmsTxt = (env: WebEnv, dict: Dictionary): string => {
     `- [${env.PUBLIC_COMPANY_LEGAL_NAME}](${env.PUBLIC_COMPANY_URL})`,
     `- [endstep.cc (compatible game client)](${ENDSTEP_ORIGIN})`,
     `- [Install from the Chrome Web Store](${env.PUBLIC_CHROME_WEB_STORE_URL})`,
+    ...(FIREFOX_ADDON === 'live'
+      ? [`- [Install from Firefox Add-ons](${env.PUBLIC_FIREFOX_ADD_ONS_URL})`]
+      : []),
     `- [Privacy Policy](${url(env, '/privacy')})`,
     `- [Cookie Policy](${url(env, '/cookie')})`,
     `- [Support and bug reports](${url(env, '/support')})`,

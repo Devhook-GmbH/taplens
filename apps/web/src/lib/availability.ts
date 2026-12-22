@@ -58,11 +58,13 @@ export const withAvailability = <T>(items: readonly T[], availability: readonly 
   items.map((item, i) => ({ item, soon: availability[i] !== 'live' }));
 
 /**
- * Firefox add-on (store doc B6). Release switch: flip to 'live' in the commit that follows its
- * approval on addons.mozilla.org. Until then the hero strip and the FAQ name Firefox only as coming
- * soon, and the meta description (search snippet) names installable browsers only.
+ * Firefox add-on (store doc B6). Live since 2026-12-22: 0.6.0 public on addons.mozilla.org, later
+ * versions submitted by the release workflow (ENABLE_AMO_SUBMIT). While 'soon', the hero strip and
+ * the FAQ named Firefox only as coming soon and the meta description named installable browsers
+ * only; 'live' names it everywhere and points the store CTAs at Firefox Add-ons in Firefox
+ * (campaign.ts › storeCtaAttributes).
  */
-export const FIREFOX_ADDON: Availability = 'soon';
+export const FIREFOX_ADDON: Availability = 'live';
 
 /** Positions of the browser copy in the master lists: hero trust strip and FAQ "Which browsers…". */
 const TRUST_BROWSERS = 2;
@@ -95,5 +97,5 @@ export const withSupportedBrowsers = (dict: Dictionary, firefox: Availability = 
 /** schema.org `operatingSystem` of the extension, following the same switch. */
 export const supportedPlatforms = (firefox: Availability = FIREFOX_ADDON): string =>
   firefox === 'live'
-    ? 'Chrome, Microsoft Edge, Brave (Chromium, Manifest V3), Firefox 140+'
+    ? 'Chrome, Microsoft Edge, Brave (Chromium, Manifest V3), Firefox 142+'
     : 'Chrome, Microsoft Edge, Brave (Chromium, Manifest V3)';
