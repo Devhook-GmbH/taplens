@@ -32,8 +32,38 @@ describe('format detection', () => {
     expect(normalizeFormatName('Booster Draft')).toBe('limited');
     expect(normalizeFormatName('Pioneer')).toBe('pioneer');
     expect(normalizeFormatName('<script>')).toBeNull();
+  });
+
+  it('keeps games we have no format for as other, never Commander or Pauper (ADR-0061)', () => {
+    // Our `commander` is Duel Commander, the client's own id included.
+    expect(normalizeFormatName('duel-commander')).toBe('commander');
+    expect(normalizeFormatName('DuelCommander')).toBe('commander');
+    // Regression: PDH was read as 60-card Pauper; multiplayer Commander mixed with Duel Commander.
+    for (const label of [
+      'pdh',
+      'Pauper Commander',
+      'EDH',
+      'cEDH',
+      'commander-multiplayer',
+      'Oathbreaker',
+      'canadian-highlander',
+      'Highlander',
+    ])
+      expect(normalizeFormatName(label), label).toBe('other');
+    expect(normalizeFormatName('Commander Legends')).toBeNull();
     expect(normalizeFormatName('x'.repeat(41))).toBeNull();
     expect(normalizeFormatName(42)).toBeNull();
+  });
+
+  it('never names a 100-card game the client called another format by its size (ADR-0061)', () => {
+    const legality = catalogue.legality;
+    expect(
+      detectFormat({ protocolFormat: 'canadian-highlander', deckSize: 100, cards: [], legality }),
+    ).toEqual({
+      format: 'other',
+      source: 'protocol',
+      candidates: ['other'],
+    });
   });
 
   it('reads the format family from the deck size', () => {

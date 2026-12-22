@@ -327,7 +327,9 @@ export class MatchSession {
   }
 
   private recordFormat(format: Format, source: 'protocol' | 'deck-size'): void {
-    if (!isFormat(format) || format === 'other') return;
+    // 'other' from the client is an answer (a game we have no format for, ADR-0061): it holds against
+    // the deck size. From anywhere else it says nothing.
+    if (!isFormat(format) || (format === 'other' && source !== 'protocol')) return;
     if (!this.match) {
       if (!this.pendingFormat || SOURCE_RANK[source] >= SOURCE_RANK[this.pendingFormat.source])
         this.pendingFormat = { format, source };

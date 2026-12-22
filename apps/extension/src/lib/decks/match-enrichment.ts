@@ -52,10 +52,12 @@ export const enrichCompletedMatch = (input: Match, deps: EnrichmentDeps): Enrich
   const linked = match.deckId
     ? [...deps.decks, ...(deps.activeDeck ? [deps.activeDeck] : [])].find((d) => d.id === match.deckId)
     : undefined;
-  if (match.format === 'other' && linked && linked.format !== 'other')
+  // 'other' from the client: a game we have no format for (ADR-0061), never inferred into another.
+  const named = match.formatSource === 'protocol';
+  if (match.format === 'other' && !named && linked && linked.format !== 'other')
     match = { ...match, format: linked.format, formatSource: 'deck' };
 
-  if (match.format === 'other') {
+  if (match.format === 'other' && !named) {
     const cards = [...ownNames, ...match.games.flatMap((g) => g.opponentCardsSeen)];
     const detection = detectFormat({
       cards,

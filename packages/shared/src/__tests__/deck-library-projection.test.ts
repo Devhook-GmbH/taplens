@@ -90,7 +90,7 @@ describe('projectDeckLibrary: shapes', () => {
       {
         id: 'c',
         name: 'Ur-Dragon',
-        format: 'EDH',
+        format: 'Duel Commander', // our `commander` (multiplayer EDH is 'other', ADR-0061)
         tag: { name: 'Casual' },
         maindeck: [{ card: { name: 'The Ur-Dragon' }, amount: 1 }],
       },

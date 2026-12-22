@@ -25,10 +25,21 @@ export interface FormatDetection {
   readonly candidates: readonly FormatName[];
 }
 
+/**
+ * Games the client names that TapLens has no format for (ADR-0061): kept as 'other', so neither the
+ * deck size (100 cards is not Commander here) nor card legality ever names them. Our `commander` is
+ * Duel Commander, the only Commander metagame the client publishes; multiplayer Commander (EDH,
+ * cEDH), Pauper Commander (PDH), Oathbreaker and Canadian Highlander are other games, with other
+ * metagames.
+ */
+const UNSUPPORTED =
+  /^(?:edh|cedh|multiplayer commander|commander multiplayer|pdh|pauper commander|pauper edh|oathbreaker|(?:canadian )?highlander)$/;
+
 const ALIASES: ReadonlyArray<readonly [RegExp, FormatName]> = [
+  [UNSUPPORTED, 'other'],
   [/^(?:historic |standard |arena )?brawl$/, 'brawl'],
-  [/^commander|^edh$|^duel ?commander$|^cedh$/, 'commander'],
-  [/^(?:pauper|pdh)$/, 'pauper'],
+  [/^(?:duel ?)?commander$/, 'commander'],
+  [/^pauper$/, 'pauper'],
   [/^standard$/, 'standard'],
   [/^pioneer$/, 'pioneer'],
   [/^modern$/, 'modern'],
@@ -44,7 +55,9 @@ const ALIASES: ReadonlyArray<readonly [RegExp, FormatName]> = [
 
 /**
  * Maps a format label from the game client ("Standard", "HISTORIC_BRAWL", "pauper"…) to ours, or
- * null. Only these enum values can ever come out: free text from the page never crosses the bridge.
+ * null. 'other' = a game the client names that we do not support (UNSUPPORTED): that is an answer,
+ * unlike null. Only these enum values can ever come out: free text from the page never crosses the
+ * bridge.
  */
 export const normalizeFormatName = (raw: unknown): FormatName | null => {
   if (typeof raw !== 'string' || raw.length > 40) return null;

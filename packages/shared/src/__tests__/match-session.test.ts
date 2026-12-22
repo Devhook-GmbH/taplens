@@ -170,4 +170,18 @@ describe('MatchSession (match lifecycle, DOM-agnostic)', () => {
     expect(human).toMatchObject({ type: 'match-completed' });
     expect(human?.type === 'match-completed' && (human.match.vsBot ?? false)).toBe(false);
   });
+
+  it('holds a game the client names but we do not support against the deck size (ADR-0061)', () => {
+    const s = session(1);
+    s.observe({ type: 'format', format: 'other', source: 'protocol' }); // Canadian Highlander
+    s.observe({ type: 'game-started', onThePlay: true });
+    s.observe({ type: 'format', format: 'commander', source: 'deck-size' }); // a 100-card deck
+    expect(s.current).toMatchObject({ format: 'other', formatSource: 'protocol' });
+    // 'other' from anywhere else says nothing.
+    const t = session(1);
+    t.observe({ type: 'game-started', onThePlay: true });
+    t.observe({ type: 'format', format: 'other', source: 'deck-size' });
+    t.observe({ type: 'format', format: 'commander', source: 'deck-size' });
+    expect(t.current).toMatchObject({ format: 'commander', formatSource: 'deck-size' });
+  });
 });

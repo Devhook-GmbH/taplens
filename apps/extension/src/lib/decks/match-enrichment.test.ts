@@ -74,6 +74,16 @@ describe('enrichCompletedMatch', () => {
     expect(out.match).toMatchObject({ format: 'pauper', formatSource: 'protocol' });
   });
 
+  it('never infers another format for a game the client named and we do not support (ADR-0061)', () => {
+    // Canadian Highlander, PDH…: 'other' from the client is an answer, not a blank to fill.
+    const out = enrichCompletedMatch(match({ deckId: burn.id, formatSource: 'protocol' }), {
+      ...base,
+      activeDeck: undefined,
+      decks: [burn],
+    });
+    expect(out.match).toMatchObject({ format: 'other', formatSource: 'protocol' });
+  });
+
   it('catalogues an unknown deck, named after the archetype its own cards point to', () => {
     const out = enrichCompletedMatch(match({ format: 'modern', formatSource: 'protocol' }), {
       ...base,
