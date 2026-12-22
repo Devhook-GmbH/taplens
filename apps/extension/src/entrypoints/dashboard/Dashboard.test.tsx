@@ -410,6 +410,26 @@ describe('<Dashboard /> overview and history', () => {
     expect(screen.getAllByText('Show as table')).toHaveLength(3);
   });
 
+  it('shows the record against the opponent in a match’s details, over the whole history (ADR-0063)', async () => {
+    const user = userEvent.setup();
+    const key = 'AAAAAAAAAAAAAAAAAAAAAA';
+    setup(
+      [
+        match(1, { opponentKey: key }),
+        match(2, { opponentKey: key, result: 'loss', format: 'modern' }),
+        match(3),
+      ],
+      {
+        view: 'matches',
+      },
+    );
+    await screen.findByRole('heading', { name: 'History' });
+    await pickOption(user, pill('Format'), 'Pauper'); // filtered: the record still counts every match
+    const [details] = screen.getAllByRole('button', { name: 'Details' });
+    await user.click(details as HTMLElement);
+    expect(screen.getByText('Against this opponent: 0–1')).toBeVisible();
+  });
+
   it('files every match without a deck under one, from the "No deck" filter (ADR-0062)', async () => {
     const user = userEvent.setup();
     const { api } = setup(

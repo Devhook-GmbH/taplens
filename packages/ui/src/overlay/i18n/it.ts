@@ -20,6 +20,8 @@ export const it: OverlayLabels = {
   oddsDeckMismatch: 'Il mazzo attivo non corrisponde a quello in gioco: nessuna probabilità.',
   oddsApproximate: 'Ordine del grimorio in parte noto: probabilità approssimate (~).',
   landOdds: 'Terra alla prossima pescata: {p}',
+  metBefore: 'Già incontrato: {record}',
+  metBeforeLast: 'Già incontrato: {record} · l’ultima volta {archetype}',
   oddsWaiting: 'Aggiornamento…',
   unavailable: 'TapLens non è disponibile al momento',
   betweenGames: 'Tra un game e l’altro',

@@ -475,7 +475,15 @@ export const Dashboard = ({
         return (
           <>
             {filters}
-            <MatchesView s={s} matches={filtered} decks={decks} api={api} onChanged={refresh} date={date} />
+            <MatchesView
+              s={s}
+              matches={filtered}
+              history={all}
+              decks={decks}
+              api={api}
+              onChanged={refresh}
+              date={date}
+            />
           </>
         );
       case 'decks':

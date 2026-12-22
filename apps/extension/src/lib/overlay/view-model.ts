@@ -55,7 +55,21 @@ export interface OverlayExtras {
   } | null;
   /** Is this card of the player's a land, as learnt in play (landLookup, ADR-0062)? */
   readonly isLand?: (name: string) => boolean | undefined;
+  /** The record against this opponent from earlier matches (ADR-0063), null when never met. */
+  readonly headToHead?: RivalryView | null;
 }
+
+/** The record against the opponent, as the background answers it (ADR-0063). */
+export interface RivalryView {
+  readonly wins: number;
+  readonly losses: number;
+  readonly draws: number;
+  readonly lastArchetype?: string | undefined;
+}
+
+/** "2–1", or "2–1–1" with draws: as players say it. */
+const record = (r: RivalryView) =>
+  r.draws > 0 ? `${r.wins}–${r.losses}–${r.draws}` : `${r.wins}–${r.losses}`;
 
 /** The chance the next draw is a land: only when every card left in the library is known (ADR-0062). */
 const landOdds = (library: LibraryView, isLand: OverlayExtras['isLand']): number | undefined => {
@@ -204,6 +218,14 @@ export const toOverlayViewModel = (
         ? { orderPartlyKnown: true }
         : {}),
     ...(override ? { archetypeOverride: { id: override.id, name: override.name } } : {}),
+    ...(extras.headToHead
+      ? {
+          headToHead: {
+            record: record(extras.headToHead),
+            ...(extras.headToHead.lastArchetype ? { lastArchetype: extras.headToHead.lastArchetype } : {}),
+          },
+        }
+      : {}),
     ...(options && options.length > 0 ? { archetypeOptions: options } : {}),
     opponentCards: countCards(game.opponentCards).map((c) => ({
       ...c,

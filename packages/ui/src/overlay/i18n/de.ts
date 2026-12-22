@@ -20,6 +20,8 @@ export const de: OverlayLabels = {
   oddsDeckMismatch: 'Dein aktives Deck passt nicht zum Deck in diesem Spiel: keine Werte.',
   oddsApproximate: 'Reihenfolge der Bibliothek teils bekannt: Werte geschätzt (~).',
   landOdds: 'Land beim nächsten Ziehen: {p}',
+  metBefore: 'Schon getroffen: {record}',
+  metBeforeLast: 'Schon getroffen: {record} · zuletzt {archetype}',
   oddsWaiting: 'Wird aktualisiert…',
   unavailable: 'TapLens ist vorübergehend nicht verfügbar',
   betweenGames: 'Zwischen den Games',

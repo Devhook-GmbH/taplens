@@ -3,6 +3,7 @@ import {
   type Format,
   FormatSchema,
   gameScore,
+  headToHead,
   MAX_MATCH_NOTE_LENGTH,
   type Match,
 } from '@taplens/shared';
@@ -92,6 +93,7 @@ const NoteEditor = ({
 export const MatchesView = ({
   s,
   matches,
+  history,
   decks,
   api,
   onChanged,
@@ -100,6 +102,8 @@ export const MatchesView = ({
   s: Strings;
   /** Already filtered. */
   matches: readonly Match[];
+  /** The whole history (unfiltered): records against an opponent count every match (ADR-0063). */
+  history?: readonly Match[];
   decks: readonly Deck[];
   api: MatchesApi;
   onChanged: () => Promise<void>;
@@ -278,6 +282,19 @@ export const MatchesView = ({
                   open === m.id && (
                     <tr key={`${m.id}-details`} id={detailsId} className="bg-ink-850">
                       <td colSpan={7} className="space-y-3 px-3 py-3">
+                        {(() => {
+                          const met = m.opponentKey
+                            ? headToHead(history ?? matches, m.opponentKey, m.id)
+                            : null;
+                          if (!met) return null;
+                          const record =
+                            met.draws > 0
+                              ? `${met.wins}–${met.losses}–${met.draws}`
+                              : `${met.wins}–${met.losses}`;
+                          return (
+                            <p className="text-sm text-ink-200">{interpolate(s.rivalryRecord, { record })}</p>
+                          );
+                        })()}
                         <div className="flex flex-wrap items-end gap-3">
                           <Select
                             label={s.matchFormat}

@@ -46,6 +46,11 @@ export interface OverlayViewModel {
     readonly total: number;
     readonly rows: readonly DeckRow[];
   };
+  /**
+   * The player's record against this opponent from earlier matches (ADR-0063, this device only), and
+   * the deck they played last time when known. Absent = never met (or not known yet).
+   */
+  readonly headToHead?: { readonly record: string; readonly lastArchetype?: string };
   /** Without a deck list: the player's own cards drawn and played this game (copies). */
   readonly ownCards?: ReadonlyArray<{ readonly name: string; readonly count: number }>;
   /** Detected match format (`FormatName`); absent or 'other' = not detected yet. */

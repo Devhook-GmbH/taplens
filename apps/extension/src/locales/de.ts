@@ -83,6 +83,7 @@ export const de: ExtensionMessages = {
     historyImportDone: 'Import fertig: {read} gelesen, {added} hinzugefügt, {completed} ergänzt',
     historyImportStop: 'Import stoppen',
     importedFromHistory: 'Von endstep.cc importiert',
+    rivalryRecord: 'Gegen diesen Gegner: {record}',
     resultWin: 'Sieg',
     resultLoss: 'Niederlage',
     resultDraw: 'Unentschieden',

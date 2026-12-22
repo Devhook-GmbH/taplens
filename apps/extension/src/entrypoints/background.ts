@@ -10,6 +10,7 @@ import {
   currentList,
   type FormatName,
   FormatSchema,
+  headToHead,
   type Match,
   type MetagameCatalogue,
   MetagameClassifier,
@@ -289,6 +290,23 @@ export default defineBackground({
       crypto,
     });
     onMessage('opponent:key', ({ data }) => opponentKeys.keyFor(data).catch(() => null));
+    // The record against an opponent, by fingerprint only (ADR-0063), with their deck's name last time.
+    onMessage('match:head-to-head', async ({ data }) => {
+      if (typeof data !== 'string' || !/^[A-Za-z0-9_-]{22}$/.test(data)) return null;
+      const met = headToHead(await matches.list(), data);
+      if (!met) return null;
+      const id = met.last?.opponentArchetypeId;
+      const name = id
+        ? (catalogueArchetypes((await catalogueInUse()).catalogue).find((a) => a.id === id)?.name ??
+          (await readCustom()).find((c) => c.id === id)?.name)
+        : undefined;
+      return {
+        wins: met.wins,
+        losses: met.losses,
+        draws: met.draws,
+        ...(name ? { lastArchetype: name } : {}),
+      };
+    });
 
     // The player's past matches, from the client's history, only when they ask (ADR-0063).
     const historyImport = createHistoryImport({

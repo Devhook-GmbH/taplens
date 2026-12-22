@@ -24,6 +24,7 @@ import type { SideboardSuggestion } from './decks/client-deck-service';
 import type { DeckImportInput, DeckImportResult } from './decks/deck-service';
 import type { GuideInput, GuideSaveResult } from './decks/guide-service';
 import type { ImportStatus } from './history/history-import';
+import type { RivalryView } from './overlay/view-model';
 import type { TelemetryResult } from './telemetry/telemetry-client';
 import type { ActiveDeck, DraftHandle, ResolvedDeck } from './tracking/endstep-tracking';
 
@@ -69,6 +70,8 @@ interface ProtocolMap {
   'history:stop'(): void;
   'history:status'(): ImportStatus | null;
   'history:page'(page: { rows: unknown; next: unknown }): boolean;
+  /** The record against an opponent, by fingerprint (ADR-0063); null when never met. */
+  'match:head-to-head'(opponentKey: string): RivalryView | null;
   /** The keyed fingerprint of an opponent's username (ADR-0063); null for no usable name or a bot. */
   'opponent:key'(name: string): string | null;
   /** Which of the player's own cards are lands, learnt in play (ADR-0062): read, and add to. */

@@ -1080,6 +1080,14 @@ const OpponentColumn = ({
           />
         </div>
       )}
+      {model.headToHead && (
+        <p className="mt-2 text-xs text-ink-200">
+          {interpolate(model.headToHead.lastArchetype ? labels.metBeforeLast : labels.metBefore, {
+            record: model.headToHead.record,
+            archetype: model.headToHead.lastArchetype ?? '',
+          })}
+        </p>
+      )}
       <div className="mt-2.5">
         <SectionTitle>{labels.cardsSeen}</SectionTitle>
         <CardRows cards={model.opponentCards} labels={labels} tone="flare" archetype={likely} />

@@ -1555,6 +1555,28 @@ describe('who plays: the opponent as a keyed fingerprint only (ADR-0063)', () =>
     vi.useRealTimers();
   });
 
+  it('tells the overlay the record against this opponent, and forgets it when the match ends', async () => {
+    const headToHead = vi.fn(async () => ({ wins: 2, losses: 1, draws: 0, lastArchetype: 'Affinity' }));
+    const { tracking } = start({ headToHead });
+    send({
+      kind: 'match-identity',
+      id: ID,
+      participants: [
+        { name: 'Viewer', bot: false },
+        { name: 'Malpelo96', bot: false },
+      ],
+    });
+    play();
+    await flush();
+    await flush();
+    expect(headToHead).toHaveBeenCalledWith('AbCdEfGhIjKlMnOpQrStUv');
+    expect(tracking.rivalry.current).toEqual({ wins: 2, losses: 1, draws: 0, lastArchetype: 'Affinity' });
+    send({ kind: 'game-outcome', winnerSeat: '0' });
+    await flush();
+    expect(tracking.rivalry.current).toBeNull();
+    tracking.dispose();
+  });
+
   it('a bot has no fingerprint; without match details, the in-game name is keyed', async () => {
     const bot = start();
     send({

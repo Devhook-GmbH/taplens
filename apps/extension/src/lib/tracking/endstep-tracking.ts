@@ -18,6 +18,7 @@ import {
 import type { Decklist, LibraryView } from '@taplens/shared/endstep/own-library';
 import { EndstepMatchTracker, type GameSnapshot, type SpectatedGame } from '@taplens/shared/endstep/tracker';
 import type { DetectorState, MatchDetector } from '../detection/match-detector';
+import type { RivalryView } from '../overlay/view-model';
 import { listenToTap } from '../tap/bridge-listener';
 
 /** Read-only view of a value that changes over time (game in progress, pending confirmation). */
@@ -183,6 +184,8 @@ export interface EndstepTrackingDeps {
   readonly landTypes?: () => Promise<LandTypes>;
   /** The keyed fingerprint of the opponent's username, from the background (ADR-0063). */
   readonly opponentKey?: (name: string) => Promise<string | null>;
+  /** The record against that opponent from earlier matches (ADR-0063); null when never met. */
+  readonly headToHead?: (opponentKey: string) => Promise<RivalryView | null>;
 }
 
 export interface EndstepTracking {
@@ -193,6 +196,8 @@ export interface EndstepTracking {
   readonly confirmation: Store<PendingConfirmation | null>;
   /** Which of the player's cards are lands: the local memory plus what this page learnt (ADR-0062). */
   readonly lands: Store<LandTypes>;
+  /** The record against the opponent of the match in progress (ADR-0063); null when none. */
+  readonly rivalry: Store<RivalryView | null>;
   /** Confirms the opponent archetype of the pending match, then closes the question. */
   /** Resolves true once the answer is saved with the match; false if it could not be. */
   confirm(opponentArchetypeId: string): Promise<boolean>;
@@ -222,6 +227,7 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
   const library = createStore<LibraryView>({ status: 'unavailable', reason: 'no-deck' });
   const spectator = createStore<SpectatedGame | null>(null);
   const lands = createStore<LandTypes>({});
+  const rivalry = createStore<RivalryView | null>(null);
   deps
     .landTypes?.()
     .then((stored) => lands.set(mergeLandTypes(stored, Object.entries(lands.store.current))))
@@ -417,6 +423,7 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
       const knownId = event.type === 'match-completed' && Boolean(event.match.endstepMatchId);
       const playedHere = acted || !tapReportsActions || knownId;
       acted = false; // the next match must be played here too
+      rivalry.set(null); // the next opponent is another
       dropDraft(); // saved below, or nothing to keep
       // Second lock: a spectated match never reaches storage, whatever the session emitted.
       if (event.type !== 'match-completed' || spectating()) return;
@@ -597,9 +604,11 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
     const name = opponent?.name ?? inGame;
     deps
       .opponentKey(name)
-      .then((key) => {
-        if (key && !disabled && tracker.game?.matchId === matchId)
-          tracker.addDeviceFacts({ opponentKey: key });
+      .then(async (key) => {
+        if (!key || disabled || tracker.game?.matchId !== matchId) return;
+        tracker.addDeviceFacts({ opponentKey: key });
+        const met = await deps.headToHead?.(key);
+        if (met && !disabled && tracker.game?.matchId === matchId) rivalry.set(met);
       })
       .catch(() => undefined);
   };
@@ -693,6 +702,7 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
     spectator: spectator.store,
     confirmation: confirmation.store,
     lands: lands.store,
+    rivalry: rivalry.store,
     async confirm(opponentArchetypeId) {
       const pending = confirmation.store.current;
       confirmation.set(null);
@@ -725,6 +735,7 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
       spectator.clear();
       confirmation.clear();
       lands.clear();
+      rivalry.clear();
     },
   };
 };

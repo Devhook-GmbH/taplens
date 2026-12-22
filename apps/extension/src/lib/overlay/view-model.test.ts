@@ -90,6 +90,20 @@ describe('toOverlayViewModel', () => {
     expect(model.ownCards).toBeUndefined();
   });
 
+  it('says the record against this opponent from earlier matches, and their deck last time (ADR-0063)', () => {
+    const met = toOverlayViewModel(game(), estimator, undefined, {
+      headToHead: { wins: 2, losses: 1, draws: 0, lastArchetype: 'Affinity' },
+    });
+    expect(met.headToHead).toEqual({ record: '2–1', lastArchetype: 'Affinity' });
+    const drawn = toOverlayViewModel(game(), estimator, undefined, {
+      headToHead: { wins: 1, losses: 1, draws: 1 },
+    });
+    expect(drawn.headToHead).toEqual({ record: '1–1–1' });
+    expect(toOverlayViewModel(game(), estimator, undefined, { headToHead: null })).not.toHaveProperty(
+      'headToHead',
+    );
+  });
+
   it('the chance the next draw is a land, once every card left is known (ADR-0062)', () => {
     const library = {
       status: 'exact' as const,

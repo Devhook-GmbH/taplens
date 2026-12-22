@@ -81,6 +81,7 @@ export default defineContentScript({
         ),
       landTypes: () => sendMessage('cards:land-types', undefined),
       opponentKey: (name) => sendMessage('opponent:key', name),
+      headToHead: (opponentKey) => sendMessage('match:head-to-head', opponentKey),
       lateStart,
       report,
     });
@@ -141,6 +142,7 @@ export default defineContentScript({
               game={tracking.game}
               library={tracking.library}
               lands={tracking.lands}
+              rivalry={tracking.rivalry}
               spectator={tracking.spectator}
               sideboard={{
                 suggest: (input) => sendMessage('sideboard:suggest', input),

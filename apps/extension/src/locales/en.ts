@@ -83,6 +83,7 @@ export const en = {
     historyImportDone: 'Import done: {read} read, {added} added, {completed} completed',
     historyImportStop: 'Stop import',
     importedFromHistory: 'Imported from endstep.cc',
+    rivalryRecord: 'Against this opponent: {record}',
     resultWin: 'Win',
     resultLoss: 'Loss',
     resultDraw: 'Draw',

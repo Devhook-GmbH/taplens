@@ -19,6 +19,8 @@ export const en = {
   oddsDeckMismatch: 'Your active deck doesn’t match the deck in this game: no odds shown.',
   oddsApproximate: 'Library order partly known: odds are approximate (~).',
   landOdds: 'Land on the next draw: {p}',
+  metBefore: 'Met before: {record}',
+  metBeforeLast: 'Met before: {record} · last time {archetype}',
   oddsWaiting: 'Updating…',
   unavailable: 'TapLens is temporarily unavailable',
   betweenGames: 'Between games',

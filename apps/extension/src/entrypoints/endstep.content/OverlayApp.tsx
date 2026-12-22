@@ -20,7 +20,12 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { SideboardSuggestion } from '../../lib/decks/client-deck-service';
 import { type LanguagePreference, useLocale } from '../../lib/i18n';
-import { estimateScope, toOverlayViewModel, toSpectatorViewModel } from '../../lib/overlay/view-model';
+import {
+  estimateScope,
+  type RivalryView,
+  toOverlayViewModel,
+  toSpectatorViewModel,
+} from '../../lib/overlay/view-model';
 import { watchSafely } from '../../lib/safe-watch';
 import { type ThemePort, useThemePreference } from '../../lib/theme';
 import type {
@@ -169,6 +174,7 @@ export const OverlayApp = ({
   game,
   library,
   lands,
+  rivalry,
   spectator,
   sideboard,
   catalogue,
@@ -190,6 +196,8 @@ export const OverlayApp = ({
   library?: LibraryStore;
   /** Which of the viewer's cards are lands (ADR-0062); optional: without it, no land odds. */
   lands?: Store<LandTypes>;
+  /** The record against this opponent (ADR-0063); optional. */
+  rivalry?: Store<RivalryView | null>;
   /** The game being watched in spectator mode (never recorded); optional. */
   spectator?: SpectatorStore;
   /** Sideboard plans between games (guide + learnt swaps); optional. */
@@ -288,6 +296,8 @@ export const OverlayApp = ({
   const [landTypes, setLandTypes] = useState(lands?.current);
   useEffect(() => lands?.subscribe(setLandTypes), [lands]);
   const isLand = useMemo(() => (landTypes ? landLookup(landTypes) : undefined), [landTypes]);
+  const [met, setMet] = useState(rivalry?.current ?? null);
+  useEffect(() => rivalry?.subscribe(setMet), [rivalry]);
 
   const [stored, savePosition] = useStored(position, parseOverlayPosition);
   const [storedSize, saveSize] = useStored(size, parseOverlaySize);
@@ -436,6 +446,7 @@ export const OverlayApp = ({
           options,
           sideboard: plan,
           ...(isLand ? { isLand } : {}),
+          headToHead: met,
         }),
       // Without the extras (estimates, odds, plan): the game itself is still shown.
       safely(() => toOverlayViewModel(current, NO_ESTIMATES), IDLE),
@@ -498,6 +509,7 @@ export const OverlayApp = ({
     custom,
     fail,
     isLand,
+    met,
   ]);
 
   // The match is over and its question is on screen: a collapsed overlay opens to ask it, without

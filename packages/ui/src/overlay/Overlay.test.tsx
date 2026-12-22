@@ -188,6 +188,18 @@ describe('<Overlay />', () => {
     expect(within(column()).queryByText(/Land on the next draw/)).not.toBeInTheDocument();
   });
 
+  it('says the record against this opponent, and their deck last time (ADR-0063)', () => {
+    const { rerender } = render(<Overlay model={{ ...demoOverlayModel, headToHead: { record: '2–1' } }} />);
+    const column = () => screen.getByRole('region', { name: 'Opponent' });
+    expect(within(column()).getByText('Met before: 2–1')).toBeVisible();
+    rerender(
+      <Overlay model={{ ...demoOverlayModel, headToHead: { record: '2–1', lastArchetype: 'Affinity' } }} />,
+    );
+    expect(within(column()).getByText('Met before: 2–1 · last time Affinity')).toBeVisible();
+    rerender(<Overlay model={demoOverlayModel} />);
+    expect(within(column()).queryByText(/Met before/)).not.toBeInTheDocument();
+  });
+
   it('marks opponent cards only revealed so far, in words for assistive tech', () => {
     render(
       <Overlay
