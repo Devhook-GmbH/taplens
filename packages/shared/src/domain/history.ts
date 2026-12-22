@@ -18,6 +18,8 @@ export interface HistoryFilter {
   readonly opponentArchetypeId?: string;
   /** Deck revision (card diff) the match was played with; `''` = the deck as saved (no revision). */
   readonly deckRevisionId?: string;
+  /** Ranked or casual matches only (ADR-0062); a match whose kind is unknown is in neither. */
+  readonly stakes?: 'ranked' | 'casual';
   /** Inclusive ISO date-time bounds on `startedAt`. */
   readonly from?: string;
   readonly to?: string;
@@ -31,6 +33,7 @@ export const filterMatches = (matches: readonly Match[], filter: HistoryFilter):
       (filter.result === undefined || m.result === filter.result) &&
       (filter.opponentArchetypeId === undefined || m.opponentArchetypeId === filter.opponentArchetypeId) &&
       (filter.deckRevisionId === undefined || (m.deckRevisionId ?? '') === filter.deckRevisionId) &&
+      (filter.stakes === undefined || m.ranked === (filter.stakes === 'ranked')) &&
       (filter.from === undefined || m.startedAt >= filter.from) &&
       (filter.to === undefined || m.startedAt <= filter.to),
   );

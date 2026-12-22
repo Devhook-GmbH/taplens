@@ -9,7 +9,7 @@ import { MAX_OWN_CARDS, type PublicGameMessage } from './protocol.ts';
  *  - the match format, only as one of our format names (normalizeFormatName);
  *  - the viewer's OWN main deck registered for the match, one card name per copy, as name → copies;
  *  - whether any participant is a bot (their `isBot` flags only, ADR-0060);
- *  - the games per match (ADR-0061).
+ *  - the games per match (ADR-0061) and whether the match is ranked (ADR-0062).
  * Usernames, ratings, ids, the lobby and the server's state fingerprint (which covers the opponent's
  * hidden hand) are never read. Never throws; anything unexpected yields nothing.
  */
@@ -53,10 +53,17 @@ export const projectMatchDetails = (raw: unknown): PublicGameMessage[] => {
     }
     const mainboard = ownDeck(raw[API_CONTRACT.ownDeckKey]);
     if (mainboard) out.push({ kind: 'own-decklist', mainboard });
-    // Games per match (ADR-0061): a Bo1 ends with its game even when no score ever comes.
+    // Games per match (ADR-0061): a Bo1 ends with its game even when no score ever comes. Ranked or
+    // casual (ADR-0062): the boolean alone.
     const games = raw[API_CONTRACT.gamesPerMatchKey];
-    if (typeof games === 'number' && Number.isInteger(games) && games >= 1 && games <= 5)
-      out.push({ kind: 'match-setup', gamesPerMatch: games });
+    const ranked = raw[API_CONTRACT.rankedKey];
+    const setup = {
+      ...(typeof games === 'number' && Number.isInteger(games) && games >= 1 && games <= 5
+        ? { gamesPerMatch: games }
+        : {}),
+      ...(typeof ranked === 'boolean' ? { ranked } : {}),
+    };
+    if (Object.keys(setup).length > 0) out.push({ kind: 'match-setup', ...setup });
     // Only each participant's bot flag (ADR-0060): a practice match. Said either way, so a later
     // human match in the same page never inherits an earlier bot flag.
     const participants = raw[API_CONTRACT.participantsKey];

@@ -406,6 +406,26 @@ describe('<Dashboard /> overview and history', () => {
     expect(screen.getAllByText('Show as table')).toHaveLength(3);
   });
 
+  it('filters ranked or casual matches, offered once a match says which (ADR-0062)', async () => {
+    const user = userEvent.setup();
+    setup([match(1, { ranked: true }), match(2, { ranked: false, result: 'loss' }), match(3)], {
+      view: 'matches',
+    });
+    await screen.findByRole('heading', { name: 'History' });
+    expect(screen.getAllByRole('row')).toHaveLength(4);
+    await pickOption(user, pill('Stakes'), 'Ranked');
+    expect(screen.getAllByRole('row')).toHaveLength(2); // header + the ranked match
+    await pickOption(user, pill('Stakes'), 'Casual');
+    expect(screen.getAllByRole('row')).toHaveLength(2);
+    expect(screen.getByRole('button', { name: /Reset filters/ })).toBeInTheDocument();
+  });
+
+  it('keeps the ranked filter off until a match says whether it was ranked', async () => {
+    setup(undefined, { view: 'matches' });
+    await screen.findByRole('heading', { name: 'History' });
+    expect(pill('Stakes')).toHaveAttribute('aria-disabled', 'true');
+  });
+
   it('lists a practice match against a bot in the history but never counts it (ADR-0060)', async () => {
     const user = userEvent.setup();
     const bot = match(3, {

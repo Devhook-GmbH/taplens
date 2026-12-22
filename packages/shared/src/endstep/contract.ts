@@ -7,7 +7,7 @@
  *
  * Trademark note: "Endstep" may appear only in compatibility statements, never in product naming.
  */
-export const CONTRACT_VERSION = '2026.12.22.2';
+export const CONTRACT_VERSION = '2026.12.22.3';
 
 export const ENDSTEP_ORIGIN = 'https://endstep.cc';
 
@@ -179,7 +179,8 @@ export const PROTOCOL_CONTRACT = {
  * a strict allow-list projection in the page before the bridge:
  *  - match details: `formatKeys` (the format), `ownDeckKey` (the viewer's own registered main deck,
  *    one card name per copy) and, of `participantsKey`, only the boolean `botFlagKey` of each entry
- *    (a practice match against a bot, ADR-0060), and `gamesPerMatchKey` (ADR-0061). Never usernames,
+ *    (a practice match against a bot, ADR-0060), `gamesPerMatchKey` (ADR-0061) and the boolean
+ *    `rankedKey` (ADR-0062). Never usernames,
  *    ratings, ids or the server's state
  *    fingerprint (it covers the opponent's hidden hand);
  *  - one saved deck of the viewer: id, title, format, folder, card names and copies
@@ -215,6 +216,8 @@ export const API_CONTRACT = {
   botFlagKey: 'isBot',
   /** Games per match (1, 3, 5…): ends a Bo1 whose stream says no score (ADR-0061). */
   gamesPerMatchKey: 'gamesPerMatch',
+  /** Ranked or casual, as a boolean only (ADR-0062): never the ratings that come with it. */
+  rankedKey: 'ranked',
 } as const;
 
 /**

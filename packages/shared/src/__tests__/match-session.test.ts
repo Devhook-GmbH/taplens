@@ -206,4 +206,26 @@ describe('MatchSession (match lifecycle, DOM-agnostic)', () => {
     play(odd, [{ type: 'game-started', onThePlay: true }]);
     expect(odd.observe({ type: 'game-ended', result: 'win' })).toBeNull();
   });
+
+  it('records whether the match is ranked, said before or during it, never carried over (ADR-0062)', () => {
+    const s = session(1);
+    s.observe({ type: 'ranked', ranked: true });
+    const first = play(s, [
+      { type: 'game-started', onThePlay: true },
+      { type: 'game-ended', result: 'win' },
+    ]).at(-1);
+    expect(first).toMatchObject({ type: 'match-completed', match: { ranked: true } });
+    if (first?.type === 'match-completed') expect(MatchSchema.parse(first.match)).toEqual(first.match);
+    play(s, [{ type: 'game-started', onThePlay: true }]);
+    expect(s.current).not.toHaveProperty('ranked');
+    s.observe({ type: 'ranked', ranked: false });
+    expect(s.current?.ranked).toBe(false);
+    const left = session(1);
+    play(left, [
+      { type: 'ranked', ranked: true },
+      { type: 'left' },
+      { type: 'game-started', onThePlay: true },
+    ]);
+    expect(left.current).not.toHaveProperty('ranked');
+  });
 });

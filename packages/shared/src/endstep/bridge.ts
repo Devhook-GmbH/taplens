@@ -74,6 +74,7 @@ export const PublicGameMessageSchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('match-setup'),
     gamesPerMatch: z.optional(z.int().check(z.minimum(1), z.maximum(5))),
+    ranked: z.optional(z.boolean()),
   }),
   z.strictObject({ kind: z.literal('viewer-acted') }),
   z.strictObject({

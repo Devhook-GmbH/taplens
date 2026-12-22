@@ -14,7 +14,7 @@ import type { ExtensionMessages } from '../../locales';
 import { diffLabel } from './DecksPanel';
 
 type Strings = ExtensionMessages['dashboard'];
-type Key = 'deckId' | 'deckRevisionId' | 'format' | 'opponentArchetypeId' | 'result';
+type Key = 'deckId' | 'deckRevisionId' | 'format' | 'opponentArchetypeId' | 'result' | 'stakes';
 const ANY = '*';
 const RESULTS: readonly GameResult[] = ['win', 'loss', 'draw'];
 
@@ -88,6 +88,13 @@ export const FilterBar = ({
       key: 'result',
       label: s.filterResult,
       options: [all, ...RESULTS.map((r) => ({ value: r, label: resultLabel(s, r) }))],
+    },
+    // Ranked or casual (ADR-0062): offered once a match says which.
+    {
+      key: 'stakes',
+      label: s.filterStakes,
+      disabled: !matches.some((m) => m.ranked !== undefined),
+      options: [all, { value: 'ranked', label: s.stakesRanked }, { value: 'casual', label: s.stakesCasual }],
     },
   ];
   const applied = pills.filter((p) => filter[p.key] !== undefined);

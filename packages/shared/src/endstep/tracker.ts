@@ -451,6 +451,7 @@ export class EndstepMatchTracker {
         return;
       case 'match-setup':
         // The client's score, when it comes, says the same and wins (game-started's own count).
+        if (message.ranked !== undefined) this.session.observe({ type: 'ranked', ranked: message.ranked });
         if (message.gamesPerMatch !== undefined)
           this.emit(this.session.observe({ type: 'best-of', games: message.gamesPerMatch }));
         return;

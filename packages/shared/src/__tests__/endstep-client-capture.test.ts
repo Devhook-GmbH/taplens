@@ -211,7 +211,7 @@ describe('projectMatchDetails (match details response, allow-list)', () => {
           { name: 'Plains', count: 1 },
         ],
       },
-      { kind: 'match-setup', gamesPerMatch: 3 },
+      { kind: 'match-setup', gamesPerMatch: 3, ranked: true },
       { kind: 'match-players', vsBot: false },
     ]);
     const text = JSON.stringify(projected);
@@ -240,6 +240,18 @@ describe('projectMatchDetails (match details response, allow-list)', () => {
     expect(projectMatchDetails({ participants: [] })).toEqual([]);
     expect(projectMatchDetails({ participants: Array(9).fill({ isBot: true }) })).toEqual([]);
     expect(projectMatchDetails({ participants: { isBot: true } })).toEqual([]);
+  });
+
+  it('reads whether the match is ranked as a boolean only, never the ratings (ADR-0062)', () => {
+    const ranked = projectMatchDetails({ ranked: false, ratings: { me: 1520 }, rating: 1500 });
+    expect(ranked).toEqual([{ kind: 'match-setup', ranked: false }]);
+    expect(JSON.stringify(ranked)).not.toMatch(/15[02]0/);
+    for (const value of ['true', 1, null]) expect(projectMatchDetails({ ranked: value })).toEqual([]);
+    expect(BridgeEnvelopeSchema.safeParse(envelope([{ kind: 'match-setup', ranked: true }])).success).toBe(
+      true,
+    );
+    const leaky = envelope([{ kind: 'match-setup', ranked: true, rating: 1500 } as never]);
+    expect(BridgeEnvelopeSchema.safeParse(leaky).success).toBe(false);
   });
 
   it('refuses a players message with anything but the bot flag on the bridge', () => {

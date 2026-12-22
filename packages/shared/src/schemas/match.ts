@@ -72,6 +72,8 @@ export const MatchSchema = z.strictObject({
    * rates, matchups or telemetry (ADR-0060). Absent = a human opponent, or not known.
    */
   vsBot: z.optional(z.literal(true)),
+  /** Ranked (true) or casual (false), as the client's match details say (ADR-0062); absent = unknown. */
+  ranked: z.optional(z.boolean()),
 });
 export type Match = z.infer<typeof MatchSchema>;
 

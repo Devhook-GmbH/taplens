@@ -104,7 +104,11 @@ export type PublicGameMessage =
    */
   | { readonly kind: 'match-players'; readonly vsBot: boolean }
   /** From the match details (ADR-0061): how the match is played. */
-  | { readonly kind: 'match-setup'; readonly gamesPerMatch?: number | undefined }
+  | {
+      readonly kind: 'match-setup';
+      readonly gamesPerMatch?: number | undefined;
+      readonly ranked?: boolean | undefined;
+    }
   /**
    * The viewer sent a game action from this page (ADR-0060): this tab plays the match. The client
    * sends every match to every open tab of the account; one that only shows it never acts. Nothing of
