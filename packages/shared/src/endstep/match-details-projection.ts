@@ -1,6 +1,6 @@
 import { normalizeFormatName } from '../metagame/format-detection.ts';
 import { API_CONTRACT } from './contract.ts';
-import { MAX_OWN_CARDS, type PublicGameMessage } from './protocol.ts';
+import { MAX_OWN_CARDS, type PublicGameMessage, playerName } from './protocol.ts';
 
 /**
  * Strict allow-list projection of the client's match details response (ADR-0025). Runs inside the
@@ -9,9 +9,10 @@ import { MAX_OWN_CARDS, type PublicGameMessage } from './protocol.ts';
  *  - the match format, only as one of our format names (normalizeFormatName);
  *  - the viewer's OWN main deck registered for the match, one card name per copy, as name → copies;
  *  - whether any participant is a bot (their `isBot` flags only, ADR-0060);
- *  - the games per match (ADR-0061) and whether the match is ranked (ADR-0062).
- * Usernames, ratings, ids, the lobby and the server's state fingerprint (which covers the opponent's
- * hidden hand) are never read. Never throws; anything unexpected yields nothing.
+ *  - the games per match (ADR-0061) and whether the match is ranked (ADR-0062);
+ *  - the match's id and the participants' usernames (ADR-0063, device only).
+ * Ratings, the lobby and the server's state fingerprint (which covers the opponent's hidden hand) are
+ * never read. Never throws; anything unexpected yields nothing.
  */
 
 const MAX_NAME = 200;
@@ -64,6 +65,21 @@ export const projectMatchDetails = (raw: unknown): PublicGameMessage[] => {
       ...(typeof ranked === 'boolean' ? { ranked } : {}),
     };
     if (Object.keys(setup).length > 0) out.push({ kind: 'match-setup', ...setup });
+    // The match's id and who plays it (ADR-0063, device only): usernames go no further than the
+    // background, which keeps a keyed fingerprint of the opponent's.
+    const matchId = raw[API_CONTRACT.matchIdKey];
+    const people = raw[API_CONTRACT.participantsKey];
+    if (Array.isArray(people) && people.length <= 8) {
+      const participants = people.filter(isDict).flatMap((p) => {
+        const name = playerName(p[API_CONTRACT.usernameKey]);
+        return name ? [{ name, bot: p[API_CONTRACT.botFlagKey] === true }] : [];
+      });
+      out.push({
+        kind: 'match-identity',
+        ...(typeof matchId === 'string' && API_CONTRACT.deckId.test(matchId) ? { id: matchId } : {}),
+        participants,
+      });
+    }
     // Only each participant's bot flag (ADR-0060): a practice match. Said either way, so a later
     // human match in the same page never inherits an earlier bot flag.
     const participants = raw[API_CONTRACT.participantsKey];

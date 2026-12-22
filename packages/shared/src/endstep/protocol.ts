@@ -109,6 +109,20 @@ export type PublicGameMessage =
    * participants' bot flags are read, never who they are.
    */
   | { readonly kind: 'match-players'; readonly vsBot: boolean }
+  /**
+   * From the match details (ADR-0063, device only): the client's id of the match and who plays it.
+   * Usernames never go further than the background, which keeps a keyed fingerprint of the opponent's.
+   */
+  | {
+      readonly kind: 'match-identity';
+      readonly id?: string | undefined;
+      readonly participants: ReadonlyArray<{ readonly name: string; readonly bot: boolean }>;
+    }
+  /** Each seat's in-game name, from a full state (ADR-0063): to tell the opponent among the participants. */
+  | {
+      readonly kind: 'seat-names';
+      readonly names: ReadonlyArray<{ readonly seat: string; readonly name: string }>;
+    }
   /** From the match details (ADR-0061): how the match is played. */
   | {
       readonly kind: 'match-setup';
@@ -700,6 +714,25 @@ const viewerSeatOf = (frame: Dict): string | 'none' | null => {
   return seat(v);
 };
 
+/** A username or in-game name as the client spells it, bounded (ADR-0063); null when unusable. */
+export const MAX_USERNAME = 64;
+export const playerName = (v: unknown): string | null => {
+  if (typeof v !== 'string') return null;
+  const name = v.trim();
+  return name.length > 0 && name.length <= MAX_USERNAME ? name : null;
+};
+
+/** Each seat's in-game name (ADR-0063); none for a spectator. */
+const projectSeatNames = (p: Dict): PublicGameMessage[] => {
+  if (!Array.isArray(p.players)) return [];
+  const names = p.players
+    .filter(isDict)
+    .map((player) => ({ seat: seat(player.id), name: playerName(player[PROTOCOL_CONTRACT.playerNameKey]) }))
+    .filter((n): n is { seat: string; name: string } => n.seat !== null && n.name !== null)
+    .slice(0, 8);
+  return names.length > 0 ? [{ kind: 'seat-names', names }] : [];
+};
+
 const projectState = (
   p: Dict,
   memory: NonCardObjects,
@@ -723,6 +756,7 @@ const projectState = (
     ...(score ? [score] : []),
     ...(format ? [format] : []),
     ...(spectator ? [] : projectOwnCards(p, memory)),
+    ...(spectator ? [] : projectSeatNames(p)),
     ...(sideboarding ? [sideboarding] : []),
     ...projectBoard(p, memory),
   ];

@@ -74,6 +74,26 @@ export const MatchSchema = z.strictObject({
   vsBot: z.optional(z.literal(true)),
   /** Ranked (true) or casual (false), as the client's match details say (ADR-0062); absent = unknown. */
   ranked: z.optional(z.boolean()),
+  /*
+   * Device only (ADR-0063): never synced, never in telemetry, diagnostics or bug reports
+   * (device-only.ts); `opponentKey` never in backups either.
+   */
+  /** The client's id of the match (its match details). */
+  endstepMatchId: z.optional(z.string().check(z.regex(/^[0-9a-f-]{36}$/))),
+  /** The client's id of the history row the match was imported from (another id than the match's). */
+  endstepHistoryId: z.optional(z.string().check(z.minLength(1), z.maxLength(128))),
+  /** HMAC of the opponent's username with this device's key: never the name itself. */
+  opponentKey: z.optional(z.string().check(z.regex(/^[A-Za-z0-9_-]{22}$/))),
+  /** The player's own ladder standing at the start of a ranked match. */
+  rating: z.optional(
+    z.strictObject({
+      rating: z.number().check(z.gte(0), z.lte(100_000)),
+      rank: z.optional(z.number().check(z.int(), z.gte(1))),
+      provisional: z.optional(z.boolean()),
+    }),
+  ),
+  /** 'history' = imported from the client's match history: no games, results only (ADR-0063). */
+  origin: z.optional(z.literal('history')),
 });
 export type Match = z.infer<typeof MatchSchema>;
 

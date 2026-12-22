@@ -79,6 +79,7 @@ export default defineContentScript({
           learnt.map(([name, land]) => [name, land]),
         ),
       landTypes: () => sendMessage('cards:land-types', undefined),
+      opponentKey: (name) => sendMessage('opponent:key', name),
       lateStart,
       report,
     });

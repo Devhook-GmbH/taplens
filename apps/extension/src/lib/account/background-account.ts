@@ -1,4 +1,10 @@
-import { DeckSchema, MatchSchema, SideboardGuideSchema } from '@taplens/shared';
+import {
+  DeckSchema,
+  keepDeviceOnly,
+  MatchSchema,
+  SideboardGuideSchema,
+  withoutDeviceOnly,
+} from '@taplens/shared';
 import type { DexieDeckRepository } from '../db/deck-repository';
 import type { DexieGuideRepository } from '../db/guide-repository';
 import type { MatchRepository } from '../db/match-repository';
@@ -34,14 +40,20 @@ export const wireAccount = (deps: BackgroundAccountDeps): ChangeTracker => {
       if (kind === 'decks') return (await deps.decks.list()).map((d) => d.id);
       return (await deps.guides.listAll()).map((g) => g.id);
     },
-    get(kind, id) {
-      if (kind === 'matches') return deps.matches.get(id);
+    async get(kind, id) {
+      // Device-only fields never leave this device (ADR-0063).
+      if (kind === 'matches') {
+        const match = await deps.matches.get(id);
+        return match && withoutDeviceOnly(match);
+      }
       if (kind === 'decks') return deps.decks.get(id);
       return deps.guides.get(id);
     },
     async put(kind, payload) {
-      if (kind === 'matches') await deps.matches.save(MatchSchema.parse(payload));
-      else if (kind === 'decks') await deps.decks.save(DeckSchema.parse(payload));
+      if (kind === 'matches') {
+        const incoming = MatchSchema.parse(payload);
+        await deps.matches.save(keepDeviceOnly(incoming, await deps.matches.get(incoming.id)));
+      } else if (kind === 'decks') await deps.decks.save(DeckSchema.parse(payload));
       else await deps.guides.replace(SideboardGuideSchema.parse(payload));
     },
     async remove(kind, id) {

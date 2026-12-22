@@ -9,7 +9,7 @@ import { cardKey } from '../metagame/card-key.ts';
 import { formatFromDeckSize } from '../metagame/format-detection.ts';
 import type { CardEntry } from '../schemas/card.ts';
 import type { FormatName } from '../schemas/formats.ts';
-import type { DeckLink, SideboardPlan } from '../schemas/match.ts';
+import type { DeckLink, Match, SideboardPlan } from '../schemas/match.ts';
 import { OpeningHandCapture } from './opening-hand.ts';
 import { type Decklist, type LibraryView, OwnLibraryTracker } from './own-library.ts';
 import type { PublicGameMessage } from './protocol.ts';
@@ -140,6 +140,8 @@ const MATCH_DETAILS: ReadonlySet<PublicGameMessage['kind']> = new Set([
   'own-decklist',
   'match-players',
   'match-setup',
+  'match-identity',
+  'seat-names',
 ]);
 /** Game messages held at most until the first full state (then they go on without a draft). */
 const MAX_HELD = 500;
@@ -362,6 +364,19 @@ export class EndstepMatchTracker {
     return true;
   }
 
+  /** The viewer's seat, once known (null before, and while spectating). */
+  get viewerSeat(): string | null {
+    return this.spectating ? null : this.viewer;
+  }
+
+  /**
+   * Device-only facts the adapter learnt about the match in progress (ADR-0063): the keyed
+   * fingerprint of the opponent, the player's own rating. Never while spectating.
+   */
+  addDeviceFacts(facts: Partial<Pick<Match, 'opponentKey' | 'rating'>>): void {
+    if (!this.spectating) this.session.observe({ type: 'device-facts', facts });
+  }
+
   /** The viewer's seat as the page shows it; the stream's own word (`viewer` messages) wins. */
   setViewerSeat(seat: string): void {
     if (!this.seatFromStream) this.seatAt(seat);
@@ -452,6 +467,10 @@ export class EndstepMatchTracker {
         return;
       case 'match-players':
         this.session.observe({ type: 'players', vsBot: message.vsBot });
+        return;
+      case 'match-identity':
+        // Only the id reaches the match; who plays it stays with the adapter (ADR-0063).
+        if (message.id) this.session.observe({ type: 'device-facts', facts: { endstepMatchId: message.id } });
         return;
       case 'match-setup':
         // The client's score, when it comes, says the same and wins (game-started's own count).

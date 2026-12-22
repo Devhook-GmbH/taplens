@@ -116,4 +116,60 @@ describe('wireAccount (background composition of the optional account)', () => {
     expect(await accountSession.getValue()).toBeNull();
     vi.unstubAllGlobals();
   });
+
+  it('never pushes the device-only fields, and keeps them when the match comes back (ADR-0063)', async () => {
+    const db = new TapLensDatabase(`test-${crypto.randomUUID()}`);
+    const matches = new DexieMatchRepository(db);
+    const local: Match = {
+      ...match,
+      endstepMatchId: '11111111-2222-4333-8444-555555555555',
+      opponentKey: 'AbCdEfGhIjKlMnOpQrStUv',
+      rating: { rating: 1500 },
+    };
+    await matches.save(local);
+    const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input));
+      if (init?.method === 'POST') return new Response(null, { status: 201 });
+      if (url.pathname.endsWith('synced_matches'))
+        return rows([
+          {
+            id: match.id,
+            payload: { ...match, note: 'from another device' },
+            deleted: false,
+            updated_at: '2026-12-14T10:00:02Z',
+          },
+        ]);
+      return rows([]);
+    });
+    vi.stubGlobal('fetch', fetch);
+    wireAccount({
+      supabaseUrl: 'https://db.example.test',
+      publishableKey: 'sb_publishable_test',
+      matches,
+      decks: new DexieDeckRepository(db),
+      guides: new DexieGuideRepository(db),
+      hasConsent: async () => true,
+      syncDelayMs: 0,
+    });
+    await accountSession.setValue({
+      accessToken: 'a',
+      refreshToken: 'r',
+      expiresAt: 4_000_000_000,
+      userId: USER,
+      email: 'player@example.test',
+    });
+    await call('account:sync');
+    const bodies = fetch.mock.calls
+      .filter(([, init]) => init?.method === 'POST')
+      .map(([, init]) => String(init?.body));
+    expect(bodies.length).toBeGreaterThan(0);
+    for (const body of bodies) expect(body).not.toMatch(/endstepMatchId|opponentKey|AbCdEf|1111111|"rating"/);
+    // Back from the sync: the other device's note, this device's own fields kept.
+    expect(await matches.get(match.id)).toMatchObject({
+      note: 'from another device',
+      opponentKey: 'AbCdEfGhIjKlMnOpQrStUv',
+      endstepMatchId: '11111111-2222-4333-8444-555555555555',
+    });
+    vi.unstubAllGlobals();
+  });
 });

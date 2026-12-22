@@ -5,6 +5,7 @@ import {
   archetypeFormat,
   CardEntrySchema,
   catalogueArchetypes,
+  collapseTwin,
   createBackup,
   currentList,
   type FormatName,
@@ -66,6 +67,8 @@ import { CatalogueSync, loadBundledCatalogue } from '../lib/metagame/catalogue-s
 import { releaseCustomArchetype } from '../lib/metagame/custom-archetype-service';
 import { EndstepMetagameSync } from '../lib/metagame/endstep-metagame-sync';
 import { isFirefox } from '../lib/platform';
+import { createOpponentKeys } from '../lib/privacy/opponent-key';
+import { opponentKeyItem } from '../lib/privacy/opponent-key-storage';
 import {
   activeDeckId,
   customArchetypes,
@@ -234,8 +237,11 @@ export default defineBackground({
         }
         // A note the player wrote meanwhile survives a later save of the same match (reconnect replay).
         const note = (await matches.get(data.id))?.note;
-        await matches.save(note && !enriched.match.note ? { ...enriched.match, note } : enriched.match);
-        changed('matches', [data.id]);
+        const withNote = note && !enriched.match.note ? { ...enriched.match, note } : enriched.match;
+        // Another record of the same client match (another tab): one record, the fuller (ADR-0063).
+        const stored = collapseTwin(withNote.endstepMatchId ? await matches.list() : [], withNote);
+        await matches.save(stored);
+        changed('matches', [stored.id]);
         // Saved with its sideboarding: the live stand-in (ADR-0037) is no longer needed.
         await forgetLiveSwap(data.id, liveSwaps).catch(() => undefined);
       } catch (error) {
@@ -273,6 +279,14 @@ export default defineBackground({
         : drafts.release(sender.tab.id, data),
     );
     browser.tabs.onRemoved.addListener((tabId) => void drafts.orphanTab(tabId).catch(() => undefined));
+
+    // Opponents' keyed fingerprints (ADR-0063): the device key never leaves this worker.
+    const opponentKeys = createOpponentKeys({
+      load: () => opponentKeyItem.getValue(),
+      save: (key) => opponentKeyItem.setValue(key),
+      crypto,
+    });
+    onMessage('opponent:key', ({ data }) => opponentKeys.keyFor(data).catch(() => null));
 
     // Which of the player's own cards are lands, learnt in play (ADR-0062): one write at a time.
     const readLandTypes = async () => parseLandTypes(await landTypesItem.getValue().catch(() => ({})));

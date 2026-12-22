@@ -229,7 +229,15 @@ describe('projectFrame (strict allow-list before the bridge)', () => {
         ],
         [card(8, 'Lightning Bolt', '0')],
       );
-      expect(out.filter((m) => m.kind !== 'own-cards')).toEqual([
+      // Each seat's in-game name (ADR-0063): device only, to tell the opponent among the participants.
+      expect(out.find((m) => m.kind === 'seat-names')).toEqual({
+        kind: 'seat-names',
+        names: [
+          { seat: '0', name: 'Me' },
+          { seat: '1', name: 'Opponent' },
+        ],
+      });
+      expect(out.filter((m) => m.kind !== 'own-cards' && m.kind !== 'seat-names')).toEqual([
         {
           kind: 'board',
           seat: '0',
@@ -256,7 +264,11 @@ describe('projectFrame (strict allow-list before the bridge)', () => {
           ],
         },
       ]);
-      expect(JSON.stringify(out)).not.toMatch(/secret|Opponent|Me"|Hidden/);
+      // In-game names appear only in the seat-names message (ADR-0063); hidden cards never do.
+      expect(JSON.stringify(out.filter((m) => m.kind !== 'seat-names'))).not.toMatch(
+        /secret|Opponent|Me"|Hidden/,
+      );
+      expect(JSON.stringify(out)).not.toMatch(/secret|Hidden/);
     });
 
     it('never projects a hand that is hidden, partial or malformed', () => {

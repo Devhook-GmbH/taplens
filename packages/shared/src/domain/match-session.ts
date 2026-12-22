@@ -69,6 +69,14 @@ export type MatchObservation =
   | { readonly type: 'best-of'; readonly games: number }
   /** Ranked or casual, from the client's match details (ADR-0062). */
   | { readonly type: 'ranked'; readonly ranked: boolean }
+  /**
+   * Device-only facts of the match (ADR-0063): the client's id of it, the keyed fingerprint of the
+   * opponent, the player's own rating at its start. Said before or during the match.
+   */
+  | {
+      readonly type: 'device-facts';
+      readonly facts: Partial<Pick<Match, 'endstepMatchId' | 'opponentKey' | 'rating'>>;
+    }
   /** The player left the match screen (navigation, concession, closed tab). */
   | { readonly type: 'left' };
 
@@ -183,6 +191,8 @@ export class MatchSession {
   private pendingBestOf: number | null = null;
   /** Ranked or casual, said before the match object exists. */
   private pendingRanked: boolean | null = null;
+  /** Device-only facts said before the match object exists (ADR-0063). */
+  private pendingFacts: Partial<Pick<Match, 'endstepMatchId' | 'opponentKey' | 'rating'>> = {};
   /** Sideboard plans for games not started yet, by game number. */
   private pendingPlans = new Map<number, SideboardPlan>();
   /** Client score minus the games seen decided here, when they last agreed (null: no score yet). */
@@ -282,6 +292,10 @@ export class MatchSession {
         if (this.match) this.match.ranked = observation.ranked;
         else this.pendingRanked = observation.ranked;
         return null;
+      case 'device-facts':
+        if (this.match) Object.assign(this.match, observation.facts);
+        else this.pendingFacts = { ...this.pendingFacts, ...observation.facts };
+        return null;
       case 'left':
         return this.leave();
     }
@@ -314,6 +328,8 @@ export class MatchSession {
       if (vsBot !== null) this.recordPlayers(vsBot);
       if (this.pendingRanked !== null) this.match.ranked = this.pendingRanked;
       this.pendingRanked = null;
+      Object.assign(this.match, this.pendingFacts);
+      this.pendingFacts = {};
     }
     const games = this.match.games;
     const last = games.at(-1);
@@ -482,6 +498,7 @@ export class MatchSession {
       this.pendingVsBot = null; // said for a match that never started here (ADR-0060, ADR-0061)
       this.pendingBestOf = null;
       this.pendingRanked = null;
+      this.pendingFacts = {};
       return null;
     }
     return this.tally().decided > 0 ? this.finish() : this.discard();
@@ -520,6 +537,7 @@ export class MatchSession {
     this.pendingVsBot = null;
     this.pendingBestOf = null;
     this.pendingRanked = null;
+    this.pendingFacts = {};
     this.pendingPlans = new Map();
   }
 }

@@ -63,6 +63,8 @@ interface ProtocolMap {
   'match:draft-take'(): DraftHandle | null;
   'match:draft-claim'(key: string): boolean;
   'match:draft-release'(key: string): void;
+  /** The keyed fingerprint of an opponent's username (ADR-0063); null for no usable name or a bot. */
+  'opponent:key'(name: string): string | null;
   /** Which of the player's own cards are lands, learnt in play (ADR-0062): read, and add to. */
   'cards:land-types'(): Record<string, boolean>;
   'cards:learn-lands'(learnt: unknown): void;

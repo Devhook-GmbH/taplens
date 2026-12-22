@@ -7,7 +7,7 @@
  *
  * Trademark note: "Endstep" may appear only in compatibility statements, never in product naming.
  */
-export const CONTRACT_VERSION = '2026.12.22.3';
+export const CONTRACT_VERSION = '2026.12.22.4';
 
 export const ENDSTEP_ORIGIN = 'https://endstep.cc';
 
@@ -167,6 +167,8 @@ export const PROTOCOL_CONTRACT = {
    * frames were anonymised): a live session must confirm it.
    */
   viewerSeatKey: 'viewerSeat',
+  /** Each player's in-game name in a full state (ADR-0063): to tell the opponent among the participants. */
+  playerNameKey: 'name',
   viewerRoleKeys: ['viewerRole', 'role'],
   spectatorRoles: ['spectator', 'spectating', 'observer'],
   spectatorScopeKeys: ['room', 'match', 'game', 'table'],
@@ -180,8 +182,8 @@ export const PROTOCOL_CONTRACT = {
  *  - match details: `formatKeys` (the format), `ownDeckKey` (the viewer's own registered main deck,
  *    one card name per copy) and, of `participantsKey`, only the boolean `botFlagKey` of each entry
  *    (a practice match against a bot, ADR-0060), `gamesPerMatchKey` (ADR-0061) and the boolean
- *    `rankedKey` (ADR-0062). Never usernames,
- *    ratings, ids or the server's state
+ *    `rankedKey` (ADR-0062); since ADR-0063 also the match id and the participants' usernames, device
+ *    only (the opponent's kept as a keyed fingerprint). Never ratings here, nor the server's state
  *    fingerprint (it covers the opponent's hidden hand);
  *  - one saved deck of the viewer: id, title, format, folder, card names and copies
  *    (deck-library-projection.ts).
@@ -218,6 +220,14 @@ export const API_CONTRACT = {
   gamesPerMatchKey: 'gamesPerMatch',
   /** Ranked or casual, as a boolean only (ADR-0062): never the ratings that come with it. */
   rankedKey: 'ranked',
+  /**
+   * The match's own id and each participant's username (ADR-0063): device only. Usernames go to the
+   * isolated script and the background, which keeps only a keyed fingerprint of the opponent's.
+   */
+  matchIdKey: 'id',
+  usernameKey: 'username',
+  /** The client's bots ("Forge AI", "Bot (…)"): never an opponent to fingerprint (ADR-0063). */
+  botName: /^(?:forge ai|bot \(.+\))$/i,
 } as const;
 
 /**

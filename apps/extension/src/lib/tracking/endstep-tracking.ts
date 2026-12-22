@@ -181,6 +181,8 @@ export interface EndstepTrackingDeps {
   readonly learnLands?: (learnt: ReadonlyArray<readonly [string, boolean]>) => Promise<unknown>;
   /** The local memory of the player's land types, read once when the page starts (ADR-0062). */
   readonly landTypes?: () => Promise<LandTypes>;
+  /** The keyed fingerprint of the opponent's username, from the background (ADR-0063). */
+  readonly opponentKey?: (name: string) => Promise<string | null>;
 }
 
 export interface EndstepTracking {
@@ -410,7 +412,10 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
       newId: deps.newId ?? (() => crypto.randomUUID()),
     },
     (event) => {
-      const playedHere = acted || !tapReportsActions;
+      // With the client's match id, another tab's copy collapses into one record in the background
+      // (ADR-0063): a match ended before this tab acted is saved too.
+      const knownId = event.type === 'match-completed' && Boolean(event.match.endstepMatchId);
+      const playedHere = acted || !tapReportsActions || knownId;
       acted = false; // the next match must be played here too
       dropDraft(); // saved below, or nothing to keep
       // Second lock: a spectated match never reaches storage, whatever the session emitted.
@@ -485,6 +490,9 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
           if (!spectating()) acted = true;
           continue;
         }
+        if (message.kind === 'match-identity') participants = message.participants;
+        else if (message.kind === 'seat-names')
+          for (const { seat, name } of message.names) seatNames.set(seat, name);
         const open = tracker.sideboardingOpen;
         const game = tracker.sideboardingFor ?? undefined;
         tracker.handle(message);
@@ -501,6 +509,7 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
       if (current?.swaps) step('recorded', current.swaps.game);
       publish();
       scheduleDraft();
+      identifyOpponent();
       const learnt = tracker.takeLearntLands();
       if (learnt.length > 0) {
         lands.set(mergeLandTypes(lands.store.current, learnt));
@@ -557,6 +566,43 @@ export const createEndstepTracking = (deps: EndstepTrackingDeps): EndstepTrackin
       library.set({ status: 'unavailable', reason: 'waiting' });
     },
   });
+
+  /*
+   * Who plays (ADR-0063): the participants' usernames and each seat's in-game name, in memory only
+   * and only until the opponent's keyed fingerprint is known; the names never reach the tracker, the
+   * session, a draft or storage. The opponent = the participant whose name the opponent's seat shows
+   * (an in-game name may add to the account's: "Name LPO"), else the one who is not the viewer; without
+   * match details, the in-game name. A bot has no fingerprint.
+   */
+  let participants: ReadonlyArray<{ readonly name: string; readonly bot: boolean }> = [];
+  const seatNames = new Map<string, string>();
+  let identified: string | null = null;
+  const same = (account: string, inGame: string) => {
+    const [a, g] = [account.trim().toLowerCase(), inGame.trim().toLowerCase()];
+    return g === a || g.startsWith(`${a} `);
+  };
+  const identifyOpponent = () => {
+    const matchId = tracker.game?.matchId ?? null;
+    const viewer = tracker.viewerSeat;
+    if (!deps.opponentKey || !matchId || identified === matchId || viewer === null) return;
+    const others = [...seatNames].filter(([s]) => s !== viewer);
+    const mine = seatNames.get(viewer);
+    if (others.length !== 1) return;
+    const [, inGame] = others[0] as [string, string];
+    const named = participants.find((p) => same(p.name, inGame));
+    const rest = mine ? participants.filter((p) => !same(p.name, mine)) : [];
+    const opponent = named ?? (rest.length === 1 ? rest[0] : undefined);
+    identified = matchId;
+    if (opponent?.bot) return;
+    const name = opponent?.name ?? inGame;
+    deps
+      .opponentKey(name)
+      .then((key) => {
+        if (key && !disabled && tracker.game?.matchId === matchId)
+          tracker.addDeviceFacts({ opponentKey: key });
+      })
+      .catch(() => undefined);
+  };
 
   /*
    * The match in progress outlives this page (ADR-0060). Written (at most every DRAFT_EVERY_MS, only

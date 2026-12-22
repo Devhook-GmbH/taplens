@@ -41,6 +41,8 @@ const CardId = z.int().check(z.minimum(0), z.maximum(1_000_000));
 /** An opening hand size or a mulligan count (protocol.ts MAX_HAND). */
 const HandCount = z.int().check(z.minimum(0), z.maximum(20));
 const CardName = z.string().check(z.trim(), z.minLength(1), z.maxLength(200));
+/** A username or in-game name (ADR-0063, device only). */
+const Username = z.string().check(z.trim(), z.minLength(1), z.maxLength(64));
 
 export const PublicGameMessageSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('game-started'), firstSeat: Seat }),
@@ -68,6 +70,15 @@ export const PublicGameMessageSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('game-outcome'), winnerSeat: z.nullable(Seat) }),
   z.strictObject({ kind: z.literal('spectator'), reason: z.enum(['seat', 'flag', 'hidden-hands']) }),
   z.strictObject({ kind: z.literal('viewer'), seat: Seat }),
+  z.strictObject({
+    kind: z.literal('match-identity'),
+    id: z.optional(z.string().check(z.regex(/^[0-9a-f-]{36}$/))),
+    participants: z.array(z.strictObject({ name: Username, bot: z.boolean() })).check(z.maxLength(8)),
+  }),
+  z.strictObject({
+    kind: z.literal('seat-names'),
+    names: z.array(z.strictObject({ seat: Seat, name: Username })).check(z.minLength(1), z.maxLength(8)),
+  }),
   z.strictObject({ kind: z.literal('match-ended'), reason: z.enum(['over', 'gone']) }),
   z.strictObject({ kind: z.literal('match-format'), format: z.enum(FORMATS) }),
   z.strictObject({ kind: z.literal('match-players'), vsBot: z.boolean() }),

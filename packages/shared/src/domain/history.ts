@@ -9,6 +9,7 @@ import {
   customNameKey,
   MAX_CUSTOM_ARCHETYPES,
 } from './custom-archetypes.ts';
+import { forBackup } from './device-only.ts';
 
 /** Filters of the match history (all optional; `deckId: ''` = matches without a deck). */
 export interface HistoryFilter {
@@ -136,7 +137,8 @@ export const createBackup = (
   app: BACKUP_APP,
   version: BACKUP_VERSION,
   exportedAt: now.toISOString(),
-  matches,
+  // The opponent's fingerprint stays on this device (ADR-0063).
+  matches: matches.map(forBackup),
   decks,
   guides: extras.guides ?? [],
   customArchetypes: extras.customArchetypes ?? [],

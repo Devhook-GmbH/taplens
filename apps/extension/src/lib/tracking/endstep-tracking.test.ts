@@ -1486,3 +1486,104 @@ describe('land types learnt in play (ADR-0062)', () => {
     tracking.dispose();
   });
 });
+
+describe('who plays: the opponent as a keyed fingerprint only (ADR-0063)', () => {
+  const ID = '11111111-2222-4333-8444-555555555555';
+  const send = (...messages: Record<string, unknown>[]) =>
+    fromTap({ source: BRIDGE_SOURCE, version: 1, kind: 'messages', messages });
+  const start = (extra: Partial<EndstepTrackingDeps> = {}) => {
+    const app = document.createElement('div');
+    document.body.append(app);
+    app.insertAdjacentHTML('beforeend', GAME_HTML);
+    const detector = new MatchDetector(document, undefined, { schedule: (cb) => queueMicrotask(cb) });
+    const saved: Match[] = [];
+    const drafts: unknown[] = [];
+    const opponentKey = vi.fn(async (name: string) =>
+      name === 'Malpelo96' ? 'AbCdEfGhIjKlMnOpQrStUv' : 'ZzZzZzZzZzZzZzZzZzZzZz',
+    );
+    const tracking = createEndstepTracking({
+      win: window,
+      detector,
+      saveMatch: async (m) => {
+        saved.push(m);
+      },
+      saveDraft: async (d) => {
+        drafts.push(structuredClone(d));
+      },
+      report: vi.fn(),
+      opponentKey,
+      ...extra,
+    });
+    detector.start();
+    return { saved, drafts, opponentKey, tracking };
+  };
+  const play = () => {
+    send({ kind: 'match-setup', gamesPerMatch: 1 });
+    send({ kind: 'game-started', firstSeat: '0' });
+    send({
+      kind: 'seat-names',
+      names: [
+        { seat: '0', name: 'Viewer' },
+        { seat: '1', name: 'Malpelo96 LPO' },
+      ],
+    });
+  };
+
+  it('keys the opponent’s account (its in-game name may add to it), and saves the key and the match id', async () => {
+    vi.useFakeTimers();
+    const { saved, drafts, opponentKey, tracking } = start();
+    tapReady();
+    acted();
+    send({
+      kind: 'match-identity',
+      id: ID,
+      participants: [
+        { name: 'Viewer', bot: false },
+        { name: 'Malpelo96', bot: false },
+      ],
+    });
+    play();
+    await vi.advanceTimersByTimeAsync(DRAFT_EVERY_MS);
+    expect(opponentKey).toHaveBeenCalledExactlyOnceWith('Malpelo96');
+    send({ kind: 'game-outcome', winnerSeat: '0' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(saved[0]).toMatchObject({ endstepMatchId: ID, opponentKey: 'AbCdEfGhIjKlMnOpQrStUv' });
+    // The names never reach the match, nor any draft of it.
+    expect(JSON.stringify([saved, drafts])).not.toMatch(/Malpelo|Viewer/);
+    expect(drafts.length).toBeGreaterThan(0);
+    tracking.dispose();
+    vi.useRealTimers();
+  });
+
+  it('a bot has no fingerprint; without match details, the in-game name is keyed', async () => {
+    const bot = start();
+    send({
+      kind: 'match-identity',
+      participants: [
+        { name: 'Viewer', bot: false },
+        { name: 'Malpelo96', bot: true },
+      ],
+    });
+    play();
+    await flush();
+    expect(bot.opponentKey).not.toHaveBeenCalled();
+    bot.tracking.dispose();
+    document.body.innerHTML = '';
+    const bare = start();
+    play();
+    await flush();
+    expect(bare.opponentKey).toHaveBeenCalledExactlyOnceWith('Malpelo96 LPO');
+    bare.tracking.dispose();
+  });
+
+  it('saves a match ended before this tab acted when the client’s id is known (the background keeps one)', async () => {
+    const { saved, tracking } = start();
+    tapReady(); // no action from this tab
+    send({ kind: 'match-identity', id: ID, participants: [] });
+    play();
+    send({ kind: 'game-outcome', winnerSeat: '1' });
+    await flush();
+    expect(saved).toHaveLength(1);
+    tracking.dispose();
+  });
+});

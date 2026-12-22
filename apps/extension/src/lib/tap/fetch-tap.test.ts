@@ -59,10 +59,12 @@ describe('installFetchTap (MAIN world, passive)', () => {
             { name: 'Mountain', count: 1 },
           ],
         },
+        { kind: 'match-identity', participants: [{ name: 'opponent-name', bot: false }] },
         { kind: 'match-players', vsBot: false },
       ],
     });
-    expect(JSON.stringify(posted)).not.toMatch(/opponent-name|hidden-hand|secret/);
+    // The participants' usernames cross to the isolated script (ADR-0063); never anything else.
+    expect(JSON.stringify(posted)).not.toMatch(/hidden-hand|secret/);
   });
 
   it('posts one of the viewer’s saved decks as a deck-library message', async () => {

@@ -200,7 +200,7 @@ describe('projectMatchDetails (match details response, allow-list)', () => {
     myDeck: ['Swords to Plowshares', 'Swords to Plowshares', 'Plains', 'Swords to Plowshares'],
   };
 
-  it('keeps only the format, the viewer’s own main deck as copies and whether a bot plays', () => {
+  it('keeps the format, the own main deck, the setup, and who plays (device only, ADR-0063)', () => {
     const projected = projectMatchDetails(details);
     expect(projected).toEqual([
       { kind: 'match-format', format: 'premodern' },
@@ -212,11 +212,20 @@ describe('projectMatchDetails (match details response, allow-list)', () => {
         ],
       },
       { kind: 'match-setup', gamesPerMatch: 3, ranked: true },
+      {
+        kind: 'match-identity',
+        id: '00000000-0000-4000-8000-000000000001',
+        participants: [
+          { name: 'me', bot: false },
+          { name: 'them', bot: false },
+        ],
+      },
       { kind: 'match-players', vsBot: false },
     ]);
     const text = JSON.stringify(projected);
-    for (const secret of ['them', 'u1', 'lobby-1', 'covers-the-opponent', '00000000'])
-      expect(text).not.toContain(secret);
+    // Usernames and the match id now cross to the isolated script (ADR-0063); never user ids, the
+    // lobby or the state fingerprint.
+    for (const secret of ['u1', 'u2', 'lobby-1', 'covers-the-opponent']) expect(text).not.toContain(secret);
     expect(BridgeEnvelopeSchema.safeParse(envelope(projected)).success).toBe(true);
   });
 
@@ -230,14 +239,15 @@ describe('projectMatchDetails (match details response, allow-list)', () => {
     });
     expect(vsBot.at(-1)).toEqual({ kind: 'match-players', vsBot: true });
     const text = JSON.stringify(vsBot);
-    for (const secret of ['viewer-name', 'Forge', 'bot-7', 'user-1']) expect(text).not.toContain(secret);
+    for (const secret of ['bot-7', 'user-1']) expect(text).not.toContain(secret);
     expect(BridgeEnvelopeSchema.safeParse(envelope(vsBot)).success).toBe(true);
     // Only a real `true` is a bot; a truthy string, a missing flag or a non-object is not.
     expect(projectMatchDetails({ participants: [{ isBot: 'true' }, { isBot: 1 }, null, 'bot'] })).toEqual([
+      { kind: 'match-identity', participants: [] },
       { kind: 'match-players', vsBot: false },
     ]);
     // No usable participant list: nothing said either way.
-    expect(projectMatchDetails({ participants: [] })).toEqual([]);
+    expect(projectMatchDetails({ participants: [] })).toEqual([{ kind: 'match-identity', participants: [] }]);
     expect(projectMatchDetails({ participants: Array(9).fill({ isBot: true }) })).toEqual([]);
     expect(projectMatchDetails({ participants: { isBot: true } })).toEqual([]);
   });
@@ -314,5 +324,37 @@ describe('projectDeckLibrary on the client’s single-deck response', () => {
       ],
       sideboard: [{ name: 'Prismatic Strands', count: 2 }],
     });
+  });
+});
+
+describe('who plays: device only, bounded (ADR-0063)', () => {
+  it('reads the match id and usernames only; a bad id or name is left out', () => {
+    expect(
+      projectMatchDetails({
+        id: 'not-a-uuid',
+        participants: [
+          { username: '  Ann  ', userId: 'u1', email: 'a@x' },
+          { username: 'x'.repeat(65) },
+          { username: 3 },
+        ],
+      }),
+    ).toEqual([
+      { kind: 'match-identity', participants: [{ name: 'Ann', bot: false }] },
+      { kind: 'match-players', vsBot: false },
+    ]);
+  });
+
+  it('crosses the bridge as names and bot flags only, eight at most', () => {
+    const ok = (m: unknown) => BridgeEnvelopeSchema.safeParse(envelope([m as never])).success;
+    expect(ok({ kind: 'match-identity', participants: [{ name: 'Ann', bot: false }] })).toBe(true);
+    expect(ok({ kind: 'match-identity', participants: [{ name: 'Ann', bot: false, userId: 'u1' }] })).toBe(
+      false,
+    );
+    expect(ok({ kind: 'match-identity', id: 'x', participants: [] })).toBe(false);
+    expect(ok({ kind: 'match-identity', participants: Array(9).fill({ name: 'A', bot: false }) })).toBe(
+      false,
+    );
+    expect(ok({ kind: 'seat-names', names: [{ seat: '0', name: 'x'.repeat(65) }] })).toBe(false);
+    expect(ok({ kind: 'seat-names', names: [{ seat: '0', name: 'Ann', rating: 1500 }] })).toBe(false);
   });
 });
