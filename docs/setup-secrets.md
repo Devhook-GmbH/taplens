@@ -85,6 +85,7 @@ Tutte a livello di **repository**.
 | ------------------------------ | ------------------------------------------------------ | ------------------------ |
 | `PUBLIC_SITE_URL`              | `https://taplens.it`                                   | https, senza `/` finale  |
 | `PUBLIC_CHROME_WEB_STORE_URL`  | `https://chromewebstore.google.com/detail/<slug>/<id>` | link dei CTA             |
+| `PUBLIC_FIREFOX_ADD_ONS_URL`   | `https://addons.mozilla.org/addon/<slug>/`             | CTA da Firefox           |
 | `PUBLIC_COMPANY_LEGAL_NAME`    | `Devhook S.r.l.`                                       | footer, privacy, JSON-LD |
 | `PUBLIC_COMPANY_VAT_ID`        | `IT` + 11 cifre                                        | validato da regex        |
 | `PUBLIC_COMPANY_ADDRESS`       | `Via …, CAP Città (PR), Italia`                        | sede legale              |

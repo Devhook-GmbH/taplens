@@ -1,6 +1,7 @@
 interface ImportMetaEnv {
   readonly PUBLIC_SITE_URL: string;
   readonly PUBLIC_CHROME_WEB_STORE_URL: string;
+  readonly PUBLIC_FIREFOX_ADD_ONS_URL: string;
   readonly PUBLIC_COMPANY_LEGAL_NAME: string;
   readonly PUBLIC_COMPANY_VAT_ID: string;
   readonly PUBLIC_COMPANY_ADDRESS: string;

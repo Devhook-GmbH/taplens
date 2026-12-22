@@ -11,6 +11,7 @@ import { homeJsonLd, serializeJsonLd } from './structured-data';
 const env: WebEnv = {
   PUBLIC_SITE_URL: 'https://example.test',
   PUBLIC_CHROME_WEB_STORE_URL: 'https://chromewebstore.google.com/detail/x',
+  PUBLIC_FIREFOX_ADD_ONS_URL: 'https://addons.mozilla.org/addon/x',
   PUBLIC_COMPANY_LEGAL_NAME: 'Example S.r.l.',
   PUBLIC_COMPANY_VAT_ID: 'IT00000000000',
   PUBLIC_COMPANY_ADDRESS: 'Via Esempio 1',

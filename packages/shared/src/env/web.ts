@@ -15,6 +15,8 @@ import {
 export const WebEnvSchema = z.object({
   PUBLIC_SITE_URL: secureUrl,
   PUBLIC_CHROME_WEB_STORE_URL: secureUrl,
+  /** Firefox Add-ons (AMO) listing: the store CTAs send Firefox visitors here (apps/web/src/lib/campaign.ts). */
+  PUBLIC_FIREFOX_ADD_ONS_URL: secureUrl,
   PUBLIC_COMPANY_LEGAL_NAME: nonEmpty,
   PUBLIC_COMPANY_VAT_ID: italianVatId,
   PUBLIC_COMPANY_ADDRESS: nonEmpty,

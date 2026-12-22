@@ -202,9 +202,9 @@ exports[`validation contract fingerprint (zod → zod/mini parity) > SideboardTe
 
 exports[`validation contract fingerprint (zod → zod/mini parity) > WebEnvSchema 1`] = `
 {
-  "cases": 490,
-  "ok": 127,
-  "sha256": "a8471c2fca49213906767d599f72981f3c140411df7bef6666ab6de6b6d1997a",
+  "cases": 525,
+  "ok": 130,
+  "sha256": "33cc176aea38e34c8247bce8e735d8d7d53d9e6337fd8eb5f72c76160af168cf",
 }
 `;
 
@@ -258,9 +258,9 @@ exports[`validation contract fingerprint (zod → zod/mini parity) > parseEnv.re
 
 exports[`validation contract fingerprint (zod → zod/mini parity) > parseEnv.web 1`] = `
 {
-  "cases": 490,
-  "ok": 490,
-  "sha256": "d8bc63fc1c42a022efad9e213ce9de1e84174b4ad9436673f09778265cead578",
+  "cases": 525,
+  "ok": 525,
+  "sha256": "fa4ddfa9ed4142da8c370cee32e911e9fff5f03f30fef0ff4adb6ba51ea702ec",
 }
 `;
 
