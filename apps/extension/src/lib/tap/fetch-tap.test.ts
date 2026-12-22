@@ -39,7 +39,7 @@ describe('installFetchTap (MAIN world, passive)', () => {
     expect(await response.json()).toEqual(details); // the page still reads the body
   });
 
-  it('posts only the format and the viewer’s own registered deck from the match details', async () => {
+  it('posts only the format, the viewer’s own registered deck and whether a bot plays (ADR-0060)', async () => {
     const { win, posted } = setup();
     await win.fetch(MATCH);
     await settle();
@@ -59,6 +59,7 @@ describe('installFetchTap (MAIN world, passive)', () => {
             { name: 'Mountain', count: 1 },
           ],
         },
+        { kind: 'match-players', vsBot: false },
       ],
     });
     expect(JSON.stringify(posted)).not.toMatch(/opponent-name|hidden-hand|secret/);

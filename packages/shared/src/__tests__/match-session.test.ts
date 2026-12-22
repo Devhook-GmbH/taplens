@@ -126,4 +126,48 @@ describe('MatchSession (match lifecycle, DOM-agnostic)', () => {
     ]);
     expect(s.current?.games.map((g) => g.result ?? null)).toEqual([null, 'win']);
   });
+
+  it('flags a practice match against a bot, said before or during the match (ADR-0060)', () => {
+    const before = session(1);
+    const saved = play(before, [
+      { type: 'players', vsBot: true },
+      { type: 'game-started', onThePlay: true },
+      { type: 'game-ended', result: 'win' },
+    ]).at(-1);
+    expect(saved).toMatchObject({ type: 'match-completed', match: { vsBot: true } });
+    if (saved?.type === 'match-completed') expect(MatchSchema.parse(saved.match)).toEqual(saved.match);
+
+    const during = session(1);
+    play(during, [
+      { type: 'game-started', onThePlay: true },
+      { type: 'players', vsBot: true },
+    ]);
+    expect(during.current?.vsBot).toBe(true);
+    // Corrected by a later answer (the client's details read again): no flag left behind.
+    during.observe({ type: 'players', vsBot: false });
+    expect(during.current).not.toHaveProperty('vsBot');
+  });
+
+  it('never carries a bot flag over to the next match', () => {
+    const s = session(1);
+    play(s, [
+      { type: 'players', vsBot: true },
+      { type: 'game-started', onThePlay: true },
+      { type: 'game-ended', result: 'loss' },
+    ]);
+    const next = play(s, [
+      { type: 'game-started', onThePlay: false },
+      { type: 'game-ended', result: 'win' },
+    ]).at(-1);
+    expect(next).toMatchObject({ type: 'match-completed' });
+    expect(next?.type === 'match-completed' && (next.match.vsBot ?? false)).toBe(false);
+    // A flag said for a match that never started is dropped with it when the viewer leaves.
+    play(s, [{ type: 'players', vsBot: true }, { type: 'left' }]);
+    const human = play(s, [
+      { type: 'game-started', onThePlay: true },
+      { type: 'game-ended', result: 'win' },
+    ]).at(-1);
+    expect(human).toMatchObject({ type: 'match-completed' });
+    expect(human?.type === 'match-completed' && (human.match.vsBot ?? false)).toBe(false);
+  });
 });

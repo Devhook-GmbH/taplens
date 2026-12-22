@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { playDrawSplit, summarizePerformance } from '../domain/stats.ts';
+import { countsInStats, playDrawSplit, summarizePerformance } from '../domain/stats.ts';
 import type { Match } from '../schemas/match.ts';
 
 const match = (overrides: Partial<Match>): Match => ({
@@ -77,5 +77,12 @@ describe('playDrawSplit', () => {
     expect(split.onThePlay.winRate).toBeNull();
     expect(split.onTheDraw.winRate).toBeNull();
     expect(split.unrecorded).toBe(0);
+  });
+});
+
+describe('countsInStats', () => {
+  it('leaves practice matches against a bot out of the numbers (ADR-0060)', () => {
+    expect(countsInStats(match({}))).toBe(true);
+    expect(countsInStats(match({ vsBot: true }))).toBe(false);
   });
 });

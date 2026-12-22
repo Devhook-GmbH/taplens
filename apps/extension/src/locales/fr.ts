@@ -73,6 +73,7 @@ export const fr: ExtensionMessages = {
     filterResult: 'Résultat',
     all: 'Tous',
     noDeck: 'Sans deck',
+    vsBot: 'Contre un bot · hors statistiques',
     resultWin: 'Victoire',
     resultLoss: 'Défaite',
     resultDraw: 'Égalité',

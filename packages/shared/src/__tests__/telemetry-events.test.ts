@@ -57,4 +57,10 @@ describe('telemetryEventsFor (opt-in, anonymous)', () => {
       sideOut: [],
     });
   });
+
+  it('sends nothing about a practice match against a bot (ADR-0060)', () => {
+    expect(
+      telemetryEventsFor({ ...match, vsBot: true }, { archetypeId: 'pauper-kuldotha-red' }, guide),
+    ).toEqual([]);
+  });
 });

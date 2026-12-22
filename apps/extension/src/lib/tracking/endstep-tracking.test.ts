@@ -64,6 +64,22 @@ describe('endstep.cc tracking (bridge → detector → tracker → local history
     tracking.dispose();
   });
 
+  it('saves a practice match against a bot with its flag, from the client’s match details (ADR-0060)', async () => {
+    const { saved, tracking } = setup();
+    fromTap({
+      source: BRIDGE_SOURCE,
+      version: 1,
+      kind: 'messages',
+      messages: [{ kind: 'match-players', vsBot: true }],
+    });
+    replay();
+    await flush();
+    expect(saved).toHaveLength(1);
+    expect(saved[0]?.vsBot).toBe(true);
+    expect(MatchSchema.parse(saved[0])).toEqual(saved[0]);
+    tracking.dispose();
+  });
+
   it('shows the game in progress to the overlay while it is being played', () => {
     const { tracking } = setup();
     const seen: unknown[] = [];

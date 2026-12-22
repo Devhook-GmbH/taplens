@@ -171,7 +171,7 @@ describe('projectMatchDetails (match details response, allow-list)', () => {
     myDeck: ['Swords to Plowshares', 'Swords to Plowshares', 'Plains', 'Swords to Plowshares'],
   };
 
-  it('keeps only the format and the viewer’s own main deck as copies', () => {
+  it('keeps only the format, the viewer’s own main deck as copies and whether a bot plays', () => {
     const projected = projectMatchDetails(details);
     expect(projected).toEqual([
       { kind: 'match-format', format: 'premodern' },
@@ -182,11 +182,42 @@ describe('projectMatchDetails (match details response, allow-list)', () => {
           { name: 'Plains', count: 1 },
         ],
       },
+      { kind: 'match-players', vsBot: false },
     ]);
     const text = JSON.stringify(projected);
     for (const secret of ['them', 'u1', 'lobby-1', 'covers-the-opponent', '00000000'])
       expect(text).not.toContain(secret);
     expect(BridgeEnvelopeSchema.safeParse(envelope(projected)).success).toBe(true);
+  });
+
+  it('flags a practice match from the participants’ bot flags only (ADR-0060)', () => {
+    const vsBot = projectMatchDetails({
+      ...details,
+      participants: [
+        { username: 'viewer-name', userId: 'user-1', isBot: false },
+        { username: 'Forge AI', userId: 'bot-7', isBot: true },
+      ],
+    });
+    expect(vsBot.at(-1)).toEqual({ kind: 'match-players', vsBot: true });
+    const text = JSON.stringify(vsBot);
+    for (const secret of ['viewer-name', 'Forge', 'bot-7', 'user-1']) expect(text).not.toContain(secret);
+    expect(BridgeEnvelopeSchema.safeParse(envelope(vsBot)).success).toBe(true);
+    // Only a real `true` is a bot; a truthy string, a missing flag or a non-object is not.
+    expect(projectMatchDetails({ participants: [{ isBot: 'true' }, { isBot: 1 }, null, 'bot'] })).toEqual([
+      { kind: 'match-players', vsBot: false },
+    ]);
+    // No usable participant list: nothing said either way.
+    expect(projectMatchDetails({ participants: [] })).toEqual([]);
+    expect(projectMatchDetails({ participants: Array(9).fill({ isBot: true }) })).toEqual([]);
+    expect(projectMatchDetails({ participants: { isBot: true } })).toEqual([]);
+  });
+
+  it('refuses a players message with anything but the bot flag on the bridge', () => {
+    const forged = envelope([{ kind: 'match-players', vsBot: true, username: 'them' } as never]);
+    expect(BridgeEnvelopeSchema.safeParse(forged).success).toBe(false);
+    expect(BridgeEnvelopeSchema.safeParse(envelope([{ kind: 'match-players' } as never])).success).toBe(
+      false,
+    );
   });
 
   it('yields nothing usable from unexpected shapes, and never throws', () => {

@@ -93,6 +93,11 @@ export type PublicGameMessage =
   /** The match format, when the client names it (only our format names, never free text). */
   | { readonly kind: 'match-format'; readonly format: FormatName }
   /**
+   * From the match details (ADR-0060): whether a bot sits at the table (a practice match). Only the
+   * participants' bot flags are read, never who they are.
+   */
+  | { readonly kind: 'match-players'; readonly vsBot: boolean }
+  /**
    * The viewer is watching, not playing: no seat is theirs. `flag` = the client said so;
    * `hidden-hands` = every player's hand arrived as hidden placeholders only.
    */

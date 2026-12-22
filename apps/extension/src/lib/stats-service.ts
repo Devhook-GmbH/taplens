@@ -1,9 +1,10 @@
-import { summarizePerformance } from '@taplens/shared';
+import { countsInStats, summarizePerformance } from '@taplens/shared';
 import type { MatchRepository } from './db/match-repository';
 import type { StatsSummary } from './messaging';
 
 export const computeStatsSummary = async (repository: MatchRepository): Promise<StatsSummary> => {
-  const matches = await repository.list();
+  // Practice matches against a bot stay in the history, never in the numbers (ADR-0060).
+  const matches = (await repository.list()).filter(countsInStats);
   const summary = summarizePerformance(matches);
   return {
     matches: matches.length,

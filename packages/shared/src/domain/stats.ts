@@ -34,6 +34,12 @@ export interface PerformanceSummary {
 
 const UNASSIGNED = 'unassigned';
 
+/**
+ * Whether a match counts in win rates, matchups and trends: a practice match against a bot is kept in
+ * the history but never counted (ADR-0060).
+ */
+export const countsInStats = (match: Pick<Match, 'vsBot'>): boolean => match.vsBot !== true;
+
 export const summarizePerformance = (matches: readonly Match[]): PerformanceSummary => {
   const total = emptyRecord();
   const play = emptyRecord();

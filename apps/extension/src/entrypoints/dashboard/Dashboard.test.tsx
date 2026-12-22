@@ -406,6 +406,24 @@ describe('<Dashboard /> overview and history', () => {
     expect(screen.getAllByText('Show as table')).toHaveLength(3);
   });
 
+  it('lists a practice match against a bot in the history but never counts it (ADR-0060)', async () => {
+    const user = userEvent.setup();
+    const bot = match(3, {
+      result: 'loss',
+      vsBot: true,
+      games: [{ number: 1, onThePlay: false, result: 'loss', opponentCardsSeen: [] }],
+    });
+    setup([match(1), match(2, { result: 'loss', format: 'modern', deckId: undefined as never }), bot]);
+    const tiles = await screen.findAllByRole('definition');
+    // Exactly the numbers of the two real matches (see the test above): the bot loss changes nothing.
+    expect(tiles.map((t) => t.textContent)).toEqual(['2', '50%', '100%', '100%']);
+    expect(screen.getByLabelText('Mono Red: 100% win rate over 1 matches, record 1–0–0')).toBeInTheDocument();
+    await user.click(within(nav()).getByRole('link', { name: 'Matches' }));
+    await screen.findByRole('heading', { name: 'History' });
+    expect(screen.getAllByRole('row')).toHaveLength(4); // header + all three matches
+    expect(screen.getAllByText('Vs a bot · not in stats')).toHaveLength(1);
+  });
+
   it('filters with pills (deck, revision, format, archetype, result), shows chips and resets', async () => {
     const user = userEvent.setup();
     setup([

@@ -7,9 +7,10 @@ import { MAX_OWN_CARDS, type PublicGameMessage } from './protocol.ts';
  * page (MAIN world) BEFORE anything crosses the bridge, so it is dependency-free and builds brand-new
  * objects from primitive fields only:
  *  - the match format, only as one of our format names (normalizeFormatName);
- *  - the viewer's OWN main deck registered for the match, one card name per copy, as name → copies.
- * Participants, usernames, ratings, ids, the lobby and the server's state fingerprint (which covers
- * the opponent's hidden hand) are never read. Never throws; anything unexpected yields nothing.
+ *  - the viewer's OWN main deck registered for the match, one card name per copy, as name → copies;
+ *  - whether any participant is a bot (their `isBot` flags only, ADR-0060).
+ * Usernames, ratings, ids, the lobby and the server's state fingerprint (which covers the opponent's
+ * hidden hand) are never read. Never throws; anything unexpected yields nothing.
  */
 
 const MAX_NAME = 200;
@@ -51,6 +52,14 @@ export const projectMatchDetails = (raw: unknown): PublicGameMessage[] => {
     }
     const mainboard = ownDeck(raw[API_CONTRACT.ownDeckKey]);
     if (mainboard) out.push({ kind: 'own-decklist', mainboard });
+    // Only each participant's bot flag (ADR-0060): a practice match. Said either way, so a later
+    // human match in the same page never inherits an earlier bot flag.
+    const participants = raw[API_CONTRACT.participantsKey];
+    if (Array.isArray(participants) && participants.length > 0 && participants.length <= 8)
+      out.push({
+        kind: 'match-players',
+        vsBot: participants.some((p) => isDict(p) && p[API_CONTRACT.botFlagKey] === true),
+      });
     return out;
   } catch {
     return [];

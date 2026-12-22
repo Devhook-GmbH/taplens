@@ -193,6 +193,7 @@ export const MatchesView = ({
                       >
                         {resultLabel(s, m.result)}
                       </span>
+                      {m.vsBot && <p className="mt-0.5 text-xs whitespace-nowrap text-ink-300">{s.vsBot}</p>}
                     </td>
                     <td className="px-3 py-2 font-mono tabular-nums">
                       {score.won}–{score.lost}

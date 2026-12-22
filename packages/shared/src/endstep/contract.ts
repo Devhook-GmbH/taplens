@@ -7,7 +7,7 @@
  *
  * Trademark note: "Endstep" may appear only in compatibility statements, never in product naming.
  */
-export const CONTRACT_VERSION = '2026.12.20.1';
+export const CONTRACT_VERSION = '2026.12.22.1';
 
 export const ENDSTEP_ORIGIN = 'https://endstep.cc';
 
@@ -160,9 +160,10 @@ export const PROTOCOL_CONTRACT = {
  * The client's own REST API, read-only, same origin only (ADR-0025, ADR-0022). Only GET responses of
  * these paths are read, after the page asked for them (no request of our own), and each goes through
  * a strict allow-list projection in the page before the bridge:
- *  - match details: `formatKeys` (the format) and `ownDeckKey` (the viewer's own registered main deck,
- *    one card name per copy). Never participants, ratings, ids or the server's state fingerprint
- *    (it covers the opponent's hidden hand);
+ *  - match details: `formatKeys` (the format), `ownDeckKey` (the viewer's own registered main deck,
+ *    one card name per copy) and, of `participantsKey`, only the boolean `botFlagKey` of each entry
+ *    (a practice match against a bot, ADR-0060). Never usernames, ratings, ids or the server's state
+ *    fingerprint (it covers the opponent's hidden hand);
  *  - one saved deck of the viewer: id, title, format, folder, card names and copies
  *    (deck-library-projection.ts).
  * Request headers are never read. Of a request body, only one thing, in the page (ADR-0030): the
@@ -192,6 +193,8 @@ export const API_CONTRACT = {
   deckManagementPath: /^\/api\/(?:decks|folders)(?:\/|$)/,
   formatKeys: ['formatId', 'format'],
   ownDeckKey: 'myDeck',
+  participantsKey: 'participants',
+  botFlagKey: 'isBot',
 } as const;
 
 /**

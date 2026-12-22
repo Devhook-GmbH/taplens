@@ -292,6 +292,9 @@ export class EndstepMatchTracker {
         this.clientFormat = message.format;
         this.session.observe({ type: 'format', format: message.format, source: 'protocol' });
         return;
+      case 'match-players':
+        this.session.observe({ type: 'players', vsBot: message.vsBot });
+        return;
       case 'library-touched':
         if (message.seat === viewer) this.library.touched(message);
         return;

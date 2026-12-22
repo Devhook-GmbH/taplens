@@ -468,6 +468,15 @@ describe('listDeckMatchups (the dashboard Sideboard view, ADR-0036)', () => {
     expect(result.plans.map((p) => p.archetypeId)).toEqual(['pauper-affinity']);
   });
 
+  it('never counts a practice match against a bot in the matchups (ADR-0060)', async () => {
+    const result = await listDeckMatchups(
+      id(1),
+      deps([match(1, { vsBot: true }), match(2, { opponentArchetypeId: 'pauper-affinity', games: [] })]),
+    );
+    expect(result.faced).toEqual(['pauper-affinity']);
+    expect(result.plans).toEqual([]);
+  });
+
   it('answers nothing for an invalid or unknown deck id', async () => {
     for (const raw of [42, '', 'x'.repeat(65), id(99)])
       expect(await listDeckMatchups(raw, deps([match(1)]))).toEqual({ faced: [], plans: [] });

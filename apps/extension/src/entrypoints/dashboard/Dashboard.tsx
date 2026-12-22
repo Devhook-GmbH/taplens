@@ -1,6 +1,7 @@
 import {
   type Archetype,
   type Backup,
+  countsInStats,
   type Deck,
   type DeckTextAnalysis,
   filterMatches,
@@ -224,7 +225,10 @@ export const Dashboard = ({
   const deckName = useMemo(() => new Map(decks.map((d) => [d.id, d.name])), [decks]);
   const all = load.status === 'ready' ? load.matches : [];
   const filtered = useMemo(() => filterMatches(all, filter), [all, filter]);
-  const summary = useMemo(() => summarizePerformance(filtered), [filtered]);
+  // Practice matches against a bot: listed in the history, never counted (ADR-0060).
+  const played = useMemo(() => all.filter(countsInStats), [all]);
+  const counted = useMemo(() => filtered.filter(countsInStats), [filtered]);
+  const summary = useMemo(() => summarizePerformance(counted), [counted]);
   const rows = (
     map: ReadonlyMap<string, WinRateRow['record']>,
     name: (key: string) => string,
@@ -420,7 +424,7 @@ export const Dashboard = ({
               </h2>
               <dl className="grid grid-cols-2 gap-3 @3xl:grid-cols-4">
                 {[
-                  [s.statMatches, String(filtered.length)],
+                  [s.statMatches, String(counted.length)],
                   [s.statWinRate, percent(summary.matches.winRate)],
                   [s.statPlay, percent(summary.onThePlay.winRate)],
                   [s.statDraw, percent(summary.onTheDraw.winRate)],
@@ -485,7 +489,7 @@ export const Dashboard = ({
             <DecksPanel
               strings={s}
               decks={decks}
-              matches={all}
+              matches={played}
               archetypes={archetypes}
               percent={percent}
               api={api}
@@ -508,7 +512,7 @@ export const Dashboard = ({
           <GuidesPanel
             strings={s}
             decks={decks}
-            matches={all}
+            matches={played}
             archetypes={archetypes}
             publisher={about.companyName}
             publisherUrl={about.companyUrl}

@@ -60,6 +60,11 @@ export type MatchObservation =
    * and whether the client says the match is over. Settles games whose outcome was never observed.
    */
   | { readonly type: 'score'; readonly wins: number; readonly losses: number; readonly over: boolean }
+  /**
+   * Whether a bot sits at the table (the client's match details, ADR-0060): a practice match is kept
+   * but flagged, and never counted in win rates.
+   */
+  | { readonly type: 'players'; readonly vsBot: boolean }
   /** The player left the match screen (navigation, concession, closed tab). */
   | { readonly type: 'left' };
 
@@ -110,6 +115,8 @@ export class MatchSession {
   private pendingFormat: { format: Format; source: 'protocol' | 'deck-size' } | null = null;
   /** The deck link seen before the match object exists (applied when it starts). */
   private pendingDeck: Extract<MatchObservation, { type: 'deck' }> | null = null;
+  /** Whether a bot sits at the table, said before the match object exists (applied when it starts). */
+  private pendingVsBot: boolean | null = null;
   /** Sideboard plans for games not started yet, by game number. */
   private pendingPlans = new Map<number, SideboardPlan>();
   /** Client score minus the games seen decided here, when they last agreed (null: no score yet). */
@@ -174,6 +181,9 @@ export class MatchSession {
         return this.endGame(observation.result);
       case 'score':
         return this.recordScore(observation.wins, observation.losses, observation.over);
+      case 'players':
+        this.recordPlayers(observation.vsBot);
+        return null;
       case 'left':
         return this.leave();
     }
@@ -201,6 +211,9 @@ export class MatchSession {
       const deck = this.pendingDeck;
       this.pendingDeck = null;
       if (deck) this.recordDeck(deck);
+      const vsBot = this.pendingVsBot;
+      this.pendingVsBot = null;
+      if (vsBot !== null) this.recordPlayers(vsBot);
     }
     const games = this.match.games;
     const last = games.at(-1);
@@ -259,6 +272,15 @@ export class MatchSession {
       deckLink: observation.link,
       ...(observation.revisionId === undefined ? {} : { deckRevisionId: observation.revisionId }),
     };
+  }
+
+  private recordPlayers(vsBot: boolean): void {
+    if (!this.match) {
+      this.pendingVsBot = vsBot;
+      return;
+    }
+    const { vsBot: _old, ...rest } = this.match;
+    this.match = vsBot ? { ...rest, vsBot: true } : rest;
   }
 
   /** Bounded copy (schema limits: 30 entries a side). Game 1 is never sideboarded. */
@@ -342,7 +364,10 @@ export class MatchSession {
   }
 
   private leave(): SessionEvent | null {
-    if (!this.match) return null;
+    if (!this.match) {
+      this.pendingVsBot = null; // said for a match that never started here (ADR-0060)
+      return null;
+    }
     return this.tally().decided > 0 ? this.finish() : this.discard();
   }
 
@@ -377,6 +402,7 @@ export class MatchSession {
     this.gameOpen = false;
     this.pendingFormat = null;
     this.pendingDeck = null;
+    this.pendingVsBot = null;
     this.pendingPlans = new Map();
   }
 }

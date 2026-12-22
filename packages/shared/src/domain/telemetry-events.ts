@@ -22,6 +22,8 @@ export const telemetryEventsFor = (
   deck: Pick<Deck, 'archetypeId'> | undefined,
   guide: Pick<SideboardGuide, 'plan'> | undefined,
 ): SideboardTelemetryEvent[] => {
+  // A practice match against a bot says nothing about the metagame (ADR-0060).
+  if (match.vsBot) return [];
   const player = deck?.archetypeId;
   const opponent = match.opponentArchetypeId;
   // "Other" (ADR-0033) and custom names (ADR-0045) exist on this device only: never sent, either side.

@@ -72,6 +72,7 @@ export const en = {
     filterResult: 'Result',
     all: 'All',
     noDeck: 'No deck',
+    vsBot: 'Vs a bot · not in stats',
     resultWin: 'Win',
     resultLoss: 'Loss',
     resultDraw: 'Draw',

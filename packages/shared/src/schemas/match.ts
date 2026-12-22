@@ -67,5 +67,10 @@ export const MatchSchema = z.strictObject({
    * of telemetry, diagnostics or bug reports; travels only in the player's backup and cloud sync.
    */
   note: z.optional(z.string().check(z.minLength(1), z.maxLength(MAX_MATCH_NOTE_LENGTH))),
+  /**
+   * Played against one of the client's bots (practice): kept in the history, never counted in win
+   * rates, matchups or telemetry (ADR-0060). Absent = a human opponent, or not known.
+   */
+  vsBot: z.optional(z.literal(true)),
 });
 export type Match = z.infer<typeof MatchSchema>;

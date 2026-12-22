@@ -1,5 +1,6 @@
 import {
   CardEntrySchema,
+  countsInStats,
   currentList,
   type Deck,
   type DeckBadge,
@@ -328,7 +329,8 @@ export const listDeckMatchups = async (
   if (!deck) return { faced: [], plans: [] };
   const deckIds = sameDeckIds(decks, deck.id);
   const guides = (await Promise.all([...deckIds].map((id) => deps.guides.listForDeck(id)))).flat();
-  return deckMatchups(await withLive(await deps.matches.list(), deps.live), guides, {
+  const played = (await deps.matches.list()).filter(countsInStats); // never a practice match (ADR-0060)
+  return deckMatchups(await withLive(played, deps.live), guides, {
     deckIds,
     deckIdOrder: [...deckIds],
     deck: { mainboard: currentList(deck), sideboard: deck.sideboard },
