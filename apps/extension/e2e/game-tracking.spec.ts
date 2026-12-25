@@ -188,11 +188,11 @@ test.describe('match tracking on the game client (ADR-0015)', () => {
     await expect(dashboard.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
     await expect(dashboard.getByRole('definition').first()).toHaveText('1');
     // The client sent no format: it is inferred from the cards seen (legality + archetype, ADR-0019).
-    await expect(dashboard.getByLabel(/Modern: 0% win rate over 1 matches/)).toBeVisible();
+    await expect(dashboard.getByLabel(/Modern: 0% win rate over 1 match,/)).toBeVisible();
     await axe(dashboard);
 
     // Keyboard: a bar is focusable and shows its record; details open; the delete dialog is modal.
-    await dashboard.getByLabel(/Modern: 0% win rate over 1 matches/).focus();
+    await dashboard.getByLabel(/Modern: 0% win rate over 1 match,/).focus();
     await expect(dashboard.getByRole('tooltip').first()).toBeVisible();
     await dashboard
       .getByRole('navigation', { name: 'Dashboard sections' })
@@ -334,7 +334,7 @@ test.describe('match tracking on the game client (ADR-0015)', () => {
 
       const dashboard = await context.newPage();
       await dashboard.goto(`chrome-extension://${extensionId}/dashboard.html`);
-      await expect(dashboard.getByLabel(/^Burn: 0% win rate over 1 matches/).last()).toBeVisible();
+      await expect(dashboard.getByLabel(/^Burn: 0% win rate over 1 match,/).last()).toBeVisible();
 
       if (optIn) {
         await expect.poll(() => ingested.length).toBe(1);
@@ -425,7 +425,7 @@ test.describe('match tracking on the game client (ADR-0015)', () => {
         dashboard
           .getByLabel(
             {
-              Skip: /^Burn: 0% win rate over 1 matches/,
+              Skip: /^Burn: 0% win rate over 1 match,/,
               Other: /^Other \(off-meta\): 0% win rate/,
               Name: /^Jund Burn Tribal: 0% win rate/,
             }[answer],
@@ -440,7 +440,7 @@ test.describe('match tracking on the game client (ADR-0015)', () => {
         // Managed in Settings (ADR-0055): renamed in place, then deleted, its match going to "Other".
         await dashboard.goto(`chrome-extension://${extensionId}/dashboard.html#settings`);
         const names = dashboard.getByRole('region', { name: 'Opponent deck names' });
-        await expect(names).toContainText('Modern · 1 matches');
+        await expect(names).toContainText('Modern · 1 match');
         await names.getByRole('button', { name: 'Rename: Jund Burn Tribal' }).click();
         await names.getByRole('textbox', { name: 'Deck name' }).fill('Jund Burn');
         await names.getByRole('button', { name: 'Save' }).click();

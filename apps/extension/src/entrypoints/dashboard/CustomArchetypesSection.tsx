@@ -1,6 +1,6 @@
 import type { Archetype, Match } from '@taplens/shared';
 import { FORMATS, formatDisplayName } from '@taplens/shared/formats';
-import { interpolate } from '@taplens/shared/i18n';
+import { type Locale, plural } from '@taplens/shared/i18n';
 import { isCustomArchetype, MAX_CUSTOM_ARCHETYPE_NAME } from '@taplens/shared/other-archetype';
 import { useId, useRef, useState } from 'react';
 import type { ExtensionMessages } from '../../locales';
@@ -26,6 +26,7 @@ const focusOnMount = (element: HTMLElement | null) => element?.focus();
  */
 export const CustomArchetypesSection = ({
   s,
+  locale,
   headingId,
   archetypes,
   matches,
@@ -33,6 +34,7 @@ export const CustomArchetypesSection = ({
   onChanged,
 }: {
   s: Strings;
+  locale: Locale;
   headingId: string;
   archetypes: readonly Archetype[];
   matches: readonly Match[];
@@ -70,6 +72,7 @@ export const CustomArchetypesSection = ({
             <Row
               key={a.id}
               s={s}
+              locale={locale}
               archetype={a}
               count={matches.filter((m) => m.opponentArchetypeId === a.id).length}
               api={api}
@@ -86,6 +89,7 @@ export const CustomArchetypesSection = ({
 
 const Row = ({
   s,
+  locale,
   archetype,
   count,
   api,
@@ -93,6 +97,7 @@ const Row = ({
   onDeleted,
 }: {
   s: Strings;
+  locale: Locale;
   archetype: Archetype;
   count: number;
   api: CustomArchetypesApi;
@@ -168,7 +173,8 @@ const Row = ({
           <p className="min-w-0">
             <span className="font-medium text-ink-50">{archetype.name}</span>{' '}
             <span className="text-xs text-ink-300">
-              {formatDisplayName(archetype.format)} · {interpolate(s.matchesCount, { n: String(count) })}
+              {formatDisplayName(archetype.format)} ·{' '}
+              {plural(locale, count, { one: s.matchesCountOne, other: s.matchesCount })}
             </span>
           </p>
           {mode === 'view' && (
@@ -197,7 +203,12 @@ const Row = ({
       {mode === 'delete' && (
         <fieldset aria-label={`${s.delete}: ${archetype.name}`} className="space-y-2">
           <p ref={focusOnMount} tabIndex={-1} className="text-sm text-ink-200 outline-none">
-            {interpolate(s.customDeleteAsk, { name: archetype.name, n: String(count) })}
+            {plural(
+              locale,
+              count,
+              { one: s.customDeleteAskOne, other: s.customDeleteAsk },
+              { name: archetype.name },
+            )}
           </p>
           <div className="flex gap-2">
             <button type="button" className={button} onClick={back}>

@@ -12,6 +12,8 @@ import {
   negotiateLocale,
   parseAcceptLanguage,
   placeholdersOf,
+  plural,
+  pluralCategory,
   resolveLocale,
 } from '../i18n/index.ts';
 import {
@@ -151,5 +153,25 @@ describe('messages', () => {
       expect(error).toBeInstanceOf(TranslationError);
       expect((error as TranslationError).message).toMatch(/^\[i18n:surface\]/);
     }
+  });
+});
+
+describe('plural', () => {
+  const forms = { one: '{n} match vs {name}', other: '{n} matches vs {name}' } as const;
+
+  it('picks the singular for one, the plural otherwise, and fills every placeholder', () => {
+    expect(plural('en', 1, forms, { name: 'Burn' })).toBe('1 match vs Burn');
+    expect(plural('en', 0, forms, { name: 'Burn' })).toBe('0 matches vs Burn');
+    expect(plural('en', 3, forms, { name: 'Burn' })).toBe('3 matches vs Burn');
+  });
+
+  it('follows each locale: French counts 0 as singular, "many" falls back to the plural', () => {
+    for (const locale of LOCALES) {
+      expect(pluralCategory(locale, 1)).toBe('one');
+      expect(pluralCategory(locale, 2)).toBe('other');
+      expect(pluralCategory(locale, 1_000_000)).toBe('other');
+    }
+    expect(pluralCategory('fr', 0)).toBe('one');
+    expect(pluralCategory('it', 0)).toBe('other');
   });
 });

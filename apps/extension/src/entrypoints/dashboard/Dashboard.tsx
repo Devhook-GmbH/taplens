@@ -10,7 +10,7 @@ import {
   matchesToCsv,
   summarizePerformance,
 } from '@taplens/shared';
-import { interpolate, LOCALE_NAMES, LOCALE_TAGS, LOCALES, type Locale } from '@taplens/shared/i18n';
+import { interpolate, LOCALE_NAMES, LOCALE_TAGS, LOCALES, type Locale, plural } from '@taplens/shared/i18n';
 import { isCustomArchetype, isOtherArchetype } from '@taplens/shared/other-archetype';
 import { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { BugReportApi } from '../../components/BugReport';
@@ -282,7 +282,10 @@ export const Dashboard = ({
   };
   const status =
     load.status === 'ready'
-      ? { tone: 'ok' as const, text: interpolate(s.storageReady, { n: String(all.length) }) }
+      ? {
+          tone: 'ok' as const,
+          text: plural(locale, all.length, { one: s.storageReadyOne, other: s.storageReady }),
+        }
       : load.status === 'error'
         ? { tone: 'error' as const, text: s.storageError }
         : { tone: 'busy' as const, text: s.storageLoading };
@@ -347,6 +350,7 @@ export const Dashboard = ({
       {api.customArchetypes && (
         <CustomArchetypesSection
           s={s}
+          locale={locale}
           headingId={ids.custom}
           archetypes={archetypes}
           matches={all}
@@ -443,23 +447,26 @@ export const Dashboard = ({
                 ))}
               </dl>
             </section>
-            <RatingTrend s={s} matches={filtered} />
+            <RatingTrend s={s} locale={locale} matches={filtered} />
             <div className="grid gap-4 @2xl:grid-cols-2 @5xl:grid-cols-3">
               <WinRateBars
                 title={s.byDeck}
                 strings={s}
+                locale={locale}
                 percent={percent}
                 rows={rows(summary.byDeck, (k) => (k === 'unassigned' ? s.noDeck : (deckName.get(k) ?? k)))}
               />
               <WinRateBars
                 title={s.byFormat}
                 strings={s}
+                locale={locale}
                 percent={percent}
                 rows={rows(summary.byFormat, formatLabel)}
               />
               <WinRateBars
                 title={s.byArchetype}
                 strings={s}
+                locale={locale}
                 percent={percent}
                 rows={rows(summary.byOpponentArchetype, (k) =>
                   k === 'unassigned'
@@ -479,6 +486,7 @@ export const Dashboard = ({
             {filters}
             <MatchesView
               s={s}
+              locale={locale}
               matches={filtered}
               history={all}
               decks={decks}
@@ -502,6 +510,7 @@ export const Dashboard = ({
             )}
             <DecksPanel
               strings={s}
+              locale={locale}
               decks={decks}
               matches={played}
               archetypes={archetypes}

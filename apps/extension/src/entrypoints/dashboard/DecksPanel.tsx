@@ -14,7 +14,7 @@ import {
   playDrawSplit,
   type RevisionStats,
 } from '@taplens/shared';
-import { interpolate } from '@taplens/shared/i18n';
+import { interpolate, type Locale, plural } from '@taplens/shared/i18n';
 import { isOtherArchetype } from '@taplens/shared/other-archetype';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Select } from '../../components/Select';
@@ -174,6 +174,7 @@ const CardList = ({
 
 const DeckDetail = ({
   s,
+  locale,
   row,
   decks,
   matches,
@@ -188,6 +189,7 @@ const DeckDetail = ({
   loadShareCard,
 }: {
   s: Strings;
+  locale: Locale;
   row: DeckRow;
   /** Every deck: the ones this deck can be merged into. */
   decks: readonly Deck[];
@@ -395,11 +397,12 @@ const DeckDetail = ({
             {confirmingMerge && target && (
               <div role="alert" className="w-full space-y-2">
                 <p className="text-sm text-ink-100">
-                  {interpolate(s.mergeConfirm, {
-                    n: String(row.played),
-                    into: target.name,
-                    name: deck.name,
-                  })}
+                  {plural(
+                    locale,
+                    row.played,
+                    { one: s.mergeConfirmOne, other: s.mergeConfirm },
+                    { into: target.name, name: deck.name },
+                  )}
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <button type="button" className={primary} onClick={() => void merge()}>
@@ -461,7 +464,7 @@ const DeckDetail = ({
         ))}
       </dl>
 
-      <WinRateTrend s={s} points={trend} percent={percent} formatDate={formatDate} />
+      <WinRateTrend s={s} locale={locale} points={trend} percent={percent} formatDate={formatDate} />
 
       <DeckDeepDive
         s={s}
@@ -552,6 +555,7 @@ const DeckDetail = ({
  */
 export const DecksPanel = ({
   strings: s,
+  locale,
   decks,
   matches,
   archetypes = [],
@@ -564,6 +568,8 @@ export const DecksPanel = ({
   loadShareCard,
 }: {
   strings: Strings;
+  /** Picks each count's singular or plural form. */
+  locale: Locale;
   decks: readonly Deck[];
   matches: readonly Match[];
   archetypes?: readonly Archetype[];
@@ -602,6 +608,7 @@ export const DecksPanel = ({
     return (
       <DeckDetail
         s={s}
+        locale={locale}
         row={open}
         decks={decks}
         matches={matches}
@@ -664,7 +671,7 @@ export const DecksPanel = ({
             </label>
           </div>
           <p aria-live="polite" className="sr-only">
-            {interpolate(s.decksShown, { n: String(shown.length) })}
+            {plural(locale, shown.length, { one: s.decksShownOne, other: s.decksShown })}
           </p>
           {shown.length === 0 ? (
             <p className="text-sm text-ink-300">{s.decksFiltered}</p>
@@ -695,10 +702,12 @@ export const DecksPanel = ({
                         })}
                       </span>
                       <span className="text-ink-200">
-                        {interpolate(s.deckSummary, {
-                          n: String(row.played),
-                          rate: percent(row.record.winRate),
-                        })}
+                        {plural(
+                          locale,
+                          row.played,
+                          { one: s.deckSummaryOne, other: s.deckSummary },
+                          { rate: percent(row.record.winRate) },
+                        )}
                       </span>
                     </span>
                     <RateBar rate={row.record.winRate} />

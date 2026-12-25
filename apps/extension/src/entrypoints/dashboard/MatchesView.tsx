@@ -7,7 +7,7 @@ import {
   MAX_MATCH_NOTE_LENGTH,
   type Match,
 } from '@taplens/shared';
-import { interpolate } from '@taplens/shared/i18n';
+import { interpolate, type Locale, plural } from '@taplens/shared/i18n';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Select } from '../../components/Select';
 import type { ExtensionMessages } from '../../locales';
@@ -92,6 +92,7 @@ const NoteEditor = ({
 /** Match history: one row per match, details and corrections on demand, delete after confirming. */
 export const MatchesView = ({
   s,
+  locale,
   matches,
   history,
   decks,
@@ -100,6 +101,7 @@ export const MatchesView = ({
   date,
 }: {
   s: Strings;
+  locale: Locale;
   /** Already filtered. */
   matches: readonly Match[];
   /** The whole history (unfiltered): records against an opponent count every match (ADR-0063). */
@@ -168,7 +170,7 @@ export const MatchesView = ({
       {api.assignDeck && unassigned.length > 0 && decks.length > 0 && (
         <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-ink-50/8 bg-ink-900 p-3">
           <p className="text-sm text-ink-100">
-            {interpolate(s.assignTitle, { n: String(unassigned.length) })}
+            {plural(locale, unassigned.length, { one: s.assignTitleOne, other: s.assignTitle })}
           </p>
           <Select
             label={s.assignTo}

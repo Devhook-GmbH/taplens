@@ -1,5 +1,5 @@
 import type { Deck, Match } from '@taplens/shared';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BugReportApi } from '../../components/BugReport';
@@ -234,6 +234,15 @@ describe('<Dashboard /> app shell', () => {
     expect(screen.getByText('2 matches on this device')).toBeInTheDocument();
   });
 
+  it('counts one match in the singular, in each language’s own rule', async () => {
+    setup([match(1)]);
+    expect(await screen.findByText('1 match on this device')).toBeInTheDocument();
+    cleanup();
+    setup([], { lang: { ...language, getValue: async () => 'fr' } });
+    // French counts zero in the singular too.
+    expect(await screen.findByText('0 match sur cet appareil')).toBeInTheDocument();
+  });
+
   it('navigates between sections by URL fragment, marks the current one and focuses its title', async () => {
     const user = userEvent.setup();
     setup();
@@ -404,9 +413,9 @@ describe('<Dashboard /> overview and history', () => {
     setup();
     const tiles = await screen.findAllByRole('definition');
     expect(tiles.map((t) => t.textContent)).toEqual(['2', '50%', '100%', '100%']); // games: on the play 2–0, on the draw 2–0
-    expect(screen.getByLabelText('Mono Red: 100% win rate over 1 matches, record 1–0–0')).toBeInTheDocument();
-    expect(screen.getByLabelText('No deck: 0% win rate over 1 matches, record 0–1–0')).toBeInTheDocument();
-    expect(screen.getByLabelText('Pauper: 100% win rate over 1 matches, record 1–0–0')).toBeInTheDocument();
+    expect(screen.getByLabelText('Mono Red: 100% win rate over 1 match, record 1–0–0')).toBeInTheDocument();
+    expect(screen.getByLabelText('No deck: 0% win rate over 1 match, record 0–1–0')).toBeInTheDocument();
+    expect(screen.getByLabelText('Pauper: 100% win rate over 1 match, record 1–0–0')).toBeInTheDocument();
     expect(screen.getAllByText('Show as table')).toHaveLength(3);
   });
 
@@ -482,7 +491,7 @@ describe('<Dashboard /> overview and history', () => {
     const tiles = await screen.findAllByRole('definition');
     // Exactly the numbers of the two real matches (see the test above): the bot loss changes nothing.
     expect(tiles.map((t) => t.textContent)).toEqual(['2', '50%', '100%', '100%']);
-    expect(screen.getByLabelText('Mono Red: 100% win rate over 1 matches, record 1–0–0')).toBeInTheDocument();
+    expect(screen.getByLabelText('Mono Red: 100% win rate over 1 match, record 1–0–0')).toBeInTheDocument();
     await user.click(within(nav()).getByRole('link', { name: 'Matches' }));
     await screen.findByRole('heading', { name: 'History' });
     expect(screen.getAllByRole('row')).toHaveLength(4); // header + all three matches
@@ -665,7 +674,7 @@ describe('opponent deck names in Settings (ADR-0055)', () => {
     const user = userEvent.setup();
     const { api } = setup([match(1, { opponentArchetypeId: RAMP })], { view: 'settings', custom: custom() });
     await within(section()).findByText('Wildfire Ramp');
-    expect(within(section()).getByText('Pauper · 1 matches')).toBeInTheDocument();
+    expect(within(section()).getByText('Pauper · 1 match')).toBeInTheDocument();
     await user.click(within(section()).getByRole('button', { name: 'Rename: Wildfire Ramp' }));
     const field = within(section()).getByRole('textbox', { name: 'Deck name' });
     expect(field).toHaveFocus();
@@ -692,7 +701,7 @@ describe('opponent deck names in Settings (ADR-0055)', () => {
     await within(section()).findByText('Wildfire Ramp');
     await user.click(within(section()).getByRole('button', { name: 'Delete: Wildfire Ramp' }));
     const ask = within(section()).getByRole('group', { name: 'Delete: Wildfire Ramp' });
-    expect(ask).toHaveTextContent('Its 1 matches move to Other');
+    expect(ask).toHaveTextContent('Its match moves to Other');
     await user.click(within(ask).getByRole('button', { name: 'Cancel' }));
     expect(api.customArchetypes?.deleteCustomArchetype).not.toHaveBeenCalled();
     await user.click(within(section()).getByRole('button', { name: 'Delete: Wildfire Ramp' }));

@@ -1,5 +1,5 @@
 import type { Record as WinRecord } from '@taplens/shared';
-import { interpolate } from '@taplens/shared/i18n';
+import { interpolate, type Locale, plural } from '@taplens/shared/i18n';
 import { useId } from 'react';
 import type { ExtensionMessages } from '../../locales';
 
@@ -23,11 +23,13 @@ export const WinRateBars = ({
   title,
   rows,
   strings,
+  locale,
   percent,
 }: {
   title: string;
   rows: readonly WinRateRow[];
   strings: Strings;
+  locale: Locale;
   percent: (rate: number | null) => string;
 }) => {
   const headingId = useId();
@@ -47,12 +49,12 @@ export const WinRateBars = ({
           <ul className="space-y-2">
             {shown.map((row) => {
               const rate = row.record.winRate;
-              const label = interpolate(strings.barLabel, {
-                name: row.name,
-                rate: percent(rate),
-                n: String(played(row.record)),
-                record: record(row.record),
-              });
+              const label = plural(
+                locale,
+                played(row.record),
+                { one: strings.barLabelOne, other: strings.barLabel },
+                { name: row.name, rate: percent(rate), record: record(row.record) },
+              );
               return (
                 <li
                   key={row.key}

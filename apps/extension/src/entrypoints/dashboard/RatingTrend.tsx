@@ -1,5 +1,5 @@
 import { type FormatName, formatDisplayName, type Match, ratingSeries } from '@taplens/shared';
-import { interpolate } from '@taplens/shared/i18n';
+import { type Locale, plural } from '@taplens/shared/i18n';
 import { useId, useMemo, useState } from 'react';
 import { Select } from '../../components/Select';
 import type { ExtensionMessages } from '../../locales';
@@ -14,7 +14,15 @@ const PAD = { x: 10, top: 10, bottom: 14 };
  * one hue (lens-400). Shown only once a ranked match has its rating; the summary is its accessible
  * name. The numbers come from this device only.
  */
-export const RatingTrend = ({ s, matches }: { s: Strings; matches: readonly Match[] }) => {
+export const RatingTrend = ({
+  s,
+  locale,
+  matches,
+}: {
+  s: Strings;
+  locale: Locale;
+  matches: readonly Match[];
+}) => {
   const headingId = useId();
   const series = useMemo(() => ratingSeries(matches), [matches]);
   const formats = [...series.keys()];
@@ -29,12 +37,16 @@ export const RatingTrend = ({ s, matches }: { s: Strings; matches: readonly Matc
     PAD.x + (points.length <= 1 ? (W - 2 * PAD.x) / 2 : (i * (W - 2 * PAD.x)) / (points.length - 1));
   const y = (v: number) => PAD.top + (1 - (v - lo) / span) * (H - PAD.top - PAD.bottom);
   const last = points.at(-1);
-  const summary = interpolate(s.ratingSummary, {
-    format: formatDisplayName(format),
-    first: String(Math.round(points[0]?.rating ?? 0)),
-    last: String(Math.round(last?.rating ?? 0)),
-    n: String(points.length),
-  });
+  const summary = plural(
+    locale,
+    points.length,
+    { one: s.ratingSummaryOne, other: s.ratingSummary },
+    {
+      format: formatDisplayName(format),
+      first: String(Math.round(points[0]?.rating ?? 0)),
+      last: String(Math.round(last?.rating ?? 0)),
+    },
+  );
   return (
     <section aria-labelledby={headingId} className="space-y-2 rounded-2xl bg-ink-900 p-4">
       <div className="flex flex-wrap items-end justify-between gap-2">
