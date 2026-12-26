@@ -75,7 +75,7 @@ const VIEWS = [
 
 test.describe('dashboard app shell', () => {
   test('every section passes axe in the Dark, Light and Endstep themes', async ({ context, extensionId }) => {
-    test.setTimeout(180_000); // 3 themes × (5 sections + 2 popups) axe audits
+    test.setTimeout(210_000); // 3 themes × (5 sections + 1 tab + 2 popups) axe audits
     const page = await context.newPage();
     await page.goto(`chrome-extension://${extensionId}/dashboard.html`);
     const backup = createBackup(
@@ -105,6 +105,11 @@ test.describe('dashboard app shell', () => {
         await expect(page.getByText('3 matches on this device')).toBeVisible();
         await axe(page, `${theme} · ${view}`);
       }
+      // The Sideboard view's second tab: the opponent deck names (ADR-0055).
+      await page.goto(`chrome-extension://${extensionId}/dashboard.html#sideboard`);
+      await page.getByRole('tab', { name: 'Opponent decks' }).click();
+      await expect(page.getByRole('region', { name: 'Opponent deck names' })).toBeVisible();
+      await axe(page, `${theme} · sideboard opponent decks`);
       // Open popups and dialogs too: a filter listbox and the deck import dialog.
       await page.goto(`chrome-extension://${extensionId}/dashboard.html#overview`);
       await page.getByRole('group', { name: 'Filters' }).getByRole('combobox', { name: 'Deck' }).click();

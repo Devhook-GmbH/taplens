@@ -1,6 +1,6 @@
 import type { Archetype, Match } from '@taplens/shared';
 import { FORMATS, formatDisplayName } from '@taplens/shared/formats';
-import { interpolate } from '@taplens/shared/i18n';
+import { interpolate, type Locale, plural } from '@taplens/shared/i18n';
 import { isCustomArchetype, MAX_CUSTOM_ARCHETYPE_NAME } from '@taplens/shared/other-archetype';
 import { useId, useRef, useState } from 'react';
 import type { ExtensionMessages } from '../../locales';
@@ -21,11 +21,13 @@ const button =
 const focusOnMount = (element: HTMLElement | null) => element?.focus();
 
 /**
- * Settings → the names the player gave unlisted opponent decks, by format: rename (same id, so its
- * matches, guides and learnt swaps follow) or delete (its matches go to "Other"). Device only.
+ * Sideboard → Opponent decks: the names the player gave unlisted opponent decks, under a heading per
+ * format: rename (same id, so its matches, guides and learnt swaps follow) or delete (its matches go
+ * to "Other"). A name no match uses says so, and its deletion moves nothing. Device only.
  */
 export const CustomArchetypesSection = ({
   s,
+  locale,
   headingId,
   archetypes,
   matches,
@@ -33,6 +35,7 @@ export const CustomArchetypesSection = ({
   onChanged,
 }: {
   s: Strings;
+  locale: Locale;
   headingId: string;
   archetypes: readonly Archetype[];
   matches: readonly Match[];
@@ -47,6 +50,7 @@ export const CustomArchetypesSection = ({
         FORMATS.indexOf(a.format as (typeof FORMATS)[number]) -
           FORMATS.indexOf(b.format as (typeof FORMATS)[number]) || a.name.localeCompare(b.name),
     );
+  const formats = [...new Set(named.map((a) => a.format))];
   const heading = useRef<HTMLHeadingElement>(null);
   return (
     <section
@@ -65,20 +69,33 @@ export const CustomArchetypesSection = ({
       {named.length === 0 ? (
         <p className="text-sm text-ink-300">{s.customEmpty}</p>
       ) : (
-        <ul className="divide-y divide-ink-50/8">
-          {named.map((a) => (
-            <Row
-              key={a.id}
-              s={s}
-              archetype={a}
-              count={matches.filter((m) => m.opponentArchetypeId === a.id).length}
-              api={api}
-              onChanged={onChanged}
-              // The row is gone: the focus lands on the section, not on the page.
-              onDeleted={() => heading.current?.focus()}
-            />
-          ))}
-        </ul>
+        formats.map((format) => (
+          <div key={format}>
+            <h3
+              id={`${headingId}-${format}`}
+              className="pt-2 text-xs font-semibold tracking-wide text-ink-300 uppercase"
+            >
+              {formatDisplayName(format)}
+            </h3>
+            <ul aria-labelledby={`${headingId}-${format}`} className="divide-y divide-ink-50/8">
+              {named
+                .filter((a) => a.format === format)
+                .map((a) => (
+                  <Row
+                    key={a.id}
+                    s={s}
+                    locale={locale}
+                    archetype={a}
+                    count={matches.filter((m) => m.opponentArchetypeId === a.id).length}
+                    api={api}
+                    onChanged={onChanged}
+                    // The row is gone: the focus lands on the section, not on the page.
+                    onDeleted={() => heading.current?.focus()}
+                  />
+                ))}
+            </ul>
+          </div>
+        ))
       )}
     </section>
   );
@@ -86,6 +103,7 @@ export const CustomArchetypesSection = ({
 
 const Row = ({
   s,
+  locale,
   archetype,
   count,
   api,
@@ -93,6 +111,7 @@ const Row = ({
   onDeleted,
 }: {
   s: Strings;
+  locale: Locale;
   archetype: Archetype;
   count: number;
   api: CustomArchetypesApi;
@@ -165,10 +184,12 @@ const Row = ({
         </form>
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="min-w-0">
-            <span className="font-medium text-ink-50">{archetype.name}</span>{' '}
+          <p className="grid min-w-0">
+            <span className="font-medium break-words text-ink-50">{archetype.name}</span>
             <span className="text-xs text-ink-300">
-              {formatDisplayName(archetype.format)} · {interpolate(s.matchesCount, { n: String(count) })}
+              {count === 0
+                ? s.customNoMatches
+                : plural(locale, count, { one: s.matchesCountOne, other: s.matchesCount })}
             </span>
           </p>
           {mode === 'view' && (
@@ -197,7 +218,14 @@ const Row = ({
       {mode === 'delete' && (
         <fieldset aria-label={`${s.delete}: ${archetype.name}`} className="space-y-2">
           <p ref={focusOnMount} tabIndex={-1} className="text-sm text-ink-200 outline-none">
-            {interpolate(s.customDeleteAsk, { name: archetype.name, n: String(count) })}
+            {count === 0
+              ? interpolate(s.customDeleteAskNone, { name: archetype.name })
+              : plural(
+                  locale,
+                  count,
+                  { one: s.customDeleteAskOne, other: s.customDeleteAsk },
+                  { name: archetype.name },
+                )}
           </p>
           <div className="flex gap-2">
             <button type="button" className={button} onClick={back}>

@@ -1,4 +1,4 @@
-import { interpolate } from '@taplens/shared/i18n';
+import { interpolate, type Locale, plural } from '@taplens/shared/i18n';
 import { useCallback, useId, useState } from 'react';
 import type { ExtensionMessages } from '../../locales';
 import type { TrendPoint } from './deck-insights';
@@ -22,11 +22,13 @@ const PAD = { x: 10, top: 10, bottom: 14 };
  */
 export const WinRateTrend = ({
   s,
+  locale,
   points,
   percent,
   formatDate,
 }: {
   s: Strings;
+  locale: Locale;
   points: readonly TrendPoint[];
   percent: (rate: number | null) => string;
   formatDate: (date: Date) => string;
@@ -56,6 +58,12 @@ export const WinRateTrend = ({
       rate: percent(p.rate),
     });
   const rated = shown.filter((p) => p.rate !== null);
+  const summary = plural(
+    locale,
+    points.length,
+    { one: s.trendSummaryOne, other: s.trendSummary },
+    { first: percent(rated[0]?.rate ?? null), last: percent(rated.at(-1)?.rate ?? null) },
+  );
   const x = (i: number) =>
     PAD.x + (shown.length <= 1 ? (W - 2 * PAD.x) / 2 : (i * (W - 2 * PAD.x)) / (shown.length - 1));
   const y = (rate: number) => PAD.top + (1 - rate) * (H - PAD.top - PAD.bottom);
@@ -73,24 +81,14 @@ export const WinRateTrend = ({
         <p className="text-sm text-ink-300">{s.trendEmpty}</p>
       ) : (
         <>
-          <p className="text-xs text-ink-300">
-            {interpolate(s.trendSummary, {
-              first: percent(rated[0]?.rate ?? null),
-              last: percent(rated.at(-1)?.rate ?? null),
-              n: String(points.length),
-            })}
-          </p>
+          <p className="text-xs text-ink-300">{summary}</p>
           <svg
             ref={measure}
             viewBox={`0 0 ${W} ${H}`}
             className="w-full overflow-visible"
             style={{ height: '8rem' }}
             role="img"
-            aria-label={interpolate(s.trendSummary, {
-              first: percent(rated[0]?.rate ?? null),
-              last: percent(rated.at(-1)?.rate ?? null),
-              n: String(points.length),
-            })}
+            aria-label={summary}
             onMouseLeave={() => setActive(null)}
           >
             <line

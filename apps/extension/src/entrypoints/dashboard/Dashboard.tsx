@@ -10,7 +10,7 @@ import {
   matchesToCsv,
   summarizePerformance,
 } from '@taplens/shared';
-import { interpolate, LOCALE_NAMES, LOCALE_TAGS, LOCALES, type Locale } from '@taplens/shared/i18n';
+import { interpolate, LOCALE_NAMES, LOCALE_TAGS, LOCALES, type Locale, plural } from '@taplens/shared/i18n';
 import { isCustomArchetype, isOtherArchetype } from '@taplens/shared/other-archetype';
 import { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { BugReportApi } from '../../components/BugReport';
@@ -33,6 +33,7 @@ import { HistoryImport, type HistoryImportApi } from './HistoryImport';
 import { type MatchesApi, MatchesView } from './MatchesView';
 import { RatingTrend } from './RatingTrend';
 import { type About, type AvailableUpdate, Shell, VIEWS, type View } from './Shell';
+import { type SideboardTab, SideboardView } from './SideboardView';
 import { ThemePicker } from './ThemePicker';
 import { WinRateBars, type WinRateRow } from './WinRateBars';
 
@@ -48,8 +49,8 @@ export interface DashboardApi extends GuidesApi, DecksApi, MatchesApi {
   /** Import of past matches from the client's history (ADR-0063); absent = not offered. */
   historyImport?: HistoryImportApi;
   /**
-   * The player's own opponent deck names (ADR-0055), managed in Settings; optional: without them,
-   * no section. Read again after a change, so every name on the page follows.
+   * The player's own opponent deck names (ADR-0055), managed in the Sideboard view; optional: without
+   * them, no tab. Read again after a change, so every name on the page follows.
    */
   customArchetypes?: CustomArchetypesApi & { list(): Promise<unknown> };
 }
@@ -144,7 +145,7 @@ export const Dashboard = ({
   );
 
   const [load, setLoad] = useState<Load>({ status: 'loading' });
-  // The deck names as read again after a change in Settings (ADR-0055); null = as loaded.
+  // The deck names as read again after a change in the Sideboard view (ADR-0055); null = as loaded.
   const [custom, setCustom] = useState<readonly Archetype[] | null>(null);
   const archetypes = useMemo(
     () => (custom ? [...loaded.filter((a) => !isCustomArchetype(a.id)), ...custom] : loaded),
@@ -164,6 +165,7 @@ export const Dashboard = ({
   }, [build]);
   /** The deck the Sideboard view opens on (from a deck's detail in Decks). */
   const [sideboardDeck, setSideboardDeck] = useState<string | undefined>(undefined);
+  const [sideboardTab, setSideboardTab] = useState<SideboardTab>('guides');
   const [filter, setFilter] = useState<HistoryFilter>({});
   const [view, setView] = useState<View>(() => viewFromHash(globalThis.location?.hash ?? ''));
   const [importing, setImporting] = useState(false);
@@ -277,12 +279,15 @@ export const Dashboard = ({
     overview: [s.navOverview, s.overviewHint],
     matches: [s.navMatches, s.matchesHint],
     decks: [s.navDecks, s.decksHint],
-    sideboard: [s.navSideboard, s.guidesHint],
+    sideboard: [s.navSideboard, api.customArchetypes ? s.sideboardHint : s.guidesHint],
     settings: [s.navSettings, s.settingsHint],
   };
   const status =
     load.status === 'ready'
-      ? { tone: 'ok' as const, text: interpolate(s.storageReady, { n: String(all.length) }) }
+      ? {
+          tone: 'ok' as const,
+          text: plural(locale, all.length, { one: s.storageReadyOne, other: s.storageReady }),
+        }
       : load.status === 'error'
         ? { tone: 'error' as const, text: s.storageError }
         : { tone: 'busy' as const, text: s.storageLoading };
@@ -344,20 +349,6 @@ export const Dashboard = ({
         </h2>
         <TelemetrySwitch label={popupStrings.telemetry} hint={popupStrings.telemetryHint} />
       </section>
-      {api.customArchetypes && (
-        <CustomArchetypesSection
-          s={s}
-          headingId={ids.custom}
-          archetypes={archetypes}
-          matches={all}
-          api={api.customArchetypes}
-          onChanged={async () => {
-            const list = await api.customArchetypes?.list().catch(() => null);
-            if (list) setCustom(customArchetypesOf(list));
-            await refresh();
-          }}
-        />
-      )}
       {account?.(locale, popupStrings.account)}
       <section aria-labelledby={ids.data} className={`${card} space-y-3`}>
         <h2 id={ids.data} className="font-display text-base font-semibold text-ink-50">
@@ -443,23 +434,26 @@ export const Dashboard = ({
                 ))}
               </dl>
             </section>
-            <RatingTrend s={s} matches={filtered} />
+            <RatingTrend s={s} locale={locale} matches={filtered} />
             <div className="grid gap-4 @2xl:grid-cols-2 @5xl:grid-cols-3">
               <WinRateBars
                 title={s.byDeck}
                 strings={s}
+                locale={locale}
                 percent={percent}
                 rows={rows(summary.byDeck, (k) => (k === 'unassigned' ? s.noDeck : (deckName.get(k) ?? k)))}
               />
               <WinRateBars
                 title={s.byFormat}
                 strings={s}
+                locale={locale}
                 percent={percent}
                 rows={rows(summary.byFormat, formatLabel)}
               />
               <WinRateBars
                 title={s.byArchetype}
                 strings={s}
+                locale={locale}
                 percent={percent}
                 rows={rows(summary.byOpponentArchetype, (k) =>
                   k === 'unassigned'
@@ -479,6 +473,7 @@ export const Dashboard = ({
             {filters}
             <MatchesView
               s={s}
+              locale={locale}
               matches={filtered}
               history={all}
               decks={decks}
@@ -502,6 +497,7 @@ export const Dashboard = ({
             )}
             <DecksPanel
               strings={s}
+              locale={locale}
               decks={decks}
               matches={played}
               archetypes={archetypes}
@@ -516,6 +512,7 @@ export const Dashboard = ({
               }}
               onOpenGuide={(deckId) => {
                 setSideboardDeck(deckId);
+                setSideboardTab('guides');
                 navigate('sideboard');
               }}
             />
@@ -523,16 +520,40 @@ export const Dashboard = ({
         );
       case 'sideboard':
         return (
-          <GuidesPanel
-            strings={s}
-            decks={decks}
-            matches={played}
-            archetypes={archetypes}
-            publisher={about.companyName}
-            publisherUrl={about.companyUrl}
-            {...(sideboardDeck ? { initialDeckId: sideboardDeck } : {})}
-            api={api}
-            formatDate={(d) => new Intl.DateTimeFormat(tag, { dateStyle: 'long' }).format(d)}
+          <SideboardView
+            s={s}
+            tab={sideboardTab}
+            onTab={setSideboardTab}
+            guides={
+              <GuidesPanel
+                strings={s}
+                decks={decks}
+                matches={played}
+                archetypes={archetypes}
+                publisher={about.companyName}
+                publisherUrl={about.companyUrl}
+                {...(sideboardDeck ? { initialDeckId: sideboardDeck } : {})}
+                api={api}
+                formatDate={(d) => new Intl.DateTimeFormat(tag, { dateStyle: 'long' }).format(d)}
+              />
+            }
+            names={
+              api.customArchetypes ? (
+                <CustomArchetypesSection
+                  s={s}
+                  locale={locale}
+                  headingId={ids.custom}
+                  archetypes={archetypes}
+                  matches={all}
+                  api={api.customArchetypes}
+                  onChanged={async () => {
+                    const list = await api.customArchetypes?.list().catch(() => null);
+                    if (list) setCustom(customArchetypesOf(list));
+                    await refresh();
+                  }}
+                />
+              ) : null
+            }
           />
         );
     }

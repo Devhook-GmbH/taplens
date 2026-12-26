@@ -35,7 +35,7 @@ describe('WinRateTrend', () => {
 
   it('draws at the measured size, so a wide card gets a full-width line', () => {
     observeAs(900, 128);
-    render(<WinRateTrend s={s} points={points} percent={percent} formatDate={formatDate} />);
+    render(<WinRateTrend s={s} locale="en" points={points} percent={percent} formatDate={formatDate} />);
     expect(chart().getAttribute('viewBox')).toBe('0 0 900 128');
     const xs = markers().map((c) => Number(c.getAttribute('cx')));
     expect(xs[0]).toBe(10);
@@ -46,7 +46,7 @@ describe('WinRateTrend', () => {
 
   it('keeps its default drawing until it is measured', () => {
     vi.stubGlobal('ResizeObserver', undefined);
-    render(<WinRateTrend s={s} points={points} percent={percent} formatDate={formatDate} />);
+    render(<WinRateTrend s={s} locale="en" points={points} percent={percent} formatDate={formatDate} />);
     expect(chart().getAttribute('viewBox')).toBe('0 0 320 120');
     expect(markers()).toHaveLength(points.length);
   });

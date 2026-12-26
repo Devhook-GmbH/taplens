@@ -24,3 +24,26 @@ export const interpolate = (
   params: Readonly<Record<string, string | number>> = {},
 ): string =>
   template.replace(PLACEHOLDER, (whole, name: string) => (name in params ? String(params[name]) : whole));
+
+const pluralRules = new Map<string, Intl.PluralRules>();
+
+/**
+ * The two forms a dictionary carries for a count: CLDR's "one" (1 in en/it/de/es; 0 and 1 in fr)
+ * or "other" (every other category, e.g. French and Italian "many" for 1 000 000).
+ */
+export const pluralCategory = (locale: string, n: number): 'one' | 'other' => {
+  let rules = pluralRules.get(locale);
+  if (!rules) {
+    rules = new Intl.PluralRules(locale);
+    pluralRules.set(locale, rules);
+  }
+  return rules.select(n) === 'one' ? 'one' : 'other';
+};
+
+/** A count's template in the form `locale` wants ("1 match", "3 matches"), interpolated with `{n}` and params. */
+export const plural = (
+  locale: string,
+  n: number,
+  forms: { readonly one: string; readonly other: string },
+  params: Readonly<Record<string, string | number>> = {},
+): string => interpolate(forms[pluralCategory(locale, n)], { ...params, n });

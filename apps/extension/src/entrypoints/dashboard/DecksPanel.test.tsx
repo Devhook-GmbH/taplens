@@ -68,6 +68,7 @@ const renderPanel = (
   render(
     <DecksPanel
       strings={s}
+      locale="en"
       decks={decks}
       matches={matches}
       archetypes={seedArchetypes}
@@ -129,7 +130,7 @@ describe('<DecksPanel /> list (ADR-0037)', () => {
     await user.type(search, 'rift bolt');
     expect(deckCard('Burn')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Faeries/ })).not.toBeInTheDocument();
-    expect(screen.getByText('1 decks shown')).toBeInTheDocument();
+    expect(screen.getByText('1 deck shown')).toBeInTheDocument();
     await user.clear(search);
     await user.type(search, 'tournament');
     expect(deckCard('Faeries')).toBeInTheDocument();
