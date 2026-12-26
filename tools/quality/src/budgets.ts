@@ -103,7 +103,7 @@ import { gzipSize, kb, listFiles } from './fs-utils.ts';
  * (opponent fingerprints, match ids, sync stripping), five languages each. Measured locally 333.0 KB
  * Chrome / 332.4 KB Firefox (main: 323.5 KB); endstep.js 118.8 KB, background +3.4 KB, the tap +1.4 KB.
  * No new dependency.
- * Extension JS total raised 334 → 335 KB on 2026-12-26 (to be confirmed by the owner, ADR-0064):
+ * Extension JS total raised 334 → 335 KB on 2026-12-26 (confirmed by the owner on 2026-12-26, ADR-0064):
  * measured locally 334.4 KB Chrome / 333.7 KB Firefox (was 333.0 / 332.4 KB) with singular count
  * strings in five languages and the plural helper (+0.6 KB), and the Sideboard view's two tabs with
  * the opponent deck names grouped by format (+0.75 KB). The tabs reuse the deep dive's classes, so the

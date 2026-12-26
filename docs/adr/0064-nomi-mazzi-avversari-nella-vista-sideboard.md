@@ -36,6 +36,6 @@ restano in `archetypes.custom.v1` sul dispositivo.
   volta sola.
 
 **Conseguenze.** +~1,3 KB di JS dell'estensione (singolari in cinque lingue +0,6 KB, schede e gruppi
-+0,75 KB): il totale (334,4 KB Chrome) supera di 0,4 KB il budget di 334 KB, alzato a 335 KB da
-confermare con il titolare. Restano al plurale fisso i conteggi di partite e terre dell'analisi del
++0,75 KB): il totale (334,4 KB Chrome) supera di 0,4 KB il budget di 334 KB, alzato a 335 KB
+(confermato dal titolare il 2026-12-26). Restano al plurale fisso i conteggi di partite e terre dell'analisi del
 mazzo (DeckDeepDive) e il riepilogo dell'import dei backup: da fare a parte.
