@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ExtensionEnvSchema, ExtensionLocalBuildEnvSchema } from '../env/extension.ts';
 import { MonitoringEnvSchema } from '../env/monitoring.ts';
 import { EnvValidationError, parseEnv } from '../env/parse.ts';
-import { booleanFlag, isLoopbackUrl, italianVatId, optionalText } from '../env/primitives.ts';
+import { booleanFlag, isLoopbackUrl, italianVatId, optionalText, optionalUrl } from '../env/primitives.ts';
 import { ReleaseEmailEnvSchema } from '../env/release.ts';
 import { WebEnvSchema } from '../env/web.ts';
 
@@ -227,6 +227,20 @@ describe('CI-shaped values', () => {
     expect(parsed.PUBLIC_COMPANY_SHARE_CAPITAL).toBeUndefined();
     expect(optionalText.parse(' RM-123456 ')).toBe('RM-123456');
     expect(optionalText.safeParse('   ').success).toBe(false);
+  });
+
+  it('treats an unset or empty source repository URL as not configured and keeps it https', () => {
+    expect(parseEnv(WebEnvSchema, web, 'web').PUBLIC_SOURCE_REPO_URL).toBeUndefined();
+    expect(
+      parseEnv(WebEnvSchema, { ...web, PUBLIC_SOURCE_REPO_URL: '' }, 'web').PUBLIC_SOURCE_REPO_URL,
+    ).toBeUndefined();
+    expect(
+      parseEnv(WebEnvSchema, { ...web, PUBLIC_SOURCE_REPO_URL: 'https://code.example.test/org/repo/' }, 'web')
+        .PUBLIC_SOURCE_REPO_URL,
+    ).toBe('https://code.example.test/org/repo');
+    for (const bad of ['http://code.example.test/org/repo', 'not a url', '   ']) {
+      expect(optionalUrl.safeParse(bad).success, bad).toBe(false);
+    }
   });
 
   it('accepts an Italian VAT id with or without IT and normalises it', () => {

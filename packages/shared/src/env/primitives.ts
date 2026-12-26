@@ -26,6 +26,18 @@ export const secureUrl = z.pipe(
 export const nonEmpty = z.string().check(z.trim(), z.minLength(1));
 
 /**
+ * Optional `secureUrl`. CI maps an unset GitHub Variable to "" (`${{ vars.X }}`), so an empty string
+ * means "not configured", exactly like a missing key.
+ */
+export const optionalUrl = z.union([
+  z.optional(secureUrl),
+  z.pipe(
+    z.literal(''),
+    z.transform(() => undefined),
+  ),
+]);
+
+/**
  * Optional text. CI maps an unset GitHub Variable to "" (`${{ vars.X }}`), so an empty string means
  * "not configured", exactly like a missing key.
  */

@@ -82,6 +82,9 @@ export const it: Dictionary = {
   privacy: {
     title: 'Privacy by design, non per slogan.',
     body: 'Partite, mazzi, guide di sideboard e note vivono nel tuo browser. Le statistiche anonime sulle sidate restano spente finché non le attivi e contengono solo carte, archetipi ed esiti: mai nomi utente, mai indirizzi IP.',
+    openSource:
+      'Non serve crederci sulla parola: TapLens è open source con licenza Apache-2.0, quindi chiunque può verificare cosa fa con i tuoi dati.',
+    openSourceLink: 'Leggi il codice sorgente',
     points: [
       'Zero cookie di profilazione',
       'Snapshot diagnostici senza dati personali',
@@ -156,6 +159,7 @@ export const it: Dictionary = {
     legal: 'Note legali',
     privacy: 'Privacy Policy',
     cookies: 'Cookie Policy',
+    source: 'Codice sorgente (Apache-2.0)',
     support: 'Supporto',
     vat: 'P.IVA',
     rea: 'REA',

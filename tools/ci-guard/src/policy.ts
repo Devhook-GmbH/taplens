@@ -15,6 +15,8 @@ export const OPTIONAL_KEYS: ReadonlySet<string> = new Set([
   'EMAIL_DNS_RECORDS_JSON',
   // Optional account + cloud sync (ADR-0017): unset means off everywhere.
   'ENABLE_ACCOUNT_SYNC',
+  // Public source repository link on the landing: unset means the open-source mention stays hidden.
+  'PUBLIC_SOURCE_REPO_URL',
   // Firefox Add-ons submission (release.yml › publish-firefox): unset means the job never runs.
   'ENABLE_AMO_SUBMIT',
   // Microsoft Edge Add-ons submission (release.yml › publish-edge): unset means the job never runs.
