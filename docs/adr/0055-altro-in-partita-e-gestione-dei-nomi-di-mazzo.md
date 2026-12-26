@@ -24,7 +24,8 @@ né rinominare né eliminare.
 3. **Niente doppioni banali.** Due nomi sono lo stesso mazzo, nello stesso formato, se coincidono a
    meno di maiuscole, spazi, accenti e tipi di trattino (`customNameKey`). Vale per i nuovi nomi
    (anche quelli uguali a un archetipo del catalogo) e per le rinomine.
-4. **Gestione nella dashboard** (Impostazioni → «Nomi dei mazzi avversari»), per formato, con il
+4. **Gestione nella dashboard** (Impostazioni → «Nomi dei mazzi avversari»; dal 2026-12-26 nella vista
+   Sideboard, scheda «Mazzi avversari», ADR-0064), per formato, con il
    numero di partite:
    - *Rinomina*: stesso id, quindi partite, guide e scambi imparati seguono il nuovo nome. Un nome già
      usato da un altro archetipo dello stesso formato è rifiutato con un messaggio.

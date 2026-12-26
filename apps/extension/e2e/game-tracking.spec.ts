@@ -437,10 +437,12 @@ test.describe('match tracking on the game client (ADR-0015)', () => {
         const named = await rpc<Array<{ id: string; name: string }>>(popup, 'archetypes:custom');
         expect(named.res).toEqual([expect.objectContaining({ name: 'Jund Burn Tribal', format: 'modern' })]);
         expect(named.res?.[0]?.id).not.toMatch(/jund|burn|tribal/i);
-        // Managed in Settings (ADR-0055): renamed in place, then deleted, its match going to "Other".
-        await dashboard.goto(`chrome-extension://${extensionId}/dashboard.html#settings`);
+        // Managed in the Sideboard view's "Opponent decks" tab (ADR-0055): renamed in place, then
+        // deleted, its match going to "Other".
+        await dashboard.goto(`chrome-extension://${extensionId}/dashboard.html#sideboard`);
+        await dashboard.getByRole('tab', { name: 'Opponent decks' }).click();
         const names = dashboard.getByRole('region', { name: 'Opponent deck names' });
-        await expect(names).toContainText('Modern · 1 match');
+        await expect(names.getByRole('list', { name: 'Modern' })).toContainText('Jund Burn Tribal1 match');
         await names.getByRole('button', { name: 'Rename: Jund Burn Tribal' }).click();
         await names.getByRole('textbox', { name: 'Deck name' }).fill('Jund Burn');
         await names.getByRole('button', { name: 'Save' }).click();

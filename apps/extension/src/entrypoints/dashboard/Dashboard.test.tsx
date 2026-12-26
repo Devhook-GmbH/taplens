@@ -662,19 +662,80 @@ describe('<Dashboard /> data and settings', () => {
   });
 });
 
-describe('opponent deck names in Settings (ADR-0055)', () => {
+describe('opponent deck names in the Sideboard view (ADR-0055)', () => {
   const RAMP = 'custom:pauper:ramp0001';
   const custom = () => [
     { id: RAMP, name: 'Wildfire Ramp', format: 'pauper' },
     { id: 'custom:pauper:poxx0001', name: 'Pox', format: 'pauper' },
   ];
   const section = () => screen.getByRole('region', { name: 'Opponent deck names' });
+  /** The Sideboard view on its "Opponent decks" tab. */
+  const openNames = async (user: ReturnType<typeof userEvent.setup>) =>
+    user.click(await screen.findByRole('tab', { name: 'Opponent decks' }));
+
+  it('lives in the Sideboard view, a tab next to the guides, no longer in Settings', async () => {
+    const user = userEvent.setup();
+    setup([match(1, { opponentArchetypeId: RAMP })], { view: 'sideboard', custom: custom() });
+    const guidesTab = await screen.findByRole('tab', { name: 'Guides' });
+    expect(guidesTab).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tabpanel')).toHaveAccessibleName('Guides');
+    expect(screen.getByRole('heading', { level: 1, name: 'Sideboard' })).toBeInTheDocument();
+    expect(
+      screen.getByText('Your plans per matchup, and the names you gave unlisted opponent decks.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Opponent deck names' })).not.toBeInTheDocument();
+    // Arrow keys move between the tabs (and the focus with them); Home goes back to the first.
+    guidesTab.focus();
+    await user.keyboard('{ArrowRight}');
+    const namesTab = screen.getByRole('tab', { name: 'Opponent decks' });
+    expect(namesTab).toHaveFocus();
+    expect(namesTab).toHaveAttribute('aria-selected', 'true');
+    expect(await within(section()).findByText('Wildfire Ramp')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Sideboard guides' })).not.toBeInTheDocument();
+    await user.keyboard('{Home}');
+    expect(guidesTab).toHaveFocus();
+    expect(screen.getByRole('region', { name: 'Sideboard guides' })).toBeInTheDocument();
+
+    await user.click(within(nav()).getByRole('link', { name: 'Settings' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Opponent deck names' })).not.toBeInTheDocument();
+  });
+
+  it('without the names, the Sideboard view is the guides alone, with no tabs', async () => {
+    setup(undefined, { view: 'sideboard' });
+    expect(await screen.findByRole('region', { name: 'Sideboard guides' })).toBeInTheDocument();
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+  });
+
+  it('groups the names by format, counts in the singular, and says when a name has no matches', async () => {
+    const user = userEvent.setup();
+    setup([match(1, { opponentArchetypeId: RAMP })], {
+      view: 'sideboard',
+      custom: [...custom(), { id: 'custom:modern:jund0001', name: 'Jund Sac', format: 'modern' }],
+    });
+    await openNames(user);
+    const pauper = await within(section()).findByRole('list', { name: 'Pauper' });
+    expect(
+      within(pauper)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual([
+      expect.stringMatching(/^Pox\s*No matches yet/),
+      expect.stringMatching(/^Wildfire Ramp\s*1 match/),
+    ]);
+    expect(within(section()).getByRole('list', { name: 'Modern' })).toHaveTextContent('Jund Sac');
+    // A name no match uses: deleting it moves nothing, and the question says so.
+    await user.click(within(section()).getByRole('button', { name: 'Delete: Pox' }));
+    expect(within(section()).getByRole('group', { name: 'Delete: Pox' })).toHaveTextContent(
+      'Delete “Pox”? It has no matches; its guides are deleted.',
+    );
+  });
 
   it('renames a name everywhere; a name another deck of the format has is refused', async () => {
     const user = userEvent.setup();
-    const { api } = setup([match(1, { opponentArchetypeId: RAMP })], { view: 'settings', custom: custom() });
+    const { api } = setup([match(1, { opponentArchetypeId: RAMP })], { view: 'sideboard', custom: custom() });
+    await openNames(user);
     await within(section()).findByText('Wildfire Ramp');
-    expect(within(section()).getByText('Pauper · 1 match')).toBeInTheDocument();
     await user.click(within(section()).getByRole('button', { name: 'Rename: Wildfire Ramp' }));
     const field = within(section()).getByRole('textbox', { name: 'Deck name' });
     expect(field).toHaveFocus();
@@ -693,11 +754,15 @@ describe('opponent deck names in Settings (ADR-0055)', () => {
     await waitFor(() =>
       expect(within(section()).getByRole('button', { name: 'Rename: Ugin Ramp' })).toHaveFocus(),
     );
+    // The new name is the one the guides tab offers too.
+    await user.click(screen.getByRole('tab', { name: 'Guides' }));
+    await pickOption(user, await screen.findByRole('combobox', { name: 'Opponent archetype' }), 'Ugin Ramp');
   });
 
   it('deletes a name only after confirming; Cancel keeps it', async () => {
     const user = userEvent.setup();
-    const { api } = setup([match(1, { opponentArchetypeId: RAMP })], { view: 'settings', custom: custom() });
+    const { api } = setup([match(1, { opponentArchetypeId: RAMP })], { view: 'sideboard', custom: custom() });
+    await openNames(user);
     await within(section()).findByText('Wildfire Ramp');
     await user.click(within(section()).getByRole('button', { name: 'Delete: Wildfire Ramp' }));
     const ask = within(section()).getByRole('group', { name: 'Delete: Wildfire Ramp' });
@@ -717,8 +782,20 @@ describe('opponent deck names in Settings (ADR-0055)', () => {
   });
 
   it('says how to add one when there is none', async () => {
-    setup(undefined, { view: 'settings', custom: [] });
+    const user = userEvent.setup();
+    setup(undefined, { view: 'sideboard', custom: [] });
+    await openNames(user);
     expect(await within(section()).findByText(/pick “Other…” as the opponent/)).toBeInTheDocument();
+  });
+
+  it('the Decks view’s guide link always opens the guides tab', async () => {
+    const user = userEvent.setup();
+    setup(undefined, { view: 'sideboard', custom: custom() });
+    await openNames(user);
+    await user.click(within(nav()).getByRole('link', { name: 'Decks' }));
+    await user.click(await screen.findByRole('button', { name: /^Mono Red/ }));
+    await user.click(await screen.findByRole('button', { name: /sideboard guide/i }));
+    expect(await screen.findByRole('tab', { name: 'Guides' })).toHaveAttribute('aria-selected', 'true');
   });
 });
 

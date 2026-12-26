@@ -20,6 +20,7 @@ import {
 import { interpolate } from '@taplens/shared/i18n';
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ExtensionMessages } from '../../locales';
+import { tabForKey } from './tab-keys';
 
 type Strings = ExtensionMessages['dashboard'];
 type Percent = (rate: number | null) => string;
@@ -541,17 +542,7 @@ export const DeckDeepDive = ({
   const older = useMemo(() => samples.filter((g) => g.source === 'seen').length, [samples]);
 
   const onTabKey = (e: KeyboardEvent<HTMLButtonElement>) => {
-    const i = TABS.indexOf(tab);
-    const next =
-      e.key === 'ArrowRight'
-        ? TABS[(i + 1) % TABS.length]
-        : e.key === 'ArrowLeft'
-          ? TABS[(i - 1 + TABS.length) % TABS.length]
-          : e.key === 'Home'
-            ? TABS[0]
-            : e.key === 'End'
-              ? TABS[TABS.length - 1]
-              : undefined;
+    const next = tabForKey(TABS, tab, e.key);
     if (!next) return;
     e.preventDefault();
     setTab(next);

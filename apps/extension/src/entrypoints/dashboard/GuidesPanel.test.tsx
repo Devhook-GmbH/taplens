@@ -215,7 +215,11 @@ describe('<GuidesPanel /> matchup table', () => {
     const { api } = setup({
       matchups: { faced: [], plans: [{ archetypeId: 'modern-burn', guide: saved, learned: null }] },
     });
-    await user.click(await screen.findByRole('button', { name: 'Edit guide vs Burn' }));
+    // Short visible labels per row; the full action (with the matchup) is the accessible name.
+    const edit = await screen.findByRole('button', { name: 'Edit guide vs Burn' });
+    expect(edit).toHaveTextContent(/^Edit$/);
+    expect(screen.getByRole('button', { name: 'Delete guide vs Burn' })).toHaveTextContent(/^Delete$/);
+    await user.click(edit);
     expect(screen.getByRole('heading', { name: 'Edit a plan' })).toHaveFocus();
     expect(screen.getByLabelText('Notes')).toHaveValue('Watch out for Skullcrack');
     expect(within(group('In — from your sideboard')).getByText('+2')).toBeVisible();

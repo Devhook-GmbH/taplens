@@ -325,7 +325,7 @@ export const GuidesPanel = ({
           <p className="text-sm text-ink-300">{s.planEmpty}</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[34rem] text-left text-sm">
+            <table className="w-full min-w-[28rem] text-left text-sm">
               <caption className="sr-only">{s.planTable}</caption>
               <thead className="text-xs text-ink-300">
                 <tr>
@@ -372,17 +372,23 @@ export const GuidesPanel = ({
                             <button
                               type="button"
                               className={button}
+                              aria-label={interpolate(s.guideEdit, { archetype: name(p.archetypeId) })}
                               onClick={() => {
                                 load(p.archetypeId, plans);
                                 setResult(null);
                                 document.getElementById(ids.editor)?.focus();
                               }}
                             >
-                              {interpolate(s.guideEdit, { archetype: name(p.archetypeId) })}
+                              {s.edit}
                             </button>
                             {p.guide && (
-                              <button type="button" className={button} onClick={() => void remove(p)}>
-                                {interpolate(s.guideDelete, { archetype: name(p.archetypeId) })}
+                              <button
+                                type="button"
+                                className={button}
+                                aria-label={interpolate(s.guideDelete, { archetype: name(p.archetypeId) })}
+                                onClick={() => void remove(p)}
+                              >
+                                {s.delete}
                               </button>
                             )}
                           </span>
