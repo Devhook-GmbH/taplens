@@ -1,1 +1,4 @@
+# Code owners: the maintainer owns every path, so every pull request needs the maintainer's approval
+# before it can merge into `main` (enforced by the `main` ruleset with "Require review from Code
+# Owners"). Changing this file is itself a change only the maintainer can approve.
 * @alscec

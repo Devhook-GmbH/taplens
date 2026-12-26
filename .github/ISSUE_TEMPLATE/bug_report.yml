@@ -1,16 +1,51 @@
 name: Bug report
-description: Something is not working
-labels: [bug]
+description: Something in TapLens is not working as it should
+labels: [bug, needs-triage]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please **do not** report security problems here: follow SECURITY.md.
+        Never paste usernames (yours or your opponents'), e-mail addresses or decklists you want to keep private.
+        Want to fix it yourself? Say so below and wait for the maintainer's `approved` label before you open a pull request (CONTRIBUTING.md).
   - type: textarea
     id: what
     attributes:
       label: What happened?
-      description: What did you expect instead?
+      description: What did you do, what did you expect, and what happened instead?
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open a Bo3 match on endstep.cc
+        2. …
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes:
+      label: TapLens version
+      description: Shown in the extension popup and in the dashboard.
+      placeholder: "0.7.0"
+    validations: { required: true }
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and version
+      placeholder: Chrome 131 / Firefox 146 / Edge 131 / Brave 1.73
     validations: { required: true }
   - type: textarea
     id: snapshot
     attributes:
-      label: Diagnostic snapshot
-      description: Paste the snapshot from TapLens → "Report a bug". It contains no personal data.
+      label: Diagnostic snapshot (optional)
+      description: Paste the snapshot from TapLens → "Report a bug". It contains no personal data, and you can review it before pasting.
       render: json
+  - type: dropdown
+    id: contribute
+    attributes:
+      label: Would you like to fix it?
+      options:
+        - "No, just reporting"
+        - "Yes, I'd like to open a pull request once the maintainer approves the approach"
+    validations: { required: true }

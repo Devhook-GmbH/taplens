@@ -1,0 +1,37 @@
+name: Proposal
+description: Suggest a feature, an improvement or a code change (required before any pull request that is not a bug fix)
+labels: [proposal, needs-triage]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Every code contribution starts here. Describe the problem and your idea, then **wait for the maintainer's `approved` label before writing code or opening a pull request** (CONTRIBUTING.md).
+        Proposals that read hidden game information, automate play, send personal data off the device or add tracking to the website are out of scope.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What is hard, missing or wrong today? Who runs into it, and when (during a game, between games, in the dashboard…)?
+    validations: { required: true }
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: What would change for the player? Sketches or screenshots welcome.
+    validations: { required: true }
+  - type: textarea
+    id: approach
+    attributes:
+      label: Technical approach (if you plan to implement it)
+      description: Packages and files you expect to touch, new dependencies, schema or storage changes, new strings (all five languages), expected bundle-size impact.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I searched existing issues and this is not a duplicate.
+          required: true
+        - label: No data leaves the device, or I explain above exactly what would and why (privacy review needed).
+          required: true
+        - label: I will not open a pull request until the maintainer labels this issue `approved`.
+          required: true
