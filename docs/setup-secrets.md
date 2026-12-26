@@ -29,16 +29,20 @@ Se una variabile manca o non è valida la build si ferma e mostra **solo il nome
 > `workflow_dispatch` con `apply=true` e il digest del plan revisionato (ADR-0012); la pubblicazione
 > sul Chrome Web Store parte solo dal merge della release PR.
 
-Code owners: crea il team **`taplens-maintainers`** nell'organizzazione `Devhook-GmbH` con accesso
-*write* al repository (`.github/CODEOWNERS` lo referenzia; un `@Devhook-GmbH` senza team non è valido).
-Verifica con `gh api repos/<owner>/<repo>/codeowners/errors`.
+Code owners: `.github/CODEOWNERS` assegna ogni percorso (`*`) a **`@alscec`**, unico maintainer.
+Verifica con `gh api repos/<owner>/<repo>/codeowners/errors` (nessun errore atteso). Il team
+**`taplens-maintainers`** dell'organizzazione `Devhook-GmbH` (accesso *write*) serve solo come bypass
+del ruleset di `main`, descritto qui sotto.
 
 Protezione di `main` (ruleset **`main — trunk protection`**, attivo): niente cancellazione, niente
 force push, storia lineare e status check obbligatorio **`CI passed`** (app GitHub Actions, id
-15368). Bypass consentito solo al ruolo *Repository admin* (`always`): i push diretti su `main` degli
-admin restano possibili (GitHub li registra come bypass, il commit non ha ancora check verdi), mentre
-ogni PR — release-please, Dependabot — si unisce solo con la CI verde. La PR obbligatoria si aggiunge
-allo stesso ruleset quando tutto il lavoro passa da PR.
+15368). Ogni modifica entra **solo tramite pull request**, unita per **squash**, con almeno **1
+approvazione**, revisione obbligatoria del **Code Owner** (`@alscec`), approvazione dell'**ultimo
+push** (chi ha fatto l'ultimo push non può approvarlo da solo), approvazioni decadute a ogni nuovo
+push e tutti i thread di revisione risolti. Nessun bypass per il ruolo *Repository admin*: l'unico
+bypass è del team `taplens-maintainers` in modalità **solo pull request**, che permette al maintainer
+di unire le proprie PR (con `CI passed` verde) ma **non** consente push diretti su `main`, per
+nessuno. Le PR di release-please e Dependabot seguono le stesse regole.
 
 Impostazioni di sicurezza del repository (Settings → Code security, attive): alert e security update
 di Dependabot, secret scanning con push protection, validity checks e pattern non-provider; in
@@ -161,7 +165,7 @@ Tutte a livello di **repository**.
 
 | Nome                | Esempio / formato      | Note |
 | ------------------- | ---------------------- | ---- |
-| `ENABLE_AMO_SUBMIT` | `true` / non impostata | opzionale, **spenta di default**. Con `true` il job `publish-firefox` carica su AMO il pacchetto Firefox e l'archivio sorgenti di ogni release (servono `AMO_JWT_ISSUER`/`AMO_JWT_SECRET` nell'environment `firefox-add-ons`). Da accendere dopo la prima pubblicazione manuale (scheda AMO creata a mano, `docs/store-listing-0.3.0.md` §2.5). |
+| `ENABLE_AMO_SUBMIT` | `true` / non impostata | opzionale, **spenta di default**. Con `true` il job `publish-firefox` carica su AMO il pacchetto Firefox e l'archivio sorgenti di ogni release (servono `AMO_JWT_ISSUER`/`AMO_JWT_SECRET` nell'environment `firefox-add-ons`). Da accendere dopo la prima pubblicazione manuale (scheda AMO creata a mano, con i pacchetti allegati alla GitHub Release). |
 
 ### Microsoft Edge Add-ons (`release.yml`)
 
