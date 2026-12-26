@@ -2,7 +2,7 @@
   "name": "taplens",
   "private": true,
   "description": "TapLens \u2014 automatic match tracking and in-game insights for Magic: The Gathering on compatible web clients. By Devhook S.r.l.",
-  "license": "UNLICENSED",
+  "license": "Apache-2.0",
   "type": "module",
   "packageManager": "pnpm@10.34.7",
   "engines": {

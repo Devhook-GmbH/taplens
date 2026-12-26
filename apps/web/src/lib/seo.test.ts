@@ -72,6 +72,13 @@ describe('llms.txt', () => {
     for (const item of en.faq.items) expect(txt).toContain(`### ${item.q}`);
   });
 
+  it('mentions the open-source repository only when it is configured', () => {
+    expect(buildLlmsTxt(env, en)).not.toContain('Source code:');
+    expect(
+      buildLlmsTxt({ ...env, PUBLIC_SOURCE_REPO_URL: 'https://code.example.test/org/repo' }, en),
+    ).toContain('Source code: https://code.example.test/org/repo (open source, Apache-2.0 license).');
+  });
+
   it('lists every language version with its privacy policy', () => {
     const txt = buildLlmsTxt(env, en);
     expect(txt).toContain('## Languages');

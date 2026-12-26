@@ -1,8 +1,10 @@
 name: CI
 
 on:
+  # Feature branches get CI from their pull request only: one run per change on the shared runner.
+  # Branches without a PR (e.g. update-metagame.yml) start CI with workflow_dispatch.
   push:
-    branches: ["**"]
+    branches: [main]
   pull_request:
     branches: [main]
   merge_group:
@@ -34,6 +36,7 @@ env:
   PUBLIC_SUPABASE_URL: ${{ vars.WXT_SUPABASE_URL }}
   PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.WXT_SUPABASE_PUBLISHABLE_KEY }}
   PUBLIC_ACCOUNT_SYNC: ${{ vars.ENABLE_ACCOUNT_SYNC }} # privacy policy account section (ADR-0017), off when unset
+  PUBLIC_SOURCE_REPO_URL: ${{ vars.PUBLIC_SOURCE_REPO_URL }} # open-source mention on the landing, hidden when unset
   WXT_SITE_URL: ${{ vars.WXT_SITE_URL }}
   WXT_API_BASE_URL: ${{ vars.WXT_API_BASE_URL }}
   WXT_SUPABASE_URL: ${{ vars.WXT_SUPABASE_URL }}

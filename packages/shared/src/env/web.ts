@@ -4,6 +4,7 @@ import {
   nonEmpty,
   optionalFlag,
   optionalText,
+  optionalUrl,
   publishableKey,
   secureUrl,
 } from './primitives.ts';
@@ -38,5 +39,11 @@ export const WebEnvSchema = z.object({
    * and feature are switched on together; unset in CI arrives as "".
    */
   PUBLIC_ACCOUNT_SYNC: optionalFlag,
+  /**
+   * Public source repository (Apache-2.0). Optional: unset or "" hides every "open source" mention
+   * and link on the landing, so the copy can ship before the repository is public and turns on with
+   * the variable alone.
+   */
+  PUBLIC_SOURCE_REPO_URL: optionalUrl,
 });
 export type WebEnv = z.infer<typeof WebEnvSchema>;

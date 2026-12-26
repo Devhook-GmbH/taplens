@@ -82,6 +82,9 @@ export const fr: Dictionary = {
   privacy: {
     title: 'Confidentialité dès la conception. Pas qu’un slogan.',
     body: 'Vos parties, decks, guides de sideboard et notes restent dans votre navigateur. Les statistiques de sideboard anonymes sont désactivées tant que vous ne les activez pas et ne contiennent que cartes, archétypes et résultats — jamais de noms d’utilisateur, jamais d’adresses IP.',
+    openSource:
+      'Inutile de nous croire sur parole. TapLens est open source sous licence Apache-2.0 et chacun peut vérifier ce qu’il fait de vos données.',
+    openSourceLink: 'Lire le code source',
     points: [
       'Aucun cookie de traçage',
       'Instantanés de diagnostic sans données personnelles',
@@ -156,6 +159,7 @@ export const fr: Dictionary = {
     legal: 'Mentions légales',
     privacy: 'Politique de confidentialité',
     cookies: 'Politique relative aux cookies',
+    source: 'Code source (Apache-2.0)',
     support: 'Assistance',
     vat: 'N° TVA',
     rea: 'REA',
