@@ -701,6 +701,24 @@ describe('opponent deck names in the Sideboard view (ADR-0055)', () => {
     expect(screen.queryByRole('region', { name: 'Opponent deck names' })).not.toBeInTheDocument();
   });
 
+  it('keeps a guide being written, unsaved, while the player checks the names tab', async () => {
+    const user = userEvent.setup();
+    const { api } = setup([match(1, { opponentArchetypeId: RAMP })], { view: 'sideboard', custom: custom() });
+    await pickOption(
+      user,
+      await screen.findByRole('combobox', { name: 'Opponent archetype' }),
+      'Wildfire Ramp',
+    );
+    await user.type(screen.getByLabelText('Notes'), 'Side in Pyroblast');
+    await openNames(user);
+    expect(await within(section()).findByText('Wildfire Ramp')).toBeInTheDocument();
+    expect(screen.getByLabelText('Notes')).not.toBeVisible(); // still mounted, only hidden
+    await user.click(screen.getByRole('tab', { name: 'Guides' }));
+    expect(screen.getByLabelText('Notes')).toHaveValue('Side in Pyroblast');
+    expect(screen.getByRole('combobox', { name: 'Opponent archetype' })).toHaveTextContent('Wildfire Ramp');
+    expect(api.saveGuide).not.toHaveBeenCalled();
+  });
+
   it('without the names, the Sideboard view is the guides alone, with no tabs', async () => {
     setup(undefined, { view: 'sideboard' });
     expect(await screen.findByRole('region', { name: 'Sideboard guides' })).toBeInTheDocument();

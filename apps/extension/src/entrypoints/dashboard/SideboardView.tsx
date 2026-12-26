@@ -11,6 +11,8 @@ export type SideboardTab = (typeof SIDEBOARD_TABS)[number];
  * The Sideboard view: the guides per matchup, and the names the player gave unlisted opponent decks
  * (ADR-0055, moved here from Settings: they are the opponents the guides are written against, not a
  * preference). Two tabs, so each task gets the whole page; without the names, the guides alone.
+ * Both panels stay mounted and the inactive one is `hidden`: a guide being written keeps its unsaved
+ * picks and notes while the player checks an opponent's name.
  */
 export const SideboardView = ({
   s,
@@ -49,7 +51,7 @@ export const SideboardView = ({
             role="tab"
             id={`${id}-tab-${t}`}
             aria-selected={tab === t}
-            {...(tab === t ? { 'aria-controls': `${id}-panel` } : {})}
+            aria-controls={`${id}-panel-${t}`}
             tabIndex={tab === t ? 0 : -1}
             className={`min-h-11 cursor-pointer rounded-full px-4 text-sm transition focus-visible:outline-2 focus-visible:outline-lens-400 ${
               tab === t ? 'bg-ink-50/8 font-semibold text-ink-50' : 'text-ink-300 hover:text-ink-100'
@@ -61,9 +63,18 @@ export const SideboardView = ({
           </button>
         ))}
       </div>
-      <div role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-tab-${tab}`} className="space-y-4">
-        {tab === 'guides' ? guides : names}
-      </div>
+      {SIDEBOARD_TABS.map((t) => (
+        <div
+          key={t}
+          role="tabpanel"
+          id={`${id}-panel-${t}`}
+          aria-labelledby={`${id}-tab-${t}`}
+          hidden={tab !== t}
+          className="space-y-4"
+        >
+          {t === 'guides' ? guides : names}
+        </div>
+      ))}
     </>
   );
 };
