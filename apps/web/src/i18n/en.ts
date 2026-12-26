@@ -84,6 +84,10 @@ export const en = {
   privacy: {
     title: 'Privacy by design, not by slogan.',
     body: 'Your matches, decks, sideboard guides and notes live in your browser. Anonymous sideboard stats are off until you turn them on, and contain only cards, archetypes and results — never usernames, never IP addresses.',
+    /** Shown only when PUBLIC_SOURCE_REPO_URL is set (the repository is public). */
+    openSource:
+      'Don’t take our word for it: TapLens is open source under the Apache-2.0 license, so anyone can check what it does with your data.',
+    openSourceLink: 'Read the source code',
     points: [
       'No tracking cookies',
       'Diagnostic snapshots without personal data',
@@ -158,6 +162,7 @@ export const en = {
     legal: 'Legal',
     privacy: 'Privacy Policy',
     cookies: 'Cookie Policy',
+    source: 'Source code (Apache-2.0)',
     support: 'Support',
     vat: 'VAT',
     rea: 'REA',

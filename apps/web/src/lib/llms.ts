@@ -70,6 +70,9 @@ export const buildLlmsTxt = (env: WebEnv, dict: Dictionary): string => {
     '## About',
     ...dict.about.body.map((p) => interpolateSentence(p, { company: env.PUBLIC_COMPANY_LEGAL_NAME })),
     `Website: ${env.PUBLIC_COMPANY_URL}`,
+    ...(env.PUBLIC_SOURCE_REPO_URL
+      ? [`Source code: ${env.PUBLIC_SOURCE_REPO_URL} (open source, Apache-2.0 license).`]
+      : []),
     '',
     '## FAQ',
     ...dict.faq.items.flatMap((item) => [`### ${item.q}`, item.a, '']),

@@ -78,6 +78,9 @@ export const de: Dictionary = {
   privacy: {
     title: 'Datenschutz by Design, nicht als Slogan.',
     body: 'Deine Matches, Decks, Sideboard-Guides und Notizen bleiben in deinem Browser. Anonyme Sideboard-Statistiken sind aus, bis du sie einschaltest, und enthalten nur Karten, Archetypen und Ergebnisse – nie Benutzernamen, nie IP-Adressen.',
+    openSource:
+      'Du musst uns nicht beim Wort nehmen: TapLens ist Open Source unter der Apache-2.0-Lizenz, also kann jeder prüfen, was es mit deinen Daten macht.',
+    openSourceLink: 'Zum Quellcode',
     points: [
       'Keine Tracking-Cookies',
       'Diagnose-Snapshots ohne personenbezogene Daten',
@@ -152,6 +155,7 @@ export const de: Dictionary = {
     legal: 'Rechtliches',
     privacy: 'Datenschutzerklärung',
     cookies: 'Cookie-Richtlinie',
+    source: 'Quellcode (Apache-2.0)',
     support: 'Support',
     vat: 'USt-IdNr.',
     rea: 'REA',

@@ -1,4 +1,5 @@
 ---
+import { env } from '../config/env';
 import { type Locale, t } from '../i18n';
 
 interface Props {
@@ -12,6 +13,11 @@ const dict = t(Astro.props.locale);
     <div>
       <h2 class="text-balance-safe font-display text-3xl font-semibold tracking-[-0.03em] text-ink-50 sm:text-4xl">{dict.privacy.title}</h2>
       <p class="mt-4 max-w-xl text-lg leading-relaxed text-ink-300">{dict.privacy.body}</p>
+      {env.PUBLIC_SOURCE_REPO_URL && (
+        <p class="mt-4 max-w-xl leading-relaxed text-ink-300" data-testid="open-source">
+          {dict.privacy.openSource} <a class="text-lens-300 underline underline-offset-4" href={env.PUBLIC_SOURCE_REPO_URL} rel="noopener">{dict.privacy.openSourceLink}</a>
+        </p>
+      )}
     </div>
     <ul class="space-y-3">
       {dict.privacy.points.map((point) => (
