@@ -1,8 +1,10 @@
 name: CI
 
 on:
+  # Feature branches get CI from their pull request only: one run per change on the shared runner.
+  # Branches without a PR (e.g. update-metagame.yml) start CI with workflow_dispatch.
   push:
-    branches: ["**"]
+    branches: [main]
   pull_request:
     branches: [main]
   merge_group:
