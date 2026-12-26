@@ -1,6 +1,7 @@
 <!--
 Pull requests are reviewed only when they implement an issue the maintainer labelled `approved`
 (CONTRIBUTING.md). Without one, the pull request is closed: open an issue first.
+@alscec is the sole maintainer: only @alscec approves and merges, after CI passed is green.
 -->
 
 ## Issue
@@ -17,7 +18,7 @@ Closes #<!-- number of the approved issue -->
 
 ## Checklist
 
-- [ ] The linked issue is labelled `approved` and this pull request stays within its scope
+- [ ] The linked issue is labelled `approved` by @alscec (sole maintainer and approver) and this pull request stays within its scope
 - [ ] Branch from up-to-date `main`; Conventional Commit title (`feat(extension): …`, `fix(web): …`)
 - [ ] `pnpm verify` passes; relevant E2E and `pnpm quality` (bundle budgets) pass, or failures are explained above
 - [ ] Tests added/updated (regression test for a bug, E2E for a new user flow, unhappy paths)

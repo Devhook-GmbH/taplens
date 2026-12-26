@@ -2,6 +2,11 @@
 
 - `main` is the trunk and is always deployable: every merge to `main` can reach production
   (landing deploys automatically after CI; the extension ships via release-please).
+- **Pull requests only:** `main` accepts changes only through a squash-merged pull request with
+  `CI passed` green and the approval of the code owner. `@alscec` is the sole maintainer: the only
+  approver and merger (own PRs merge through the maintainer-only ruleset bypass); nobody pushes to
+  `main` directly. Contributions other than `@alscec`'s start from an issue `@alscec` labelled
+  `approved`; no code or PR before that (`CONTRIBUTING.md`).
 - Branches: `<type>/<short-topic>` (e.g. `feat/overlay-drag`), **max 24h** old, one concern each.
   Rebase on `origin/main` before pushing; prefer squash-merge. Unfinished work is hidden behind a
   flag or not wired into the UI yet — never parked on a long-lived branch.

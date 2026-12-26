@@ -10,20 +10,24 @@ are **never** reported in public issues: see [`SECURITY.md`](SECURITY.md).
 
 ## The contribution workflow (mandatory)
 
+**`@alscec` is the sole maintainer.** Only `@alscec` approves issues for implementation, approves
+pull requests, merges into `main`, and approves releases to the browser stores and infrastructure
+changes. Approvals from anyone else do not count toward merging.
+
 Every contribution follows these four steps. A pull request that skips one is closed without review,
 however good the code is.
 
 1. **Open an issue first.** Use the _Bug report_ or _Proposal_ template and describe the problem or
    the proposal: what, why, and the approach you have in mind. Search existing issues first.
 2. **Wait for maintainer approval.** Do not write code or open a pull request until the maintainer
-   has agreed to the approach in the issue and labelled it `approved`. This protects your time: some
+   (`@alscec`) has agreed to the approach in the issue and labelled it `approved`. This protects your time: some
    ideas conflict with the privacy model, the bundle budgets or the scope (see below).
 3. **Work on a branch from `main` and open a pull request.** Fork the repository, create a short-lived
    branch from the latest `main` (`<type>/<short-topic>`, e.g. `fix/overlay-focus`), and open a pull
    request that links the approved issue (`Closes #123`). Direct pushes to `main` are blocked for
    everyone, including the maintainer.
-4. **The maintainer reviews, approves and merges.** Only the maintainer (the code owner of every
-   path, see [`.github/CODEOWNERS`](.github/CODEOWNERS)) can approve. A pull request is merged, by
+4. **`@alscec` reviews, approves and merges.** Only `@alscec`, the code owner of every path (see
+   [`.github/CODEOWNERS`](.github/CODEOWNERS)), can approve. A pull request is merged, by
    squash, only after the `CI passed` check is green and every review thread is resolved.
 
 Small, focused pull requests get reviewed fastest: one concern each, ideally a few hundred lines at
