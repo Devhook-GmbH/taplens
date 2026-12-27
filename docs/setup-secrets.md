@@ -79,6 +79,7 @@ Definiscili a livello di **repository** (servono anche ai job di plan/CI che non
 | `PULSE_MONITORS_API_KEY`          | `monitoring.yml` (monitor Pulse come codice, ADR-0057) | Devhook Pulse → Developer settings → API key di workspace (`dp_live_…`), progetto `taplens`, scope `monitors:read` + `monitors:write`. Chiave **separata** da `PULSE_API_KEY`: i deploy restano in sola lettura. Richiesta solo con `ENABLE_PULSE_RECONCILE=true`. Scadenza ≤ 365 giorni. |
 | `PULSE_BACKUP_HEARTBEAT_URL`      | `backup.yml` (heartbeat del backup notturno) | **Opzionale** (fail-open: senza, nessun ping e un notice). Ingest URL del monitor CRON `taplens prod · nightly DB backup (R2, restore-verified)`, creato dal reconciler dei monitor Pulse (ADR-0057): l'URL **è** la credenziale. Pulse lo mostra una volta alla creazione (il reconciler non lo stampa): rivelalo dalla console Pulse (o `get_monitor_ingest_url`, solo admin) e `gh secret set PULSE_BACKUP_HEARTBEAT_URL`. |
 | `PULSE_RETENTION_HEARTBEAT_URL`   | `backup.yml` (heartbeat del controllo retention GDPR) | **Opzionale**, come sopra, per il monitor CRON `taplens prod · GDPR retention purges (pg_cron)`. |
+| `METRICS_BEARER_TOKEN`            | `cd-backend.yml` (endpoint metriche in sola lettura, ADR-0065) | Token **dedicato** per l'Edge Function `metrics`: almeno 32 caratteri casuali (`openssl rand -hex 32`), mai riusato altrove e mai la service role key o la anon key. Lo conoscono solo questo secret e lo scraper autorizzato, che lo invia come `Authorization: Bearer`. Richiesto solo con `ENABLE_METRICS_ENDPOINT=true`. Rotazione: nuovo valore qui, poi il deploy backend, poi lo scraper (vedi `docs/metrics-endpoint.md`). |
 
 I tre `CWS_*` vanno a livello di **repository**: il gate fail-fast che li controlla gira nel job
 `release-please`, che non usa environment. Il job di pubblicazione resta comunque protetto
@@ -218,6 +219,16 @@ già esistenti (`SUPABASE_*`, `TOFU_STATE_R2_*`, `CLOUDFLARE_ACCOUNT_ID`). Runbo
 | ---------------------- | --------------------------------- | ---- |
 | `BACKUP_AGE_RECIPIENT` | `age1…` (62 caratteri)            | chiave **pubblica** `age` dei backup (non è un segreto). `age-keygen -o taplens-backup.key` genera la coppia: la chiave privata (`AGE-SECRET-KEY-…`) va **solo** nel password manager aziendale (senza, i backup sono illeggibili); la riga `Public key:` va qui. |
 | `ENABLE_DB_BACKUP`     | `true` / non impostata            | opzionale, **spenta di default**. Con `true` girano backup e controllo retention, e `monitoring.yml` riattiva i due heartbeat Pulse (finché è spenta restano in pausa e non possono allarmare). |
+
+### Endpoint metriche in sola lettura (`metrics`, ADR-0065)
+
+L'Edge Function `metrics` espone in formato testuale Prometheus solo **aggregati** (conteggi e timestamp, mai
+dati personali) ricalcolati da pg_cron ogni 5 minuti, per uno scraper esterno autorizzato con un bearer token
+dedicato (`METRICS_BEARER_TOKEN`, §2). Spenta, risponde 404 a qualsiasi richiesta. Dettagli: `docs/metrics-endpoint.md`.
+
+| Nome                      | Esempio / formato      | Note |
+| ------------------------- | ---------------------- | ---- |
+| `ENABLE_METRICS_ENDPOINT` | `true` / non impostata | opzionale, **spenta di default**. Con `true` il deploy backend (`cd-backend.yml`) accende l'endpoint e richiede `METRICS_BEARER_TOKEN`; spenta (o tolta) l'endpoint torna a rispondere 404 al deploy successivo. |
 
 ### Email changelog (Resend)
 

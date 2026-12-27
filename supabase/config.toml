@@ -45,3 +45,10 @@ import_map = "./functions/deno.json"
 # Abuse is bounded in the function: Origin check, honeypot, per-address and global limits (database).
 verify_jwt = false
 import_map = "./functions/deno.json"
+
+[functions.metrics]
+# Read-only metrics for an external scraper (ADR-0065). Not a user endpoint: the caller is a server
+# holding a dedicated bearer token (METRICS_BEARER_TOKEN), checked in constant time in the function, so
+# there is no Supabase Auth JWT. Off (404) unless METRICS_ENDPOINT_ENABLED is "true".
+verify_jwt = false
+import_map = "./functions/deno.json"
