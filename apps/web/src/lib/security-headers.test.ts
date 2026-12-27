@@ -91,6 +91,12 @@ describe('inline hashes shared by the <meta> and the header CSP', () => {
     expect(inlineScriptHashes(html)).toEqual([sha256Source(redirect), sha256Source(island)]);
   });
 
+  it('does not end a script at "</script-x>" nor read "<script-x>" as a script', () => {
+    const literal = 'const t = "</script-custom>"; location.replace("/it")';
+    const html = `<script>${literal}</script><script-card>x</script-card><script\ttype="module">${island}</script\n>`;
+    expect(inlineScriptHashes(html)).toEqual([sha256Source(literal), sha256Source(island)]);
+  });
+
   it('completes a meta CSP with the inline scripts Astro did not hash (is:inline set:html)', () => {
     const astroHash = sha256Source(island);
     const html = page(

@@ -62,4 +62,13 @@ describe('inline CSP coverage (meta + header both enforced)', () => {
       `/: inline script ${sha(other)} is not allowed by the _headers CSP`,
     ]);
   });
+
+  it('does not end a script at "</script-x>" inside a string (the hash covers the whole body)', () => {
+    const literal = 'const t = "</script-custom>"; location.replace("/it")';
+    const dir = fixtureDir({
+      'index.html': `<meta http-equiv="content-security-policy" content="script-src 'self' ${sha(literal)}"><script>${literal}</script><script-card>x</script-card>`,
+      _headers: headers(`default-src 'self'; script-src 'self' ${sha(literal)}`),
+    });
+    expect(checkInlineCsp(dir)).toEqual([]);
+  });
 });

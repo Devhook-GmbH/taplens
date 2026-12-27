@@ -13,9 +13,11 @@ import { parseCsp, parseHeadersFile } from './headers.ts';
 const sha256 = (content: string) =>
   `'sha256-${createHash('sha256').update(content, 'utf8').digest('base64')}'`;
 const EXECUTABLE_TYPE = /^(?:module|text\/javascript|application\/javascript)$/i;
+/** A tag name ends at HTML whitespace, "/" or ">": "</script >" closes a script, "</script-x>" does not. */
+const INLINE_SCRIPT = /<script(?=[\t\n\f\r />])([^>]*)>([\s\S]*?)<\/script(?=[\t\n\f\r />])[^>]*>/gi;
 
 const inlineHashes = (html: string) => ({
-  script: [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi)]
+  script: [...html.matchAll(INLINE_SCRIPT)]
     .filter(([, attrs = '']) => {
       if (/\ssrc\s*=/i.test(attrs)) return false;
       const type = attrs.match(/\stype\s*=\s*"([^"]*)"/i)?.[1];
