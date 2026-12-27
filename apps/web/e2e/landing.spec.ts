@@ -102,6 +102,34 @@ test.describe('landing page', () => {
     await expect(panel).not.toContainText('Signature card:');
   });
 
+  test('reduced motion shows the hero at once: no staggered delay holds it hidden, blurred and scaled', async ({
+    page,
+  }) => {
+    // The suite runs with reducedMotion: 'reduce' (playwright.config.ts). A delay left on a `both`-fill
+    // entrance keeps its first keyframe (opacity 0, scale .96) until it pops in, and geometry read in
+    // that window is off by the scale (the CI flake of the sideways-shift test below).
+    await page.goto('/');
+    const staggered = [
+      page.getByRole('heading', { level: 1 }),
+      page.locator('figure').filter({ has: page.locator('[data-demo-frame]') }),
+    ];
+    for (const element of staggered) {
+      expect(await element.evaluate((e) => getComputedStyle(e).animationDelay)).toBe('0s');
+    }
+  });
+
+  test('reduced motion scrolls at once: no smooth glide under the see-through sticky header', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    // A glide leaves content moving under the translucent header while axe measures its contrast.
+    const scroll = await page.evaluate(() => {
+      window.scrollTo(0, 600);
+      return [getComputedStyle(document.documentElement).scrollBehavior, window.scrollY];
+    });
+    expect(scroll).toEqual(['auto', 600]);
+  });
+
   test('scrolling a demo control into view never shifts the hero sideways (clipped, not scrollable)', async ({
     page,
   }) => {
