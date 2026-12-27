@@ -1,5 +1,5 @@
 // Prometheus text exposition format 0.0.4 for the metrics snapshot (ADR-0065). Pure: rows in, text out.
-import { METRIC_FAMILIES, type MetricName } from './catalogue.ts';
+import { type LabelRule, METRIC_FAMILIES, type MetricName } from './catalogue.ts';
 
 export const EXPOSITION_CONTENT_TYPE = 'text/plain; version=0.0.4; charset=utf-8';
 
@@ -11,9 +11,9 @@ export interface MetricSample {
 }
 
 const LABEL_NAME = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
-const MAX_LABEL_VALUE = 120;
 
-const escapeLabelValue = (value: string): string =>
+/** Exposition-format escaping; the catalogue's allowed values never need it, kept as a second line of defence. */
+export const escapeLabelValue = (value: string): string =>
   value.replaceAll('\\', '\\\\').replaceAll('"', '\\"').replaceAll('\n', '\\n');
 
 const formatValue = (value: number): string => {
@@ -23,32 +23,31 @@ const formatValue = (value: number): string => {
   return String(value);
 };
 
-/** True when the sample carries exactly the family's labels, each with a short single-line value. */
+const allows = (rule: LabelRule, value: string): boolean =>
+  rule instanceof RegExp ? rule.test(value) : rule.includes(value);
+
+/** True when the sample carries exactly the family's labels, each with a value the catalogue allows. */
 const fitsFamily = (sample: MetricSample, name: MetricName): boolean => {
-  const expected: readonly string[] = METRIC_FAMILIES[name].labels;
-  const keys = Object.keys(sample.labels);
-  if (keys.length !== expected.length) return false;
+  const rules: Readonly<Record<string, LabelRule>> = METRIC_FAMILIES[name].labels;
+  const expected = Object.keys(rules);
+  if (Object.keys(sample.labels).length !== expected.length) return false;
   return expected.every((label) => {
     const value = sample.labels[label];
-    return (
-      LABEL_NAME.test(label) &&
-      typeof value === 'string' &&
-      value.length > 0 &&
-      value.length <= MAX_LABEL_VALUE &&
-      !/[\r\n]/.test(value)
-    );
+    const rule = rules[label];
+    return LABEL_NAME.test(label) && typeof value === 'string' && rule !== undefined && allows(rule, value);
   });
 };
 
 const labelSet = (sample: MetricSample, name: MetricName): string => {
-  const labels: readonly string[] = METRIC_FAMILIES[name].labels;
+  const labels = Object.keys(METRIC_FAMILIES[name].labels);
   if (labels.length === 0) return '';
   return `{${labels.map((label) => `${label}="${escapeLabelValue(sample.labels[label] ?? '')}"`).join(',')}}`;
 };
 
 /**
  * Renders the catalogue's families in catalogue order, samples sorted by label set. Rows for unknown
- * metrics, with unexpected labels or with a non-numeric value are dropped (never rendered), and so are
+ * metrics, with unexpected labels, label values outside the catalogue's allow-lists or a non-numeric
+ * value are dropped (never rendered), and so are
  * duplicate label sets: the exposition stays valid whatever the snapshot holds.
  */
 export const renderExposition = (samples: readonly MetricSample[]): string => {

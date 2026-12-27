@@ -20,7 +20,8 @@ da Internet, ma chiuso a chiunque non abbia la credenziale.
 3. **Snapshot precalcolato**: `refresh_ops_metrics()` (pg_cron, ogni 5 minuti) riscrive `ops_metric_values` in una
    transazione; la funzione legge solo quella tabella. Lo scrape costa una lettura, a prescindere dalla frequenza.
    La tabella ha RLS senza policy: anon e authenticated non la vedono.
-4. **Catalogo chiuso nel codice** (`packages/shared/src/metrics/catalogue.ts`): famiglie, tipo e label ammesse. Il
+4. **Catalogo chiuso nel codice** (`packages/shared/src/metrics/catalogue.ts`): famiglie, tipo, label ammesse e i
+   loro valori (liste chiuse per finestre, indicatori e unità; schema dei nomi dei job pg_cron). Il
    renderer scarta tutto il resto, quindi né un errore nel database né una riga inattesa possono esporre una
    dimensione nuova o rompere il formato.
 5. Nomi delle serie coerenti con un contratto comune a più progetti (`business_users`, `business_users_active`,
@@ -42,6 +43,7 @@ nessun identificativo, email, IP, nome utente, contenuto di partite o report esc
 `docs/privacy-by-design.md`.
 
 **Conseguenze.** Un job pg_cron in più (288 esecuzioni al giorno; la funzione cancella la propria cronologia oltre i
-7 giorni). Nessuna metrica di richieste/errori/latenza delle funzioni e nessun esito dei backup per ora: il primo
+7 giorni). La tabella è derivata: il backup notturno (ADR-0057) la esclude dal dump e dal confronto dei
+conteggi, perché la migration la semina e pg_cron la ricalcola dopo un ripristino. Nessuna metrica di richieste/errori/latenza delle funzioni e nessun esito dei backup per ora: il primo
 richiederebbe la Management API, il secondo è coperto dall'heartbeat di `backup.yml`. Documentazione operativa:
 `docs/metrics-endpoint.md`.

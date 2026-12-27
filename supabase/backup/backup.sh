@@ -27,12 +27,16 @@ readonly PSQL_IMAGE_DEFAULT='postgres:17.12-alpine@sha256:cc4e2396139bef278ab108
 # Auth rows worthless after a restore and sensitive in a backup: sign-in sessions, refresh tokens,
 # one-time codes, MFA challenges and the auth audit log. Data minimisation: no live credentials.
 # (pg_cron jobs are outside the dumped schemas: the migrations schedule them again.)
-readonly DATA_EXCLUDE='auth.sessions,auth.refresh_tokens,auth.mfa_amr_claims,auth.flow_state,auth.one_time_tokens,auth.mfa_challenges,auth.webauthn_challenges,auth.saml_relay_states,auth.oauth_client_states,auth.oauth_authorizations,auth.audit_log_entries'
+# Derived tables are left out too: the migrations seed them and pg_cron recomputes them, so restoring
+# them would collide with the seeded rows (ops_metric_values, ADR-0065: rebuilt every 5 minutes).
+readonly DERIVED_TABLE='ops_metric_values'
+readonly DATA_EXCLUDE="auth.sessions,auth.refresh_tokens,auth.mfa_amr_claims,auth.flow_state,auth.one_time_tokens,auth.mfa_challenges,auth.webauthn_challenges,auth.saml_relay_states,auth.oauth_client_states,auth.oauth_authorizations,auth.audit_log_entries,public.$DERIVED_TABLE"
 # Exact row count of every table the data dump restores (public + auth.users), checked after a restore.
 readonly COUNT_SQL="select n.nspname || '.' || c.relname as name,
   (xpath('/row/n/text()', query_to_xml(format('select count(*) as n from %I.%I', n.nspname, c.relname), false, true, '')))[1]::text::bigint as rows
 from pg_class c join pg_namespace n on n.oid = c.relnamespace
 where c.relkind = 'r' and (n.nspname = 'public' or (n.nspname = 'auth' and c.relname = 'users'))
+  and not (n.nspname = 'public' and c.relname = '$DERIVED_TABLE')
 order by 1"
 readonly NAME_PATTERN='^taplens-db-[0-9]{8}T[0-9]{6}Z\.tar\.age$'
 

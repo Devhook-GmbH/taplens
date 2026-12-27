@@ -12,8 +12,9 @@ backend per uno scraper esterno compatibile con Prometheus, autorizzato dal main
    `public.ops_metric_values`: una riga per serie, sostituite tutte in una transazione.
 2. La funzione legge quella tabella con la service role e la rende con `renderExposition`
    (`packages/shared/src/metrics`). Una richiesta non lancia mai query pesanti sulle tabelle del prodotto.
-3. Solo le famiglie e le label del catalogo (`packages/shared/src/metrics/catalogue.ts`) arrivano nella risposta:
-   righe con metriche sconosciute, label inattese o valori non numerici vengono scartate.
+3. Solo le famiglie, le label e i valori di label del catalogo (`packages/shared/src/metrics/catalogue.ts`) arrivano
+   nella risposta: righe con metriche sconosciute, label inattese, valori di label fuori dalle liste ammesse o valori
+   non numerici vengono scartate.
 
 ## Risposte
 
@@ -56,7 +57,9 @@ cioè un'altra credenziale) e l'esito dei backup notturni (già sorvegliato dall
 ## Privacy
 
 Solo conteggi e timestamp: nessun identificativo, email, IP, nome utente, contenuto di partite o di report. Le label hanno
-valori fissi o nomi di job; il catalogo nel codice impedisce che il database aggiunga dimensioni nuove. Vedi
+valori fissi (liste chiuse per `window`, `name` e `unit`) o nomi di job pg_cron (minuscole, cifre e trattini, al massimo
+63 caratteri); il catalogo nel codice scarta qualsiasi altro valore, quindi il database non può aggiungere dimensioni
+nuove. Un nuovo indicatore va aggiunto insieme in SQL, in `BUSINESS_VALUE_NAMES` e in questa pagina (un test li confronta). Vedi
 [privacy-by-design.md](privacy-by-design.md).
 
 ## Accendere, ruotare, spegnere

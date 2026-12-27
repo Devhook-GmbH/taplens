@@ -92,6 +92,7 @@ describe('backup.sh against the Supabase CLI query output', () => {
 set -eu
 if [[ "\${1:-}" == "--version" ]]; then echo "fake 0.0.0"; exit 0; fi
 if [[ "$1 $2" == "db query" ]]; then printf '%s\\n' "$FAKE_QUERY_OUTPUT"; exit 0; fi
+[[ -n "\${FAKE_ARGS_LOG:-}" ]] && printf '%s\\n' "$*" >>"$FAKE_ARGS_LOG"
 out="" data=0 prev=""
 for a in "$@"; do
   [[ "$prev" == "-f" ]] && out=$a
@@ -143,6 +144,25 @@ fi
       });
     }),
   );
+
+  it('leaves live credentials and derived tables out of the data dump', () =>
+    withCli((dir, bin) => {
+      const log = path.join(dir, 'args.log');
+      const result = run(['dump', path.join(dir, 'out')], {
+        SUPABASE_BIN: bin,
+        FAKE_ARGS_LOG: log,
+        FAKE_QUERY_OUTPUT: JSON.stringify([{ version: '20261227120000' }]),
+      });
+      expect(result.status).toBe(0);
+      const dataDump = readFileSync(log, 'utf8')
+        .split('\n')
+        .find((line) => line.includes('--data-only'));
+      const excluded = /-x (\S+)/.exec(dataDump ?? '')?.[1]?.split(',') ?? [];
+      expect(excluded).toEqual(expect.arrayContaining(['auth.sessions', 'auth.refresh_tokens']));
+      // Seeded by its migration and rebuilt by pg_cron every 5 minutes (ADR-0065): restoring the
+      // backed-up rows on top of the seeded ones would break the nightly restore proof.
+      expect(excluded).toContain('public.ops_metric_values');
+    }));
 
   it.each(Object.entries(shapes))('passes the GDPR watchdog when the query prints %s', (_shape, print) =>
     withCli((_dir, bin) => {

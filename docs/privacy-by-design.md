@@ -39,5 +39,5 @@ Gli utenti free restano anonimi: non esiste un identificativo con cui contarli.
 
 **Metriche aggregate (ADR-0065).** L'Edge Function `metrics` (spenta di default, protetta da un bearer
 token dedicato) espone a uno scraper esterno gli stessi tipi di aggregati della dashboard admin: conteggi e
-timestamp precalcolati, mai righe, identificativi, email, IP o contenuti. Le famiglie e le label ammesse
-sono fissate nel codice (`packages/shared/src/metrics/catalogue.ts`).
+timestamp precalcolati, mai righe, identificativi, email, IP o contenuti. Le famiglie, le label e i loro
+valori ammessi sono fissati nel codice (`packages/shared/src/metrics/catalogue.ts`).
