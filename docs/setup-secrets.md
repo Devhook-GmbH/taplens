@@ -40,9 +40,14 @@ force push, storia lineare e status check obbligatorio **`CI passed`** (app GitH
 approvazione**, revisione obbligatoria del **Code Owner** (`@alscec`), approvazione dell'**ultimo
 push** (chi ha fatto l'ultimo push non può approvarlo da solo), approvazioni decadute a ogni nuovo
 push e tutti i thread di revisione risolti. Nessun bypass per il ruolo *Repository admin*: l'unico
-bypass è del team `taplens-maintainers` in modalità **solo pull request**, che permette al maintainer
-di unire le proprie PR (con `CI passed` verde) ma **non** consente push diretti su `main`, per
-nessuno. Le PR di release-please e Dependabot seguono le stesse regole.
+bypass è del team `taplens-maintainers` in modalità **solo pull request**. Non consente push diretti
+su `main`, per nessuno, ma chi lo usa può unire una PR saltando **tutte** le regole di questo
+ruleset, compresi lo status check `CI passed`, le approvazioni e la risoluzione dei thread (GitHub
+registra il merge come bypass). Esiste perché il maintainer non può approvare le proprie PR: per lui
+attendere `CI passed` verde e risolvere i thread prima del merge è quindi un **obbligo di processo**,
+non una protezione imposta da GitHub. Per renderlo imposto, sposta lo status check in un ruleset
+separato senza bypass (da quel momento nemmeno il maintainer può unire con la CI rossa). Per chiunque
+altro, PR di release-please e Dependabot comprese, tutte le regole restano obbligatorie.
 
 Impostazioni di sicurezza del repository (Settings → Code security, attive): alert e security update
 di Dependabot, secret scanning con push protection, validity checks e pattern non-provider; in
