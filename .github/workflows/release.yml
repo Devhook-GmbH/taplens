@@ -204,7 +204,7 @@ jobs:
           retention-days: 30
 
   # Firefox Add-ons (AMO API v5): off until ENABLE_AMO_SUBMIT=true. The first listing is created by
-  # hand with the packages attached to the GitHub Release (docs/store-listing-0.3.0.md §2.5); from the
+  # hand with the packages attached to the GitHub Release; from the
   # next version this job uploads the package and its sources for review.
   publish-firefox:
     needs: [release-please, build]

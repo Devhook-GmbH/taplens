@@ -30,6 +30,22 @@ however good the code is.
    [`.github/CODEOWNERS`](.github/CODEOWNERS)), can approve. A pull request is merged, by
    squash, only after the `CI passed` check is green and every review thread is resolved.
 
+```mermaid
+flowchart TD
+    A["Open an issue<br/>(Bug report or Proposal)"] --> B{"@alscec labels it<br/>approved?"}
+    B -- "not yet / declined" --> A
+    B -- "approved" --> C["Branch from latest main<br/>type/short-topic, in your fork"]
+    C --> D["Commit (Conventional Commits)<br/>local hooks: gitleaks, Biome, commitlint"]
+    D --> E["Open a pull request<br/>template + Closes #issue"]
+    E --> F["CI: lint, typecheck, tests, build,<br/>E2E, quality and security gates"]
+    F --> G{"CI passed?"}
+    G -- "no" --> D
+    G -- "yes" --> H{"@alscec review<br/>(Code Owner)"}
+    H -- "changes requested" --> D
+    H -- "approved, threads resolved" --> I["@alscec squash-merges into main"]
+    I --> J["main deploys: landing after CI,<br/>extension via release-please"]
+```
+
 Small, focused pull requests get reviewed fastest: one concern each, ideally a few hundred lines at
 most. Keep your branch rebased on `main`; it should live days, not weeks.
 

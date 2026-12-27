@@ -12,7 +12,7 @@ type Each<T extends readonly unknown[]> = { readonly [K in keyof T]: Availabilit
 
 /**
  * Extension 0.3.0 (detection, overlay with draw odds, archetype check, history, win rates, PDF).
- * Live since 2026-12-17: published (public) on the Chrome Web Store (docs/store-listing-0.3.0.md, B5).
+ * Live since 2026-12-17: published (public) on the Chrome Web Store.
  */
 const EXTENSION_0_3_0: Availability = 'live';
 
