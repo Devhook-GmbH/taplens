@@ -251,6 +251,35 @@ test.describe('landing page', () => {
     const sitemap = await (await request.get('/sitemap-0.xml')).text();
     for (const lang of ['en-US', 'it-IT', 'de-DE', 'es-ES', 'fr-FR'])
       expect(sitemap).toContain(`hreflang="${lang}"`);
+    expect(sitemap).not.toContain('security.txt');
+    const security = await request.get('/.well-known/security.txt');
+    expect(security.status()).toBe(200);
+    const securityText = await security.text();
+    expect(securityText).toMatch(/^Contact: /m);
+    expect(securityText).toMatch(/^Expires: \d{4}-\d{2}-\d{2}T00:00:00\.000Z$/m);
+  });
+
+  test('the header links the source code like the footer: desktop-only icon, never on phones', async ({
+    page,
+  }) => {
+    await page.goto('/fr');
+    const footerSource = page.locator('footer a[href*="://"]', { hasText: 'Apache-2.0' });
+    const headerSource = page.getByTestId('header-source');
+    // Both follow PUBLIC_SOURCE_REPO_URL: an unconfigured build shows neither.
+    if ((await footerSource.count()) === 0) {
+      await expect(headerSource).toHaveCount(0);
+      return;
+    }
+    await expect(headerSource).toHaveAttribute('href', (await footerSource.getAttribute('href')) ?? '');
+    if (isMobileViewport(page.viewportSize())) {
+      await expect(headerSource).toBeHidden();
+    } else {
+      await expect(
+        page
+          .getByRole('navigation', { name: 'Principal' })
+          .getByRole('link', { name: 'Code source (Apache-2.0)' }),
+      ).toBeVisible();
+    }
   });
 
   test('legal pages exist in every language with the legal-review note', async ({ page }) => {

@@ -6,15 +6,20 @@ import { FEATURE_AVAILABILITY, FIREFOX_ADDON, supportedPlatforms, withAvailabili
 
 type JsonLd = Record<string, unknown>;
 
+/** The license of the public repository (LICENSE at its root): a fact of the project, not configuration. */
+export const LICENSE_URL = 'https://www.apache.org/licenses/LICENSE-2.0';
+
 /**
  * schema.org graph for the home page: Organization + WebSite + SoftwareApplication + FAQPage +
- * WebPage, cross-linked by @id so search and generative engines resolve one entity per thing.
+ * WebPage (+ SoftwareSourceCode once the repository is public), cross-linked by @id so search and
+ * generative engines resolve one entity per thing.
  */
 export const homeJsonLd = (env: WebEnv, dict: Dictionary, locale: Locale): JsonLd => {
   const url = `${env.PUBLIC_SITE_URL}${localePath(locale)}`.replace(/\/$/, '');
   const orgId = `${env.PUBLIC_COMPANY_URL}#organization`;
   const appId = `${env.PUBLIC_SITE_URL}#software`;
   const image = `${env.PUBLIC_SITE_URL}/og.png`;
+  const repo = env.PUBLIC_SOURCE_REPO_URL;
   const liveFeatures = withAvailability(dict.features.items, FEATURE_AVAILABILITY)
     .filter(({ soon }) => !soon)
     .map(({ item }) => `${item.title}: ${item.body}`);
@@ -67,6 +72,8 @@ export const homeJsonLd = (env: WebEnv, dict: Dictionary, locale: Locale): JsonL
           ...(FIREFOX_ADDON === 'live' ? [env.PUBLIC_FIREFOX_ADD_ONS_URL] : []),
         ],
         publisher: { '@id': orgId },
+        // Open source: the license and the code are stated only while the repository is configured.
+        ...(repo && { license: LICENSE_URL, subjectOf: { '@id': `${env.PUBLIC_SITE_URL}#source` } }),
         // TapLens is entirely free: a single zero-price offer, installed from the store.
         offers: {
           '@type': 'Offer',
@@ -97,6 +104,20 @@ export const homeJsonLd = (env: WebEnv, dict: Dictionary, locale: Locale): JsonL
         primaryImageOfPage: image,
         publisher: { '@id': orgId },
       },
+      ...(repo
+        ? [
+            {
+              '@type': 'SoftwareSourceCode',
+              '@id': `${env.PUBLIC_SITE_URL}#source`,
+              name: 'TapLens',
+              codeRepository: repo,
+              license: LICENSE_URL,
+              programmingLanguage: 'TypeScript',
+              targetProduct: { '@id': appId },
+              publisher: { '@id': orgId },
+            },
+          ]
+        : []),
     ],
   };
 };

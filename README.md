@@ -68,6 +68,9 @@ branch. The full workflow, the scope and the quality gates are in [CONTRIBUTING.
 AI coding agents start from [AGENTS.md](AGENTS.md). Security reports: [SECURITY.md](SECURITY.md).
 Everyone follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
+Thanks to everyone who has reported a bug, proposed an improvement or sent a fix: see the
+[contributors](https://github.com/Devhook-GmbH/taplens/graphs/contributors).
+
 ## License
 
 [Apache License 2.0](LICENSE). The TapLens name and logo are not licensed for reuse: see
