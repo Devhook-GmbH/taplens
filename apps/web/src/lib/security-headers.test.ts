@@ -86,6 +86,11 @@ describe('inline hashes shared by the <meta> and the header CSP', () => {
     expect(inlineScriptHashes(html)).toEqual([sha256Source(redirect), sha256Source(island)]);
   });
 
+  it('ends a script where browsers do: "</script >" and "</SCRIPT x>" too (CodeQL js/bad-tag-filter)', () => {
+    const html = `<script>${redirect}</script ><SCRIPT>${island}</SCRIPT x>`;
+    expect(inlineScriptHashes(html)).toEqual([sha256Source(redirect), sha256Source(island)]);
+  });
+
   it('completes a meta CSP with the inline scripts Astro did not hash (is:inline set:html)', () => {
     const astroHash = sha256Source(island);
     const html = page(

@@ -145,7 +145,8 @@ export const withSiteInlineHashes = (headersFile: string, hashes: InlineHashes):
 export const sha256Source = (content: string): string =>
   `'sha256-${createHash('sha256').update(content, 'utf8').digest('base64')}'`;
 
-const INLINE_SCRIPT = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
+/** Browsers also end a script at "</script >" or "</SCRIPT x>" (CodeQL js/bad-tag-filter). */
+const INLINE_SCRIPT = /<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi;
 const EXECUTABLE_TYPE = /^(?:module|text\/javascript|application\/javascript)$/i;
 
 /** Hashes of the executable inline scripts of a page (JSON-LD and external scripts are skipped). */
