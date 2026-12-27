@@ -95,6 +95,9 @@ export const buildLlmsTxt = (env: WebEnv, dict: Dictionary): string => {
     `- [Privacy Policy](${url(env, '/privacy')})`,
     `- [Cookie Policy](${url(env, '/cookie')})`,
     `- [Support and bug reports](${url(env, '/support')})`,
+    ...(env.PUBLIC_SOURCE_REPO_URL
+      ? [`- [Source code (open source, Apache-2.0)](${env.PUBLIC_SOURCE_REPO_URL})`]
+      : []),
     `- [Contact](mailto:${env.PUBLIC_CONTACT_EMAIL})`,
     '',
   ];

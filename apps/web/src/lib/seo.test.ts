@@ -6,7 +6,8 @@ import { it as itDict } from '../i18n/it';
 import { FEATURE_AVAILABILITY } from './availability';
 import { browserSupportLines, buildLlmsFullTxt, buildLlmsTxt } from './llms';
 import { AI_BOTS, robotsTxt } from './robots';
-import { homeJsonLd, serializeJsonLd } from './structured-data';
+import { SECURITY_TXT_LIFETIME_DAYS, securityTxt } from './security-txt';
+import { homeJsonLd, LICENSE_URL, serializeJsonLd } from './structured-data';
 
 const env: WebEnv = {
   PUBLIC_SITE_URL: 'https://example.test',
@@ -22,6 +23,7 @@ const env: WebEnv = {
   PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test',
   PUBLIC_ACCOUNT_SYNC: false,
 };
+const REPO = 'https://code.example.test/org/repo';
 
 describe('structured data', () => {
   it('builds a SoftwareApplication + FAQPage graph', () => {
@@ -52,6 +54,26 @@ describe('structured data', () => {
     expect((graph[3]?.mainEntity as unknown[] | undefined)?.length).toBe(en.faq.items.length);
   });
 
+  it('states the license and the source code only while the repository is configured', () => {
+    const closed = homeJsonLd(env, en, 'en')['@graph'] as Array<Record<string, unknown>>;
+    expect(closed[2]).not.toHaveProperty('license');
+    expect(closed.map((node) => node['@type'])).not.toContain('SoftwareSourceCode');
+
+    const graph = homeJsonLd({ ...env, PUBLIC_SOURCE_REPO_URL: REPO }, en, 'en')['@graph'] as Array<
+      Record<string, unknown>
+    >;
+    const app = graph[2] as Record<string, unknown>;
+    const source = graph.find((node) => node['@type'] === 'SoftwareSourceCode');
+    expect(app.license).toBe(LICENSE_URL);
+    expect(source).toMatchObject({
+      codeRepository: REPO,
+      license: LICENSE_URL,
+      targetProduct: { '@id': app['@id'] },
+      publisher: { '@id': 'https://company.example.test#organization' },
+    });
+    expect(app.subjectOf).toEqual({ '@id': source?.['@id'] });
+  });
+
   it('localises URL and language for non-default locales', () => {
     const graph = homeJsonLd(env, itDict, 'it')['@graph'] as Array<Record<string, unknown>>;
     expect(graph[2]?.url).toBe('https://example.test/it');
@@ -77,6 +99,10 @@ describe('llms.txt', () => {
     expect(
       buildLlmsTxt({ ...env, PUBLIC_SOURCE_REPO_URL: 'https://code.example.test/org/repo' }, en),
     ).toContain('Source code: https://code.example.test/org/repo (open source, Apache-2.0 license).');
+    expect(buildLlmsTxt(env, en)).not.toContain('- [Source code');
+    expect(buildLlmsTxt({ ...env, PUBLIC_SOURCE_REPO_URL: REPO }, en)).toMatch(
+      /## Links\n[\s\S]*- \[Source code \(open source, Apache-2\.0\)\]\(https:\/\/code\.example\.test\/org\/repo\)\n/,
+    );
   });
 
   it('lists every language version with its privacy policy', () => {
@@ -163,5 +189,33 @@ describe('everything is free, and unreleased features are labelled', () => {
       expect(txt).toContain(`- **${item.title}**${soon ? ' (coming soon)' : ''}:`);
     });
     expect(txt).toContain('- Bug reports with anonymous diagnostics\n');
+  });
+});
+
+describe('security.txt (RFC 9116)', () => {
+  const now = new Date('2026-12-27T18:45:00Z');
+
+  it('prefers private vulnerability reporting on the repository, then the privacy e-mail', () => {
+    const txt = securityTxt({ ...env, PUBLIC_SOURCE_REPO_URL: `${REPO}/` }, now);
+    expect(txt.split('\n')).toEqual([
+      `Contact: ${REPO}/security/advisories/new`,
+      'Contact: mailto:privacy@example.test',
+      'Expires: 2027-12-26T00:00:00.000Z',
+      `Policy: ${REPO}/security/policy`,
+      'Preferred-Languages: en, it',
+      'Canonical: https://example.test/.well-known/security.txt',
+      '',
+    ]);
+  });
+
+  it('falls back to the e-mail alone and always expires less than a year ahead', () => {
+    const txt = securityTxt(env, now);
+    expect(txt).not.toContain('advisories');
+    expect(txt).not.toContain('Policy:');
+    expect(txt).toContain('Contact: mailto:privacy@example.test\n');
+    const expires = new Date(txt.match(/^Expires: (.+)$/m)?.[1] ?? '');
+    const days = (expires.getTime() - now.getTime()) / 86_400_000;
+    expect(days).toBeGreaterThan(SECURITY_TXT_LIFETIME_DAYS - 1);
+    expect(days).toBeLessThan(365);
   });
 });

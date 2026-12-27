@@ -103,7 +103,7 @@ Tutte a livello di **repository**.
 | `PUBLIC_COMPANY_URL`           | `https://<sito Devhook>`                               | link "Un prodotto di …"  |
 | `PUBLIC_CONTACT_EMAIL`         | `hello@…`                                              | contatti                 |
 | `PUBLIC_PRIVACY_EMAIL`         | `privacy@…`                                            | richieste GDPR           |
-| `PUBLIC_SOURCE_REPO_URL`       | `https://github.com/<org>/<repo>`                      | opzionale: menzione open source (Apache-2.0) e link al codice; non impostata = nascosta. Impostarla solo quando il repository è pubblico |
+| `PUBLIC_SOURCE_REPO_URL`       | `https://github.com/<org>/<repo>`                      | opzionale: menzione open source (Apache-2.0), link al codice (footer, header su desktop, JSON-LD, `llms.txt`) e segnalazione privata in `security.txt`; non impostata = nascosta. Impostarla solo quando il repository è pubblico |
 
 ### Estensione (`apps/extension`) — pubbliche, compilate nello zip
 
