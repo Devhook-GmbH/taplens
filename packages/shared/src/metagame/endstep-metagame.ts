@@ -246,8 +246,8 @@ const kebab = (s: string) =>
     .normalize('NFKD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
+    .replace(/[^a-z0-9]+/g, '-') // runs collapse to one dash, so trimming one dash per end is enough
+    .replace(/^-|-$/g, '');
 
 /**
  * Stable archetype id `${format}-${name}` — the same scheme as the curated catalogue, so a matchup

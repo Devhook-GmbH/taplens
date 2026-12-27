@@ -494,6 +494,13 @@ describe('(d) own cards matched by normalized names, so odds never report a fals
     expect(cardFaceKeys('LIM-DÛL’S VAULT')).toEqual(["lim-dul's vault"]);
     expect(cardFaceKeys('Lim–Dûl’s Vault')).toEqual(["lim-dul's vault"]);
     expect(cardFaceKeys('  ')).toEqual([]);
+    expect(cardFaceKeys('Fire /  / Ice')).toEqual(['fire / / ice', 'fire', 'ice']);
+  });
+
+  it('splits faces in linear time on hostile whitespace (CodeQL js/polynomial-redos)', () => {
+    const start = performance.now();
+    expect(cardFaceKeys(`a${' '.repeat(50_000)}b`)).toEqual(['a b']);
+    expect(performance.now() - start).toBeLessThan(1000);
   });
 
   it.each([

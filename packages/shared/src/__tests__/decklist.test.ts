@@ -118,4 +118,49 @@ describe('parseDecklist', () => {
     expect(mtgo.mainboard).toEqual([{ name: 'Circle of Protection: Red', count: 1 }]);
     expect(mtgo.sideboard).toEqual([{ name: 'Pyroblast', count: 1 }]);
   });
+
+  it('reads counts and set suffixes token by token, never guessing a count or a set code', () => {
+    const parsed = parseDecklist(
+      [
+        '4 x Lightning  Bolt', // spaced "x", a doubled space inside the name
+        '1 Xenagos, the Reveler', // a name starting with "x" is not a count marker
+        '2 x', // the card is called "x": nothing after the marker
+        '12345 Island', // five digits: not a count, the whole line is the name
+        '1 Opt [M10] (M10)', // a bracket before the parenthesised set stays in the name
+        '1 Fire (ABC) 12 (DEF)', // only the last set code is a suffix
+        '1 Shock (M21) 159 [M21] *F*', // every suffix, in export order
+      ].join('\n'),
+    );
+    expect(parsed.problems).toEqual([]);
+    expect(parsed.mainboard).toEqual([
+      { name: 'Lightning Bolt', count: 4 },
+      { name: 'Xenagos, the Reveler', count: 1 },
+      { name: 'x', count: 2 },
+      { name: '12345 Island', count: 1 },
+      { name: 'Opt [M10]', count: 1 },
+      { name: 'Fire (ABC) 12', count: 1 },
+      { name: 'Shock', count: 1 },
+    ]);
+  });
+
+  it('stays linear on hostile whitespace (CodeQL js/polynomial-redos)', () => {
+    const run = ' '.repeat(50_000);
+    // U+2028 is a line terminator inside a line: the old patterns backtracked quadratically
+    // (a 20 000-space line blocked the dashboard for ~14 s). The bound is loose on purpose.
+    const lines = [
+      `deck${run}x`,
+      `other${run}x`,
+      `name:${run}\u2028`,
+      `name ${run}\u2028`,
+      `4 Bolt${run}\u2028`,
+      `4${run}Bolt`,
+    ];
+    for (const line of lines) {
+      const start = performance.now();
+      parseDecklist(line);
+      expect(performance.now() - start, JSON.stringify(line.slice(0, 6))).toBeLessThan(1000);
+    }
+    expect(parseDecklist(`4${run}Bolt`).mainboard).toEqual([{ name: 'Bolt', count: 4 }]);
+    expect(parseDecklist(`Sideboard${run}(15)${run}:\n1 Opt`).sideboard).toEqual([{ name: 'Opt', count: 1 }]);
+  });
 });
