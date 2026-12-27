@@ -1,4 +1,12 @@
-# TapLens
+<div align="center">
+
+<img src="apps/web/public/favicon.svg" width="96" height="96" alt="TapLens logo">
+
+<h1>TapLens</h1>
+
+[![CI](https://github.com/Devhook-GmbH/taplens/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/Devhook-GmbH/taplens/actions/workflows/ci.yml?query=branch%3Amain) [![Latest release](https://img.shields.io/github/v/release/Devhook-GmbH/taplens?display_name=release&label=release)](https://github.com/Devhook-GmbH/taplens/releases/latest) [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+
+</div>
 
 Automatic Magic: The Gathering match tracking in the browser: a Manifest V3 extension compatible
 with the [endstep.cc](https://endstep.cc) web client, with an in-game overlay, match history, deck
