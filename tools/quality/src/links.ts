@@ -8,11 +8,15 @@ import { listFiles } from './fs-utils.ts';
  * the target page. External links are out of scope (no network in CI).
  */
 
+const ENTITIES: Readonly<Record<string, string>> = {
+  '&amp;': '&',
+  '&#x27;': "'",
+  '&#39;': "'",
+  '&quot;': '"',
+};
+/** One pass, so "&amp;quot;" stays the literal text "&quot;" (CodeQL js/double-escaping). */
 const decodeEntities = (value: string) =>
-  value
-    .replace(/&amp;/g, '&')
-    .replace(/&#x27;|&#39;/g, "'")
-    .replace(/&quot;/g, '"');
+  value.replace(/&(?:amp|#x27|#39|quot);/g, (entity) => ENTITIES[entity] ?? entity);
 
 export const extractHrefs = (html: string): string[] => {
   const hrefs: string[] = [];

@@ -12,6 +12,11 @@ describe('internal links', () => {
     expect([...extractIds('<h2 id="faq"></h2><a name="top"></a>')]).toEqual(['faq', 'top']);
   });
 
+  it('decodes each entity once: an escaped entity stays literal (CodeQL js/double-escaping)', () => {
+    expect(extractHrefs('<a href="/q?a=&amp;quot;&amp;#39;&quot;">x</a>')).toEqual(['/q?a=&quot;&#39;"']);
+    expect([...extractIds('<h2 id="a&amp;amp;b&#x27;"></h2>')]).toEqual(["a&amp;b'"]);
+  });
+
   it('resolves pretty URLs to built files', () => {
     const dist = fixtureDir({ 'index.html': '', 'de.html': '', 'de/privacy.html': '', 'llms.txt': '' });
     expect(resolveBuiltFile(dist, '/')).toBe('index.html');

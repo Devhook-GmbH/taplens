@@ -145,7 +145,11 @@ export const withSiteInlineHashes = (headersFile: string, hashes: InlineHashes):
 export const sha256Source = (content: string): string =>
   `'sha256-${createHash('sha256').update(content, 'utf8').digest('base64')}'`;
 
-const INLINE_SCRIPT = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
+/**
+ * Browsers also end a script at "</script >" or "</SCRIPT x>" (CodeQL js/bad-tag-filter), but a tag
+ * name runs until HTML whitespace, "/" or ">": "</script-x>" does not end it, "<script-x>" is no script.
+ */
+const INLINE_SCRIPT = /<script(?=[\t\n\f\r />])([^>]*)>([\s\S]*?)<\/script(?=[\t\n\f\r />])[^>]*>/gi;
 const EXECUTABLE_TYPE = /^(?:module|text\/javascript|application\/javascript)$/i;
 
 /** Hashes of the executable inline scripts of a page (JSON-LD and external scripts are skipped). */

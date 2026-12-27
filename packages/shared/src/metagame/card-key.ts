@@ -29,7 +29,9 @@ export const cardFaceKeys = (name: string): string[] => {
         .replace(/\p{M}/gu, '')
         .replace(/[‐‑–—]/g, '-'),
     );
-  return [...new Set([name, ...name.split(/\s*\/\/?\s*/)].map(fold).filter((key) => key.length > 0))];
+  // Faces split on every '/': cardKey trims each part and empty parts drop out, so "//", " / " and "/"
+  // all separate faces (a plain split: no whitespace-hungry pattern, CodeQL js/polynomial-redos).
+  return [...new Set([name, ...name.split('/')].map(fold).filter((key) => key.length > 0))];
 };
 
 /** Basic lands say nothing about a deck or an archetype: weighted (almost) to zero by every matcher. */

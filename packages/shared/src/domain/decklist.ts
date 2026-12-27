@@ -31,16 +31,45 @@ export interface ParsedDecklist {
 
 const MAX_COUNT = 250;
 const MAX_TITLE = 120;
+// Every pattern runs on pasted text, so none may backtrack: no two adjacent quantifiers can match the
+// same characters (CodeQL js/polynomial-redos). The "(15)" count of a heading owns its own leading
+// whitespace, and a captured value starts with a non-space.
 const SECTION =
-  /^(about|deck|main(?:board)?|main deck|sideboard|side|commander|companion|maybeboard)\s*(?:\(\d+\))?\s*:?$/i;
+  /^(about|deck|main(?:board)?|main deck|sideboard|side|commander|companion|maybeboard)(?:\s*\(\d+\))?\s*:?$/i;
 /** Card-type headings of grouped exports: they never change the section. */
 const TYPE_HEADING =
-  /^(?:creatures?|lands?|instants?|sorcer(?:y|ies)|artifacts?|enchantments?|planeswalkers?|battles?|spells|other)\s*(?:\(\d+\))?\s*:?$/i;
-const META = /^(name|deck ?name|title|format)\s*:\s*(.+)$/i;
-const ARENA_NAME = /^name\s+(.+)$/i;
+  /^(?:creatures?|lands?|instants?|sorcer(?:y|ies)|artifacts?|enchantments?|planeswalkers?|battles?|spells|other)(?:\s*\(\d+\))?\s*:?$/i;
+const META = /^(name|deck ?name|title|format)\s*:\s*(\S.*)$/i;
+const ARENA_NAME = /^name\s+(\S.*)$/i;
 const SB_PREFIX = /^sb:\s*/i;
-const LINE =
-  /^(?:(\d{1,4})\s*x?\s+)?(.+?)(?:\s+\([A-Z0-9]{2,6}\)(?:\s+[\w-]+)?)?(?:\s+\[[A-Z0-9]{2,6}\])?(?:\s+\*[A-Z]\*)?$/i;
+/** Card-line tokens: a count ("4", "4x"), then export suffixes "(SET) 123", "[SET]", "*F*". */
+const COUNT = /^(\d{1,4})(x?)$/i;
+const SET_CODE = /^\([A-Z0-9]{2,6}\)$/i;
+const COLLECTOR_NUMBER = /^[\w-]+$/;
+const BRACKET_SET = /^\[[A-Z0-9]{2,6}\]$/i;
+const FOIL = /^\*[A-Z]\*$/i;
+
+/**
+ * "4x Name (SET) 123 [SET] *F*", read token by token in linear time: a count ("4", "4x", "4 x") only
+ * when a name follows it, then the optional suffixes peeled from the end in export order, always
+ * leaving at least one name token. Whitespace inside the name collapses to a single space.
+ */
+const readCardLine = (body: string): { count: string | undefined; name: string } | undefined => {
+  const tokens = body.split(/\s+/).filter((token) => token.length > 0);
+  let count: string | undefined;
+  const lead = tokens[0]?.match(COUNT);
+  if (lead && tokens.length > 1) {
+    count = lead[1];
+    tokens.shift();
+    if (lead[2] === '' && tokens.length > 1 && tokens[0]?.toLowerCase() === 'x') tokens.shift();
+  }
+  const last = (fromEnd = 1) => tokens[tokens.length - fromEnd] ?? '';
+  if (tokens.length > 1 && FOIL.test(last())) tokens.pop();
+  if (tokens.length > 1 && BRACKET_SET.test(last())) tokens.pop();
+  if (tokens.length > 2 && SET_CODE.test(last(2)) && COLLECTOR_NUMBER.test(last())) tokens.splice(-2);
+  else if (tokens.length > 1 && SET_CODE.test(last())) tokens.pop();
+  return tokens.length > 0 ? { count, name: tokens.join(' ') } : undefined;
+};
 
 const title = (raw: string): string | undefined => {
   const text = raw.trim().slice(0, MAX_TITLE).trim();
@@ -122,17 +151,17 @@ export const parseDecklist = (text: string): ParsedDecklist => {
     }
     const isSb = SB_PREFIX.test(line);
     const body = line.replace(SB_PREFIX, '');
-    const match = body.match(LINE);
-    if (!match) {
+    const entry = readCardLine(body);
+    if (!entry) {
       problems.push({ line: lineNo, code: 'unreadable', text: line.slice(0, 120) });
       return;
     }
-    const count = match[1] === undefined ? 1 : Number.parseInt(match[1], 10);
+    const count = entry.count === undefined ? 1 : Number.parseInt(entry.count, 10);
     if (!Number.isInteger(count) || count < 1 || count > MAX_COUNT) {
       problems.push({ line: lineNo, code: 'count', text: line.slice(0, 120) });
       return;
     }
-    const card = CardNameSchema.safeParse(match[2]);
+    const card = CardNameSchema.safeParse(entry.name);
     if (!card.success || /^\d+$/.test(card.data)) {
       problems.push({ line: lineNo, code: 'name', text: line.slice(0, 120) });
       return;
