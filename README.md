@@ -4,7 +4,7 @@
 
 <h1>TapLens</h1>
 
-[![CI](https://github.com/Devhook-GmbH/taplens/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/Devhook-GmbH/taplens/actions/workflows/ci.yml?query=branch%3Amain) [![Latest release](https://img.shields.io/github/v/release/Devhook-GmbH/taplens?display_name=release&label=release)](https://github.com/Devhook-GmbH/taplens/releases/latest) [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+[![CI](https://github.com/Devhook-GmbH/taplens/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/Devhook-GmbH/taplens/actions/workflows/ci.yml?query=branch%3Amain) [![Pulse status](https://pulse.dev-pulse.it/api/v1/badges/taplens/status.svg)](https://pulse.dev-pulse.it/status/taplens) [![Uptime 90 days](https://pulse.dev-pulse.it/api/v1/badges/taplens/uptime.svg)](https://pulse.dev-pulse.it/status/taplens) [![Latest release](https://img.shields.io/github/v/release/Devhook-GmbH/taplens?display_name=release&label=release)](https://github.com/Devhook-GmbH/taplens/releases/latest) [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
 </div>
 
