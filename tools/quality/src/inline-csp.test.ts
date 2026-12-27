@@ -49,4 +49,17 @@ describe('inline CSP coverage (meta + header both enforced)', () => {
     });
     expect(checkInlineCsp(dir)).toHaveLength(2);
   });
+
+  it('reads end tags as browsers do: "</script >" and "</SCRIPT>" close the script (CodeQL js/bad-tag-filter)', () => {
+    const other = 'location.replace("/de")';
+    const dir = fixtureDir({
+      'index.html': `<meta http-equiv="content-security-policy" content="script-src 'self'"><script>${SCRIPT}</script ><SCRIPT>${other}</SCRIPT>`,
+      _headers: headers(`default-src 'self'; ${full}`),
+    });
+    expect(checkInlineCsp(dir)).toEqual([
+      `/: inline script ${sha(SCRIPT)} is not allowed by the page's <meta> CSP`,
+      `/: inline script ${sha(other)} is not allowed by the page's <meta> CSP`,
+      `/: inline script ${sha(other)} is not allowed by the _headers CSP`,
+    ]);
+  });
 });

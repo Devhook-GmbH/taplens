@@ -15,7 +15,7 @@ const sha256 = (content: string) =>
 const EXECUTABLE_TYPE = /^(?:module|text\/javascript|application\/javascript)$/i;
 
 const inlineHashes = (html: string) => ({
-  script: [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
+  script: [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi)]
     .filter(([, attrs = '']) => {
       if (/\ssrc\s*=/i.test(attrs)) return false;
       const type = attrs.match(/\stype\s*=\s*"([^"]*)"/i)?.[1];
