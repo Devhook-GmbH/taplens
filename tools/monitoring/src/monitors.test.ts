@@ -35,6 +35,7 @@ describe('declared TapLens monitors', () => {
     expect(edge.map((m) => m.target.split('/').at(-1)).sort()).toEqual([
       'admin-api',
       'bug-report-ingest',
+      'metrics',
       'telemetry-ingest',
       'updates',
     ]);
@@ -42,6 +43,16 @@ describe('declared TapLens monitors', () => {
     expect(byName('taplens prod · edge fn updates')).toMatchObject({
       httpMethod: 'GET',
       expectedStatusCodes: [405],
+    });
+  });
+
+  it('probes metrics without a token: its own 401 proves it is on and configured (404 = switched off)', () => {
+    expect(byName('taplens prod · edge fn metrics (bearer gate)')).toMatchObject({
+      target: 'https://ref.db.example/functions/v1/metrics',
+      httpMethod: 'GET',
+      expectedStatusCodes: [401],
+      bodyAssertions: [],
+      maintenance: 'backend',
     });
   });
 
