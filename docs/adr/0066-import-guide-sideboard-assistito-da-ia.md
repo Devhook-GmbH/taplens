@@ -1,6 +1,6 @@
 # ADR-0066 — Import delle guide di sideboard assistito da IA, senza rete
 
-**Stato:** proposta · 2026-12-28. Estende ADR-0036 (vista Sideboard) e ADR-0064 (schede della vista).
+**Stato:** accettata · 2026-12-28. Estende ADR-0036 (vista Sideboard) e ADR-0064 (schede della vista).
 
 **Contesto.** Inserire a mano una guida di 10–15 matchup da un articolo, un post su Discord o la
 trascrizione di un video è lento e porta errori (nomi di carte, quantità, archetipi). TapLens è
@@ -54,7 +54,17 @@ telemetria. Le note sono mostrate solo come testo.
 - *Prompt come risorsa statica caricata a richiesta*: non conterebbe nel budget JS, ma è parte del
   contratto con lo schema e va versionato e testato con il codice.
 
-**Conseguenze.** +11,5 KB di JS dell'estensione misurati localmente (346,0 KB Chrome / 345,3 KB Firefox,
-main 334,5 / 333,9 KB): dizionari in cinque lingue +5,4 KB, dashboard +3,1 KB, parser/prompt/schema
-≈ +2,6 KB, background +0,4 KB. Supera il budget di 335 KB: la decisione sul budget spetta al titolare.
-CSS invariato (solo classi già esistenti).
+**Conseguenze.** +11,5 KB di JS dell'estensione misurati localmente (346,0 KB Chrome / 345,3 KB
+Firefox; main 334,5 / 333,9 KB):
+
+| Parte                                           | Δ gzip   | Cosa                                                              |
+| ----------------------------------------------- | -------- | ----------------------------------------------------------------- |
+| Chunk condiviso delle pagine (dizionari)        | +5,4 KB  | ≈ 58 stringhe in cinque lingue: stepper, errori con rimedio, stati |
+| Dashboard                                       | +3,1 KB  | pannello di import, selettore formato/mazzo condiviso con Guide   |
+| Chunk `stats` delle pagine                      | ≈ +2,6 KB | prompt, parser del JSON incollato e schema Zod, abbinamenti       |
+| Background                                      | +0,4 KB  | ricontrollo di `guide:import`, salvataggio in una transazione     |
+
+Prima di alzare il budget sono state unite tre stringhe ridondanti; il CSS è invariato (solo classi già
+esistenti, foglio della dashboard 9 202 B). Budget JS totale dell'estensione alzato da 335 a 350 KB
+per Chrome e Firefox (decisione del titolare, 2026-12-28), con margine per i valori d'ambiente di CI;
+limite per file invariato.
