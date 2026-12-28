@@ -125,6 +125,15 @@ export const desiredMonitors = ({ siteUrl, apiBaseUrl }: MonitorUrls): MonitorSp
     // Release-update form endpoint (ADR-0027): anything but a form POST is a bodiless 405 from the
     // function itself (a missing or crashed function answers 404/5xx from the gateway).
     edgeFunction(api, 'updates', { httpMethod: 'GET', expectedStatusCodes: [405], bodyAssertions: [] }),
+    // Read-only metrics for an external scraper (ADR-0065, verify_jwt = false): without a token the
+    // function itself answers a bodiless 401. A 404 means ENABLE_METRICS_ENDPOINT was switched off,
+    // a 503 that the bearer token is missing or too short, a gateway 5xx that the function is down.
+    edgeFunction(
+      api,
+      'metrics',
+      { httpMethod: 'GET', expectedStatusCodes: [401], bodyAssertions: [] },
+      { label: '(bearer gate)', tags: ['auth'] },
+    ),
     {
       type: 'CRON',
       name: 'taplens prod · nightly DB backup (R2, restore-verified)',
