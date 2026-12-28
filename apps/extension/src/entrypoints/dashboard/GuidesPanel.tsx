@@ -3,8 +3,6 @@ import {
   currentList,
   type Deck,
   type DeckMatchups,
-  type Format,
-  formatDisplayName,
   type Match,
   type MatchupPlan,
   matchupPlan,
@@ -24,6 +22,7 @@ import { Select } from '../../components/Select';
 import type { GuideInput, GuideSaveResult } from '../../lib/decks/guide-service';
 import type { ExtensionMessages } from '../../locales';
 import { CardPicker } from './CardPicker';
+import { DeckScope, useDeckScope } from './DeckScope';
 import { downloadDeckPdf, loadPdfWriter, type PdfLoader } from './deck-pdf';
 
 export type { PdfLoader } from './deck-pdf';
@@ -38,18 +37,6 @@ export interface GuidesApi {
 }
 
 type Matchups = { status: 'loading' } | { status: 'error' } | ({ status: 'ready' } & DeckMatchups);
-
-/** Decks by when they were last played (then by name): the most recent first. */
-const byRecency = (decks: readonly Deck[], matches: readonly Match[]): Deck[] => {
-  const last = new Map<string, string>();
-  for (const m of matches)
-    if (m.deckId && m.startedAt > (last.get(m.deckId) ?? '')) last.set(m.deckId, m.startedAt);
-  return [...decks].sort(
-    (a, b) =>
-      (last.get(b.id) ?? b.updatedAt).localeCompare(last.get(a.id) ?? a.updatedAt) ||
-      a.name.localeCompare(b.name),
-  );
-};
 
 /**
  * The Sideboard view (ADR-0036): format first, then a deck of that format, then its matchups, only
@@ -67,6 +54,7 @@ export const GuidesPanel = ({
   publisher,
   publisherUrl,
   initialDeckId,
+  revision = 0,
   loadPdf = loadPdfWriter,
 }: {
   strings: Strings;
@@ -80,18 +68,13 @@ export const GuidesPanel = ({
   publisherUrl: string;
   /** The deck to open on (a deck's detail in Decks); its format comes with it. */
   initialDeckId?: string;
+  /** Bumped when guides were saved elsewhere (an AI import): the plans are read again. */
+  revision?: number;
   loadPdf?: PdfLoader;
 }) => {
   const ids = { heading: useId(), editor: useId(), notes: useId(), balance: useId() };
-  const ordered = useMemo(() => byRecency(decks, matches), [decks, matches]);
-  const formats = useMemo(() => [...new Set(ordered.map((d) => d.format))], [ordered]);
-  const [format, setFormat] = useState<Format | ''>(
-    () => decks.find((d) => d.id === initialDeckId)?.format ?? '',
-  );
-  const [deckId, setDeckId] = useState(initialDeckId ?? '');
-  const activeFormat = format && formats.includes(format) ? format : (formats[0] ?? '');
-  const inFormat = useMemo(() => ordered.filter((d) => d.format === activeFormat), [ordered, activeFormat]);
-  const deck = inFormat.find((d) => d.id === deckId) ?? inFormat[0];
+  const scope = useDeckScope(decks, matches, initialDeckId);
+  const { deck } = scope;
 
   const [matchups, setMatchups] = useState<Matchups>({ status: 'loading' });
   const [archetypeId, setArchetypeId] = useState('');
@@ -155,6 +138,12 @@ export const GuidesPanel = ({
     setEdited(false);
     void refresh();
   }, [refresh]);
+
+  // Guides imported in the AI tab: shown at once, the editor's unsaved changes kept.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs only when `revision` changes.
+  useEffect(() => {
+    if (revision > 0) void refresh(true);
+  }, [revision]);
 
   // Back from the game tab: sideboarding confirmed meanwhile shows at once (ADR-0037), in the table and,
   // unless the player is editing it, in the editor too (the matchup's latest plan, `showsLearned`).
@@ -278,33 +267,7 @@ export const GuidesPanel = ({
           {s.guides}
         </h2>
         <p className="text-xs text-ink-300">{s.guidesHint}</p>
-        <fieldset className="flex flex-wrap gap-2">
-          <legend className="sr-only">{s.filterFormat}</legend>
-          {formats.map((f) => (
-            <button
-              key={f}
-              type="button"
-              aria-pressed={f === activeFormat}
-              className={`min-h-11 cursor-pointer rounded-full border px-4 text-sm transition ${
-                f === activeFormat
-                  ? 'border-lens-400/50 bg-lens-400/15 font-semibold text-lens-300'
-                  : 'border-ink-50/10 text-ink-100 hover:bg-ink-50/5'
-              }`}
-              onClick={() => {
-                setFormat(f);
-                setDeckId('');
-              }}
-            >
-              {formatDisplayName(f)}
-            </button>
-          ))}
-        </fieldset>
-        <Select
-          label={s.filterDeck}
-          value={deck?.id ?? ''}
-          options={inFormat.map((d) => ({ value: d.id, label: d.name }))}
-          onChange={setDeckId}
-        />
+        <DeckScope s={s} scope={scope} />
       </div>
 
       <div className={card}>

@@ -31,6 +31,7 @@ const api: DashboardApi = {
   listMatchups: (deckId) => sendMessage('sideboard:matchups', deckId),
   saveGuide: (input) => sendMessage('guide:save', input),
   deleteGuide: (id) => sendMessage('guide:delete', id),
+  importGuides: (input) => sendMessage('guide:import', input),
   setMatchFormat: (input) => sendMessage('match:set-format', input),
   setMatchDeck: (input) => sendMessage('match:set-deck', input),
   setMatchNote: (input) => sendMessage('match:set-note', input),
@@ -46,6 +47,7 @@ const api: DashboardApi = {
   },
   customArchetypes: {
     list: () => sendMessage('archetypes:custom', undefined),
+    addCustomArchetype: (input) => sendMessage('archetypes:add-custom', input),
     renameCustomArchetype: (input) => sendMessage('archetypes:rename-custom', input),
     deleteCustomArchetype: (id) => sendMessage('archetypes:delete-custom', id),
   },

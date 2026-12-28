@@ -29,6 +29,30 @@ export class DexieGuideRepository {
   }
 
   /**
+   * Saves several guides in one transaction (an import, ADR-0066): all of them or, on any failure,
+   * none. Each replaces the existing guide for its deck × archetype, keeping that guide's id.
+   */
+  async saveMany(guides: readonly SideboardGuide[]): Promise<SideboardGuide[]> {
+    const valid = guides.map((g) => SideboardGuideSchema.parse(g));
+    try {
+      return await this.db.transaction('rw', this.db.guides, async () => {
+        const rows: SideboardGuide[] = [];
+        for (const guide of valid) {
+          const existing = await this.db.guides
+            .where('[deckId+opponentArchetypeId]')
+            .equals([guide.deckId, guide.opponentArchetypeId])
+            .first();
+          rows.push(existing ? { ...guide, id: existing.id } : guide);
+        }
+        await this.db.guides.bulkPut(rows);
+        return rows;
+      });
+    } catch (error) {
+      throw isQuotaError(error) ? new StorageFullError(error) : error;
+    }
+  }
+
+  /**
    * Stores a guide as is (cloud sync): it becomes THE guide for its deck × archetype, replacing a
    * local one with another id.
    */

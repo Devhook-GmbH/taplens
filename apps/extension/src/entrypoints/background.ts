@@ -56,7 +56,7 @@ import { decksToRead, markDecksRead } from '../lib/decks/deck-index';
 import { syncDeckLibrary } from '../lib/decks/deck-library-sync';
 import { assignDeck, mergeDecks, setDeckFormat } from '../lib/decks/deck-management';
 import { importDeck, MAX_DECKLIST_TEXT } from '../lib/decks/deck-service';
-import { buildGuide } from '../lib/decks/guide-service';
+import { buildGuide, buildGuideImport } from '../lib/decks/guide-service';
 import { liveSideboardSwaps } from '../lib/decks/live-swaps-storage';
 import { enrichCompletedMatch } from '../lib/decks/match-enrichment';
 import { buildSnapshot, DiagnosticLogger } from '../lib/diagnostics/logger';
@@ -534,6 +534,23 @@ export default defineBackground({
       const saved = await guides.save(result.guide);
       changed('guides', [saved.id]);
       return { ...result, guide: saved };
+    });
+    onMessage('guide:import', async ({ data }) => {
+      const { catalogue } = await catalogueInUse();
+      // Only names that exist now: a custom id deleted meanwhile is not an opponent any more.
+      const custom = await readCustom();
+      const result = buildGuideImport(data, await decks.get(data?.deckId), {
+        now: () => new Date(),
+        newId: () => crypto.randomUUID(),
+        formatOf: (id) => archetypeFormat(catalogue, id) ?? custom.find((a) => a.id === id)?.format,
+      });
+      if (!result.ok) return result;
+      const saved = await guides.saveMany(result.guides);
+      changed(
+        'guides',
+        saved.map((g) => g.id),
+      );
+      return { ok: true as const, saved: saved.length };
     });
     onMessage('guide:delete', async ({ data }) => {
       await guides.remove(data);

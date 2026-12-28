@@ -4,35 +4,40 @@ import { tabForKey } from './tab-keys';
 
 type Strings = ExtensionMessages['dashboard'];
 
-export const SIDEBOARD_TABS = ['guides', 'names'] as const;
+export const SIDEBOARD_TABS = ['guides', 'import', 'names'] as const;
 export type SideboardTab = (typeof SIDEBOARD_TABS)[number];
 
 /**
- * The Sideboard view: the guides per matchup, and the names the player gave unlisted opponent decks
- * (ADR-0055, moved here from Settings: they are the opponents the guides are written against, not a
- * preference). Two tabs, so each task gets the whole page; without the names, the guides alone.
- * Both panels stay mounted and the inactive one is `hidden`: a guide being written keeps its unsaved
- * picks and notes while the player checks an opponent's name.
+ * The Sideboard view: the guides per matchup, the AI-assisted import of a written guide (ADR-0066),
+ * and the names the player gave unlisted opponent decks (ADR-0055, moved here from Settings: they are
+ * the opponents the guides are written against, not a preference). One tab per task, so each gets
+ * the whole page; without the names, guides and import only. All panels stay mounted and the
+ * inactive ones are `hidden`: a guide being written keeps its unsaved picks and notes while the
+ * player checks an opponent's name or pastes an import.
  */
 export const SideboardView = ({
   s,
   tab,
   onTab,
   guides,
+  ai,
   names,
 }: {
   s: Strings;
   tab: SideboardTab;
   onTab: (tab: SideboardTab) => void;
   guides: ReactNode;
-  /** The opponent deck names; null = not offered (no tabs). */
+  ai: ReactNode;
+  /** The opponent deck names; null = not offered (no tab). */
   names: ReactNode | null;
 }) => {
   const id = useId();
   const refs = useRef(new Map<SideboardTab, HTMLButtonElement>());
-  if (names === null) return guides;
+  const tabs = names === null ? SIDEBOARD_TABS.filter((t) => t !== 'names') : SIDEBOARD_TABS;
+  const panel = { guides, import: ai, names };
+  const label = { guides: s.tabGuides, import: s.tabAiImport, names: s.tabOpponentDecks };
   const onKey = (e: KeyboardEvent<HTMLButtonElement>) => {
-    const next = tabForKey(SIDEBOARD_TABS, tab, e.key);
+    const next = tabForKey(tabs, tab, e.key);
     if (!next) return;
     e.preventDefault();
     onTab(next);
@@ -41,7 +46,7 @@ export const SideboardView = ({
   return (
     <>
       <div role="tablist" aria-label={s.navSideboard} className="flex flex-wrap gap-2">
-        {SIDEBOARD_TABS.map((t) => (
+        {tabs.map((t) => (
           <button
             key={t}
             ref={(el) => {
@@ -59,11 +64,11 @@ export const SideboardView = ({
             onClick={() => onTab(t)}
             onKeyDown={onKey}
           >
-            {t === 'guides' ? s.tabGuides : s.tabOpponentDecks}
+            {label[t]}
           </button>
         ))}
       </div>
-      {SIDEBOARD_TABS.map((t) => (
+      {tabs.map((t) => (
         <div
           key={t}
           role="tabpanel"
@@ -72,7 +77,7 @@ export const SideboardView = ({
           hidden={tab !== t}
           className="space-y-4"
         >
-          {t === 'guides' ? guides : names}
+          {panel[t]}
         </div>
       ))}
     </>

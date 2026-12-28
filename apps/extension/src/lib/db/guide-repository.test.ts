@@ -1,5 +1,6 @@
 import type { SideboardGuide } from '@taplens/shared';
 import { describe, expect, it, vi } from 'vitest';
+import { StorageFullError } from '../errors';
 import { TapLensDatabase } from './database';
 import { DexieGuideRepository } from './guide-repository';
 
@@ -54,5 +55,36 @@ describe('DexieGuideRepository (schema v3)', () => {
     expect(await repo.listForDeck(deckId)).toEqual([]);
     expect(await repo.find(deckId, 'x')).toBeUndefined();
     expect(onCorrupt).toHaveBeenCalledWith('bad', expect.any(Number));
+  });
+
+  it('saves an import in one transaction: existing ids kept, all or nothing (ADR-0066)', async () => {
+    const db = new TapLensDatabase(`test-${crypto.randomUUID()}`);
+    const repo = new DexieGuideRepository(db);
+    const kept = await repo.save(guide('pauper-affinity'));
+    const other = await repo.save(
+      guide('pauper-affinity', { deckId: '00000000-0000-4000-8000-0000000000d2' }),
+    );
+    const saved = await repo.saveMany([
+      guide('pauper-affinity', { notes: 'imported' }),
+      guide('pauper-burn', { notes: 'new' }),
+    ]);
+    expect(saved[0]?.id).toBe(kept.id);
+    expect((await repo.listForDeck(deckId)).map((g) => [g.opponentArchetypeId, g.notes])).toEqual([
+      ['pauper-affinity', 'imported'],
+      ['pauper-burn', 'new'],
+    ]);
+    // Another deck's guide for the same archetype is untouched.
+    expect(await repo.get(other.id)).toMatchObject({ notes: '' });
+
+    // One invalid guide: nothing of the batch is written.
+    await expect(
+      repo.saveMany([guide('pauper-elves', { notes: 'x' }), guide('', { notes: 'invalid' })]),
+    ).rejects.toThrow();
+    expect(await repo.find(deckId, 'pauper-elves')).toBeUndefined();
+
+    // A full disk: StorageFullError, and nothing written either.
+    vi.spyOn(db.guides, 'bulkPut').mockRejectedValueOnce(new DOMException('full', 'QuotaExceededError'));
+    await expect(repo.saveMany([guide('pauper-elves')])).rejects.toBeInstanceOf(StorageFullError);
+    expect(await repo.find(deckId, 'pauper-elves')).toBeUndefined();
   });
 });

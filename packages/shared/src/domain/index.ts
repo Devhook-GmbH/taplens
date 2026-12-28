@@ -14,6 +14,7 @@ export * from './deck-text-analysis.ts';
 export * from './decklist.ts';
 export * from './device-only.ts';
 export * from './guide.ts';
+export * from './guide-import.ts';
 export * from './head-to-head.ts';
 export * from './history.ts';
 export * from './history-import.ts';
