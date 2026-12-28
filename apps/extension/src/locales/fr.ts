@@ -277,7 +277,7 @@ export const fr: ExtensionMessages = {
     aiIssueType: '{path} : type incorrect',
     aiIssueRange: '{path} : hors limites ou trop long',
     aiPreview: 'Vérifiez avant d’importer',
-    aiReadyCount: '{ready} sur {total} prêts à importer',
+    aiReadyCount: 'Sélectionnés : {selected} · prêts : {ready} sur {total}',
     aiOtherDeck:
       'Cette réponse a été écrite pour « {name} », pas pour {deck} : vérifiez que c’est le bon deck.',
     aiRepaired: 'Des guillemets ou des virgules du JSON ont été corrigés : vérifiez bien l’aperçu.',
@@ -291,6 +291,9 @@ export const fr: ExtensionMessages = {
     aiStatusPick: 'Choisissez l’adversaire',
     aiStatusCards: 'Cartes à corriger',
     aiStatusDuplicate: 'Adversaire déjà dans cet import',
+    aiChange: 'Modifier',
+    aiChangeLabel: 'Modifier l’archétype pour {opponent}',
+    aiCopiedShort: 'Prompt copié ✓',
     aiClose: 'Associé par nom : vérifiez-le.',
     aiSavedNow: 'Enregistré :',
     aiCardUnknown: '{card} : absente de ce deck',

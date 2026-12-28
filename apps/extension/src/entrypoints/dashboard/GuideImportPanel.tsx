@@ -102,6 +102,16 @@ export const GuideImportPanel = ({
   const [copy, setCopy] = useState<'idle' | 'copied' | 'failed'>('idle');
   const [phase, setPhase] = useState<Phase>({ kind: 'edit' });
   const [saved, setSaved] = useState<readonly SideboardGuide[]>([]);
+  /** Rows with an exact match whose dropdown the player opened with "Change". */
+  const [changing, setChanging] = useState<readonly number[]>([]);
+  /** The row whose dropdown just replaced its "Change" button: it takes the focus. */
+  const focusRow = useRef<number | null>(null);
+  const rows = useRef(new Map<number, HTMLDivElement>());
+  useEffect(() => {
+    if (focusRow.current === null) return;
+    rows.current.get(focusRow.current)?.querySelector<HTMLElement>('[role="combobox"]')?.focus();
+    focusRow.current = null;
+  });
 
   /** The deck's format only: the catalogue's archetypes and the player's own names. */
   const pool = useMemo(
@@ -113,6 +123,7 @@ export const GuideImportPanel = ({
         : [],
     [archetypes, deck],
   );
+  const name = (id: string) => archetypes.find((a) => a.id === id)?.name ?? id;
   const prompt = useMemo(
     () => (deck ? guideImportPrompt(deck, pool, LOCALE_NAMES[locale]) : ''),
     [deck, pool, locale],
@@ -167,6 +178,7 @@ export const GuideImportPanel = ({
       return;
     }
     const preview = previewGuideImport(parsed.value, deck, pool);
+    setChanging([]);
     go({
       kind: 'preview',
       deckId: deck.id,
@@ -310,11 +322,9 @@ export const GuideImportPanel = ({
       </ul>
     );
 
-  const swaps = (g: SideboardGuide) =>
-    [
-      ...g.plan.in.map((e) => `+${e.count} ${e.name}`),
-      ...g.plan.out.map((e) => `−${e.count} ${e.name}`),
-    ].join(' · ') || '—';
+  /** A saved plan's entries, shown like the imported ones (never flagged). */
+  const asCards = (entries: readonly { name: string; count: number }[]): ImportCard[] =>
+    entries.map((e) => ({ ...e, available: e.count, issue: null }));
 
   if (decks.length === 0)
     return (
@@ -378,16 +388,13 @@ export const GuideImportPanel = ({
                   className={text.trim() ? button : primary}
                   onClick={() => void copyPrompt()}
                 >
-                  {s.aiCopyPrompt}
+                  {copy === 'copied' ? s.aiCopiedShort : s.aiCopyPrompt}
                 </button>
-                {copy !== 'idle' && (
-                  <p
-                    role="status"
-                    className={copy === 'copied' ? 'text-sm text-lens-300' : 'text-sm text-warn-400'}
-                  >
-                    {copy === 'copied' ? s.aiCopied : s.aiCopyFailed}
-                  </p>
-                )}
+                {/* Always mounted (announced reliably). A copy that worked is said by the button itself
+                    and read out here, so nothing below moves; only a blocked copy shows a line. */}
+                <p role="status" className={copy === 'failed' ? 'text-sm text-warn-400' : 'sr-only'}>
+                  {copy === 'copied' ? s.aiCopied : copy === 'failed' ? s.aiCopyFailed : ''}
+                </p>
               </div>
               <details open={copy === 'failed' || undefined} className="text-sm text-ink-200">
                 <summary className="min-h-11 cursor-pointer py-2">{s.aiShowPrompt}</summary>
@@ -456,6 +463,7 @@ export const GuideImportPanel = ({
             </h3>
             <span className="rounded-full bg-ink-50/8 px-2 py-0.5 font-mono text-xs tabular-nums text-ink-100">
               {interpolate(s.aiReadyCount, {
+                selected: String(count),
                 ready: String(statuses.filter(importable).length),
                 total: String(statuses.length),
               })}
@@ -517,22 +525,49 @@ export const GuideImportPanel = ({
                       {statusLabel[status]}
                     </span>
                   </div>
-                  {m.cardErrors === 0 && (
-                    <Select
-                      label={interpolate(s.aiTargetLabel, { opponent: m.opponent })}
-                      value={target}
-                      options={options}
-                      disabled={phase.busy === true}
-                      onChange={(value) =>
-                        setPhase({
-                          ...phase,
-                          notice: '',
-                          targets: phase.targets.map((t, j) => (j === i ? value : t)),
-                          picked: phase.picked.map((p, j) => (j === i ? null : p)),
-                        })
-                      }
-                    />
-                  )}
+                  {m.cardErrors === 0 &&
+                  m.match.kind === 'exact' &&
+                  target === m.match.id &&
+                  !changing.includes(i) ? (
+                    <div className="flex flex-wrap items-center gap-2 text-sm">
+                      <span className="text-xs text-ink-300">{s.guideArchetype}</span>
+                      <span className="font-semibold text-ink-50">{name(target)}</span>
+                      <button
+                        type="button"
+                        className={button}
+                        aria-label={interpolate(s.aiChangeLabel, { opponent: m.opponent })}
+                        disabled={phase.busy === true}
+                        onClick={() => {
+                          focusRow.current = i;
+                          setChanging([...changing, i]);
+                        }}
+                      >
+                        {s.aiChange}
+                      </button>
+                    </div>
+                  ) : m.cardErrors === 0 ? (
+                    <div
+                      ref={(el) => {
+                        if (el) rows.current.set(i, el);
+                        else rows.current.delete(i);
+                      }}
+                    >
+                      <Select
+                        label={interpolate(s.aiTargetLabel, { opponent: m.opponent })}
+                        value={target}
+                        options={options}
+                        disabled={phase.busy === true}
+                        onChange={(value) =>
+                          setPhase({
+                            ...phase,
+                            notice: '',
+                            targets: phase.targets.map((t, j) => (j === i ? value : t)),
+                            picked: phase.picked.map((p, j) => (j === i ? null : p)),
+                          })
+                        }
+                      />
+                    </div>
+                  ) : null}
                   {m.match.kind === 'close' && target === m.match.id && (
                     <p className="text-xs text-ink-300">{s.aiClose}</p>
                   )}
@@ -573,20 +608,26 @@ export const GuideImportPanel = ({
                       ))}
                     </p>
                   )}
-                  {existing && status !== 'same' && (
-                    <p className="text-xs text-ink-300">
-                      {s.aiSavedNow} {swaps(existing)}
-                    </p>
+                  {existing && status === 'replace' && (
+                    <div className={`${notice} space-y-1`}>
+                      <p className="font-semibold text-warn-400">{s.aiSavedNow}</p>
+                      <div className="grid gap-2 md:grid-cols-2">
+                        <div>
+                          <p className="font-semibold text-ink-200">{s.guideIn}</p>
+                          {cards(asCards(existing.plan.in), 'in')}
+                        </div>
+                        <div>
+                          <p className="font-semibold text-ink-200">{s.guideOut}</p>
+                          {cards(asCards(existing.plan.out), 'out')}
+                        </div>
+                      </div>
+                      {existing.notes && <p className="text-ink-200">{existing.notes}</p>}
+                    </div>
                   )}
                 </li>
               );
             })}
           </ul>
-          {phase.notice && (
-            <p role="alert" className={notice}>
-              {phase.notice}
-            </p>
-          )}
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
@@ -600,6 +641,11 @@ export const GuideImportPanel = ({
               {s.aiBack}
             </button>
           </div>
+          {phase.notice && (
+            <p role="alert" className={notice}>
+              {phase.notice}
+            </p>
+          )}
         </div>
       )}
 

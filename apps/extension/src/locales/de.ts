@@ -275,7 +275,7 @@ export const de: ExtensionMessages = {
     aiIssueType: '{path}: falscher Typ',
     aiIssueRange: '{path}: außerhalb des Bereichs oder zu lang',
     aiPreview: 'Vor dem Import prüfen',
-    aiReadyCount: '{ready} von {total} bereit zum Import',
+    aiReadyCount: '{selected} ausgewählt · {ready} von {total} bereit',
     aiOtherDeck:
       'Diese Antwort wurde für „{name}“ geschrieben, nicht für {deck}: Prüfe, ob es das richtige Deck ist.',
     aiRepaired: 'Anführungszeichen oder Kommas im JSON wurden korrigiert: Prüfe die Vorschau sorgfältig.',
@@ -289,6 +289,9 @@ export const de: ExtensionMessages = {
     aiStatusPick: 'Gegner wählen',
     aiStatusCards: 'Karten korrigieren',
     aiStatusDuplicate: 'Gegner schon in diesem Import',
+    aiChange: 'Ändern',
+    aiChangeLabel: 'Archetyp für {opponent} ändern',
+    aiCopiedShort: 'Prompt kopiert ✓',
     aiClose: 'Nach Namen zugeordnet: bitte prüfen.',
     aiSavedNow: 'Jetzt gespeichert:',
     aiCardUnknown: '{card}: nicht in diesem Deck',

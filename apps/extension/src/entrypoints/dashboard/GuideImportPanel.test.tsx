@@ -139,7 +139,10 @@ describe('<GuideImportPanel /> onboarding and prompt', () => {
     expect(screen.getByRole('combobox', { name: 'Deck' })).toHaveTextContent('Mono Red');
 
     await user.click(screen.getByRole('button', { name: s.aiCopyPrompt }));
+    // The button says it; the full sentence is read out, and nothing below moves.
+    expect(screen.getByRole('button', { name: s.aiCopiedShort })).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent(s.aiCopied);
+    expect(screen.getByRole('status')).toHaveClass('sr-only');
     const prompt = writeText.mock.calls[0]?.[0] ?? '';
     expect(prompt).toContain('My deck: "Mono Red" (Modern)');
     expect(prompt).toContain('Sideboard:\n3 Kor Firewalker\n2 Smash to Smithereens');
@@ -157,6 +160,8 @@ describe('<GuideImportPanel /> onboarding and prompt', () => {
     );
     await user.click(screen.getByRole('button', { name: s.aiCopyPrompt }));
     expect(screen.getByRole('status')).toHaveTextContent(s.aiCopyFailed);
+    expect(screen.getByRole('status')).not.toHaveClass('sr-only');
+    expect(screen.getByRole('button', { name: s.aiCopyPrompt })).toBeInTheDocument();
     expect(screen.getByLabelText(s.aiShowPrompt)).toBeVisible();
   });
 
@@ -217,19 +222,26 @@ describe('<GuideImportPanel /> preview and confirm', () => {
 
     expect(screen.getByRole('heading', { name: s.aiPreview })).toHaveFocus();
     expect(currentStep()).toContain(s.aiStep4);
-    expect(screen.getByText('2 of 4 ready to import')).toBeInTheDocument();
+    // The counter matches the import button: selected first, then what could be.
+    expect(screen.getByText('1 selected · 2 of 4 ready')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Import 1 guide' })).toBeInTheDocument();
 
-    // Burn: a saved guide is there — shown, and replaced only if the player opts in.
+    // Burn: a saved guide is there — shown in its own box, replaced only if the player opts in.
     const burn = row('Burn');
     expect(within(burn).getByText(s.aiStatusReplace)).toBeInTheDocument();
-    expect(within(burn).getByText(/Saved now: \+2 Kor Firewalker · −2 Lava Spike/)).toBeInTheDocument();
+    const savedBox = within(burn).getByText(s.aiSavedNow).parentElement as HTMLElement;
+    expect(savedBox).toHaveTextContent('+2 Kor Firewalker');
+    expect(savedBox).toHaveTextContent('−2 Lava Spike');
     expect(within(burn).getByRole('checkbox')).not.toBeChecked();
+    // An exact match is plain text with "Change", not a dropdown.
+    expect(within(burn).queryByRole('combobox')).not.toBeInTheDocument();
     expect(within(burn).getByText('Race them.')).toBeInTheDocument();
 
     // Murktide: matched through the guild name, the card spelled as the deck spells it.
     const murktide = row('UR Murktide');
     expect(within(murktide).getByText(s.aiStatusNew)).toBeInTheDocument();
-    expect(within(murktide).getByRole('combobox')).toHaveTextContent('Izzet Murktide');
+    expect(within(murktide).getByText('Izzet Murktide')).toBeInTheDocument();
+    expect(within(murktide).queryByRole('combobox')).not.toBeInTheDocument();
     expect(within(murktide).getByText('Smash to Smithereens')).toBeInTheDocument();
     expect(within(murktide).getByRole('checkbox')).toBeChecked();
 
@@ -251,6 +263,7 @@ describe('<GuideImportPanel /> preview and confirm', () => {
     expect(within(tron).queryByRole('combobox')).not.toBeInTheDocument();
 
     await user.click(within(row('Burn')).getByRole('checkbox'));
+    expect(screen.getByText('3 selected · 3 of 4 ready')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Import 3 guides' }));
 
     expect(api.addCustomArchetype).toHaveBeenCalledWith({ name: 'Pox', format: 'modern' });
@@ -278,6 +291,36 @@ describe('<GuideImportPanel /> preview and confirm', () => {
     expect(onOpenGuides).toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: s.aiAgain }));
     expect(answerBox()).toHaveValue('');
+  });
+
+  it('"Change" turns an exact match into a dropdown, focused, and the choice is kept', async () => {
+    const { user, api } = setup();
+    await paste(user, fenced([murktideRow]));
+    const change = within(row('UR Murktide')).getByRole('button', {
+      name: 'Change the archetype for UR Murktide',
+    });
+    expect(change).toHaveTextContent(s.aiChange);
+    await user.click(change);
+    const select = within(row('UR Murktide')).getByRole('combobox', { name: 'Archetype for UR Murktide' });
+    expect(select).toHaveFocus();
+    expect(select).toHaveTextContent('Izzet Murktide');
+    await pickOption(user, select, 'Izzet Prowess');
+    expect(within(row('UR Murktide')).getByRole('combobox')).toHaveTextContent('Izzet Prowess');
+    await user.click(screen.getByRole('button', { name: 'Import 1 guide' }));
+    expect(api.importGuides).toHaveBeenCalledWith(
+      expect.objectContaining({
+        guides: [expect.objectContaining({ opponentArchetypeId: 'modern-izzet-prowess' })],
+      }),
+    );
+  });
+
+  it('shows a refusal under the buttons, so the button just pressed never moves', async () => {
+    const { user } = setup({ result: { ok: false, reason: 'cards' } });
+    await paste(user, fenced([murktideRow]));
+    const button = screen.getByRole('button', { name: 'Import 1 guide' });
+    await user.click(button);
+    const alert = screen.getByRole('alert');
+    expect(button.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('never carries a preview to another deck', async () => {

@@ -260,7 +260,7 @@ test('AI import: prompt for one deck, pasted JSON previewed, confirmed guides sa
   await view.getByRole('button', { name: 'Import JSON' }).click();
 
   await expect(view.getByRole('heading', { name: 'Review before importing' })).toBeFocused();
-  await expect(view.getByText('1 of 2 ready to import')).toBeVisible();
+  await expect(view.getByText('1 selected · 1 of 2 ready')).toBeVisible();
   await expect(view.getByText('Leyline of Sanctity: not in this deck')).toBeVisible();
   // Notes are text, never HTML.
   await expect(view.getByText('Race them; <b>not</b> markup.')).toBeVisible();
