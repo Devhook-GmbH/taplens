@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.8.0](https://github.com/Devhook-GmbH/taplens/compare/extension-v0.7.0...extension-v0.8.0) (2026-12-28)
+
+
+### Features
+
+* **extension:** import past matches from the endstep.cc history, never twice ([f85dd41](https://github.com/Devhook-GmbH/taplens/commit/f85dd411d0c419a6b3b038e028d4b724202e386a))
+* **extension:** merge decks, file a deck under another format, assign matches in bulk ([4972568](https://github.com/Devhook-GmbH/taplens/commit/49725684817f43d6884aa59fd8543f1117492221))
+* **extension:** opponent deck names move from Settings to a Sideboard tab ([60fe658](https://github.com/Devhook-GmbH/taplens/commit/60fe6581452cf95e96ee9ed943e56dae08961e6a))
+* **extension:** ranked or casual on each match, and a filter for it ([039ffdd](https://github.com/Devhook-GmbH/taplens/commit/039ffddb9890efb523c2de9a7282bec25f8510c9))
+* **extension:** the chance of a land on the next draw, in the in-game draw odds ([0586e16](https://github.com/Devhook-GmbH/taplens/commit/0586e165f70b3d4bc3bed4440a162cb3ed83411e))
+* **extension:** the client's match id and a keyed opponent fingerprint, device only ([d747f8c](https://github.com/Devhook-GmbH/taplens/commit/d747f8c597cbe1fc7e8652c3c5a9e19c1ff7d971))
+* **extension:** win rate by lands in the opening hand, from land types learnt in play ([b2cb617](https://github.com/Devhook-GmbH/taplens/commit/b2cb61726b62b52c78537d6be600770b116a2d13))
+* **extension:** your ranked rating over time, read as each ranked match starts ([24fc5bb](https://github.com/Devhook-GmbH/taplens/commit/24fc5bbcee16207a59436236e688885eaa7e06f7))
+* **extension:** your record against this opponent, in game and in the history ([875dd4a](https://github.com/Devhook-GmbH/taplens/commit/875dd4a5455f5c77e5fb630884d5840f5e86f123))
+
+
+### Bug Fixes
+
+* **extension:** count one match in the singular across the dashboard ([60fe658](https://github.com/Devhook-GmbH/taplens/commit/60fe6581452cf95e96ee9ed943e56dae08961e6a))
+* **extension:** keep PDH, multiplayer Commander and Highlander out of Pauper and Commander ([4599fc5](https://github.com/Devhook-GmbH/taplens/commit/4599fc5bd1cc3b3562c9e51de932d09f0f9d95da))
+* **extension:** keep practice matches against bots out of the stats ([d509150](https://github.com/Devhook-GmbH/taplens/commit/d5091501260875dbb40997c2a92a685bf1839617))
+* **extension:** keep the match in progress across reloads, closed tabs and updates ([d8af205](https://github.com/Devhook-GmbH/taplens/commit/d8af205777961030b357319d617e36aad11e30b2))
+* **extension:** picking the preselected format counts as the player's choice in smart import ([94b10b4](https://github.com/Devhook-GmbH/taplens/commit/94b10b4f4b3068d8ced7e2c28f00308b00d498ad))
+* **extension:** save a match once, in the tab that plays it ([0337205](https://github.com/Devhook-GmbH/taplens/commit/03372051727976d88e3e6a20c55862436e81cd46))
+
 ## [0.7.0](https://github.com/Devhook-GmbH/taplens/compare/extension-v0.6.0...extension-v0.7.0) (2026-12-20)
 
 
