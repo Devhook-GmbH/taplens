@@ -74,6 +74,11 @@ jobs:
           REQUIRED: >-
             SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_REF TELEMETRY_ALLOWED_ORIGINS
             ADMIN_EMAILS PUBLIC_SITE_URL RESEND_API_KEY RESEND_FROM RESEND_SEGMENT_ID
+          # Read-only metrics endpoint (ADR-0065): its token is required only once it is switched on.
+          CONDITIONAL_FLAG: ENABLE_METRICS_ENDPOINT
+          REQUIRED_IF_FLAG: METRICS_BEARER_TOKEN
+          ENABLE_METRICS_ENDPOINT: ${{ vars.ENABLE_METRICS_ENDPOINT }}
+          METRICS_BEARER_TOKEN: ${{ secrets.METRICS_BEARER_TOKEN }}
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
           SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
@@ -165,7 +170,15 @@ jobs:
           # bug-report-ingest (ADR-0044): browser GETs go to <site>/support; the admins' notification
           # e-mail (RESEND_* + ADMIN_EMAILS above) links to <site>/admin.
           SITE_URL: ${{ vars.PUBLIC_SITE_URL }}
+          # metrics (ADR-0065): off (404) unless the variable is "true"; then the dedicated bearer token
+          # (checked by the gate above) is required. Switching it off keeps the token but serves 404.
+          ENABLE_METRICS_ENDPOINT: ${{ vars.ENABLE_METRICS_ENDPOINT }}
+          METRICS_BEARER_TOKEN: ${{ secrets.METRICS_BEARER_TOKEN }}
         run: |
+          metrics=(METRICS_ENDPOINT_ENABLED=false)
+          if [[ "${ENABLE_METRICS_ENDPOINT:-}" == "true" ]]; then
+            metrics=(METRICS_ENDPOINT_ENABLED=true METRICS_BEARER_TOKEN="$METRICS_BEARER_TOKEN")
+          fi
           supabase secrets set --remote="$SUPABASE_PROJECT_REF" --yes \
             TELEMETRY_ALLOWED_ORIGINS="$TELEMETRY_ALLOWED_ORIGINS" \
             ADMIN_EMAILS="$ADMIN_EMAILS" \
@@ -174,7 +187,8 @@ jobs:
             RESEND_FROM="$RESEND_FROM" \
             RESEND_SEGMENT_ID="$RESEND_SEGMENT_ID" \
             UPDATES_SITE_URL="$UPDATES_SITE_URL" \
-            SITE_URL="$SITE_URL"
+            SITE_URL="$SITE_URL" \
+            "${metrics[@]}"
       - name: Edge Functions
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}

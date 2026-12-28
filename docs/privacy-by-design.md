@@ -24,6 +24,7 @@
 | Snapshot diagnostico / bug report   | generato su richiesta     | Solo se l'utente lo invia (dopo averlo visto); allow-list + redazione su dispositivo e server; nessun id utente né IP; cancellato 12 mesi dopo la chiusura. L'utente riceve un riferimento casuale (UUID del report); gli admin ricevono un'e-mail con il solo riferimento, mai il contenuto (ADR-0044) |
 | Log tecnici delle Edge Functions (Supabase) | Supabase (log della piattaforma) | IP e user agent di ogni richiesta all'ingest, conservati da Supabase al massimo 7 giorni (1 sul piano Free); mai copiati nel nostro database né collegati ai dati inviati; dichiarati nella privacy policy (ADR-0044) |
 | Contatori della quota dell'ingest (ADR-0044) | Supabase (`ingest_quota`) | Solo conteggi per tabella e ora, nessun identificativo; cancellati dopo 2 giorni |
+| Snapshot delle metriche aggregate (ADR-0065) | Supabase (`ops_metric_values`), letto da uno scraper autorizzato | Solo conteggi e timestamp (account, elementi sincronizzati, partite di telemetria, bug report aperti, job pianificati), nessun identificativo; la tabella contiene solo l'ultimo calcolo, rifatto ogni 5 minuti |
 | Email (account facoltativo / newsletter) | Supabase Auth / Resend    | Sì, con base giuridica contratto/consenso                     |
 | Iscrizione alle e-mail di aggiornamento (ADR-0027) | Resend (contatto nel segment) + Supabase (registro pseudonimo) | Sì, solo con double opt-in: l'indirizzo entra in Resend dopo la conferma; in Supabase solo un HMAC con chiave e le date (mai l'indirizzo né l'IP); richieste non confermate cancellate dopo 30 giorni |
 
@@ -35,3 +36,8 @@ ogni tabella, regione EU, sito senza cookie né richieste a terze parti (font se
 piani, partite, archetipi, carte) e i bug report sanificati. Nessuna email di utenti, nessun dato
 delle partite sincronizzate e nessuna riga di telemetria esce dal database verso la dashboard.
 Gli utenti free restano anonimi: non esiste un identificativo con cui contarli.
+
+**Metriche aggregate (ADR-0065).** L'Edge Function `metrics` (spenta di default, protetta da un bearer
+token dedicato) espone a uno scraper esterno gli stessi tipi di aggregati della dashboard admin: conteggi e
+timestamp precalcolati, mai righe, identificativi, email, IP o contenuti. Le famiglie, le label e i loro
+valori ammessi sono fissati nel codice (`packages/shared/src/metrics/catalogue.ts`).

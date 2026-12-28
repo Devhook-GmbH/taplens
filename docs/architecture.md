@@ -31,6 +31,10 @@ gira identico nel browser, in Node (build, tool) e in Deno (Edge Functions).
 Auth e con l'Edge Function `admin-api`; logica e contratti in `packages/shared` (`domain/admin.ts`,
 `schemas/admin.ts`). Dettagli e modello di sicurezza: ADR-0007.
 
+**Metriche in sola lettura** (Edge Function `metrics`, ADR-0065): aggregati precalcolati da pg_cron in
+`ops_metric_values` ed esposti in formato Prometheus a uno scraper autorizzato (bearer token dedicato,
+spenta di default); logica in `packages/shared/src/metrics`. Dettagli: `docs/metrics-endpoint.md`.
+
 ## Pattern
 
 - **Ports & adapters** — `MatchRepository`, `ArchetypeEstimator`: le feature future (sync cloud, stima

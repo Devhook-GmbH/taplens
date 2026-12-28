@@ -16,7 +16,8 @@ Un errore in qualunque passo salta l'heartbeat: dopo 24 h + 2 h di tolleranza Pu
 **Contenuto dell'archivio:** `manifest.json` (data, ultima migration, commit, conteggi per tabella),
 `roles.sql`, `schema.sql` (forense), `data.sql` = dati degli schemi `public` e `auth`, **esclusi**
 sessioni, refresh token, codici monouso, challenge MFA e audit log di auth (minimizzazione: nessuna
-credenziale viva nel backup). pg_cron, storage e gli schemi di piattaforma non ci sono: li ricreano le
+credenziale viva nel backup) e le tabelle derivate che le migration seminano e pg_cron ricalcola
+(`ops_metric_values`, ADR-0065: escluse anche dal confronto dei conteggi). pg_cron, storage e gli schemi di piattaforma non ci sono: li ricreano le
 migration e Supabase. C'è la chiave HMAC `public.update_hash_key` (ADR-0027): senza, i consensi agli
 aggiornamenti non sarebbero più verificabili. Per questo il backup è sempre cifrato.
 
@@ -112,7 +113,7 @@ rifare l'accesso (le sessioni non sono nel backup, per scelta).
 | Segnale | Causa probabile | Cosa fare |
 | ------- | --------------- | --------- |
 | Pulse: heartbeat backup mancato | job rosso (dump, ripristino di prova, R2) o `ENABLE_DB_BACKUP` spenta | log del run di `backup.yml`; rilancia con `gh workflow run backup.yml` |
-| `row counts after restore differ` | una nuova migration ha dati di seed o trigger che il restore non conosce | adatta `cmd_restore` (come `update_hash_key`) e aggiorna questo runbook |
+| `row counts after restore differ` | una nuova migration ha dati di seed o trigger che il restore non conosce | dati da conservare: adatta `cmd_restore` (come `update_hash_key`); dati derivati: escludili come `ops_metric_values` (`DERIVED_TABLE`); poi aggiorna questo runbook |
 | `permission denied for table …` nel ripristino | uno schema di piattaforma è entrato nel dump | lo dump copre solo `public`,`auth`: se ora usi Storage, aggiungilo con criterio (ADR) |
 | Pulse: heartbeat retention mancato, `FAIL job …` | un purge pg_cron disattivato, fallito o non pianificato | `select * from cron.job_run_details order by start_time desc limit 20;` poi correggi con una **nuova** migration |
 | `FAIL overdue …` | dati oltre la finestra promessa nella privacy policy | esegui a mano la funzione `public.purge_*` corrispondente; trova perché il job non l'ha fatto |

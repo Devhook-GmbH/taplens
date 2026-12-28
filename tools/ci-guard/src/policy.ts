@@ -40,6 +40,9 @@ export const OPTIONAL_KEYS: ReadonlySet<string> = new Set([
   'ENABLE_PULSE_RECONCILE',
   // Dependency review on PRs (ci.yml): needs GitHub Code Security on a private repo; unset = skipped.
   'ENABLE_DEPENDENCY_REVIEW',
+  // Read-only metrics endpoint (cd-backend.yml, ADR-0065): unset means the function answers 404 and
+  // METRICS_BEARER_TOKEN is not required.
+  'ENABLE_METRICS_ENDPOINT',
 ]);
 
 /**

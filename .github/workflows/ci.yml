@@ -390,6 +390,14 @@ jobs:
           deno-version: v2.x
       - run: deno check --config supabase/functions/deno.json supabase/functions/*/index.ts
       - run: deno test --config supabase/functions/deno.json supabase/functions/_shared/
+      # The metrics endpoint's text must stay valid for Prometheus (ADR-0065): render a fixture snapshot
+      # covering every family and lint it with the upstream promtool (image pinned by digest).
+      - name: Metrics exposition (promtool check metrics)
+        run: |
+          deno run --config supabase/functions/deno.json scripts/metrics-exposition-fixture.ts > "$RUNNER_TEMP/metrics.txt"
+          docker run --rm -i --entrypoint promtool \
+            prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c \
+            check metrics < "$RUNNER_TEMP/metrics.txt"
 
   workflows:
     name: Workflow lint (actionlint · zizmor)
