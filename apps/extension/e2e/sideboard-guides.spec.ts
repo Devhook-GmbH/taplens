@@ -189,3 +189,110 @@ test('sideboarding confirmed in a match in progress shows in the Sideboard view 
   await expect(row).toContainText('From last match');
   await axe(dashboard);
 });
+
+test('AI import: prompt for one deck, pasted JSON previewed, confirmed guides saved to that deck only (ADR-0066)', async ({
+  context,
+  extensionId,
+}) => {
+  const dashboard = await context.newPage();
+  await dashboard.goto(`chrome-extension://${extensionId}/dashboard.html#sideboard`);
+  type Imported = { ok: boolean; deck: { id: string } };
+  const red = await rpc<Imported>(dashboard, 'deck:import', {
+    name: 'Mono Red',
+    format: 'modern',
+    text: '20 Mountain\n4 Lava Spike\n4 Rift Bolt\n\n3 Kor Firewalker\n2 Smash to Smithereens',
+  });
+  const hammer = await rpc<Imported>(dashboard, 'deck:import', {
+    name: 'Hammer Time',
+    format: 'modern',
+    text: '4 Colossus Hammer\n56 Plains\n\n2 Wear // Tear',
+  });
+  expect(red.ok && hammer.ok).toBe(true);
+
+  // The background re-checks everything: another deck's cards, or a format's stranger, write nothing.
+  const plan = { in: [{ name: 'Kor Firewalker', count: 2 }], out: [{ name: 'Rift Bolt', count: 2 }] };
+  expect(
+    await rpc(dashboard, 'guide:import', {
+      deckId: hammer.deck.id,
+      guides: [{ opponentArchetypeId: 'modern-burn', plan, notes: '' }],
+    }),
+  ).toEqual({ ok: false, reason: 'cards' });
+  expect(
+    await rpc(dashboard, 'guide:import', {
+      deckId: red.deck.id,
+      guides: [{ opponentArchetypeId: 'pauper-burn', plan, notes: '' }],
+    }),
+  ).toEqual({ ok: false, reason: 'archetype' });
+
+  await dashboard.reload();
+  await dashboard.getByRole('tab', { name: 'AI import' }).click();
+  const view = dashboard.getByRole('region', { name: 'Import a guide with AI' });
+  const steps = view.getByRole('list', { name: 'How it works' });
+  await expect(steps.locator('[aria-current="step"]')).toContainText('Copy the prompt');
+  await view.getByRole('combobox', { name: 'Deck', exact: true }).click();
+  await dashboard.getByRole('option', { name: 'Mono Red' }).click();
+  await view.getByRole('button', { name: 'Copy AI prompt' }).click();
+  // Granted or blocked, the prompt is always there to read, written for this deck.
+  await expect(view.getByRole('status')).toHaveText(/Prompt copied|blocked the copy/);
+  await view.getByText('See the prompt').click();
+  await expect(view.getByRole('textbox', { name: 'See the prompt' })).toHaveValue(
+    /Sideboard:\n3 Kor Firewalker/,
+  );
+  await axe(dashboard);
+
+  const answer = `Sure! Here is the JSON:\n\`\`\`json\n${JSON.stringify({
+    deck: 'Mono Red',
+    matchups: [
+      {
+        opponent: 'Burn',
+        in: [{ name: 'kor firewalker', count: 3 }],
+        out: [{ name: 'Rift Bolt', count: 3 }],
+        notes: 'Race them; <b>not</b> markup.',
+      },
+      {
+        opponent: 'Tron',
+        in: [{ name: 'Leyline of Sanctity', count: 2 }],
+        out: [{ name: 'Lava Spike', count: 2 }],
+      },
+    ],
+  })}\n\`\`\``;
+  await view.getByLabel('The AI’s answer (JSON)').fill(answer);
+  await view.getByRole('button', { name: 'Import JSON' }).click();
+
+  await expect(view.getByRole('heading', { name: 'Review before importing' })).toBeFocused();
+  await expect(view.getByText('1 selected · 1 of 2 ready')).toBeVisible();
+  await expect(view.getByText('Leyline of Sanctity: not in this deck')).toBeVisible();
+  // Notes are text, never HTML.
+  await expect(view.getByText('Race them; <b>not</b> markup.')).toBeVisible();
+  await expect(view.locator('b')).toHaveCount(0);
+  await axe(dashboard);
+
+  await view.getByRole('button', { name: 'Import 1 guide' }).click();
+  await expect(view.getByRole('status')).toHaveText('1 guide imported for Mono Red.');
+  await view.getByRole('button', { name: 'Open guides' }).click();
+  const guides = dashboard.getByRole('region', { name: 'Sideboard guides' });
+  await guides.getByRole('combobox', { name: 'Deck', exact: true }).click();
+  await dashboard.getByRole('option', { name: 'Mono Red' }).click();
+  const burn = guides.getByRole('table', { name: 'Matchup plans' }).getByRole('row', { name: /Burn/ });
+  await expect(burn).toContainText('+3 Kor Firewalker');
+  await expect(burn).toContainText('Saved');
+
+  // The overlay's source of truth has it, for Mono Red only; Hammer Time has nothing.
+  const forRed = await rpc<{ guide: { plan: unknown; notes: string } | null }>(
+    dashboard,
+    'sideboard:suggest',
+    {
+      deckId: red.deck.id,
+      opponentArchetypeId: 'modern-burn',
+    },
+  );
+  expect(forRed.guide).toMatchObject({
+    plan: { in: [{ name: 'Kor Firewalker', count: 3 }], out: [{ name: 'Rift Bolt', count: 3 }] },
+    notes: 'Race them; <b>not</b> markup.',
+  });
+  const forHammer = await rpc<{ guide: unknown }>(dashboard, 'sideboard:suggest', {
+    deckId: hammer.deck.id,
+    opponentArchetypeId: 'modern-burn',
+  });
+  expect(forHammer.guide).toBeNull();
+});

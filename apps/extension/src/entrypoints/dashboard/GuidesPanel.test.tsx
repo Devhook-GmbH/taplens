@@ -513,3 +513,33 @@ describe('<GuidesPanel /> PDF', () => {
     expect(screen.getByText('Import a deck first, in Decks.')).toBeInTheDocument();
   });
 });
+
+describe('<GuidesPanel /> after an AI import (ADR-0066)', () => {
+  it('reads the plans again when the revision changes, keeping unsaved edits', async () => {
+    const user = userEvent.setup();
+    let plans: DeckMatchups = { faced: [], plans: [] };
+    const api = {
+      listMatchups: vi.fn(async () => plans),
+      saveGuide: vi.fn(),
+      deleteGuide: vi.fn(),
+    } as unknown as GuidesApi;
+    const props = {
+      strings: s,
+      decks: [monoRed],
+      archetypes: seedArchetypes,
+      api,
+      formatDate: () => '13 December 2026',
+      publisher: 'Example S.r.l.',
+      publisherUrl: 'https://company.example.test',
+    };
+    const { rerender } = render(<GuidesPanel {...props} />);
+    expect(await screen.findByText(s.planEmpty)).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Notes'), 'Mine');
+    plans = { faced: [], plans: [{ archetypeId: 'modern-burn', guide: saved, learned: null }] };
+    rerender(<GuidesPanel {...props} revision={1} />);
+    const table = await screen.findByRole('table', { name: s.planTable });
+    expect(within(table).getByRole('row', { name: /Burn/ })).toHaveTextContent('+2 Kor Firewalker');
+    expect(screen.getByLabelText('Notes')).toHaveValue('Mine');
+    expect(api.listMatchups).toHaveBeenCalledTimes(2);
+  });
+});

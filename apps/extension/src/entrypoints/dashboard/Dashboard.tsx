@@ -27,6 +27,7 @@ import { extensionMessages } from '../../locales';
 import { type CustomArchetypesApi, CustomArchetypesSection } from './CustomArchetypesSection';
 import { type DecksApi, DecksPanel } from './DecksPanel';
 import { FilterBar, formatLabel } from './FilterBar';
+import { type GuideImportApi, GuideImportPanel } from './GuideImportPanel';
 import { type GuidesApi, GuidesPanel } from './GuidesPanel';
 import { useHeaderActions } from './HeaderActions';
 import { HistoryImport, type HistoryImportApi } from './HistoryImport';
@@ -38,7 +39,7 @@ import { ThemePicker } from './ThemePicker';
 import { WinRateBars, type WinRateRow } from './WinRateBars';
 
 /** Background operations the dashboard needs (typed messages in production, fakes in tests). */
-export interface DashboardApi extends GuidesApi, DecksApi, MatchesApi {
+export interface DashboardApi extends GuidesApi, DecksApi, MatchesApi, Pick<GuideImportApi, 'importGuides'> {
   listMatches(): Promise<Match[]>;
   listDecks(): Promise<Deck[]>;
   importDeck(input: DeckImportInput): Promise<DeckImportResult>;
@@ -52,7 +53,11 @@ export interface DashboardApi extends GuidesApi, DecksApi, MatchesApi {
    * The player's own opponent deck names (ADR-0055), managed in the Sideboard view; optional: without
    * them, no tab. Read again after a change, so every name on the page follows.
    */
-  customArchetypes?: CustomArchetypesApi & { list(): Promise<unknown> };
+  customArchetypes?: CustomArchetypesApi & {
+    list(): Promise<unknown>;
+    /** Names an unlisted opponent from an AI import (ADR-0066). */
+    addCustomArchetype?: GuideImportApi['addCustomArchetype'];
+  };
 }
 
 type Load =
@@ -166,6 +171,8 @@ export const Dashboard = ({
   /** The deck the Sideboard view opens on (from a deck's detail in Decks). */
   const [sideboardDeck, setSideboardDeck] = useState<string | undefined>(undefined);
   const [sideboardTab, setSideboardTab] = useState<SideboardTab>('guides');
+  /** Bumped after an AI import: the Guides tab reads the deck's plans again. */
+  const [guidesRevision, setGuidesRevision] = useState(0);
   const [filter, setFilter] = useState<HistoryFilter>({});
   const [view, setView] = useState<View>(() => viewFromHash(globalThis.location?.hash ?? ''));
   const [importing, setImporting] = useState(false);
@@ -233,6 +240,15 @@ export const Dashboard = ({
   const filtered = useMemo(() => filterMatches(all, filter), [all, filter]);
   // Practice matches against a bot: listed in the history, never counted (ADR-0060).
   const played = useMemo(() => all.filter(countsInStats), [all]);
+  /** Stable across renders: the import tab reads the deck's guides again only when the deck changes. */
+  const importApi = useMemo((): GuideImportApi => {
+    const add = api.customArchetypes?.addCustomArchetype?.bind(api.customArchetypes);
+    return {
+      listMatchups: (deckId) => api.listMatchups(deckId),
+      importGuides: (input) => api.importGuides(input),
+      ...(add ? { addCustomArchetype: add } : {}),
+    };
+  }, [api]);
   const counted = useMemo(() => filtered.filter(countsInStats), [filtered]);
   const summary = useMemo(() => summarizePerformance(counted), [counted]);
   const rows = (
@@ -534,7 +550,26 @@ export const Dashboard = ({
                 publisherUrl={about.companyUrl}
                 {...(sideboardDeck ? { initialDeckId: sideboardDeck } : {})}
                 api={api}
+                revision={guidesRevision}
                 formatDate={(d) => new Intl.DateTimeFormat(tag, { dateStyle: 'long' }).format(d)}
+              />
+            }
+            ai={
+              <GuideImportPanel
+                s={s}
+                locale={locale}
+                decks={decks}
+                matches={played}
+                archetypes={archetypes}
+                {...(sideboardDeck ? { initialDeckId: sideboardDeck } : {})}
+                api={importApi}
+                onImported={async (createdNames) => {
+                  setGuidesRevision((n) => n + 1);
+                  if (!createdNames) return;
+                  const list = await api.customArchetypes?.list().catch(() => null);
+                  if (list) setCustom(customArchetypesOf(list));
+                }}
+                onOpenGuides={() => setSideboardTab('guides')}
               />
             }
             names={

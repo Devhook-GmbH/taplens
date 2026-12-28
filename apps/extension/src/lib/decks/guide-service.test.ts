@@ -1,6 +1,6 @@
 import type { Deck } from '@taplens/shared';
 import { describe, expect, it } from 'vitest';
-import { buildGuide } from './guide-service';
+import { buildGuide, buildGuideImport } from './guide-service';
 
 const deck: Deck = {
   id: '00000000-0000-4000-8000-0000000000d1',
@@ -62,5 +62,96 @@ describe('buildGuide', () => {
       ok: false,
       reason: 'invalid',
     });
+  });
+});
+
+describe('buildGuideImport (ADR-0066)', () => {
+  const formats: Record<string, 'pauper' | 'modern'> = {
+    'pauper-affinity': 'pauper',
+    'pauper-burn': 'pauper',
+    'custom:pauper:abc123': 'pauper',
+    'modern-burn': 'modern',
+  };
+  let n = 0;
+  const importDeps = {
+    now: deps.now,
+    newId: () => `00000000-0000-4000-8000-0000000000${String(++n).padStart(2, '0')}`,
+    formatOf: (id: string) => formats[id],
+  };
+  const entry = (opponentArchetypeId: string, plan = input.plan) => ({
+    opponentArchetypeId,
+    plan,
+    notes: ' x ',
+  });
+  const run = (guides: unknown[], d: typeof deck | undefined = deck, deckId = deck.id) =>
+    buildGuideImport({ deckId, guides } as never, d, importDeps);
+
+  it("builds every guide for the deck named, its own format's archetypes and custom names", () => {
+    const result = run([entry('pauper-affinity'), entry('custom:pauper:abc123', { in: [], out: [] })]);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.guides.map((g) => [g.deckId, g.opponentArchetypeId, g.notes])).toEqual([
+      [deck.id, 'pauper-affinity', 'x'],
+      [deck.id, 'custom:pauper:abc123', 'x'],
+    ]);
+  });
+
+  it('never writes on another deck, nor for an empty or oversized import', () => {
+    expect(
+      buildGuideImport({ deckId: deck.id, guides: [entry('pauper-affinity')] }, undefined, importDeps),
+    ).toEqual({
+      ok: false,
+      reason: 'no-deck',
+    });
+    expect(run([entry('pauper-affinity')], deck, '00000000-0000-4000-8000-0000000000d9')).toEqual({
+      ok: false,
+      reason: 'no-deck',
+    });
+    expect(buildGuideImport(null as never, deck, importDeps)).toEqual({ ok: false, reason: 'no-deck' });
+    expect(run([])).toEqual({ ok: false, reason: 'invalid' });
+    expect(buildGuideImport({ deckId: deck.id, guides: 'x' } as never, deck, importDeps)).toEqual({
+      ok: false,
+      reason: 'invalid',
+    });
+    expect(run(Array.from({ length: 41 }, () => entry('pauper-affinity')))).toEqual({
+      ok: false,
+      reason: 'invalid',
+    });
+  });
+
+  it('refuses another format, unknown ids, "Other" and the same opponent twice', () => {
+    for (const guides of [
+      [entry('modern-burn')],
+      [entry('pauper-unknown')],
+      [entry('other')],
+      [{ ...entry('pauper-affinity'), opponentArchetypeId: 3 }],
+      [entry('pauper-affinity'), entry('pauper-affinity')],
+    ])
+      expect(run(guides)).toEqual({ ok: false, reason: 'archetype' });
+    expect(
+      buildGuideImport(
+        { deckId: deck.id, guides: [entry('modern-burn')] },
+        { ...deck, format: 'other' },
+        importDeps,
+      ).ok,
+    ).toBe(true);
+  });
+
+  it("refuses cards that are not the deck's own on that side, too many copies or repeated names", () => {
+    for (const plan of [
+      { in: [{ name: 'Lava Spike', count: 1 }], out: [] },
+      { in: [{ name: 'Pyroblast', count: 4 }], out: [] },
+      { in: [], out: [{ name: 'Pyroblast', count: 1 }] },
+      { in: [], out: [{ name: 'lava spike', count: 1 }] },
+      {
+        in: [
+          { name: 'Pyroblast', count: 1 },
+          { name: 'Pyroblast', count: 1 },
+        ],
+        out: [],
+      },
+    ])
+      expect(run([entry('pauper-affinity', plan)])).toEqual({ ok: false, reason: 'cards' });
+    expect(run([entry('pauper-affinity', { in: 'x' } as never)])).toEqual({ ok: false, reason: 'invalid' });
   });
 });

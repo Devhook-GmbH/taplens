@@ -22,7 +22,7 @@ import type {
 import type { BugReportResult } from './bug-report/bug-report-client';
 import type { SideboardSuggestion } from './decks/client-deck-service';
 import type { DeckImportInput, DeckImportResult } from './decks/deck-service';
-import type { GuideInput, GuideSaveResult } from './decks/guide-service';
+import type { GuideImportInput, GuideImportResult, GuideInput, GuideSaveResult } from './decks/guide-service';
 import type { ImportStatus } from './history/history-import';
 import type { RivalryView } from './overlay/view-model';
 import type { TelemetryResult } from './telemetry/telemetry-client';
@@ -92,6 +92,8 @@ interface ProtocolMap {
   'sideboard:matchups'(deckId: string): DeckMatchups;
   'guide:save'(input: GuideInput): GuideSaveResult;
   'guide:delete'(id: string): void;
+  /** Guides for one deck from an AI-assisted import (ADR-0066): re-checked, saved all or none. */
+  'guide:import'(input: GuideImportInput): GuideImportResult;
   /** The deck picked in the popup, with its current list (overlay: left column, exact odds); null without one. */
   'deck:active'(): ActiveDeck | null;
   /**

@@ -135,6 +135,10 @@ const setup = (
     listMatchups: vi.fn(async () => ({ faced: [], plans: [] })),
     saveGuide: vi.fn(async () => ({ ok: false, reason: 'no-deck' }) as const),
     deleteGuide: vi.fn(async () => undefined),
+    importGuides: vi.fn(async (input: { guides: readonly unknown[] }) => ({
+      ok: true as const,
+      saved: input.guides.length,
+    })),
     setMatchFormat: vi.fn(async () => undefined),
     setMatchDeck: vi.fn(async () => undefined),
     setMatchNote: vi.fn(async ({ id: matchId, note }: { id: string; note: string }) => {
@@ -684,9 +688,12 @@ describe('opponent deck names in the Sideboard view (ADR-0055)', () => {
       screen.getByText('Your plans per matchup, and the names you gave unlisted opponent decks.'),
     ).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Opponent deck names' })).not.toBeInTheDocument();
-    // Arrow keys move between the tabs (and the focus with them); Home goes back to the first.
+    // Arrow keys move between the tabs (and the focus with them); End goes to the last, Home back to
+    // the first.
     guidesTab.focus();
     await user.keyboard('{ArrowRight}');
+    expect(screen.getByRole('tab', { name: 'AI import' })).toHaveFocus();
+    await user.keyboard('{End}');
     const namesTab = screen.getByRole('tab', { name: 'Opponent decks' });
     expect(namesTab).toHaveFocus();
     expect(namesTab).toHaveAttribute('aria-selected', 'true');
@@ -719,10 +726,10 @@ describe('opponent deck names in the Sideboard view (ADR-0055)', () => {
     expect(api.saveGuide).not.toHaveBeenCalled();
   });
 
-  it('without the names, the Sideboard view is the guides alone, with no tabs', async () => {
+  it('without the names, the Sideboard view has the guides and the AI import only', async () => {
     setup(undefined, { view: 'sideboard' });
     expect(await screen.findByRole('region', { name: 'Sideboard guides' })).toBeInTheDocument();
-    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Guides', 'AI import']);
   });
 
   it('groups the names by format, counts in the singular, and says when a name has no matches', async () => {
