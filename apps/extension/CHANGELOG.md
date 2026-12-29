@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.0](https://github.com/Devhook-GmbH/taplens/compare/extension-v0.8.0...extension-v0.9.0) (2026-12-29)
+
+
+### Features
+
+* **extension:** AI-assisted sideboard guide import ([#23](https://github.com/Devhook-GmbH/taplens/issues/23)) ([79c7602](https://github.com/Devhook-GmbH/taplens/commit/79c7602844bc5cd47c34a779f7943df4de65006f))
+
 ## [0.8.0](https://github.com/Devhook-GmbH/taplens/compare/extension-v0.7.0...extension-v0.8.0) (2026-12-28)
 
 
