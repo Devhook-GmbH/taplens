@@ -31,12 +31,16 @@ ignoredBuiltDependencies:
 # minimatch 10.x < 11.0.8 (GHSA-c859-jr93-m5j4) via web-ext, ws 8.x < 8.23.0 (GHSA-37g9-w4hg-h9qr)
 # pinned exactly by miniflare (wrangler), parse5 7.x < 8.1.1 (GHSA-wp8c-jm64-5g84) via
 # cheerio/addons-linter (web-ext lint; parse5 8 keeps the 7.x API and is ESM-only, loaded through
-# Node 22's require(esm)). Remove once upstream ranges include them.
+# Node 22's require(esm)). node-forge < 1.4.5 (GHSA-m29p-c7xq-xwj3, GHSA-3749-gxg9-4qm7,
+# GHSA-fx9c-v7fv-x2gr) via web-ext (@devicefarmer/adbkit): 1.4.5 is the newest patch release past the
+# 7-day minimumReleaseAge; raise it to ^1.5.0 on 2027-01-03 (see the audit exceptions below).
+# Remove once upstream ranges include them.
 overrides:
   "css-what@<8.1.0": "^8.1.0"
   "minimatch@>=10.0.0 <11.0.8": "^11.0.10"
   "ws@>=8.0.0 <8.23.0": "^8.23.1"
   "parse5@>=7.0.0 <8.1.1": "^8.1.1"
+  "node-forge@<1.4.5": "1.4.5"
 
 # Audit exceptions (reviewed 2026-12-22). domutils <= 4.0.2: CPU/stack-exhaustion DoS on deeply
 # nested documents. The fix (4.1.x) is a major that needs domhandler 6 / dom-serializer 3, while
@@ -47,6 +51,12 @@ overrides:
 # Added 2026-12-23: GHSA-67qx-9g9r-35qr (getFeed() media objects multiplied on nested feed items),
 # same consumers and same fix; nothing in our build/lint tooling parses RSS/Atom feeds (getFeed is
 # only re-exported or bundled, never called on our files).
+# TEMPORARY, added 2026-12-29: node-forge GHSA-q5xr-2c22-5qfr (fixed in 1.4.6) and
+# GHSA-9qhm-wq3j-j774 (fixed in 1.5.0). node-forge is dev-only, pulled in by web-ext
+# (@devicefarmer/adbkit, used for Android/adb runs we never do); nothing of it ships in the
+# extension or the landing. Both fixes were published 2026-12-27 and clear the 7-day
+# minimumReleaseAge on 2027-01-03: that day, raise the node-forge override to ^1.5.0 and remove
+# these two IDs.
 auditConfig:
   ignoreGhsas:
     - GHSA-42h4-gpjh-8xhf # high: removeSubsets() CPU on many nodes
@@ -55,3 +65,5 @@ auditConfig:
     - GHSA-5pwf-qwq7-cwxj # moderate: findOne()/existsOne()/getElementById() stack overflow
     - GHSA-pvqx-4ghw-x6gp # moderate: compareDocumentPosition quadratic time
     - GHSA-67qx-9g9r-35qr # high: getFeed() media objects multiplied on nested feed items
+    - GHSA-q5xr-2c22-5qfr # high: node-forge certificates changed without detection (TEMPORARY, remove 2027-01-03)
+    - GHSA-9qhm-wq3j-j774 # high: node-forge forge.http host name check (TEMPORARY, remove 2027-01-03)
